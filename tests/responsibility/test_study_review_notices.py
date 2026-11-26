@@ -6,6 +6,7 @@ The Practice side is represented by the values the port would pass in.
 
 from datetime import datetime, timezone
 import json
+import logging
 import sqlite3
 from types import SimpleNamespace
 
@@ -220,11 +221,16 @@ def test_a_stopped_released_notice_keeps_its_day_so_the_cap_still_holds(ledger, 
         "access_lost",
         "2026-11-24",
     )
+    # The suppressed notice's day still counts: a third notice due the same local day is capped.
     third = publish(ledger, entry=3)
-    schedule(ledger, third)
-    clock.now += DELAY
-    clock.now = datetime(2026, 11, 25, 9, 0, tzinfo=timezone.utc).timestamp()
-    # A new local day: the freed review can release; nothing collides with the old day.
+    schedule(ledger, third, window={**WINDOW, "start": 0, "end": 1440})
+    clock.now += DELAY + 60  # 21:01 UTC, still 24 Nov in London
+    assert [e["reason"] for e in ledger.release_due_notices()] == ["cap"]
+    assert notice(ledger, third)["available_day"] is None
+    fourth = publish(ledger, entry=4)
+    schedule(ledger, fourth)
+    clock.now = datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc).timestamp()
+    # A new local day: a fresh review can release; nothing collides with the old day.
     assert [e["to"] for e in ledger.release_due_notices()] == ["available"]
 
 
@@ -816,7 +822,7 @@ def test_expiry_deletes_review_state_resolves_pending_links_and_keeps_recorded_o
     schedule(ledger, schedule_with_notice)
     assert table(ledger, "SELECT count(*) AS n FROM study_review_shadow_notices")[0]["n"] >= 1
     clock.now += 6 * 86400
-    assert ledger.retire_expired() >= 1
+    assert ledger.retire_expired(native_event=lambda _: None) >= 1  # Practice holds no event
     assert table(ledger, "SELECT * FROM study_review_guidance") == []
     assert table(ledger, "SELECT * FROM study_review_notices") == []
     assert table(ledger, "SELECT * FROM study_review_shadow_notices") == []
@@ -1087,3 +1093,221 @@ def test_an_event_without_a_grade_cannot_make_an_objective_link_recorded(ledger,
     clock.now += 6 * 86400
     ledger.retire_expired(native_event=lambda _: {"rating": "good", "correct": None})
     assert link(ledger, rid)["state"] == "pending"  # left for the reconciler, never inflated
+
+
+# -- B3 review round 1 --
+
+
+def submitted_link(ledger, clock, seq, *, entry=7, correct=True):
+    rid = due_check(ledger, clock, entry=entry)
+    version = ledger.guided(*OWNER, rid, 1, "practice")["version"]
+    frozen = ledger.submit_check(
+        *OWNER,
+        rid,
+        1,
+        version,
+        command_id=seq(),
+        answer="B",
+        entry_id=entry,
+        entry_version=0,
+        correct=correct,
+    )
+    return rid, frozen
+
+
+def test_expiry_without_a_native_callback_never_refuses_a_pending_link(ledger, clock, seq):
+    rid, _ = submitted_link(ledger, clock, seq)
+    clock.now += 6 * 86400
+    assert ledger.retire_expired() >= 1  # content still expires
+    assert table(ledger, "SELECT * FROM study_review_guidance") == []
+    row = link(ledger, rid)
+    assert (row["state"], row["refusal"]) == ("pending", None)  # Practice was never asked
+    (still,) = ledger.pending_outcomes(0, 8)
+    assert still["review_live"] is False  # the reconciler reads Practice, then settles it
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"correct": True},
+        {"rating": "bogus", "correct": True},
+        {"rating": "good", "correct": True, "native_due_at": "tomorrow"},
+        {"rating": "good", "correct": True, "native_due_at": float("inf")},
+        "good",
+    ],
+)
+def test_a_malformed_native_event_leaves_its_link_pending_and_review_content_still_expires(
+    ledger, clock, seq, event
+):
+    rid, _ = submitted_link(ledger, clock, seq)
+    clock.now += 6 * 86400
+    assert ledger.retire_expired(native_event=lambda _: event) >= 1
+    assert link(ledger, rid)["state"] == "pending"
+    assert table(ledger, "SELECT * FROM study_review_guidance") == []
+    assert table(ledger, "SELECT retired_at FROM study_review_items")[0]["retired_at"] is not None
+
+
+def test_a_second_device_with_a_new_command_id_at_a_stale_version_conflicts(ledger, clock, seq):
+    rid = due_check(ledger, clock, entry=9)
+    version = ledger.guided(*OWNER, rid, 1, "practice")["version"]
+    first, second = seq(), seq()
+    act(ledger, rid, version, "check", answer="Same words", command_id=first)
+    with pytest.raises(StudyReviewConflict):
+        act(ledger, rid, version, "check", answer="Same words", command_id=second)
+    assert ledger.command(*OWNER, second) is None
+    assert ledger.command(*OWNER, first)["action"] == "guided:check"
+    # Without a command id the legacy one-version replay still applies.
+    again = act(ledger, rid, version, "check", answer="Same words")
+    assert again["phase"] == "submitted"
+
+
+def test_a_private_later_revision_does_not_supersede_a_practice_revisions_notice(ledger, clock):
+    rid = publish(ledger, result=ONE_QUESTION)
+    schedule(ledger, rid)
+    ledger.action(*OWNER, rid, 1, "request_changes")
+    run = ledger.claim({OWNER})
+    ledger.checkpoint(run["id"], 2, run["lease_id"], phase="verifying", draft={"recap": "d"})
+    assert ledger.finish(run["id"], 2, run["lease_id"], state="ready", result=ONE_QUESTION)
+    schedule(ledger, rid, revision=2, binding="private")
+    assert notice(ledger, rid, 1)["state"] == "deferred"
+    assert notice(ledger, rid, 2)["state"] == "deferred"
+    assert ledger.guided(*OWNER, rid, 1, "practice")["notice"]["state"] == "deferred"
+
+
+def test_stop_on_a_terminal_notice_conflicts_and_leaves_guidance_alone(ledger, clock, seq):
+    rid = due_check(ledger, clock, entry=9)
+    notice_id = notice(ledger, rid)["notice_id"]
+    clock.now = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc).timestamp()
+    ledger.release_due_notices()
+    version = ledger.guided(*OWNER, rid, 1, "practice")["version"]
+    submitted = act(ledger, rid, version, "check", answer="My own words")
+    assert notice(ledger, rid)["state"] == "acknowledged"
+    with pytest.raises(StudyReviewConflict):
+        ledger.stop_notice(*OWNER, notice_id, seq())
+    after = ledger.guided(*OWNER, rid, 1, "practice")
+    assert after["version"] == submitted["version"] and after["remind"] is True
+    assert notice(ledger, rid)["state"] == "acknowledged"
+
+
+def test_stop_on_a_notice_suppressed_for_another_reason_conflicts(ledger, clock, seq):
+    rid = publish(ledger)
+    view = schedule(ledger, rid)
+    notice_id = notice(ledger, rid)["notice_id"]
+    ledger.suppress_notices(*OWNER, "access_lost", review_id=rid, revision=1)
+    with pytest.raises(StudyReviewConflict):
+        ledger.stop_notice(*OWNER, notice_id, seq())
+    assert ledger.guided(*OWNER, rid, 1, "practice")["version"] == view["version"]
+
+
+def test_overdue_notices_outside_their_windows_do_not_crowd_out_in_window_ones(ledger, clock):
+    night = {"tz": "Pacific/Auckland", "start": 480, "end": 1260}  # 22:00 local at 09:00 UTC
+    for entry in range(1, 6):
+        schedule(ledger, publish(ledger, entry=entry), window=night)
+    clock.now += 60
+    inside = publish(ledger, OTHER_SPACE, entry=9)
+    schedule(ledger, inside, scope=OTHER_SPACE)
+    clock.now = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc).timestamp()
+    events = ledger.release_due_notices(batch=1)  # four candidates per page, five blocked first
+    assert [event["to"] for event in events] == ["available"]
+    assert notice(ledger, inside)["state"] == "available"
+
+
+def test_suppressing_ineligible_members_also_closes_their_waiting_shadow_rows(ledger, clock):
+    mine, theirs = publish(ledger, OWNER, entry=1), publish(ledger, OTHER_OWNER, entry=2)
+    schedule(ledger, mine, remind=False, scope=OWNER)
+    schedule(ledger, theirs, remind=False, scope=OTHER_OWNER)
+    ledger.suppress_ineligible_notices({OWNER})
+    states = {
+        row["owner_id"]: row["state"]
+        for row in table(ledger, "SELECT owner_id, state FROM study_review_shadow_notices")
+    }
+    assert states == {"adult": "waiting", "neighbor": "closed"}
+    clock.now = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc).timestamp()
+    ledger.release_due_notices()
+    states = {
+        row["owner_id"]: row["state"]
+        for row in table(ledger, "SELECT owner_id, state FROM study_review_shadow_notices")
+    }
+    assert states == {"adult": "would_release", "neighbor": "closed"}
+
+
+def test_a_recorded_rating_must_agree_with_the_objective_grade(ledger, clock, seq):
+    rid, frozen = submitted_link(ledger, clock, seq, correct=True)
+    key = frozen["native_request_id"]
+    with pytest.raises(StudyReviewConflict):
+        ledger.record_outcome(rid, 1, key, "good", False, None, access_checked_at=clock.now)
+    assert link(ledger, rid)["state"] == "pending"
+    outcome = ledger.record_outcome(rid, 1, key, "good", True, None, access_checked_at=clock.now)
+    assert outcome["state"] == "recorded" and outcome["correct"] is True
+
+
+def test_one_failing_notice_is_logged_and_skipped_while_the_others_release(
+    ledger, clock, monkeypatch, caplog
+):
+    bad, good = publish(ledger, OWNER, entry=1), publish(ledger, OTHER_SPACE, entry=2)
+    schedule(ledger, bad, scope=OWNER)
+    schedule(ledger, good, scope=OTHER_SPACE)
+    bad_id = notice(ledger, bad)["notice_id"]
+    original = ledger._release_one
+
+    def flaky(notice_id_):
+        if notice_id_ == bad_id:
+            raise sqlite3.OperationalError("database is locked")
+        return original(notice_id_)
+
+    monkeypatch.setattr(ledger, "_release_one", flaky)
+    clock.now = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc).timestamp()
+    with caplog.at_level(logging.ERROR):
+        events = ledger.release_due_notices()
+    assert [event["to"] for event in events] == ["available"]
+    assert (
+        notice(ledger, good)["state"] == "available" and notice(ledger, bad)["state"] == "deferred"
+    )
+    assert any("notice release failed" in record.getMessage() for record in caplog.records)
+    monkeypatch.undo()
+    clock.now += 60
+    assert [event["to"] for event in ledger.release_due_notices()] == ["available"]
+
+
+def test_notice_and_schedule_logs_carry_identifiers_and_states_only(ledger, clock, caplog):
+    with caplog.at_level(logging.INFO):
+        rid = publish(ledger)
+        schedule(ledger, rid)
+        clock.now = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc).timestamp()
+        ledger.release_due_notices()
+        ledger.suppress_notices(*OWNER, "access_lost")
+    records = [r for r in caplog.records if getattr(r, "event", "").startswith("study_review.")]
+    by_event = {}
+    for record in records:
+        by_event.setdefault(record.event, []).append(record)
+    base = set(vars(logging.LogRecord("n", 20, "p", 1, "m", None, None)))
+    allowed = {
+        "study_review.check_scheduled": {
+            "event",
+            "review_id",
+            "revision",
+            "binding",
+            "remind",
+            "due_notices",
+        },
+        "study_review.notice_transition": {
+            "event",
+            "notice_id",
+            "from",
+            "to",
+            "reason",
+            "lag_s",
+        },
+    }
+    assert set(allowed) <= set(by_event)
+    for name, fields in allowed.items():
+        for record in by_event[name]:
+            extra = {k for k in vars(record) if k not in base and k not in {"message", "asctime"}}
+            assert extra <= fields, (name, extra - fields)
+    text = json.dumps([vars(r).get("event") for r in records]) + " ".join(
+        str({k: v for k, v in vars(r).items() if k in allowed[r.event]})
+        for r in records
+        if r.event in allowed
+    )
+    for content in ("Title", "Explain it", "Reference", "Question", "Source"):
+        assert content not in text

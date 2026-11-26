@@ -56,6 +56,7 @@ _MEMBER_TOKEN_CEILING = 61_440  # OD-17: reserved output tokens per member per r
 _MEMBER_TOKEN_WINDOW = 86_400
 _OUTCOME_RETENTION_SECONDS = 180 * 86_400  # OD-5
 _ERASURE_CONFIRM_SECONDS = 86_400
+_RELEASE_PAGES = 8
 _NOTICE_OPEN = frozenset({"pending", "deferred", "available"})
 _TRANSACTION_SECONDS = 1.0
 _MAX_OPEN = 3
@@ -353,6 +354,14 @@ def _document(value, *, limit: int = _MAX_DOCUMENT_BYTES) -> str:
 
 def _fingerprint(value) -> str:
     return sha256(_encode(value).encode("ascii")).hexdigest()
+
+
+def _valid_native_event(event) -> bool:
+    """A Practice event the ledger may record: a known rating and a numeric or absent due time."""
+    if type(event) is not dict or event.get("rating") not in {"again", "hard", "good", "easy"}:
+        return False
+    due = event.get("native_due_at")
+    return due is None or (type(due) in (int, float) and math.isfinite(due))
 
 
 def _deadline(now: float, duration: float) -> float:
@@ -1107,7 +1116,11 @@ class StudyReviewLedger:
                 connection, owner_id, workspace_id, review_id, revision, binding
             )
             if version != state.version:
-                if version + 1 == state.version and fingerprint == state.last_command:
+                if (
+                    command_id is None
+                    and version + 1 == state.version
+                    and fingerprint == state.last_command
+                ):
                     return self._projection(connection, state, questions, review_id, revision, now)
                 raise StudyReviewConflict("Guided review version changed")
             if confidence is not None and state.binding != "practice":
@@ -1139,7 +1152,8 @@ class StudyReviewLedger:
             self._write_guidance(connection, review_id, revision, state, fingerprint, now)
             events: list[dict] = []
             if scheduled:
-                self._supersede_earlier_revisions(connection, review_id, revision, now, events)
+                if state.binding == "practice":
+                    self._supersede_earlier_revisions(connection, review_id, revision, now, events)
                 if state.remind:
                     self._open_notice(
                         connection, owner_id, workspace_id, review_id, revision, state, now, events
@@ -1265,20 +1279,27 @@ class StudyReviewLedger:
         )
 
     def _supersede_earlier_revisions(self, connection, review_id, revision, now, events):
-        """One entry yields one notice: an earlier revision's open notice yields to this one.
+        """One entry yields one notice: an earlier practice revision's open notice yields to this one.
 
-        Every revision of a review item shares its pin, so no entry lookup is needed.
+        Only practice-bound revisions check the same entry (section 7); a private revision checks
+        a generated question, so it never supersedes or yields. Every revision of a review item
+        shares its pin, so no entry lookup is needed. The reverse order (an earlier revision
+        scheduling after a later one) is not covered; the daily cap still bounds releases.
         """
+        practice = (
+            "AND EXISTS (SELECT 1 FROM study_review_guidance AS g WHERE g.id=t.id"
+            " AND g.revision=t.revision AND g.binding='practice')"
+        )
         rows = connection.execute(
-            """SELECT * FROM study_review_notices WHERE id=? AND revision<? AND kind='check_due'
-               AND state IN ('pending','deferred','available')""",
+            f"""SELECT * FROM study_review_notices AS t WHERE id=? AND revision<?
+               AND kind='check_due' AND state IN ('pending','deferred','available') {practice}""",
             (review_id, revision),
         ).fetchall()
         for row in rows:
             self._set_suppressed(connection, row, "superseded_by_revision", events)
         connection.execute(
-            """UPDATE study_review_shadow_notices SET state='closed'
-               WHERE id=? AND revision<? AND state='waiting'""",
+            f"""UPDATE study_review_shadow_notices AS t SET state='closed'
+               WHERE id=? AND revision<? AND state='waiting' {practice}""",
             (review_id, revision),
         )
 
@@ -1407,15 +1428,15 @@ class StudyReviewLedger:
             if prior is None:
                 repeat = row["state"] == "suppressed" and row["reason"] == "opt_in_off"
                 if not repeat:
-                    if row["state"] in _NOTICE_OPEN:
-                        self._set_suppressed(connection, row, "opt_in_off", events)
-                    changed = connection.execute(
+                    # Section 6.2: stop applies to an open notice; a terminal one changes nothing.
+                    if row["state"] not in _NOTICE_OPEN:
+                        raise StudyReviewConflict("The notice is no longer available")
+                    self._set_suppressed(connection, row, "opt_in_off", events)
+                    connection.execute(
                         """UPDATE study_review_guidance SET remind=0, version=version+1,
                            last_command=?, updated_at=? WHERE id=? AND revision=? AND remind=1""",
                         (f"notice:stop:{notice_id}", now, row["id"], row["revision"]),
-                    ).rowcount
-                    if not changed and not events:
-                        raise StudyReviewConflict("The notice is no longer available")
+                    )
                 self._receipt(
                     connection,
                     owner_id,
@@ -1478,6 +1499,16 @@ class StudyReviewLedger:
             ).fetchall()
             for row in rows:
                 self._set_suppressed(connection, row, reason, events)
+            # Shadow rows follow the same rule, so the section 9.3 counts do not include them.
+            connection.execute(
+                """UPDATE study_review_shadow_notices SET state='closed' WHERE state='waiting'
+                   AND NOT EXISTS (
+                       SELECT 1 FROM json_each(?) AS scope
+                       WHERE json_extract(scope.value,'$[0]')=study_review_shadow_notices.owner_id
+                         AND json_extract(scope.value,'$[1]')=study_review_shadow_notices.workspace_id
+                   )""",
+                (scope_json,),
+            )
         self._log_notice_events(events)
         return len(events)
 
@@ -1509,42 +1540,68 @@ class StudyReviewLedger:
     def release_due_notices(self, batch=16) -> list[dict]:
         """Release due notices, one transaction each; also settle shadow rows (section 9.4).
 
-        A failure on one notice is logged and skipped. Returns the transitions made.
+        Due notices are paged by `(due_at, notice_id)` so overdue notices outside their window
+        never crowd out in-window ones; a poll reads at most `_RELEASE_PAGES` pages. A failure
+        on one notice is logged and skipped. Returns the transitions made.
         """
         if type(batch) is not int or not 1 <= batch <= 100:
             raise ValueError("Invalid release batch")
         now = self._guided_clock()
-        with self._transaction(write=False) as connection:
-            due = [
-                row["notice_id"]
-                for row in connection.execute(
-                    """SELECT n.notice_id FROM study_review_notices AS n
-                       WHERE n.state IN ('pending','deferred') AND n.due_at<=?
-                       ORDER BY n.due_at, n.notice_id LIMIT ?""",
-                    (now, batch * 4),
-                ).fetchall()
-            ]
-            shadows = [
-                (row["id"], row["revision"])
-                for row in connection.execute(
-                    """SELECT id, revision FROM study_review_shadow_notices
-                       WHERE state='waiting' AND due_at<=? ORDER BY due_at, id LIMIT ?""",
-                    (now, batch * 4),
-                ).fetchall()
-            ]
         released: list[dict] = []
-        for notice_id_ in due:
-            if len(released) >= batch:
+        cursor = (-math.inf, "")
+        for _ in range(_RELEASE_PAGES):
+            with self._transaction(write=False) as connection:
+                due = [
+                    (row["due_at"], row["notice_id"])
+                    for row in connection.execute(
+                        """SELECT due_at, notice_id FROM study_review_notices
+                           WHERE state IN ('pending','deferred') AND due_at<=?
+                             AND (due_at>? OR (due_at=? AND notice_id>?))
+                           ORDER BY due_at, notice_id LIMIT ?""",
+                        (now, cursor[0], cursor[0], cursor[1], batch * 4),
+                    ).fetchall()
+                ]
+            for due_at, notice_id_ in due:
+                cursor = (due_at, notice_id_)
+                if len(released) >= batch:
+                    break
+                try:
+                    released.extend(self._release_one(notice_id_))
+                except Exception:
+                    logger.exception("Study review notice release failed")
+            if len(released) >= batch or len(due) < batch * 4:
                 break
-            try:
-                released.extend(self._release_one(notice_id_))
-            except Exception:
-                logger.exception("Study review notice release failed")
-        for key in shadows:
-            try:
-                self._settle_shadow(*key)
-            except Exception:
-                logger.exception("Study review shadow release failed")
+        settled = 0
+        cursor_shadow = (-math.inf, "", 0)
+        for _ in range(_RELEASE_PAGES):
+            with self._transaction(write=False) as connection:
+                shadows = [
+                    (row["due_at"], row["id"], row["revision"])
+                    for row in connection.execute(
+                        """SELECT due_at, id, revision FROM study_review_shadow_notices
+                           WHERE state='waiting' AND due_at<=?
+                             AND (due_at>? OR (due_at=? AND (id>? OR (id=? AND revision>?))))
+                           ORDER BY due_at, id, revision LIMIT ?""",
+                        (
+                            now,
+                            cursor_shadow[0],
+                            cursor_shadow[0],
+                            *[cursor_shadow[1]] * 2,
+                            cursor_shadow[2],
+                            batch * 4,
+                        ),
+                    ).fetchall()
+                ]
+            for key in shadows:
+                cursor_shadow = key
+                if settled >= batch:
+                    break
+                try:
+                    settled += bool(self._settle_shadow(key[1], key[2]))
+                except Exception:
+                    logger.exception("Study review shadow release failed")
+            if settled >= batch or len(shadows) < batch * 4:
+                break
         return released
 
     def _release_one(self, notice_id_) -> list[dict]:
@@ -1594,7 +1651,7 @@ class StudyReviewLedger:
         self._log_notice_events(events)
         return events
 
-    def _settle_shadow(self, review_id, revision) -> None:
+    def _settle_shadow(self, review_id, revision) -> bool:
         with self._transaction(write=True) as connection:
             now = self._guided_clock()
             row = connection.execute(
@@ -1603,7 +1660,7 @@ class StudyReviewLedger:
                 (review_id, revision),
             ).fetchone()
             if row is None:
-                return
+                return False
             window = Window.parse(json.loads(row["window_json"]))
 
             def day_taken(day: str) -> bool:
@@ -1628,7 +1685,7 @@ class StudyReviewLedger:
 
             release = notice_release(row["due_at"], window, now, day_taken)
             if release is None:
-                return
+                return False
             day = window.local(now)[1]
             state = "would_cap" if release.state == "suppressed" else "would_release"
             connection.execute(
@@ -1636,6 +1693,7 @@ class StudyReviewLedger:
                    would_release_day=? WHERE id=? AND revision=?""",
                 (state, now, day, review_id, revision),
             )
+            return True
 
     def open_native_targets(self, batch=16, *, after=None) -> list[dict]:
         """Practice-bound scheduled checks still unsubmitted, for the native-review sweep.
@@ -2031,7 +2089,10 @@ class StudyReviewLedger:
                 correct = None
             elif type(correct) is not bool:
                 raise ValueError("An objective outcome needs a definite grade")
-            if not late and rating != row["rating"]:
+            if not late and (
+                rating != row["rating"]
+                or (correct is not None and objective_rating(correct) != row["rating"])
+            ):
                 raise StudyReviewConflict("The recorded rating differs from the frozen payload")
             self._settle_link(
                 connection,
@@ -2731,19 +2792,22 @@ class StudyReviewLedger:
         A link still pending at review expiry is resolved here (section 5.7). `native_event`
         maps such a link to the Practice event under its key (`{rating, correct, native_due_at}`)
         or `None`; an event makes the link `recorded` with `late`, no event makes it
-        `refused/native_source_unavailable`. Without a callback every such link is refused. A
-        callback that raises leaves its link pending for the reconciler. It runs before the
-        transaction so a slow Practice read never holds the ledger.
+        `refused/native_source_unavailable`. Without a callback no link is resolved: Practice
+        is never asked, so nothing may be refused (section 8.1), and the reconciler settles it
+        later. A callback that raises, or returns a malformed event, leaves its link pending. It
+        runs before the transaction so a slow Practice read never holds the ledger.
         """
         resolutions: dict[str, dict | None] = {}
-        for link in self._expired_pending_links():
-            if native_event is None:
-                resolutions[link["native_request_id"]] = None
-                continue
+        for link in self._expired_pending_links() if native_event is not None else ():
             try:
-                resolutions[link["native_request_id"]] = native_event(link)
+                event = native_event(link)
             except Exception:
                 logger.exception("Study review expiry could not read the native event")
+                continue
+            if event is not None and not _valid_native_event(event):
+                logger.error("Study review expiry ignored a malformed native event")
+                continue
+            resolutions[link["native_request_id"]] = event
         with self._transaction(write=True) as connection:
             now = self._clock()
             for key, event in resolutions.items():
