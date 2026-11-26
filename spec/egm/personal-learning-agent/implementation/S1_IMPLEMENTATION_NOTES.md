@@ -296,3 +296,15 @@ What the remaining batches additionally owe because of this round:
 - **T15:** the `contend` crash-cut option and the AC-64 process-kill cuts.
 - **B6, T18:** `fence_restored_copy` for v3 cold backups with `--operator-record`; the inventory location rule and atomic update; the identity source with the bootstrap admin; an operator record whenever the cross-check is vacuous or the file is empty.
 
+
+### Spec reconciliation review round 2
+
+Review: [reviews/SPEC-RECONCILE-review.md](reviews/SPEC-RECONCILE-review.md) (one major). Checked against the brief, which requires blocking new work after *observed* revocation but says nothing that makes a revocation permanent; ARCHITECTURE §7.3 explicitly allows `blocked --> queued` after access returns. Accepted and fixed; nothing rebutted. Spec-only change: FIRST_SLICE.md, ARCHITECTURE.md (§1.3 glossary row) and this file.
+
+| Finding | Disposition | Where |
+| --- | --- | --- |
+| N1 `write_after_revocation` was bounded only by the last `revocation_observed`, so a legitimately readmitted member's new checks raised a false hard integrity stop | **Fixed.** New restoration point: the first loop recheck or `service.actor` call that finds a member with an open revoked interval passing all three revocation conditions again (listed in an active profile, OD-22 age check, `current_account`) logs `study_review.access_restored_observed`. `unknown` neither opens nor closes an interval. The service keeps per-member revoked intervals in memory under a mutex shared by the loop and request handlers (at most 16 closed per member). The §9.1 oracle and loop check flag only an `access_checked_at` inside an interval (after `revocation_observed`, not after the next restoration, or still open); the §9.6 stop row says the same. Because `actor` runs before the in-thread recheck, `restored_at` precedes the first post-readmission `access_checked_at`, including when a request arrives before the next poll. The loop compares only links recorded in its own incarnation (intervals are not persisted); cross-restart coverage stays with the test oracle and AC-3P. AC-67 gained case (f): readmission after a poll and before any poll, no `write_after_revocation`, `enabled` stays `true`, and a forced in-interval write is still flagged | FIRST_SLICE §6.9 (restoration point), §8.6, §9.1 event table, §9.6, AC-67 (f), T7 task text; ARCHITECTURE §1.3 |
+
+What the remaining batches additionally owe because of this round:
+
+- **T7 (loop) and `actor`:** the in-memory revoked-interval map, the `access_restored_observed` event, and the interval-bounded `write_after_revocation` check; AC-67 (f) in `test_study_review_native_check.py`.
