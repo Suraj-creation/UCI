@@ -125,3 +125,38 @@ On load, `readPendingCheck` (`:189-194`) looks up the stored command whatever th
 ## Required before approval
 
 F1, F2 and F3 (code and tests), and F4 (copy in six locales and the existing assertions). The minor findings can be fixed in the same pass or carried to T14 with a note. Record the V6 view field as a gate before the canary.
+
+## Verification
+
+Fix commit `cd743d9` (base `be04c8a`), checked by the same reviewer against the code, the server rules and the notes section "B7 review round 1". No product code was changed during verification.
+
+| Finding | Result | Evidence |
+| --- | --- | --- |
+| F1 (prose check not ratable after a recovered lost reply) | Resolved | Each `Recovery` now carries the version its command was sent against. `formLocked` holds only while `state.version` equals that version, so the refresh after a `saved` lookup (the server bumps `version` on every command, `study_review_ledger.py:1225`) frees the rating group. While the view is still at the sent version (checking, unconfirmed, missing) the form stays locked, so a blind resend is still impossible. Test `rates a prose check after its lost reply is recovered, without a reload (F1)` covers prose check, lost reply, `available: true`, the rating group, and a single `rate` at `version: 6` with one lookup. |
+| F2 (no shadow row from the web client) | Resolved | `ScheduleStep` always hands up `{ remind, window }`, and the page sends `window` on every scheduling `advance`, adding `remind: true` only when ticked. The router accepts a window on `advance` without `remind` (`study_reviews.py:192` only rejects `remind` without a window). `guidance.apply` stores it (`study_review_guidance.py:186`), and the ledger then opens the shadow row (`study_review_ledger.py:1237`). The window is the remembered hours or 08:00-21:00, with an invalid unticked edit falling back to the default, so it never 422s. Test `sends the reminder hours with a schedule that has no reminder…` asserts the exact body with no `remind`. `ScheduledView` now seeds its re-enable hours from the stored window, which is consistent. |
+| F3 (refused reminder read as "This review changed") | Resolved | A 409 on `advance` with `remind: true` sets `remindSchedule` ("Nothing was scheduled. Reminders may not be available…") and bumps a refusal counter that unticks the box. The next press sends `advance` with the window and no `remind`. The counter is read from the render that sent the command, which is always the latest render after a press. Test `unticks a refused reminder…` asserts both posts and that the "changed" text is absent. The V6 view field is now release gate G-B7-1 (owner, T16/T17, before any canary with `due_notices = "shadow"`), as required. |
+| F4 ("Unaided check" on the private binding) | Resolved | `studyReview.guided.check` is "Later check" and the private submit reuses `submitCheck` ("Submit check"). `studyReview.guided.submit` is removed, `comeBack` no longer says "without help", and `continue.guided.check`/`title` changed too. All six locales were checked: no guided or continue-guided value says unaided or without help, and no `{{when}}` remains. `i18n:check` passes (parity OK, strict locales at 100%). The two pre-existing assertions and the three `offer-review.audit.ts` strings were updated (the audit was not run, since it needs the packaged browser harness). The only remaining "unaided" in web is in audit step names, variable names and screenshot file names, which are not UI copy. |
+
+The minor findings F5-F9 were also fixed, each with a test. They were read but not re-verified in depth.
+
+### New findings
+
+- **N1 (minor), `GuidedReviewPage.tsx` `fail()`:** the `remindSchedule` error is kept for the whole revision (only a new `send` clears it). The same 409 also answers a real version conflict. If another device has already scheduled the check, the refresh shows "Later check scheduled", and under it the alert still says "…Schedule it without a reminder.", with no schedule button on the page. Fix: show `remindSchedule` only while the refreshed view is still at `comparison` on the last question (otherwise show `changed` or nothing), or clear it when `state.version` moves. Can go to T14.
+- **N2 (minor, notes):** the F3 note says G-B7-1 "supersedes open issue 2 below", but open issue 2 is above it. The B6/B7 open-issue list still states issue 2 without saying it is superseded, so a T16 reader could treat the gate as optional. Fix: mark open issue 2 itself as superseded by release gate G-B7-1.
+
+### Commands
+
+| Command | Result |
+| --- | --- |
+| `npx vitest run tests/guided-review.spec.tsx tests/study-review-guided-api.spec.ts tests/practice-workflow.spec.tsx` | 45 passed |
+| `npm run typecheck`, `contracts:check`, `i18n:check` | pass |
+| `npm run lint` | 0 errors (52 warnings, pre-existing) |
+| `npm run check:fast` | stops at `test:node` on the pre-existing `chat-idle-recovery` failure (open issue 7) |
+| `npm run test:unit` | 1991 passed, 8 failed: the same `explainer-workspace-delivery` (6) and `handoff-effect-replay` (2) failures as the base |
+| `pytest tests/responsibility/test_study_review_notices.py tests/responsibility/test_study_review_ledger.py` (fresh home) | 147 passed |
+| `python scripts/check_architecture.py` | Architecture boundaries: OK |
+| `lint-imports` | 5 kept, 0 broken |
+
+### Verdict
+
+F1, F2, F3 and F4 are resolved. There are no blocker or major findings left, and the two new findings are minor. B7 can be approved, subject to release gate G-B7-1 before any shadow canary.
