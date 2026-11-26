@@ -173,3 +173,45 @@ T17's two partial verdicts (AC-16, AC-57) are accurate. Its D1 (test:node) and D
 13. The remaining owner items from T17 §9.5: the paired Practice backup disposition, B5 m2 (exposure flag or accepted limit), B3 m3, the German register and `companion.scheduleLocation`.
 
 The evidence classes stay separate as T17 kept them. Everything above is implementation status or fixture evidence. Nothing here stands in for the live canary or the measured pilot.
+
+## Verification
+
+Fix commit `a92819f` (range `5fda35f..a92819f`). Scope: the four major findings F1 to F4. Run on that tree with a fresh `DEEPTUTOR_HOME` and `-p no:cacheprovider`.
+
+### Findings
+
+- **F1: resolved.** `poll_once` now runs `suppress` and then `release`. `_release_for_profile` does nothing when there is no profile or `enabled` is false. Under `due_notices: "shadow"` it calls `release_due_notices(..., notices=False)`, which skips the notice loop and still settles shadow rows. This matches §8.4 ("not released, not suppressed"), §11.2 step 1 ("existing notices stay as they are") and the §11 lever table ("`shadow` records shadow rows only"). `GET /notices` writes the `stale` suppression only when `profile.enabled`. `service.actor` never yields a `None` profile, so the attribute read is safe. The product has one caller of `release_due_notices`. The four new tests assert:
+  - a stop leaves a due notice `deferred`, and re-enabling releases it;
+  - shadow keeps the deferred notice and settles a shadow row to `would_release`;
+  - a member denied in the poll ends `suppressed/access_lost` with no `available_day`;
+  - the route makes no stale write during a stop.
+
+  The fixer took the stricter shadow reading, so deferred notices are not released. That fits the spec text, and the one-line switch is documented for the owner.
+- **F2: resolved.** `deeptutor/logging/events.py` holds a per-event allow-list that covers every §9.1 row, plus fields the code really logs (`outcome`, `schema`, `named`, `owner_hashes`, `dispositions`, and `reason` on `availability`). I checked the `copy_purged` extras in `deeptutor_cli/study_review_cmd.py`: they are counts, codes and keyed hashes, with no account IDs. `JsonlFormatter` adds `event` and `fields`, and `ConsoleFormatter` appends `key=value`. Unlisted events and keys are dropped. Three tests cover this:
+  - `test_managed_sinks_carry_the_allow_listed_fields_of_a_structured_event` goes through `configure_logging` with a captured console stream and the JSONL file. It shows that a non-listed `answer` extra is not written.
+  - A guard test requires an allow-list for every `study_review.*` and `entitlements.*` event literal.
+
+  Verification on the approved host is still an operator item (release gate 8).
+- **F3: resolved (G-B7-1 closed in code).** `StudyReviewGuidedView.can_remind = profile.due_notices == "visible"`. The web projection reads a missing field as `false`. `ScheduleStep` renders no checkbox or hours when `remindable` is false and never sends `remind` then. `ScheduledView.canRemind` also requires `can_remind`. The contracts are regenerated (`contracts:check` passes). The new vitest V6 case asserts that there is no checkbox, that the POST carries no `remind`, and that the scheduled view offers no re-enable.
+- **F4: resolved.** Line 130 uses `toMatchObject`. The second stale assertion, at line 270, now expects four "Show answer" buttons. This is correct under AC-10, because the last question is held back from a private result. My re-run of `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium python scripts/verify_responsibility_slice.py --phase study-review-browser` passed: Playwright `expected 1, unexpected 0, flaky 0`, 37.7 s, exit 0. I did not re-run `companion-browser`. The fixer records its failure at `companion.audit.ts:1026` (German, 200 % zoom) as reproducing on the pre-S1 commit `1e6881c` (record D9). I accept that as an owner item, not an S1 regression.
+
+The minor findings were outside this verification's scope. I spot-checked one: the F6 rebuttal is correct, because `GuidedReviewPage` calls `useStudyReviewRead(..., 5_000)`, which polls.
+
+### Commands
+
+- `pytest tests/logging tests/responsibility/test_study_review_notices.py tests/responsibility/test_study_review_native_check.py tests/responsibility/test_study_review_execution.py`: 314 passed.
+- `pytest` on `test_study_review_checks.py`, `_guidance.py`, `_ledger.py`, `_source.py` and `_learning_source.py`: 188 passed.
+- `python scripts/check_architecture.py`: "Architecture boundaries: OK".
+- `lint-imports`: 5 kept, 0 broken.
+- Web: `npx vitest run tests/guided-review.spec.tsx tests/study-review-guided-api.spec.ts`: 39 passed.
+- `npm run check:fast`: contracts, architecture and typecheck pass. `test:node` fails 1 (the known `chat-idle-recovery`, D1). `test:unit` fails 8 (`explainer-workspace-delivery` 6 and `handoff-effect-replay` 2, the known D1 set); 2030 pass. `lint` gives 0 errors and `i18n:check` passes.
+- `study-review-browser` passes, as above.
+
+### New observations (minor, not blocking)
+
+- **N1:** no backend test asserts the server value of `can_remind` for `visible` against `shadow`. Only web fixtures carry it. A one-line route assertion would pin V6 at the API.
+- **N2:** `ConsoleFormatter` writes string values unquoted, so a value containing a space, such as `copy_path`, is ambiguous on the console line. The JSONL sink is exact, so this is cosmetic.
+
+### Verdict
+
+F1 to F4 are resolved. Release gates 1, 2, 8 (in code) and 9 are met on this candidate. The remaining gates are unchanged.
