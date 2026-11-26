@@ -171,3 +171,86 @@ The `_unsafe` ordering in F1 is the one place where a conservative intent produc
   - The research pipeline uses `unknown()`, and `from_metadata` fails closed.
   - `update_if_present` returns `False` for a deleted row.
   - Learner jobs are skipped with no turn-engine call and their rows kept.
+
+## Verification
+
+Reviewer: the same independent reviewer. Product code and tests were not modified.
+Fix range: `9998878676b154427596e3003b641771b365801a..e02d7bac571a7199c039848d99fd025177697557` (one commit, `e02d7ba`). Fixer notes: "### B6 review round 1" in `implementation/S1_IMPLEMENTATION_NOTES.md`.
+Date: 2026-11-26.
+
+### Verdict
+
+**F1 and F2 resolved.** One new minor finding (N1), introduced by the F5 fix; it does not block B6.
+
+### F1 (blocker): resolved
+
+`_purge_copy` (`deeptutor_cli/study_review_cmd.py:509-523`) no longer writes anything before evidence is checked.
+
+- A copy whose schema can be read but does not match its generation is now refused as `generation_unknown`, the same code and rule as `fence-restore`. Nothing is marked.
+- A copy that cannot be read at all reaches `_unsafe` only when every named account is absent from `source.ids` (otherwise `account_still_current`) and is listed in the verified operator record (otherwise `no_evidence`). `_read_operator_record` validates the record strictly (`owner_id`, `erased_on` not in the future, `verified_by`). Marking the whole coordinated recovery set `delete` once that evidence exists matches OD-5 ("delete the copy or coordinated recovery set if a safe purge cannot be established").
+- The later `_unsafe` path (the purge itself fails) still runs only after the full evidence checks.
+
+New tests: `test_an_unreadable_copy_is_not_marked_for_deletion_without_deletion_evidence[current_account, unknown_account]` covers a still-current account with and without a record and an unknown account with no record. Each run is refused with exit 2, and the inventory is byte-identical, with no `delete_marked_at`. The copy and the Practice backups are unchanged. `test_an_unreadable_copy_is_marked_for_deletion_with_a_verified_record_of_an_erased_account` covers the positive case, and `test_a_copy_whose_schema_does_not_match_its_generation_is_refused_not_deleted` covers a v3 file in the pre-upgrade place.
+
+Re-ran the original probe in the scratchpad: a cold backup with `user_version=2`, re-listed, with `pilot-a` and `pilot-b` current.
+
+| Run | Result |
+| --- | --- |
+| `--account <pilot-b>`, no record | `Refused: account_still_current` |
+| `--account nobody`, no record | `Refused: no_evidence` |
+
+The inventory was byte-identical after both runs.
+
+Extra probes on an unreadable copy all returned the stated code with the inventory byte-identical:
+
+| Run | Result |
+| --- | --- |
+| Erased `pilot-a` with a record, plus current `pilot-c` | `account_still_current` |
+| Erased `pilot-a` with a record, plus `nobody` not in the record | `no_evidence` |
+| Erased `pilot-a` with no record | `no_evidence` |
+
+### F2 (major): resolved
+
+The fence path now calls `_carry_dispositions` before `_update_inventory` (`:667-674`). Recorded dispositions are kept. A listed non-copy file that no longer exists reads `deleted`. Only the copy's SHA-256 and `fenced_at` change. A member still marked `delete` while it exists cannot reach this point, because `_check_recovery_set` refuses first.
+
+The AC-66 (c2) test now asserts `purged` for the copy, `deleted` for the removed Practice backup of `pilot-a`, and `kept` for `pilot-b`.
+
+Probes:
+
+- Purge, then remove `pilot-a`'s backup, then fence twice. Both fences gave `{copy: purged, -shm: deleted, pilot-a: deleted, pilot-b: kept}`, so a re-run keeps the record unchanged.
+- A cold backup that was never purged, fenced with an empty record: every file that still exists stays `kept`.
+
+### Other fixes (F3-F8)
+
+These were checked for regressions only.
+
+- F3: the counts are consistent. The refusal log now carries `accounts=0, named=N`.
+- F6: the `_tick` membership check is correct.
+- F7: `owner_unverified` re-arms a one-shot 60 s later and survives start-up.
+- F8: the field rename is done.
+- F4: documented as a runbook step. That is acceptable for a minor finding.
+- F5 introduced N1, below.
+
+### New finding
+
+**N1 (minor): the F5 fix removes `cron` from CLI chat turns for the local admin.**
+
+`_owner_has_learning_policy` (`deeptutor/services/session/turns/executor.py:67-78`) now records `learning_policy: True` whenever no user is bound. The web paths bind one: `_install_current_user` binds `local_admin_user()` when auth is off. The CLI path does not. `deeptutor_cli/common.py` `run_turn_and_render` and the `deeptutor chat` REPL call `DeepTutorApp.start_turn` without `set_current_user`/`user_context`, and the REPL explicitly starts the cron service (`deeptutor_cli/chat.py:92-99`) so that CLI turns can use it.
+
+Probe with no bound user: `_owner_has_learning_policy()` returns `True` while `current_learning_policy()` returns `None`. Every CLI turn is therefore recorded as a learning-policy owner, and `OwnerToolPolicy.cron_allowed` drops `cron`. Before the fix the CLI admin had it.
+
+This fails closed, so it is safe, but it is an unintended loss of an existing admin feature. My F5 note was wrong to say every product path binds the user.
+
+**Fix:** bind the local admin (`user_context(local_admin_user())`) at the CLI turn entry points (`run_turn_and_render` and the chat REPL), or in `DeepTutorApp` when no user is bound and the process is the single-user CLI. Keep the executor's fail-closed default. Add a CLI-level test that a CLI turn records `learning_policy: False` for the local admin. The fix can land with T12 or T16.
+
+### Checks
+
+All test runs used `cd /home/user/UCI && export DEEPTUTOR_HOME=$(mktemp -d) && timeout … python -m pytest … -q -p no:cacheprovider`.
+
+| Command | Result |
+| --- | --- |
+| `tests/cli/test_study_review_cmd.py tests/responsibility/test_study_review_ledger.py tests/multi_user/test_entitlements.py tests/responsibility/test_handoff_access.py tests/services/cron tests/app/test_turn_owner_policy_metadata.py` | 225 passed |
+| `tests/agents/chat/test_agent_loop.py tests/agents/question/test_pipeline.py tests/responsibility/test_study_review_native_check.py` | 334 passed |
+| Scratchpad probes (F1, F2, mixed-evidence and re-fence cases; not committed) | all passed as described |
+| `python scripts/check_architecture.py` | `Architecture boundaries: OK` |
+| `timeout 300 lint-imports` | Contracts: 5 kept, 0 broken |
