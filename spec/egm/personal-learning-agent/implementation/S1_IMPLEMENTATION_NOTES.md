@@ -308,3 +308,7 @@ Review: [reviews/SPEC-RECONCILE-review.md](reviews/SPEC-RECONCILE-review.md) (on
 What the remaining batches additionally owe because of this round:
 
 - **T7 (loop) and `actor`:** the in-memory revoked-interval map, the `access_restored_observed` event, and the interval-bounded `write_after_revocation` check; AC-67 (f) in `test_study_review_native_check.py`.
+
+### Spec reconciliation: N3 closed by the architect (2026-11-26)
+
+The reconciliation review left N3 open after two rounds: revoked intervals opened only when the denied set or the profile digest changed, and `service.actor` could close an interval on a profile read that started before the revocation was observed. Fix applied to FIRST_SLICE.md: §6.9 now opens intervals from per-member state on every poll and lets `actor` close an interval only when its profile read and `current_account` check started after the interval's `observed_at`. §8.6 now matches. AC-67 adds (g), the flap case, and (h), the stale-actor case. B4 (T7) implements both sequences.
