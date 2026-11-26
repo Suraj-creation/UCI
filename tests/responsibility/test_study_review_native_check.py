@@ -932,6 +932,16 @@ async def test_port_a_resolver_that_gives_up_while_the_writer_crashes_changes_no
     assert contender["waited"] and (result.kind, result.reason) == ("transient", "key_wait")
     assert _link(env, check)["state"] == "pending" and len(_events(env, check.entry_id)) == 1
     assert env.port.key_count() == 0  # the dying writer's closure still released its key
+    # Restart: a new port and a new ledger object on the same files record the original event.
+    committed = _practice_row(env, check.entry_id)
+    fresh = StudyReviewLedger(env.tmp_path / "ledger.sqlite3", clock=lambda: env.clock.now)
+    restarted = PracticeCheckPort(env.access, lambda owner, ws: True, clock=lambda: 1000.0)
+    recovered = await restarted.record(env.workspace, check.pin, check.op, fresh)
+    assert (recovered.kind, recovered.late) == ("recorded", False)
+    assert (
+        len(_events(env, check.entry_id)) == 1 and _practice_row(env, check.entry_id) == committed
+    )
+    assert _link(env, check)["state"] == "recorded"
 
 
 # -- AC-67 (port part): authority is rechecked immediately before a NEW native write --
@@ -998,9 +1008,10 @@ async def test_port_reconciliation_of_an_already_committed_event_proceeds_after_
     assert _link(env, check)["state"] == "recorded"
 
 
-async def test_port_a_gone_owner_with_no_readable_store_is_refused_and_a_busy_store_is_not(
+async def test_port_a_definite_denial_from_the_bookkeeping_scope_is_never_a_refusal(
     port_env, monkeypatch
 ):
+    """A missing account record or workspace is no proof that no event exists (F1)."""
     env = port_env
     check = await _due_check(env)
     env.member["state"] = False
@@ -1013,9 +1024,37 @@ async def test_port_a_gone_owner_with_no_readable_store_is_refused_and_a_busy_st
     assert (stuck.kind, stuck.reason) == ("transient", "practice")
     assert _link(env, check)["state"] == "pending"
     monkeypatch.undo()
-    env.access.gone = True  # the account or workspace is gone, and its store with it
+    env.access.gone = True  # the scope reports the account or workspace as missing
     gone = await _record(env, check)
-    assert (gone.kind, gone.refusal) == ("refused", "access_lost")
+    assert (gone.kind, gone.reason) == ("transient", "access_denied")
+    assert _link(env, check)["state"] == "pending" and _events(env, check.entry_id) == []
+    env.access.gone = False
+    assert (await _record(env, check)).kind == "refused"  # readable again and still no event
+
+
+@pytest.mark.parametrize("settle", [False, True])
+async def test_port_a_committed_event_survives_a_missing_account_record(port_env, settle):
+    """P1: the Practice store outlives a missing or misdirected `users.json` record."""
+    env = port_env
+    check = await _due_check(env)
+    _crash_at(env.port, "after_practice")  # the writer commits Practice and dies before tx2
+    with pytest.raises(SimulatedCrash):
+        await _record(env, check)
+    _unlink_crash(env.port)
+    assert len(_events(env, check.entry_id)) == 1 and _link(env, check)["state"] == "pending"
+    env.access.deny = "access_denied"
+    env.access.gone = True
+    if settle:
+        result = await env.port.settle(env.workspace, check.op, env.ledger)
+    else:
+        result = await _record(env, check)
+    assert result.kind == "transient"
+    assert _link(env, check)["state"] == "pending"  # never refused beside a committed event
+    assert len(_events(env, check.entry_id)) == 1
+    env.access.gone = False  # the record is readable again: the event wins
+    recorded = await _record(env, check)
+    assert (recorded.kind, recorded.late) == ("recorded", True)
+    assert len(_events(env, check.entry_id)) == 1 and _link(env, check)["state"] == "recorded"
 
 
 async def test_port_op_is_built_only_from_the_outcome_row():
@@ -1099,10 +1138,21 @@ def loop_env(port_env, tmp_path):
         }
         profile_path.write_text(json.dumps({**profile, **changes}), encoding="utf-8")
 
-    def make_service(ledger=None, **options):
-        """A service on the same files, as a restarted process would build."""
-        held = ledger or env.ledger
-        return StudyReviewService(
+    services = []
+
+    def make_service(ledger=None, *, lock=True, **options):
+        """A service and a new ledger object on the same files, as a restarted process builds.
+
+        With `lock` the service holds `study-reviews.lock`, after the earlier services (the
+        processes this one replaces) released theirs; without it the lock is left to the caller.
+        """
+        if lock:
+            for earlier in services:
+                earlier._release_lock()
+        held = ledger or StudyReviewLedger(
+            env.tmp_path / "ledger.sqlite3", clock=lambda: env.clock.now
+        )
+        service = StudyReviewService(
             home,
             SimpleNamespace(study_review_ledger=lambda: held),
             env.access,
@@ -1112,11 +1162,15 @@ def loop_env(port_env, tmp_path):
             age_refused=lambda account: False,
             **options,
         )
+        if lock:
+            assert service._take_lock()
+        services.append(service)
+        return service
 
     write_profile()
     return SimpleNamespace(
         **vars(env),
-        service=make_service(),
+        service=make_service(env.ledger),
         make_service=make_service,
         write_profile=write_profile,
         home=home,
@@ -1558,26 +1612,50 @@ async def test_loop_a_service_without_the_store_lock_resolves_no_link(loop_env):
     """8.1 item 5: only the process holding `study-reviews.lock` runs the resolver."""
     env = loop_env
     check = await _due_check(env)
-    assert env.service.holds_store_lock() is False  # never started: no lock taken yet
-    other = env.make_service()
-    other._locked_out = True  # `start` found the lock busy
+    assert env.service.holds_store_lock() is True
+    other = env.make_service(lock=False)
+    assert other._take_lock() is False  # `start` finds the lock busy: this process resolves nothing
+    assert other.holds_store_lock() is False
     env.clock.now += 11
     assert await other.reconcile_pending_outcomes() == 0
     assert _link(env, check)["state"] == "pending" and _events(env, check.entry_id) == []
     assert await env.service.reconcile_pending_outcomes() == 1
 
 
-async def test_loop_a_cut_after_tx1_recovers_the_original_request_without_recomputing(loop_env):
+@pytest.mark.parametrize("cause", [None, "member_removed", "entry_changed"])
+async def test_loop_a_cut_after_tx1_recovers_the_original_request_without_recomputing(
+    loop_env, cause
+):
     """AC-64 (5): the app dies after tx1 and before the Practice write."""
     env = loop_env
     check = await _due_check(env)
     frozen = _frozen_columns(env, check)
     before = _practice_row(env, check.entry_id)
+    receipt = table(env.ledger, "SELECT * FROM study_review_receipts WHERE id=?", check.rid)
+    if cause == "member_removed":
+        env.write_profile(members=[])
+    elif cause == "entry_changed":
+        with check.sessions._connect() as connection:
+            connection.execute(
+                "UPDATE notebook_entries SET explanation='Edited.' WHERE id=?", (check.entry_id,)
+            )
     # The foreground died at `after_tx1`: the coroutine never reached the port.
     restarted = env.make_service()
     env.clock.now += 11
     await restarted.poll_once()
     row = _link(env, check)
+    if cause is not None:  # a terminal refusal, backed by "no event, and none can follow"
+        refusal = {"member_removed": "access_lost", "entry_changed": "native_conflict"}[cause]
+        assert (row["state"], row["refusal"]) == ("refused", refusal)
+        assert _events(env, check.entry_id) == []
+        assert _practice_row(env, check.entry_id)["version"] >= before["version"]
+        assert (
+            table(env.ledger, "SELECT * FROM study_review_receipts WHERE id=?", check.rid)
+            == receipt
+        )
+        report = await restarted.verify_outcome_links()
+        assert report["refused_but_present_in_practice"] == []
+        return
     assert (row["state"], row["late"]) == ("recorded", 0)
     assert {key: row[key] for key in frozen} == frozen  # byte-identical frozen payload
     assert row["native_request_id"] == check.key
@@ -1832,3 +1910,163 @@ async def test_loop_a_denied_account_with_a_committed_event_is_still_reconciled(
         "access_denied"
     ]
     assert len(_events(env, check.entry_id)) == 1
+
+
+# -- B4 review round 1: the version guards the digest recheck (F2) --
+
+
+def _edit_question(check, text="Edited question?"):
+    with check.sessions._connect() as connection:
+        connection.execute(
+            "UPDATE notebook_entries SET question=? WHERE id=?", (text, check.entry_id)
+        )
+
+
+async def test_port_a_question_edited_after_the_digest_recheck_is_refused_not_written(port_env):
+    """AC-4 (second case), P2: an edit at `before_practice_commit` bumps Practice's version."""
+    env = port_env
+    check = await _due_check(env)
+    env.port.before_practice_commit = lambda key: _edit_question(check)
+    result = await _record(env, check)
+    assert (result.kind, result.refusal) == ("refused", "native_conflict")
+    assert _events(env, check.entry_id) == []
+    assert _link(env, check)["state"] == "refused"
+
+
+async def test_port_a_version_race_caused_by_an_edit_rechecks_the_digest_before_the_retry(
+    port_env, monkeypatch
+):
+    """A `ReviewConflict` with no event under the key re-resolves the digest before retrying."""
+    env = port_env
+    check = await _due_check(env)
+    real_review, real_read = PracticeStore.review, PracticeStore.read_event
+    state = {"conflicted": False, "edited": False}
+
+    def review(store, entry_id, request_id, version, *args, **kwargs):
+        if not state["conflicted"]:
+            # Another tab reviews natively first: the writer's version is now stale.
+            real_review(store, entry_id, "other-tab", version, "good", "B", self_report=False)
+            state["conflicted"] = True
+        return real_review(store, entry_id, request_id, version, *args, **kwargs)
+
+    def read_event(store, request_id):
+        if state["conflicted"] and not state["edited"] and request_id == check.key:
+            state["edited"] = True
+            _edit_question(check)  # edited after the conflict, before the digest recheck
+        return real_read(store, request_id)
+
+    monkeypatch.setattr(PracticeStore, "review", review)
+    monkeypatch.setattr(PracticeStore, "read_event", read_event)
+    result = await _record(env, check)
+    assert state["edited"] and (result.kind, result.refusal) == ("refused", "native_conflict")
+    monkeypatch.undo()
+    assert [row[0] for row in _events(env, check.entry_id)] == ["other-tab"]
+    assert _link(env, check)["state"] == "refused"
+
+
+async def test_port_a_native_version_race_without_an_edit_retries_and_records(
+    port_env, monkeypatch
+):
+    env = port_env
+    check = await _due_check(env)
+    real_review = PracticeStore.review
+    raced = []
+
+    def review(store, entry_id, request_id, version, *args, **kwargs):
+        if not raced:
+            raced.append(real_review(store, entry_id, "other-tab", version, "good", "B"))
+        return real_review(store, entry_id, request_id, version, *args, **kwargs)
+
+    monkeypatch.setattr(PracticeStore, "review", review)
+    result = await _record(env, check)
+    assert (result.kind, result.attempts) == ("recorded", 2)
+    monkeypatch.undo()
+    assert sorted(row[0] for row in _events(env, check.entry_id)) == sorted(
+        [check.key, "other-tab"]
+    )
+
+
+# -- B4 review round 1: no write inside an open revoked interval (F3) --
+
+
+async def test_loop_a_restored_member_waits_for_the_restoration_to_be_observed(loop_env, caplog):
+    """§6.9, P3: the reconciler starts no write while the interval is open."""
+    env = loop_env
+    caplog.set_level(logging.INFO)
+    await env.service.poll_once()
+    check = await _due_check(env)
+    env.access.deny = "access_denied"
+    env.clock.now += 1
+    await env.service.poll_once()  # observes the denial
+    (interval,) = env.service.revoked_intervals(*env.scope)
+    assert interval["restored_at"] is None
+    env.access.deny = None  # restored, but no poll or request has seen it yet
+    env.clock.now += 11
+    assert await env.service.reconcile_pending_outcomes() == 0
+    assert _link(env, check)["state"] == "pending" and _events(env, check.entry_id) == []
+    assert env.service.revoked_intervals(*env.scope)[0]["restored_at"] is None
+    await env.service.poll_once()  # observes the restoration, then reconciles
+    (interval,) = env.service.revoked_intervals(*env.scope)
+    row = _link(env, check)
+    assert row["state"] == "recorded" and interval["restored_at"] is not None
+    assert row["access_checked_at"] >= interval["restored_at"]  # after, never inside, the interval
+    assert [r.cause for r in _events_logged(caplog, "study_review.access_restored_observed")] == [
+        "access_denied"
+    ]
+
+
+# -- B4 review round 1: close keeps the store lock for in-flight resolvers (m1), clock (m3) --
+
+
+async def test_close_keeps_the_store_lock_until_an_in_flight_resolver_is_done(loop_env):
+    env = loop_env
+    check = await _due_check(env)
+    pause = _Pause()
+    env.service.port.before_practice_commit = pause.hook
+    writer = asyncio.create_task(
+        env.service.port.record(env.workspace, check.pin, check.op, env.ledger)
+    )
+    await _wait(pause.reached)
+    writer.cancel()  # the request is cancelled; its thread is not
+    with pytest.raises(asyncio.CancelledError):
+        await writer
+    closing = asyncio.create_task(env.service.close())
+    await asyncio.sleep(0.05)
+    assert not closing.done() and env.service.holds_store_lock()
+    other = env.make_service(lock=False)
+    assert other._take_lock() is False  # no other service resolves the key meanwhile
+    pause.release.set()
+    await closing
+    assert not env.service.holds_store_lock()
+    assert _link(env, check)["state"] == "recorded" and len(_events(env, check.entry_id)) == 1
+    assert env.service.port.drain(0) is True
+
+
+async def test_loop_the_injected_clock_drives_pilot_end_notice_suppression(loop_env):
+    env = loop_env
+    profile = env.service.profile()
+    calls = []
+
+    class Ledger:
+        def suppress_ineligible_notices(self, reachable, reason):
+            calls.append((set(reachable), reason))
+
+    env.clock.now = profile.ends_at.timestamp() - 1
+    env.service._suppress_for_profile(Ledger(), profile, {env.scope})
+    assert calls == [({env.scope}, "access_lost")]
+    env.clock.now = profile.ends_at.timestamp() + 1
+    env.service._suppress_for_profile(Ledger(), profile, {env.scope})
+    assert calls[-2:] == [({env.scope}, "access_lost"), (set(), "expired")]
+
+
+async def test_port_a_busy_ledger_at_a_terminal_link_is_transient(port_env):
+    env = port_env
+    check = await _due_check(env)
+    assert (await _record(env, check)).kind == "recorded"
+
+    def busy(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    env.ledger.outcome = busy
+    again = await _record(env, check)
+    assert (again.kind, again.reason) == ("transient", "ledger")

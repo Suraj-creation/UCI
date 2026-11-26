@@ -238,8 +238,10 @@ class NativeResponsibilityAccess:
         It carries no authority: a disabled account, a learner preset, a learning policy or an
         archived workspace still opens, so a refusal can ask Practice whether the event under a
         key exists before it is refused (FIRST_SLICE.md 6.9, AC-67). A missing account record
-        or workspace is a definite denial (the store is gone with them). The caller reads
-        identifiers, rating, correctness and due date only, and never returns learner content.
+        or workspace is a definite denial, but never proof that no event exists. A workspace with
+        a migration in progress or needing recovery is `workspace_unavailable` (transient). The
+        caller reads identifiers, rating, correctness and due date only, and never returns
+        learner content.
         """
         from deeptutor.multi_user import identity
         from deeptutor.multi_user.models import CurrentUser
@@ -248,6 +250,7 @@ class NativeResponsibilityAccess:
         from deeptutor.services.workspace import get_content_workspace_service
         from deeptutor.services.workspace.activity import data_activity
         from deeptutor.services.workspace.context import workspace_context
+        from deeptutor.services.workspace.data_migration import assert_no_pending_recovery
         from deeptutor.services.workspace.models import WorkspaceError
 
         if write or not self.enabled():
@@ -273,6 +276,8 @@ class NativeResponsibilityAccess:
                 ):
                     raise AccessError("access_denied")
                 with workspace_context(workspace_id) as current:
+                    # A store under migration or recovery is not evidence that no event exists.
+                    assert_no_pending_recovery(reject_unreadable=True)
                     if current.workspace_id != workspace_id:
                         raise AccessError("access_denied")
                     yield current

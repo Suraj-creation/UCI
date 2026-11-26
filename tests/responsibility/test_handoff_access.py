@@ -370,3 +370,33 @@ async def test_recheck_runs_under_g_before_canonical_transaction(native, monkeyp
         ]
     finally:
         await n.owner.close()
+
+
+@pytest.mark.asyncio
+async def test_bookkeeping_scope_is_unavailable_while_a_data_migration_needs_recovery(native):
+    """F4: an unrecovered store is never evidence that no Practice event exists."""
+    from deeptutor.multi_user.paths import user_context
+    from deeptutor.services.responsibility.access import AccessError
+    from deeptutor.services.workspace.data_migration import _journal_root
+
+    n = native
+    one = n.records[0]["id"]
+    with n.access.bookkeeping_account(one, "", write=False):
+        pass  # nothing pending: opens
+    with user_context(n.users[0]):
+        journal = _journal_root() / ("2" * 32)
+        journal.mkdir(parents=True, exist_ok=True)
+        (journal / "operation.json").write_text(
+            json.dumps(
+                {"id": "2" * 32, "status": "transferring", "created_at": "2026-01-01T00:00:00Z"}
+            )
+        )
+    for unreadable in (False, True):
+        if unreadable:
+            (journal / "operation.json").write_text("{ truncated journal")
+        with (
+            pytest.raises(AccessError) as unavailable,
+            n.access.bookkeeping_account(one, "", write=False),
+        ):
+            pytest.fail("a store under recovery is not readable as empty")
+        assert unavailable.value.code == "workspace_unavailable"

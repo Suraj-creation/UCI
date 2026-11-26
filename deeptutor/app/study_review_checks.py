@@ -210,6 +210,10 @@ class PracticeCheckPort:
         self._crash = crash
         self._keys: dict[str, _Key] = {}
         self._keys_mutex = threading.Lock()
+        self._inflight = 0
+        self._idle = threading.Condition()
+        self._inflight = 0
+        self._idle = threading.Condition()
         self.before_practice_commit: Callable[[str], None] = _noop
         self.key_waiting: Callable[[str], None] = _noop
 
@@ -445,18 +449,31 @@ class PracticeCheckPort:
         ledger,
         refusal: Literal["native_source_unavailable", "access_lost"] = "native_source_unavailable",
     ) -> NativeResult:
-        """Resolve a link without any new write: its review expired or its owner is gone.
+        """Resolve a link without any new write: its review expired or its owner lost the pilot.
 
         Through the same key as the writer: the event under the key wins; otherwise the link is
         refused with `refusal`, committed before the key is released.
         """
         return await self._resolve(workspace_id, None, op, ledger, refusal)
 
+    def drain(self, timeout: float) -> bool:
+        """Wait, for at most `timeout` seconds, until no resolver thread is running."""
+        with self._idle:
+            return self._idle.wait_for(lambda: self._inflight == 0, timeout)
+
+    def _counted(self, *args) -> NativeResult:
+        try:
+            return self.resolve_sync(*args)
+        finally:
+            with self._idle:
+                self._inflight -= 1
+                self._idle.notify_all()
+
     async def _resolve(self, workspace_id, pin, op: CheckOp, ledger, settle_as) -> NativeResult:
         started = time.monotonic()
-        result = await asyncio.to_thread(
-            self.resolve_sync, workspace_id, pin, op, ledger, settle_as
-        )
+        with self._idle:  # counted before the thread is submitted, so a cancelled request is too
+            self._inflight += 1
+        result = await asyncio.to_thread(self._counted, workspace_id, pin, op, ledger, settle_as)
         logger.info(
             "study_review.native_write",
             extra={
@@ -528,9 +545,12 @@ class PracticeCheckPort:
 
     @staticmethod
     def _terminal(ledger, link: dict) -> NativeResult:
-        view = ledger.outcome(
-            link["owner_id"], link["workspace_id"], link["review_id"], link["revision"]
-        )
+        try:
+            view = ledger.outcome(
+                link["owner_id"], link["workspace_id"], link["review_id"], link["revision"]
+            )
+        except Exception as exc:
+            return PracticeCheckPort._ledger_down("read", exc)
         if link["state"] == "recorded":
             return NativeResult(
                 "recorded",
@@ -544,6 +564,34 @@ class PracticeCheckPort:
             )
         return NativeResult("refused", refusal=link["refusal"], link=view)
 
+    def _fresh_item(
+        self, store, workspace_id: str, pin, op: CheckOp
+    ) -> dict | NativeResult | _Refuse:
+        """The entry's version, then the digest recheck that must still match it (6.8, AC-4).
+
+        The version is read before the digest, so a later edit of the question, options or key
+        bumps the version Practice compares at the write, and an earlier edit fails the digest.
+        """
+        entry_id = _entry_id(pin or {})
+        if entry_id is None or entry_id != op.entry_id:
+            return _Refuse("native_conflict")
+        item = store.read_check_item(entry_id)
+        if item is None or item["withdrawn"] or self._foreign(item, workspace_id):
+            return _Refuse("native_conflict")
+        from deeptutor.app.study_review_learning_source import (
+            _resolve as resolve_learning_review_source_sync,
+        )
+
+        try:
+            source = resolve_learning_review_source_sync(workspace_id, dict(pin))
+        except StudySourceUnavailable as exc:
+            if exc.code == "withdrawn":
+                return _Refuse("native_conflict")
+            return NativeResult("transient", reason="source_unreadable")
+        if source["digest"] != pin.get("digest"):
+            return _Refuse("native_conflict")
+        return item
+
     def _write_in_scope(
         self, workspace_id: str, pin, op: CheckOp, link: dict, ledger
     ) -> NativeResult | _Refuse:
@@ -555,19 +603,9 @@ class PracticeCheckPort:
                 return NativeResult("transient", reason="pilot_unavailable")
             if allowed is False:
                 return _Refuse("access_lost")
-            entry_id = _entry_id(pin or {})
-            if entry_id is None or entry_id != op.entry_id:
-                return _Refuse("native_conflict")
-            from deeptutor.app.study_review_learning_source import resolve_learning_review_source
-
-            try:
-                source = asyncio.run(resolve_learning_review_source(workspace_id, dict(pin)))
-            except StudySourceUnavailable as exc:
-                if exc.code == "withdrawn":
-                    return _Refuse("native_conflict")
-                return NativeResult("transient", reason="source_unreadable")
-            if source["digest"] != pin.get("digest"):
-                return _Refuse("native_conflict")
+            item = self._fresh_item(store, workspace_id, pin, op)
+            if not isinstance(item, dict):
+                return item
             event = store.read_event(op.native_request_id)
             if event is not None:
                 # Committed earlier (a cut between the Practice commit and tx2): no new write.
@@ -582,17 +620,14 @@ class PracticeCheckPort:
             except Exception as exc:
                 return self._ledger_down("note the access check of", exc)
             self.before_practice_commit(op.native_request_id)
-            return self._practice_review(store, workspace_id, op, link, ledger)
+            return self._practice_review(store, workspace_id, pin, op, link, ledger, item)
         except NativeUnavailable:
             return NativeResult("transient", reason="practice")
         except (sqlite3.Error, OSError):
             return NativeResult("transient", reason="practice")
 
-    def _practice_review(self, store, workspace_id, op: CheckOp, link, ledger):
+    def _practice_review(self, store, workspace_id, pin, op: CheckOp, link, ledger, item):
         for attempt in range(1, _VERSION_RETRIES + 2):
-            item = store.read_check_item(op.entry_id)
-            if item is None or item["withdrawn"] or self._foreign(item, workspace_id):
-                return _Refuse("native_conflict")
             try:
                 outcome = store.review(
                     op.entry_id,
@@ -605,9 +640,14 @@ class PracticeCheckPort:
                 )
             except ReviewConflict:
                 event = store.read_event(op.native_request_id)
-                if event is None:
-                    continue  # another tab reviewed natively: re-read the version and retry
-                return self._record_from_event(ledger, op, link, event, late=True)
+                if event is not None:
+                    return self._record_from_event(ledger, op, link, event, late=True)
+                # Another tab reviewed natively, or the entry was edited: re-read the version and
+                # recheck the digest against it before the retry.
+                item = self._fresh_item(store, workspace_id, pin, op)
+                if not isinstance(item, dict):
+                    return item
+                continue
             except (LookupError, ValueError):
                 return _Refuse("native_conflict")
             self._crash("after_practice")
@@ -718,9 +758,11 @@ class PracticeCheckPort:
         try:
             event = self.read_event(op.owner_id, workspace_id, op.native_request_id)
         except AccessError as exc:
-            if exc.code not in DEFINITE_DENIALS:
-                return NativeResult("transient", reason=exc.code)
-            event = None  # the owner or workspace is gone, and the store with it
+            # Even a definite denial (no account record, workspace not in the catalog) is no
+            # proof that no event exists: the Practice store sits under the workspace directory
+            # and survives a missing or misdirected identity file. The link stays pending; the
+            # erasure sweep removes the rows of an account that is really gone (8.6).
+            return NativeResult("transient", reason=exc.code)
         except (NativeUnavailable, WorkspaceError, sqlite3.Error, OSError):
             return NativeResult("transient", reason="practice")  # absence is not established
         if event is not None:
