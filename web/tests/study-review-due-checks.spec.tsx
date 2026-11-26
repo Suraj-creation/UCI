@@ -130,10 +130,94 @@ it('a failed action keeps the row, says nothing changed and retries with the sam
   render(<DueChecks scope={scope} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Nothing changed'))
-  expect(screen.getByRole('region', { name: 'Due checks (1)' })).toBeVisible()
+  // M1: the failure is also visible text inside the section, not only a screen-reader line.
+  const section = screen.getByRole('region', { name: 'Due checks (1)' })
+  expect(section).toBeVisible()
+  expect(within(section).getByText(/couldn’t update that reminder. Nothing changed/)).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
   await waitFor(() => expect(posts()).toHaveLength(2))
   expect(JSON.parse(String(posts()[1][1]!.body)).command_id).toBe(JSON.parse(String(posts()[0][1]!.body)).command_id)
+})
+
+it('a timed-out action shows the failure as visible text, keeps the row and clears on the next action (M1)', async () => {
+  vi.useFakeTimers()
+  let attempt = 0
+  fetch.mockImplementation((_url, init) => {
+    if (init?.method !== 'POST') return Promise.resolve(list(notice()))
+    attempt += 1
+    if (attempt > 1) return Promise.resolve(Response.json({ state: 'acknowledged', reason: 'not_now', available_at: due }))
+    return new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+  })
+  render(<DueChecks scope={scope} />)
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+  await act(async () => { await vi.advanceTimersByTimeAsync(10_500) })
+  const section = screen.getByRole('region', { name: 'Due checks (1)' })
+  expect(within(section).getByText(/Nothing changed/)).toBeVisible()
+  expect(screen.getByRole('status')).toHaveTextContent('Nothing changed')
+  expect(screen.getByRole('button', { name: 'Not now' })).not.toHaveAttribute('aria-disabled')
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+  expect(within(section).queryByText(/Nothing changed/)).toBeNull()
+})
+
+it('an unmount during an action reports nothing', async () => {
+  fetch.mockImplementation((_url, init) => init?.method !== 'POST' ? Promise.resolve(list(notice()))
+    : new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))))
+  const view = render(<DueChecks scope={scope} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  view.unmount()
+  await Promise.resolve()
+  expect(error).not.toHaveBeenCalled()
+  error.mockRestore()
+})
+
+it('uses aria-disabled while busy so the focused button keeps focus (m1)', async () => {
+  fetch.mockImplementation((_url, init) => init?.method !== 'POST' ? Promise.resolve(list(notice()))
+    : new Promise(() => undefined))
+  render(<DueChecks scope={scope} />)
+  const button = await screen.findByRole('button', { name: 'Not now' })
+  button.focus()
+  fireEvent.click(button)
+  await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'))
+  expect(button).not.toBeDisabled()
+  expect(button).toHaveFocus()
+  fireEvent.click(screen.getByRole('button', { name: 'Stop reminders' }))
+  expect(posts()).toHaveLength(1)
+})
+
+it('moves focus to the next row Open link after an action, and to the confirmation when the list empties (m1)', async () => {
+  const other = notice({ notice_id: 'b'.repeat(32), revision: 3 })
+  fetch.mockImplementation(async (_url, init) => init?.method === 'POST'
+    ? Response.json({ state: 'acknowledged', reason: 'not_now', available_at: due }) : list(notice(), other))
+  render(<DueChecks scope={scope} />)
+  const first = (await screen.findAllByRole('button', { name: 'Not now' }))[0]
+  first.focus()
+  fireEvent.click(first)
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Due checks (1)' })).toBeVisible())
+  const rest = screen.getByRole('link', { name: 'Open' })
+  expect(rest.getAttribute('href')).toContain('revision=3')
+  await waitFor(() => expect(rest).toHaveFocus())
+  fireEvent.click(screen.getByRole('button', { name: 'Stop reminders' }))
+  const confirmation = await screen.findByText('Reminders stopped', { selector: 'p:not([role])' })
+  await waitFor(() => expect(confirmation).toHaveFocus())
+  expect(screen.queryByRole('region', { name: /Due checks/ })).toBeNull()
+})
+
+it('keeps the last rows while a focus reload is in flight and drops them at once when the reload is unavailable (m2)', async () => {
+  let reads = 0
+  let release: (response: Response) => void = () => undefined
+  fetch.mockImplementation(() => {
+    reads += 1
+    return reads === 1 ? Promise.resolve(list(notice())) : new Promise<Response>(resolve => { release = resolve })
+  })
+  render(<DueChecks scope={scope} />)
+  await screen.findByRole('region', { name: 'Due checks (1)' })
+  act(() => { window.dispatchEvent(new Event('focus')) })
+  await waitFor(() => expect(reads).toBe(2))
+  expect(screen.getByRole('region', { name: 'Due checks (1)' })).toBeVisible()
+  await act(async () => { release(Response.json({ detail: 'Not found' }, { status: 404 })) })
+  await waitFor(() => expect(screen.queryByRole('region', { name: /Due checks/ })).toBeNull())
 })
 
 it('a 409 refreshes the list without a failure message', async () => {
