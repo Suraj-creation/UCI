@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Purpose | The target architecture for AVEN's personal learning agent, the first slice worth building, and the evidence behind both. It answers the assignment in `research/research/aven/personal-agent-architecture-claude-handoff.md`. |
-| Status | **Reviewed design. S1 gate decisions approved by the owner on 2026-11-26** ([OWNER_DECISIONS_2026-11-26.md](./OWNER_DECISIONS_2026-11-26.md)). S1 implementation is authorized against FIRST_SLICE.md. Later-slice decisions remain open. |
+| Status | **Reviewed design. S1 gate decisions approved by the owner on 2026-11-26** ([OWNER_DECISIONS_2026-11-26.md](./OWNER_DECISIONS_2026-11-26.md)). S1 implementation is authorized against FIRST_SLICE.md. Later-slice decisions remain open. **The owner's approved [continuation brief](./S1_CONTINUATION_PROMPT_2026-11-26.md) (2026-11-26) is applied**: OD-5 purge, account-wide OD-17, OD-2 bounded retry, the D-6 pilot protocol with its one-adult canary, and AC-64 to AC-67 are reconciled into the owner record, FIRST_SLICE.md and ARCHITECTURE.md. |
 | Handoff commit | `d5c45ac9847825fe6f66d95a0bcca4561b3591bd` (branch `work`), which added the handoff document |
 | Code revision analysed | `d5c45ac`, whose code is identical to `b63d235e9a123eac245c2dc1d472c529c7dd600f`. Every `path:line` citation refers to that code. |
 | Audit base | `e796dd104a07920a41fd212573d62e6f6730cd59` (`research/research/aven/backend-architecture-current-state-2026-11-25.md`) |
@@ -22,7 +22,7 @@
 | File | What it is |
 | --- | --- |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | The primary proposal: current and target maps, three candidate designs with a scored recommendation (Design A), all eight handoff domains, lifecycles, the data-ownership matrix, migration, owner decisions OD-1 to OD-23, and the slice programme S1 to S6. |
-| [FIRST_SLICE.md](./FIRST_SLICE.md) | The S1 "Verified later check" specification: journey, entry and exit gates, owned files, schema v3 DDL and migration, API, controls, recovery, observability, AC-1 to AC-63 (plus AC-3P), rollback, student barrier, tasks T1 to T18, and the architect's answers to its questions. |
+| [FIRST_SLICE.md](./FIRST_SLICE.md) | The S1 "Verified later check" specification: journey, entry and exit gates, owned files, schema v3 DDL and migration, API, controls, recovery, observability, AC-1 to AC-67 (plus AC-3P), rollback, student barrier, tasks T1 to T18, and the architect's answers to its questions. |
 | [EVIDENCE_MATRIX.md](./EVIDENCE_MATRIX.md) | Merged comparative-study matrix: patterns P1 onward from AionUi, OpenDots, OpenDuet, OpenFuse and Superbot, with upstream verification, AVEN's current state and a decision per pattern, plus counterexamples under AVEN rules. |
 | [BRANCH_RECONCILIATION.md](./BRANCH_RECONCILIATION.md) | Each material claim where the older audit, the branch head, the status documents, the pilots or the closed evaluation disagree, with a verdict and evidence level. |
 | [OWNER_DECISIONS_2026-11-26.md](./OWNER_DECISIONS_2026-11-26.md) | The owner's S1 gate decisions, including the OD-5 rule that erasure takes priority over the rollback copy |
@@ -55,7 +55,7 @@ Gate G1 ([ARCHITECTURE.md §12.8](./ARCHITECTURE.md)) needed these decisions. Al
 | OD-5 | Retention of outcome links, the pre-upgrade copy and backups; keyed log hash |
 | OD-6 | Opt-in in-app due notice, one per account per workspace per day |
 | OD-7 | `cron` unmounted for Coworker sends and learning-policy accounts; their existing jobs skipped |
-| OD-17 | The S1 member reserved-token ceiling value |
+| OD-17 | The S1 reserved-token ceiling value (per account across enrolled workspaces, clarified 2026-11-26) |
 | OD-20 | Approval of S1 and of FIRST_SLICE.md as the plan |
 | OD-21 | Whether S3-D2 binds closed domains, which allows the in-place v2 → v3 upgrade with restore fencing |
 | OD-22 | Pilot adult attestation and refusal of a recorded age below 18 |
