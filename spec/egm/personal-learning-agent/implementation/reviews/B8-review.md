@@ -67,3 +67,45 @@ The caption says "12 h after review" even when `origin.delay_s` is several days.
 - T15: measure Due checks and the Continue chips at 320 px in Chromium (no horizontal scroll, boxes of at least 44 px).
 - T16: document Due checks, the Continue labels, the Practice caption and deviations 2–6. Amend FIRST_SLICE §8.7 or the features contract so that the Due checks row, not the check view, acknowledges `opened`.
 - T17: `chat-idle-recovery` (test:node), `explainer-workspace-delivery` (6) and `handoff-effect-replay` (2) still keep `check:fast` red. They are pre-existing.
+
+## Verification
+
+Fix range `a265427..f086005` (one commit, `f086005`; web only: `DueChecks.tsx`, `web/tests/study-review-due-checks.spec.tsx`, plus the notes file). I did not change any product code.
+
+### M1 (major): resolved
+
+- The visible failure line is a `failed` state rendered as `<p class="text-sm text-destructive">` under the heading, inside the section. It is cleared by `setFailed(false)` when the next action starts. The polite `role="status"` announcement is kept.
+- On timeout, the local timer sets `timedOut = true` before `controller.abort()`. The catch now returns early only for `aborted && !timedOut` (unmount or scope change) or a stale scope. A timeout skips the 409 and denial refresh and takes the failure path, so both the visible line and the announcement appear. On unmount, `timedOut` stays false and nothing is reported. A scope change still returns through `isReviewScopeCurrent`.
+- Tests:
+  - The existing failure test now checks that the text inside the region is visible.
+  - The new fake-timer test makes the POST hang until it is aborted. After 10.5 s it checks the visible line and the status text, checks that the buttons are re-enabled, and checks that the line is gone after the next press.
+  - The new unmount test checks that nothing is reported after an unmount.
+  - Against the old component, the timeout assertions cannot pass, because the old catch returned on `signal.aborted`.
+
+### Minor follow-ups (checked; not blocking)
+
+- **m1 (focus):** fixed. The buttons use `aria-disabled` while busy. `run` already ignores a press while busy, and the test checks that only one POST is sent. Focus moves to the next row's Open link, else the previous row's, else the heading. When the list empties, focus goes to a `tabIndex=-1` confirmation line. The `[settled]` effect runs after the commit that removes the row, and React sets the section refs to null when the section unmounts, so the fallback chain reaches `emptiedRef`.
+- **m2 (vanishing on focus):** fixed. `rows` keeps the last `ready` data through `loading`, and clears at once on `unavailable` or `error`.
+  - The render-time `setRows` settles in one extra render: `view` is a state object, so `view.data` is referentially stable.
+  - Both mount sites (`StudyReviewInbox.tsx:48`, `responsibilities/Inbox.tsx:316`) key `DueChecks` by `principal:workspace`, so kept rows cannot leak across a principal or workspace change.
+- **m3, m4:** carried into the B8 open issues (B7 issue 3 for Markdown questions; owner copy for "12 h" and "scheduled task"). This is acceptable, since m4 asked for no code change.
+
+### New problems
+
+None at blocker or major level. Two nits are noted for T15/T16 and need no action now:
+
+- When the list empties, the confirmation is both focused (read on focus) and announced by the polite region. A screen reader may say "Reminders stopped" twice.
+- If `load(true)` leaves the view in `loading` without starting a read (hidden tab, or a scope that has briefly stopped being current), the last rows stay visible until the next read. Actions on them are still guarded by `isReviewScopeCurrent`, and the server answers 404 for a revoked workspace.
+
+### Commands and results
+
+| Command | Result |
+| --- | --- |
+| `cd web && npx vitest run tests/study-review-due-checks.spec.tsx tests/responsibility-inbox.spec.tsx tests/study-review.spec.tsx tests/guided-review.spec.tsx tests/companion-conversation.spec.tsx tests/practice-workflow.spec.tsx tests/companion-turn.spec.tsx` | 7 files, 329 passed |
+| `npm run check:fast` | contracts, architecture and typecheck pass. It stops at `test:node`: 1623 passed, 1 failed. The failure is the pre-existing `chat-idle-recovery` test recorded in B7 and B8. |
+| `npm run lint` | 0 errors, 52 warnings (pre-existing). `npx eslint` on the two touched files: clean |
+| `npm run i18n:check` | parity OK, audit strict 100% |
+| `python scripts/check_architecture.py` | "Architecture boundaries: OK" |
+| `timeout 300 lint-imports` | 5 kept, 0 broken |
+
+**Verdict:** M1 is resolved. All B8 findings are resolved or carried, as agreed. B8 is approved.
