@@ -439,50 +439,73 @@ class StudyReviewLedger:
         raise StudyReviewConflict("Incompatible study review store")
 
     def _open_store(self) -> None:
+        busy_reason = "store_busy"
         for _ in range(_UPGRADE_ATTEMPTS):
             copy = None
             try:
-                with closing(
-                    sqlite3.connect(self.path, isolation_level=None, timeout=0.25)
-                ) as probe:
-                    kind = self._classify(probe)  # a fast path outside the write lock
-                    reviews = (
-                        probe.execute("SELECT count(*) FROM study_review_items").fetchone()[0]
-                        if kind in {"v1", "v2"}
-                        else 0
-                    )
+                try:
+                    with closing(
+                        sqlite3.connect(self.path, isolation_level=None, timeout=0.25)
+                    ) as probe:
+                        kind = self._classify(probe)  # a fast path outside the write lock
+                        reviews = (
+                            probe.execute("SELECT count(*) FROM study_review_items").fetchone()[0]
+                            if kind in {"v1", "v2"}
+                            else 0
+                        )
+                except sqlite3.OperationalError:
+                    raise
+                except sqlite3.DatabaseError:  # not a database, or a damaged one
+                    raise StudyReviewConflict("Incompatible study review store") from None
                 if kind == "v3":
                     self._enable_wal()
                     return
                 if reviews:
                     copy = self._pre_upgrade_copy()
-                outcome, guidance_rows = self._migrate(kind)
+                try:
+                    outcome, guidance_rows = self._migrate(kind)
+                except BaseException:
+                    self._log_upgrade(copy, kind, "aborted", 0, None)
+                    raise
             except _CopyExists:
-                time.sleep(_COPY_RETRY_SECONDS)  # another opener is taking its copy
+                busy_reason = "upgrade_copy_failed"  # a stale copy keeps the name
+                time.sleep(_COPY_RETRY_SECONDS)  # another opener may be taking its copy
                 continue
             except sqlite3.OperationalError as error:
                 if not _is_busy(error):
                     raise
+                busy_reason = "store_busy"
                 time.sleep(_COPY_RETRY_SECONDS)
                 continue
+            if outcome == "v3" and copy is not None:
+                copy.unlink(missing_ok=True)  # another opener migrated first; this copy is v3
+                return
             if outcome == "restart":
+                self._log_upgrade(copy, kind, "restart", 0, None)
+                busy_reason = "store_busy"
                 continue
             mode = self._enable_wal()
-            if outcome == "migrated":
-                logger.info(
-                    "study_review.upgrade",
-                    extra={
-                        "event": "study_review.upgrade",
-                        "copy_path": str(copy) if copy is not None else None,
-                        "bytes": copy.stat().st_size if copy is not None else None,
-                        "from_version": 0 if kind == "empty" else int(kind[1]),
-                        "to_version": _SCHEMA_VERSION,
-                        "guidance_rows": guidance_rows,
-                        "journal_mode": mode,
-                    },
-                )
+            self._log_upgrade(copy, kind, outcome, guidance_rows, mode)
             return
-        raise StudyReviewUnavailable("store_busy")
+        raise StudyReviewUnavailable(busy_reason)
+
+    @staticmethod
+    def _log_upgrade(copy, kind, outcome, guidance_rows, mode) -> None:
+        if copy is None and outcome != "migrated":
+            return
+        logger.info(
+            "study_review.upgrade",
+            extra={
+                "event": "study_review.upgrade",
+                "outcome": outcome,
+                "copy_path": str(copy) if copy is not None else None,
+                "bytes": copy.stat().st_size if copy is not None and copy.exists() else None,
+                "from_version": 0 if kind == "empty" else int(kind[1]),
+                "to_version": _SCHEMA_VERSION,
+                "guidance_rows": guidance_rows,
+                "journal_mode": mode,
+            },
+        )
 
     def _pre_upgrade_copy(self) -> Path:
         stamp = datetime.fromtimestamp(self._clock(), timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -1397,7 +1420,13 @@ class StudyReviewLedger:
                 items = copy.execute(
                     "SELECT id, owner_id, retired_at FROM study_review_items"
                 ).fetchall()
-                erase = owners | {owner for _, owner, _ in items if owner not in live_owners}
+                if items and not held:
+                    raise StudyReviewConflict("The live study review store holds no reviews")
+                copy_owners = {owner for _, owner, _ in items}
+                absent = copy_owners - live_owners - owners
+                if len(absent) > max(2, len(copy_owners) // 10):
+                    raise StudyReviewConflict("Too many owners are absent from the live store")
+                erase = owners | absent
                 erased = [(id_, owner) for id_, owner, _ in items if owner in erase]
                 for id_, owner in erased:
                     if kind == "v2":

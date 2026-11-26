@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+import logging
 import os
 from pathlib import Path
 import sqlite3
@@ -749,8 +750,13 @@ def foreign_tables_in_a_blank_file(path):
         raw.commit()
 
 
+def not_a_database(path):
+    path.write_bytes(b"this is plain text, not a database file " * 8)
+
+
 @pytest.mark.parametrize(
-    "build", [altered_v2, future_version, foreign_application, foreign_tables_in_a_blank_file]
+    "build",
+    [altered_v2, future_version, foreign_application, foreign_tables_in_a_blank_file, not_a_database],
 )
 def test_an_incompatible_store_is_refused_and_left_byte_identical(tmp_path, build):
     path = tmp_path / "incompatible.sqlite3"
@@ -800,7 +806,10 @@ def test_the_version_is_reread_inside_the_write_lock(tmp_path, monkeypatch):
     assert len(calls) == 1
     assert pragma(path, "user_version") == 3
     assert journal_mode(path) == "wal"
-    assert len(copies(path)) == 2  # one per opener that saw v2; neither migrated twice
+    # The loser's copy was taken after the winner committed and holds v3, so it is deleted.
+    [kept] = copies(path)
+    with closing(sqlite3.connect(kept)) as raw:
+        assert raw.execute("PRAGMA user_version").fetchone() == (2,)
     with closing(sqlite3.connect(path)) as raw:
         assert raw.execute("SELECT count(*) FROM study_review_guidance").fetchone() == (1,)
         assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -813,6 +822,8 @@ def test_a_busy_wal_switch_retries_then_reports_a_transient_store_busy(tmp_path,
     with closing(sqlite3.connect(path)) as raw:
         assert raw.execute("PRAGMA journal_mode=DELETE").fetchone()[0] == "delete"
     monkeypatch.setattr(study_review_ledger, "_WAL_BACKOFF_SECONDS", 0.01)
+    sleeps = []
+    monkeypatch.setattr(study_review_ledger.time, "sleep", sleeps.append)
     reader = sqlite3.connect(path, isolation_level=None)
     try:
         reader.execute("BEGIN")
@@ -820,6 +831,8 @@ def test_a_busy_wal_switch_retries_then_reports_a_transient_store_busy(tmp_path,
         with pytest.raises(StudyReviewUnavailable) as busy:
             StudyReviewLedger(path)
         assert busy.value.reason == "store_busy"
+        # Every try but the last waits: the switch was retried, not abandoned.
+        assert sleeps == [0.01] * (study_review_ledger._WAL_TRIES - 1)
         assert not isinstance(busy.value, StudyReviewConflict)
     finally:
         reader.close()
@@ -931,6 +944,42 @@ def test_start_incarnation_numbers_each_owner_start(store):
             (1, 1000),
             (2, 1005),
         ]
+
+
+def test_start_incarnation_logs_counts_only(store, caplog):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger)
+    assert ledger.checkpoint(*lease, phase="drafting", draft={"recap": "Secret draft"})
+    with caplog.at_level(logging.INFO, logger=study_review_ledger.logger.name):
+        assert ledger.start_incarnation() == 1
+    [event] = [r for r in caplog.records if getattr(r, "event", None) == "study_review.incarnation"]
+    assert (event.incarnation, event.closed_attempts, event.requeued, event.stop_not_confirmed) == (
+        1,
+        1,
+        1,
+        0,
+    )
+    assert "Secret draft" not in caplog.text and "Private recap" not in caplog.text
+
+
+def test_a_lapsed_lease_still_closes_its_attempt_with_the_stop_basis(store):
+    ledger, path, clock = store
+    review, run, lease = begin(ledger, lease_seconds=10)
+    assert ledger.checkpoint(*lease, phase="drafting")
+    clock.now += 11  # the lease lapsed before the provider call timed out
+    assert not ledger.finish(
+        *lease,
+        state="failed",
+        reason="provider_unavailable",
+        retry=True,
+        stop_basis="fenced_no_effect",
+    )
+    assert attempts(path)[lease[2]] == (None, "fenced_no_effect", clock.now)
+    record = ledger.get(*SCOPE, review["id"], 1)
+    # The late write was fenced: the review shows the lapse, not the provider outcome.
+    assert (record["status"], record["reason"]) == ("queued", "worker_lease_expired")
+    replacement = ledger.claim(ELIGIBLE)
+    assert replacement["attempts"] == 2
 
 
 def test_restart_requeues_a_working_revision_and_holds_its_reservation(store):
@@ -1292,6 +1341,56 @@ def sealed(path, name):
         ).fetchone()
 
 
+def upgrade_events(caplog):
+    return [r for r in caplog.records if getattr(r, "event", None) == "study_review.upgrade"]
+
+
+def test_the_upgrade_logs_the_copy_with_its_outcome_and_no_learner_text(tmp_path, caplog):
+    path = legacy_store(tmp_path / "old.sqlite3", guidance=True)
+    with caplog.at_level(logging.INFO, logger=study_review_ledger.logger.name):
+        StudyReviewLedger(path)
+    [event] = upgrade_events(caplog)
+    [copy] = copies(path)
+    assert (event.outcome, event.copy_path, event.bytes) == (
+        "migrated",
+        str(copy),
+        copy.stat().st_size,
+    )
+    assert (event.from_version, event.to_version) == (2, 3)
+    assert (event.guidance_rows, event.journal_mode) == (1, "wal")
+    assert "Old title" not in caplog.text and "Private" not in caplog.text
+
+
+def test_a_copy_left_by_a_failed_migration_is_still_logged(tmp_path, monkeypatch, caplog):
+    path = legacy_store(tmp_path / "old.sqlite3")
+
+    def refuse(self, kind):
+        raise StudyReviewConflict("Incompatible study review store")
+
+    monkeypatch.setattr(StudyReviewLedger, "_migrate", refuse)
+    with caplog.at_level(logging.INFO, logger=study_review_ledger.logger.name):
+        with pytest.raises(StudyReviewConflict):
+            StudyReviewLedger(path)
+    [copy] = copies(path)  # learner data the operator must be able to find and purge
+    [event] = upgrade_events(caplog)
+    assert (event.outcome, event.copy_path) == ("aborted", str(copy))
+    assert pragma(path, "user_version") == 2
+
+
+def test_a_stale_copy_under_a_frozen_clock_is_a_permanent_copy_failure(tmp_path, monkeypatch):
+    path = legacy_store(tmp_path / "old.sqlite3")
+    monkeypatch.setattr(study_review_ledger.time, "sleep", lambda _: None)
+    clock = Clock()
+    stamp = study_review_ledger.datetime.fromtimestamp(
+        clock.now, study_review_ledger.timezone.utc
+    ).strftime("%Y%m%dT%H%M%SZ")
+    path.with_name(f"{path.name}.pre-v3-{stamp}").write_bytes(b"stale")
+    with pytest.raises(StudyReviewUnavailable) as failed:
+        StudyReviewLedger(path, clock=clock)
+    assert failed.value.reason == "upgrade_copy_failed"  # not the transient store_busy
+    assert pragma(path, "user_version") == 2
+
+
 def counts(path, table, **where):
     clause = " AND ".join(f"{key}=?" for key in where) or "1"
     with closing(sqlite3.connect(path)) as raw:
@@ -1410,6 +1509,45 @@ def test_fence_restored_copy_also_erases_owners_named_by_the_caller(tmp_path):
     assert summary["erased_owners"] == 1 and summary["erased_reviews"] == 1
     assert counts(copy, "study_review_items") == 0
     assert counts(copy, "study_review_revisions") == 0
+
+
+def test_fence_restored_copy_refuses_a_live_store_that_holds_no_reviews(tmp_path):
+    """A misdirected or empty home must not erase the only pre-upgrade copy."""
+    path = legacy_store(tmp_path / "live.sqlite3", items=("a", "b"))
+    StudyReviewLedger(path)
+    [copy] = copies(path)
+    elsewhere = StudyReviewLedger(tmp_path / "elsewhere.sqlite3")
+    before = copy.read_bytes()
+    with pytest.raises(StudyReviewConflict, match="holds no reviews"):
+        elsewhere.fence_restored_copy(copy)
+    with pytest.raises(StudyReviewConflict, match="holds no reviews"):
+        elsewhere.fence_restored_copy(copy, erased_owners={OWNER})
+    assert copy.read_bytes() == before
+    assert counts(copy, "study_review_items") == 2
+
+
+def test_fence_restored_copy_refuses_when_too_many_owners_are_only_absent(tmp_path):
+    owners = [f"owner-{n}" for n in range(5)]
+    path = legacy_store(tmp_path / "live.sqlite3", items=tuple(owners))
+    with closing(sqlite3.connect(path)) as raw:
+        for name in owners:
+            raw.execute("UPDATE study_review_items SET owner_id=? WHERE id=?", (name, name))
+        raw.commit()
+    ledger = StudyReviewLedger(path)
+    [copy] = copies(path)
+    with closing(sqlite3.connect(path)) as raw:  # three accounts vanish from the live store
+        for name in owners[:3]:
+            raw.execute(f"DELETE FROM study_review_revisions WHERE id='{name}'")
+            raw.execute(f"DELETE FROM study_review_items WHERE id='{name}'")
+        raw.commit()
+    before = copy.read_bytes()
+    with pytest.raises(StudyReviewConflict, match="absent from the live store"):
+        ledger.fence_restored_copy(copy)
+    assert copy.read_bytes() == before
+    # Owners the caller names are exempt; two absent owners are within the allowance.
+    summary = ledger.fence_restored_copy(copy, erased_owners=set(owners[:2]))
+    assert summary["erased_owners"] == 3 and summary["erased_reviews"] == 3
+    assert counts(copy, "study_review_items") == 2
 
 
 def test_fence_restored_copy_refuses_anything_but_a_stopped_v1_or_v2_copy(tmp_path):
