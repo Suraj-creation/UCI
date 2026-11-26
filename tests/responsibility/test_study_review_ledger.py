@@ -756,7 +756,13 @@ def not_a_database(path):
 
 @pytest.mark.parametrize(
     "build",
-    [altered_v2, future_version, foreign_application, foreign_tables_in_a_blank_file, not_a_database],
+    [
+        altered_v2,
+        future_version,
+        foreign_application,
+        foreign_tables_in_a_blank_file,
+        not_a_database,
+    ],
 )
 def test_an_incompatible_store_is_refused_and_left_byte_identical(tmp_path, build):
     path = tmp_path / "incompatible.sqlite3"
@@ -1729,7 +1735,7 @@ def test_fence_restored_copy_refuses_when_too_many_owners_are_only_absent(tmp_pa
     assert counts(copy, "study_review_items") == 2
 
 
-def test_fence_restored_copy_refuses_anything_but_a_stopped_v1_or_v2_copy(tmp_path):
+def test_fence_restored_copy_refuses_anything_but_a_stopped_study_review_copy(tmp_path):
     path = legacy_store(tmp_path / "live.sqlite3")
     ledger = StudyReviewLedger(path)
     with pytest.raises(StudyReviewConflict):
@@ -1738,8 +1744,7 @@ def test_fence_restored_copy_refuses_anything_but_a_stopped_v1_or_v2_copy(tmp_pa
         ledger.fence_restored_copy(tmp_path / "missing.sqlite3")
     v3_copy = tmp_path / "v3-copy.sqlite3"
     StudyReviewLedger(v3_copy)
-    with pytest.raises(StudyReviewConflict):
-        ledger.fence_restored_copy(v3_copy)  # already v3
+    assert ledger.fence_restored_copy(v3_copy)["cancelled"] == 0  # a v3 cold backup (T18)
     odd = tmp_path / "odd.sqlite3"
     altered_v2(odd)
     with pytest.raises(StudyReviewConflict):
@@ -1768,3 +1773,307 @@ def test_fence_restored_copy_is_idempotent(tmp_path):
         "erased_owners": 0,
         "erased_reviews": 0,
     }
+
+
+# -- T18: purge_copy and the v3 fence (OD-5, AC-66, ledger part) -------------------------------
+
+
+OWNED_V3_TABLES = (
+    "study_review_items",
+    "study_review_revisions",
+    "study_review_attempts",
+    "study_review_usage",
+    "study_review_receipts",
+    "study_review_guidance",
+    "study_review_check_outcomes",
+    "study_review_notices",
+    "study_review_shadow_notices",
+    "study_review_erasure_candidates",
+)
+
+
+def seed_v3_rows(path, owner, review):
+    """One row of every owner-bearing v3 table for `owner`, tied to its review `review`."""
+    with closing(sqlite3.connect(path)) as raw:
+        raw.execute("PRAGMA foreign_keys=ON")
+        raw.execute(
+            "INSERT INTO study_review_check_outcomes (id, revision, owner_id, workspace_id, "
+            "native_owner, native_request_id, entry_id, entry_version, state, pending_answer, "
+            "self_report, rating, origin_json, delay_seconds, created_at, retain_until) "
+            "VALUES (?,1,?,'','practice',?,1,0,'pending',?,0,'good','{}',43200,100,200)",
+            (review, owner, (review * 32)[:32], f"secret answer of {owner}"),
+        )
+        raw.execute(
+            "INSERT INTO study_review_notices (notice_id, id, revision, kind, owner_id, "
+            "workspace_id, due_at, window_json, state, created_at) "
+            "VALUES (?,?,1,'check_due',?,'',500,'{}','pending',100)",
+            ((review * 32)[:32], review, owner),
+        )
+        raw.execute(
+            "INSERT INTO study_review_shadow_notices (id, revision, owner_id, workspace_id, "
+            "due_at, window_json, state) VALUES (?,1,?,'',500,'{}','waiting')",
+            (review, owner),
+        )
+        raw.execute(
+            "INSERT OR REPLACE INTO study_review_erasure_candidates VALUES (?,10)", (owner,)
+        )
+        raw.commit()
+
+
+def two_owner_v3(tmp_path, name="live.sqlite3"):
+    """A v3 store with two owners, each holding a review, a receipt and every v3 table."""
+    clock = Clock()
+    ledger = StudyReviewLedger(tmp_path / name, clock=clock)
+    first, second = "owner-a", "owner-b"
+    ids = {}
+    for owner in (first, second):
+        record = admit(ledger, f"cmd-{owner}", scope=(owner, ""), title=f"Title of {owner}")
+        ids[owner] = record["id"]
+        seed_v3_rows(ledger.path, owner, record["id"])
+    return ledger, ids, first, second, clock
+
+
+def owner_rows(path):
+    with closing(sqlite3.connect(path)) as raw:
+        return {
+            table: raw.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+            for table in OWNED_V3_TABLES
+        }
+
+
+def shape_of(path):
+    with closing(sqlite3.connect(path)) as raw:
+        return (
+            raw.execute("PRAGMA application_id").fetchone()[0],
+            raw.execute("PRAGMA user_version").fetchone()[0],
+            raw.execute("PRAGMA journal_mode").fetchone()[0],
+            sorted(
+                row[0] for row in raw.execute("SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL")
+            ),
+        )
+
+
+def cold_cut(ledger, target):
+    """A cold backup of a v3 store (sqlite backup, as the runbook takes it)."""
+    with closing(sqlite3.connect(ledger.path)) as origin, closing(sqlite3.connect(target)) as cold:
+        origin.backup(cold)
+    return target
+
+
+def test_purge_copy_removes_every_row_of_the_named_account_from_a_v3_cold_backup(tmp_path):
+    ledger, ids, first, second, _ = two_owner_v3(tmp_path)
+    cold = cold_cut(ledger, tmp_path / "cold.sqlite3")
+    before = shape_of(cold)
+    rows = owner_rows(cold)
+    owned = {
+        t: c
+        for t, c in rows.items()
+        if t not in {"study_review_usage", "study_review_attempts", "study_review_guidance"}
+    }
+    assert set(owned.values()) == {2}
+
+    result = StudyReviewLedger.purge_copy(cold, [first])
+
+    assert result["schema"] == "v3" and result["accounts"] == 1
+    assert shape_of(cold) == before  # application_id, user_version, schema text, journal mode
+    after = owner_rows(cold)
+    assert {after[table] for table in owned} == {1}
+    with closing(sqlite3.connect(cold)) as raw:
+        for table, column in (
+            ("study_review_items", "owner_id"),
+            ("study_review_receipts", "owner_id"),
+            ("study_review_check_outcomes", "owner_id"),
+            ("study_review_notices", "owner_id"),
+            ("study_review_shadow_notices", "owner_id"),
+            ("study_review_erasure_candidates", "owner_id"),
+        ):
+            assert raw.execute(
+                f"SELECT count(*) FROM {table} WHERE {column}=?", (first,)
+            ).fetchone() == (0,)
+        assert raw.execute("SELECT count(*) FROM study_review_guidance").fetchone()[0] <= 1
+        assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert raw.execute("SELECT owner_id FROM study_review_items").fetchall() == [(second,)]
+    raw_bytes = cold.read_bytes()
+    for secret in (b"Title of owner-a", b"secret answer of owner-a", first.encode()):
+        assert secret not in raw_bytes  # secure_delete and the checkpoint leave no frame behind
+    assert not Path(str(cold) + "-wal").exists()  # the WAL was folded in
+    assert StudyReviewLedger.purge_copy(cold, [first])["rows"] == 0  # idempotent
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_purge_copy_never_opens_a_legacy_copy_through_the_migrating_ledger(
+    tmp_path, monkeypatch, version
+):
+    """A v1/v2 copy keeps its version and schema, and no `.pre-v3-*` copy appears."""
+    path = legacy_store(tmp_path / "copy.sqlite3", version=version, items=("a", "b"))
+    with closing(sqlite3.connect(path)) as raw:
+        raw.execute("UPDATE study_review_items SET owner_id='other' WHERE id='b'")
+        raw.execute(
+            "INSERT INTO study_review_receipts VALUES ('owner-adult','','c','f','a',1,'admit',90)"
+        )
+        raw.commit()
+    before = shape_of(path)
+    listing = sorted(os.listdir(tmp_path))
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("purge must not construct or open a StudyReviewLedger")
+
+    monkeypatch.setattr(StudyReviewLedger, "__init__", forbidden)
+    monkeypatch.setattr(StudyReviewLedger, "_open_store", forbidden)
+    result = StudyReviewLedger.purge_copy(path, [OWNER])
+
+    assert result["schema"] == f"v{version}" and result["accounts"] == 1
+    assert shape_of(path) == before
+    assert pragma(path, "user_version") == version
+    assert sorted(os.listdir(tmp_path)) == listing  # no other copy, no sidecar
+    assert counts(path, "study_review_items") == 1
+    assert counts(path, "study_review_items", owner_id=OWNER) == 0
+    assert counts(path, "study_review_receipts") == 0
+    assert counts(path, "study_review_revisions") == 1
+
+
+def test_purge_copy_refuses_what_is_not_a_stopped_recognised_copy_and_changes_nothing(tmp_path):
+    path = legacy_store(tmp_path / "copy.sqlite3")
+    before = path.read_bytes()
+    for refused in (
+        tmp_path / "missing.sqlite3",
+        tmp_path / "blank.sqlite3",
+    ):
+        if refused.name == "blank.sqlite3":
+            refused.write_bytes(b"")
+        with pytest.raises(StudyReviewConflict):
+            StudyReviewLedger.purge_copy(refused, [OWNER])
+    odd = tmp_path / "odd.sqlite3"
+    altered_v2(odd)
+    odd_bytes = odd.read_bytes()
+    with pytest.raises(StudyReviewConflict):
+        StudyReviewLedger.purge_copy(odd, [OWNER])
+    assert odd.read_bytes() == odd_bytes
+    link = tmp_path / "link.sqlite3"
+    link.symlink_to(path)
+    with pytest.raises(StudyReviewConflict):
+        StudyReviewLedger.purge_copy(link, [OWNER])
+    for suffix in ("-wal", "-journal"):
+        hot = Path(str(path) + suffix)
+        hot.write_bytes(b"x")
+        with pytest.raises(StudyReviewConflict, match="not stopped"):
+            StudyReviewLedger.purge_copy(path, [OWNER])
+        hot.unlink()
+    for bad in ([], [""], [None]):
+        with pytest.raises((ValueError, TypeError)):
+            StudyReviewLedger.purge_copy(path, bad)
+    assert path.read_bytes() == before
+    assert counts(path, "study_review_items", owner_id=OWNER) == 1
+
+
+def test_purge_copy_is_all_or_nothing_when_the_copy_breaks_foreign_keys(tmp_path):
+    ledger, ids, first, second, _ = two_owner_v3(tmp_path)
+    cold = cold_cut(ledger, tmp_path / "cold.sqlite3")
+    with closing(sqlite3.connect(cold)) as raw:
+        raw.execute("PRAGMA foreign_keys=OFF")
+        # An attempt of the other owner's review that points at a missing revision.
+        raw.execute(
+            "INSERT INTO study_review_attempts (lease_id, id, revision, started_at, expires_at) "
+            "VALUES ('orphan', ?, 9, 1, 2)",
+            (ids[second],),
+        )
+        raw.commit()
+    before = owner_rows(cold)
+    with pytest.raises(StudyReviewConflict):
+        StudyReviewLedger.purge_copy(cold, [first])
+    assert owner_rows(cold) == before  # rolled back as a whole
+
+
+def test_the_readonly_inspectors_neither_migrate_nor_create_a_sidecar_or_a_copy(tmp_path):
+    path = legacy_store(tmp_path / "live.sqlite3", items=("a",))
+    before = path.read_bytes()
+    listing = sorted(os.listdir(tmp_path))
+    assert StudyReviewLedger.inspect_copy(path) == ("v2", {OWNER})
+    assert StudyReviewLedger.live_owners(path) == {OWNER}
+    assert StudyReviewLedger.read_live_holdings(path, 2000) == {"a": (OWNER, False)}
+    assert path.read_bytes() == before and sorted(os.listdir(tmp_path)) == listing
+    # Missing, blank and review-less stores prove nothing about an erasure.
+    empty = StudyReviewLedger(tmp_path / "empty.sqlite3").path
+    for unusable in (tmp_path / "missing.sqlite3", empty):
+        assert StudyReviewLedger.live_owners(unusable) is None
+        assert StudyReviewLedger.read_live_holdings(unusable, 2000) is None
+    with pytest.raises(StudyReviewConflict):
+        StudyReviewLedger.inspect_copy(empty.with_name("elsewhere"))  # a missing file is refused
+
+
+def test_fence_copy_v3_cancels_scrubs_and_erases_across_every_v3_table(tmp_path):
+    ledger, ids, first, second, clock = two_owner_v3(tmp_path)
+    run = ledger.claim({(second, "")})
+    assert run is not None  # owner-b has a working revision and an open attempt
+    cold = cold_cut(ledger, tmp_path / "cold.sqlite3")
+    live = StudyReviewLedger.read_live_holdings(ledger.path, clock.now)
+    assert live is not None and set(live) == set(ids.values())
+    # The live store retires owner-b's review after the cut; owner-a is erased there entirely.
+    with closing(sqlite3.connect(ledger.path)) as raw:
+        raw.execute("PRAGMA foreign_keys=OFF")
+        raw.execute("UPDATE study_review_items SET expires_at=1001 WHERE owner_id=?", (second,))
+        raw.commit()
+    clock.now = 5000
+    ledger.erase_account(first)
+    live = StudyReviewLedger.read_live_holdings(ledger.path, clock.now)
+    assert live == {ids[second]: (second, True)}
+
+    summary = StudyReviewLedger.fence_copy(cold, live=live, now=clock.now, live_path=ledger.path)
+
+    assert summary == {"cancelled": 1, "retired": 1, "erased_owners": 1, "erased_reviews": 1}
+    with closing(sqlite3.connect(cold)) as raw:
+        for table in (
+            "study_review_check_outcomes",
+            "study_review_notices",
+            "study_review_shadow_notices",
+            "study_review_erasure_candidates",
+        ):
+            assert raw.execute(
+                f"SELECT count(*) FROM {table} WHERE owner_id=?", (first,)
+            ).fetchone() == (0,)
+        # owner-b's retired review keeps no content, guidance or notices, and its work is fenced.
+        assert raw.execute(
+            "SELECT title, session_id, source, retired_at FROM study_review_items WHERE owner_id=?",
+            (second,),
+        ).fetchone() == ("", "", "{}", 5000)
+        assert raw.execute(
+            "SELECT status, reason FROM study_review_revisions WHERE id=?", (ids[second],)
+        ).fetchone() == ("cancelled", "")  # retired in the live store: scrubbed, reason included
+        assert raw.execute(
+            "SELECT ended_at, close_basis FROM study_review_attempts"
+        ).fetchall() == [(5000, "fenced")]
+        assert raw.execute("SELECT count(*) FROM study_review_notices").fetchone() == (0,)
+        assert raw.execute("SELECT count(*) FROM study_review_shadow_notices").fetchone() == (0,)
+        assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert StudyReviewLedger.fence_copy(cold, live=live, now=clock.now)["cancelled"] == 0
+
+
+def test_fence_copy_without_a_live_store_erases_only_the_named_owners(tmp_path):
+    """A cold restore after loss: no live reviews are known, so only the operator's named
+    owners are erased, the absent-owner guard does not apply and live absence erases nothing."""
+    ledger, ids, first, second, clock = two_owner_v3(tmp_path)
+    cold = cold_cut(ledger, tmp_path / "cold.sqlite3")
+    summary = StudyReviewLedger.fence_copy(cold, live=None, erased_owners={first}, now=clock.now)
+    assert summary["erased_owners"] == 1 and summary["erased_reviews"] == 1
+    assert counts(cold, "study_review_items", owner_id=first) == 0
+    assert counts(cold, "study_review_items", owner_id=second) == 1
+    assert sealed(cold, ids[second])[0] == "Title of owner-b"  # not scrubbed for being absent
+    # `require_live` is the guard the in-process method uses for an empty or misdirected store.
+    other = cold_cut(ledger, tmp_path / "cold-2.sqlite3")
+    before = other.read_bytes()
+    with pytest.raises(StudyReviewConflict, match="holds no reviews"):
+        StudyReviewLedger.fence_copy(other, live=None, now=clock.now, require_live=True)
+    assert other.read_bytes() == before
+
+
+def test_a_fence_of_a_purged_copy_keeps_the_erasure_and_the_other_accounts_data(tmp_path):
+    ledger, ids, first, second, clock = two_owner_v3(tmp_path)
+    cold = cold_cut(ledger, tmp_path / "cold.sqlite3")
+    StudyReviewLedger.purge_copy(cold, [first])
+    # Restoring the purged copy on the same code: the loop sees nobody of the erased account.
+    live = StudyReviewLedger.read_live_holdings(ledger.path, clock.now)
+    StudyReviewLedger.fence_copy(cold, live=live, erased_owners=(), now=clock.now)
+    restored = StudyReviewLedger(cold, clock=clock)
+    assert first not in restored.known_owners()
+    assert restored.claim({(first, "")}) is None
+    assert restored.claim({(second, "")}) is None  # its queued work was fenced, never re-run

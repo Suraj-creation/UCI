@@ -423,6 +423,75 @@ class _CopyExists(Exception):
     """Another opener owns the pre-upgrade copy path."""
 
 
+@contextmanager
+def _open_stopped(path: Path):
+    """A read-only connection to a store whose process is stopped.
+
+    A file with nothing in its WAL is read as immutable, which creates no sidecar and takes no
+    lock; a WAL that holds frames needs the normal read-only open to be seen.
+    """
+    if _unsafe_path(path) or not path.is_file():
+        raise OSError("unavailable")
+    wal = path.with_name(path.name + "-wal")
+    mode = "mode=ro" if wal.exists() and wal.stat().st_size else "immutable=1"
+    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?{mode}", uri=True)) as connection:
+        yield connection
+
+
+def _copy_owners(connection, kind: str) -> set[str]:
+    """Every owner holding a row in a copy of this version (the live sweep's `known_owners`)."""
+    tables = ["study_review_items"]
+    if kind == "v3":
+        tables += [
+            "study_review_check_outcomes",
+            "study_review_notices",
+            "study_review_shadow_notices",
+        ]
+    return {
+        row[0]
+        for table in tables
+        for row in connection.execute(f"SELECT DISTINCT owner_id FROM {table}")
+    }
+
+
+def _erase_owners(connection, kind: str, owners: Iterable[str]) -> dict[str, int]:
+    """Delete every row of these owners from a copy of this version, in foreign-key order.
+
+    The tables follow the version: v1 has no guidance table, v3 adds the outcome links, notices,
+    shadow notices and erasure candidates. Returns the rows deleted per table.
+    """
+    counts: dict[str, int] = {}
+    ids = "(SELECT id FROM study_review_items WHERE owner_id=?)"
+    plan = [
+        (
+            "usage",
+            "DELETE FROM study_review_usage WHERE lease_id IN "
+            f"(SELECT lease_id FROM study_review_attempts WHERE id IN {ids})",
+        ),
+        ("attempts", f"DELETE FROM study_review_attempts WHERE id IN {ids}"),
+    ]
+    if kind != "v1":
+        plan.append(("guidance", f"DELETE FROM study_review_guidance WHERE id IN {ids}"))
+    if kind == "v3":
+        plan += [
+            ("outcomes", "DELETE FROM study_review_check_outcomes WHERE owner_id=?"),
+            ("notices", "DELETE FROM study_review_notices WHERE owner_id=?"),
+            ("shadow", "DELETE FROM study_review_shadow_notices WHERE owner_id=?"),
+        ]
+    plan += [
+        ("receipts", "DELETE FROM study_review_receipts WHERE owner_id=?"),
+        ("revisions", f"DELETE FROM study_review_revisions WHERE id IN {ids}"),
+        ("reviews", "DELETE FROM study_review_items WHERE owner_id=?"),
+    ]
+    if kind == "v3":
+        plan.append(("candidates", "DELETE FROM study_review_erasure_candidates WHERE owner_id=?"))
+    for name, sql in plan:
+        counts[name] = sum(
+            max(0, connection.execute(sql, (owner,)).rowcount or 0) for owner in sorted(owners)
+        )
+    return counts
+
+
 @dataclass(frozen=True)
 class ReviewRetention:
     expires_at: float
@@ -2982,24 +3051,13 @@ class StudyReviewLedger:
             return len(items) + len(revisions) + expired
 
     def fence_restored_copy(self, restored_path, *, erased_owners: Iterable[str] = ()) -> dict:
-        """Make a stopped pre-upgrade copy safe to restore (FIRST_SLICE.md section 5.3).
+        """Make a stopped pre-upgrade copy or cold backup safe to restore (FIRST_SLICE.md 5.3).
 
-        In the copy, open work is cancelled so old code never re-runs what the learner
-        stopped, reviews retired in (or absent from) this live store are scrubbed, and
-        every owner erased from this store, or named in `erased_owners`, is erased.
-        Returns counts only.
+        In the copy, open work is cancelled so code never re-runs what the learner stopped,
+        reviews retired in (or absent from) this live store are scrubbed, and every owner erased
+        from this store, or named in `erased_owners`, is erased across every table the copy's
+        version has. Accepts a v1 or v2 pre-upgrade copy and a v3 cold backup. Returns counts only.
         """
-        copy_path = Path(restored_path)
-        owners = {_check_text(owner) for owner in erased_owners}
-        problem = "Restored study review copy is unavailable"
-        if _unsafe_path(copy_path) or not copy_path.is_file():
-            raise StudyReviewConflict(problem)
-        if copy_path.resolve() == self.path.resolve():
-            raise StudyReviewConflict("The live study review store cannot be fenced as a copy")
-        for suffix in ("-journal", "-wal"):
-            sidecar = copy_path.with_name(copy_path.name + suffix)
-            if sidecar.exists() and (suffix == "-journal" or sidecar.stat().st_size):
-                raise StudyReviewConflict("The restored study review copy is not stopped")
         with self._transaction(write=False) as live:
             now = self._clock()
             held = {
@@ -3011,45 +3069,126 @@ class StudyReviewLedger:
                     "SELECT id, owner_id, retired_at, expires_at FROM study_review_items"
                 )
             }
+        return self.fence_copy(
+            restored_path,
+            live=held or None,
+            require_live=True,
+            erased_owners=erased_owners,
+            now=now,
+            live_path=self.path,
+        )
+
+    @staticmethod
+    def inspect_copy(copy_path) -> tuple[str, set[str]]:
+        """The schema kind (`v1`, `v2` or `v3`) and every owner of a stopped copy, read without
+        opening it through `StudyReviewLedger` (no migration, no copy, no sidecar)."""
+        path = Path(copy_path)
+        try:
+            with _open_stopped(path) as copy:
+                kind = StudyReviewLedger._classify(copy)
+                if kind not in {"v1", "v2", "v3"}:
+                    raise StudyReviewConflict("Incompatible study review store")
+                return kind, _copy_owners(copy, kind)
+        except (sqlite3.DatabaseError, OSError):
+            raise StudyReviewConflict("Incompatible study review store") from None
+
+    @staticmethod
+    def read_live_holdings(live_path, now: float) -> dict[str, tuple[str, bool]] | None:
+        """The reviews of a stopped live store as `{id: (owner_id, retired_or_expired)}`, read
+        without opening it through `StudyReviewLedger` (no migration, no copy, no creation).
+
+        `None` when the file is missing, is not a recognised study-review store, or holds no
+        reviews: none of those can say which owners were erased.
+        """
+        try:
+            with _open_stopped(Path(live_path)) as live:
+                StudyReviewLedger._classify(live)
+                rows = live.execute(
+                    "SELECT id, owner_id, retired_at, expires_at FROM study_review_items"
+                ).fetchall()
+        except (sqlite3.Error, StudyReviewConflict, OSError):
+            return None
+        held = {
+            id_: (owner, retired is not None or expires <= now)
+            for id_, owner, retired, expires in rows
+        }
+        return held or None
+
+    @staticmethod
+    def live_owners(live_path) -> set[str] | None:
+        """Every owner that still holds a row in a stopped live store, or `None` when the store is
+        missing, unrecognised or holds no reviews (then it proves nothing about an erasure)."""
+        try:
+            with _open_stopped(Path(live_path)) as live:
+                kind = StudyReviewLedger._classify(live)
+                if kind not in {"v1", "v2", "v3"}:
+                    return None
+                if not live.execute("SELECT 1 FROM study_review_items LIMIT 1").fetchone():
+                    return None
+                return _copy_owners(live, kind)
+        except (sqlite3.Error, StudyReviewConflict, OSError):
+            return None
+
+    @staticmethod
+    def fence_copy(
+        restored_path,
+        *,
+        live: dict[str, tuple[str, bool]] | None,
+        erased_owners: Iterable[str] = (),
+        now: float,
+        live_path=None,
+        require_live: bool = False,
+    ) -> dict:
+        """Fence a stopped copy with a direct connection (never through `StudyReviewLedger`).
+
+        `live` maps each review of the live store to `(owner_id, retired_or_expired)`; `None`
+        means no live reviews are known (a cold restore after loss), in which case only the
+        owners in `erased_owners` are erased, the absent-owner guard does not apply, and a
+        review is scrubbed only when the copy itself holds it retired or expired. With
+        `require_live` a copy that holds reviews is refused while `live` is `None` (an empty or
+        misdirected store must not erase the only copy).
+        """
+        copy_path = Path(restored_path)
+        owners = {_check_text(owner) for owner in erased_owners}
+        problem = "Restored study review copy is unavailable"
+        if _unsafe_path(copy_path) or not copy_path.is_file():
+            raise StudyReviewConflict(problem)
+        if live_path is not None and copy_path.resolve() == Path(live_path).resolve():
+            raise StudyReviewConflict("The live study review store cannot be fenced as a copy")
+        for suffix in ("-journal", "-wal"):
+            sidecar = copy_path.with_name(copy_path.name + suffix)
+            if sidecar.exists() and (suffix == "-journal" or sidecar.stat().st_size):
+                raise StudyReviewConflict("The restored study review copy is not stopped")
+        held = live or {}
         live_owners = {owner for owner, _ in held.values()}
         with closing(sqlite3.connect(copy_path, isolation_level=None, timeout=5.0)) as copy:
             copy.execute("PRAGMA foreign_keys=ON")
             copy.execute("BEGIN IMMEDIATE")
             try:
-                kind = self._classify(copy)
-                if kind not in {"v1", "v2"}:
+                kind = StudyReviewLedger._classify(copy)
+                if kind not in {"v1", "v2", "v3"}:
                     raise StudyReviewConflict(problem)
                 copy.execute("PRAGMA secure_delete=ON")
                 items = copy.execute(
-                    "SELECT id, owner_id, retired_at FROM study_review_items"
+                    "SELECT id, owner_id, retired_at, expires_at FROM study_review_items"
                 ).fetchall()
-                if items and not held:
+                if require_live and items and live is None:
                     raise StudyReviewConflict("The live study review store holds no reviews")
-                copy_owners = {owner for _, owner, _ in items}
-                absent = copy_owners - live_owners - owners
+                copy_owners = _copy_owners(copy, kind)
+                absent = set() if live is None else copy_owners - live_owners - owners
                 if len(absent) > max(2, len(copy_owners) // 10):
                     raise StudyReviewConflict("Too many owners are absent from the live store")
                 erase = owners | absent
-                erased = [(id_, owner) for id_, owner, _ in items if owner in erase]
-                for id_, owner in erased:
-                    if kind == "v2":
-                        copy.execute("DELETE FROM study_review_guidance WHERE id=?", (id_,))
-                    copy.execute("DELETE FROM study_review_receipts WHERE id=?", (id_,))
-                    copy.execute(
-                        "DELETE FROM study_review_usage WHERE lease_id IN "
-                        "(SELECT lease_id FROM study_review_attempts WHERE id=?)",
-                        (id_,),
-                    )
-                    for table in ("study_review_attempts", "study_review_revisions"):
-                        copy.execute(f"DELETE FROM {table} WHERE id=?", (id_,))
-                    copy.execute("DELETE FROM study_review_items WHERE id=?", (id_,))
+                erased_reviews = {id_ for id_, owner, _, _ in items if owner in erase}
+                _erase_owners(copy, kind, erase)
                 open_work = (
                     "SELECT id, revision FROM study_review_revisions "
                     "WHERE status IN ('queued','working','stopping')"
                 )
+                closed = ", close_basis='fenced'" if kind == "v3" else ""
                 copy.execute(
-                    f"UPDATE study_review_attempts SET ended_at=? WHERE ended_at IS NULL "
-                    f"AND (id, revision) IN ({open_work})",
+                    f"UPDATE study_review_attempts SET ended_at=?{closed} "
+                    f"WHERE ended_at IS NULL AND (id, revision) IN ({open_work})",
                     (now,),
                 )
                 cancelled = copy.execute(
@@ -3058,15 +3197,25 @@ class StudyReviewLedger:
                        WHERE status IN ('queued','working','stopping')""",
                     (now,),
                 ).rowcount
-                scrub = [
-                    id_
-                    for id_, owner, retired_at in items
-                    if owner not in erase and (id_ not in held or held[id_][1])
-                ]
+                if live is None:
+                    scrub = [
+                        id_
+                        for id_, owner, retired_at, expires_at in items
+                        if owner not in erase and (retired_at is not None or expires_at <= now)
+                    ]
+                else:
+                    scrub = [
+                        id_
+                        for id_, owner, _, _ in items
+                        if owner not in erase and (id_ not in held or held[id_][1])
+                    ]
                 retired = 0
                 for id_ in scrub:
-                    if kind == "v2":
+                    if kind != "v1":
                         copy.execute("DELETE FROM study_review_guidance WHERE id=?", (id_,))
+                    if kind == "v3":
+                        for table in ("study_review_notices", "study_review_shadow_notices"):
+                            copy.execute(f"DELETE FROM {table} WHERE id=?", (id_,))
                     retired += copy.execute(
                         """UPDATE study_review_items SET title='', session_id='', source='{}',
                            criteria='[]', model='{}', retired_at=? WHERE id=? AND retired_at IS NULL""",
@@ -3088,8 +3237,75 @@ class StudyReviewLedger:
         return {
             "cancelled": cancelled,
             "retired": retired,
-            "erased_owners": len({owner for _, owner in erased}),
-            "erased_reviews": len(erased),
+            "erased_owners": len(erase & copy_owners),
+            "erased_reviews": len(erased_reviews),
+        }
+
+    @staticmethod
+    def purge_copy(copy_path, accounts: Iterable[str]) -> dict:
+        """Remove the named accounts from a stopped copy, keeping its schema (OD-5, AC-66).
+
+        The copy is opened with a direct connection, never through `StudyReviewLedger`: that
+        open would migrate a v1 or v2 copy and write another `.pre-v3-*` copy. The rows of every
+        named account go in one `secure_delete` transaction across the tables the copy's version
+        has. No `backup()`, no `VACUUM INTO` and no journal-mode switch is used, and
+        `application_id`, `user_version`, the schema text and the journal mode are verified
+        unchanged. Returns counts only. The caller owns the evidence, the identity checks and the
+        recovery-set inventory.
+        """
+        named = {_check_text(account) for account in accounts}
+        if not named:
+            raise ValueError("No account named for purge")
+        path = Path(copy_path)
+        problem = "Study review copy is unavailable"
+        if _unsafe_path(path) or not path.is_file():
+            raise StudyReviewConflict(problem)
+        for suffix in ("-journal", "-wal"):
+            sidecar = path.with_name(path.name + suffix)
+            if sidecar.exists() and (suffix == "-journal" or sidecar.stat().st_size):
+                raise StudyReviewConflict("The study review copy is not stopped")
+
+        def shape(connection) -> tuple:
+            return (
+                connection.execute("PRAGMA application_id").fetchone()[0],
+                connection.execute("PRAGMA user_version").fetchone()[0],
+                connection.execute("PRAGMA journal_mode").fetchone()[0].lower(),
+                sorted(
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL"
+                    )
+                ),
+            )
+
+        with closing(sqlite3.connect(path, isolation_level=None, timeout=5.0)) as copy:
+            copy.execute("PRAGMA foreign_keys=ON")
+            copy.execute("PRAGMA secure_delete=ON")
+            before = shape(copy)
+            copy.execute("BEGIN IMMEDIATE")
+            try:
+                kind = StudyReviewLedger._classify(copy)
+                if kind not in {"v1", "v2", "v3"}:
+                    raise StudyReviewConflict(problem)
+                held = _copy_owners(copy, kind) & named
+                counts = _erase_owners(copy, kind, named)
+                if copy.execute("PRAGMA foreign_key_check").fetchall():
+                    raise StudyReviewConflict(problem)
+                copy.commit()
+            except BaseException:
+                if copy.in_transaction:
+                    copy.rollback()
+                raise
+            if before[2] == "wal":
+                # Fold the deletion into the main file so no frame of the old rows survives.
+                copy.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            if shape(copy) != before:
+                raise StudyReviewConflict("The study review copy changed shape during the purge")
+        return {
+            "schema": kind,
+            "accounts": len(held),
+            "rows": sum(counts.values()),
+            "tables": counts,
         }
 
     def finish(

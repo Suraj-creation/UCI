@@ -400,3 +400,135 @@ async def test_bookkeeping_scope_is_unavailable_while_a_data_migration_needs_rec
         ):
             pytest.fail("a store under recovery is not readable as empty")
         assert unavailable.value.code == "workspace_unavailable"
+
+
+class _Entitlements:
+    """A reader that records every question and answers from a set of live scopes."""
+
+    def __init__(self, *live):
+        self.live = set(live)
+        self.asked = []
+
+    def current(self, account_id, workspace_id, work_kind, now=None):
+        self.asked.append((account_id, workspace_id, work_kind))
+        return object() if (account_id, workspace_id, work_kind) in self.live else None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("learner_case", ["learner_preset", "learning_policy"])
+async def test_entitlement_seam_is_closed_for_students_with_the_flag_off_and_on(
+    native, learner_case
+):
+    """AC-9 (adapter part): the flag, the work kind and a live entitlement are all required, and
+    every other predicate still holds; every product call (no work kind) stays refused."""
+    from deeptutor.app.container import NativeResponsibilityAccess
+    from deeptutor.multi_user import grants
+    from deeptutor.services.responsibility.access import DEFINITE_DENIALS, AccessError
+
+    n = native
+    one = n.records[0]["id"]
+    if learner_case == "learner_preset":
+        n.patch_record(n.names[0], preset="learner")
+    else:
+        grants.save_grant(one, grants.learner_grant(one))
+    live = _Entitlements((one, "", "guided_check"))
+
+    def refused(access, **kwargs):
+        with pytest.raises(AccessError) as denied:
+            with access.current_account(one, "", write=True, **kwargs):
+                pass
+        with pytest.raises(AccessError) as via_proof:
+            with access.current(n.proofs[0], write=True, **kwargs):
+                pass
+        assert denied.value.code == via_proof.value.code == "access_denied"
+        assert denied.value.code in DEFINITE_DENIALS
+
+    # Flag off (the default adapter), with and without a live entitlement and a work kind.
+    refused(n.access)
+    refused(n.access, work_kind="guided_check")
+    off = NativeResponsibilityAccess(entitlements=live)
+    refused(off, work_kind="guided_check")
+    assert live.asked == []  # a closed flag never even reads the store
+    # Flag on, no entitlement: refused. A work kind is required: the product call is refused
+    # even when a live entitlement exists.
+    on = NativeResponsibilityAccess(entitlements_enabled=True, entitlements=live)
+    refused(on)
+    assert live.asked == []
+    refused(on, work_kind="private_study_review")  # live for another kind only
+    refused(
+        NativeResponsibilityAccess(entitlements_enabled=True, entitlements=_Entitlements()),
+        work_kind="guided_check",
+    )
+    # Only a test that names the kind with a live entitlement, flag on, is admitted.
+    with on.current_account(one, "", write=True, work_kind="guided_check"):
+        pass
+    with on.current(n.proofs[0], write=True, work_kind="guided_check"):
+        pass
+    # A truthy-but-not-True flag is not on, and an unreadable store is a refusal.
+    refused(
+        NativeResponsibilityAccess(entitlements_enabled="yes", entitlements=live),
+        work_kind="guided_check",
+    )
+
+    class Broken:
+        def current(self, *args, **kwargs):
+            raise OSError("unreadable")
+
+    refused(
+        NativeResponsibilityAccess(entitlements_enabled=True, entitlements=Broken()),
+        work_kind="guided_check",
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_live_entitlement_never_relaxes_the_other_predicates(native):
+    from deeptutor.app.container import NativeResponsibilityAccess
+    from deeptutor.services.responsibility.access import AccessError
+
+    n = native
+    one = n.records[0]["id"]
+    n.patch_record(n.names[0], preset="learner", disabled=True)
+    live = _Entitlements((one, "", "guided_check"))
+    on = NativeResponsibilityAccess(entitlements_enabled=True, entitlements=live)
+    with pytest.raises(AccessError) as disabled:
+        with on.current_account(one, "", write=True, work_kind="guided_check"):
+            pass
+    assert disabled.value.code == "access_denied"
+    n.patch_record(n.names[0], disabled=False)
+    archived = create_workspace(n.users[0], "Archived", archive=True)
+    live.live.add((one, archived, "guided_check"))
+    with on.current_account(one, archived, write=False, work_kind="guided_check"):
+        pass
+    with pytest.raises(AccessError):
+        with on.current_account(one, archived, write=True, work_kind="guided_check"):
+            pass
+
+
+def test_the_container_reads_the_entitlement_flag_and_warns_when_it_is_on(caplog):
+    import logging
+
+    from deeptutor.app.container import ApplicationContainer
+    from deeptutor.runtime.coordination import CoordinationSettings, MemoryCoordinator
+
+    def build(system):
+        return ApplicationContainer(
+            settings=CoordinationSettings.from_runtime_settings({}, {}),
+            coordinator=MemoryCoordinator(lease_ttl_seconds=30),
+            worker_id="w",
+            system_settings=system,
+        )
+
+    with caplog.at_level(logging.WARNING, logger="deeptutor.app.container"):
+        off = build({})
+        assert off.responsibility_access._entitlements_enabled is False
+        assert not [r for r in caplog.records if r.getMessage() == "entitlements.flag"]
+        assert (
+            build(
+                {"learner_entitlements_enabled": "true"}
+            ).responsibility_access._entitlements_enabled
+            is False
+        )
+        on = build({"learner_entitlements_enabled": True})
+    assert on.responsibility_access._entitlements_enabled is True
+    flagged = [r for r in caplog.records if r.getMessage() == "entitlements.flag"]
+    assert len(flagged) == 1 and flagged[0].levelno == logging.WARNING

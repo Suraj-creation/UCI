@@ -21,6 +21,8 @@ class CronRepository(Protocol):
 
     def upsert(self, payload: dict[str, Any]) -> None: ...
 
+    def update_if_present(self, payload: dict[str, Any]) -> bool: ...
+
     def delete(self, job_id: str, *, owner_key: str | None = None) -> bool: ...
 
     def delete_owner(self, owner_key: str) -> int: ...
@@ -205,6 +207,42 @@ class SQLiteCronRepository:
                 self._upsert_row(connection, payload)
                 connection.execute("UPDATE cron_meta SET revision = revision + 1 WHERE singleton=1")
                 connection.execute("COMMIT")
+            except Exception:
+                connection.execute("ROLLBACK")
+                raise
+
+    def update_if_present(self, payload: dict[str, Any]) -> bool:
+        """Write the job back only while its row still exists (an ``UPDATE ... WHERE id = ?``).
+
+        A run that finishes after the job was cancelled must not bring the row back (OD-7,
+        AC-20); ``False`` tells the caller the job is gone.
+        """
+        job_id = str(payload.get("id") or "").strip()
+        if not job_id:
+            raise ValueError("cron job id is required")
+        state = payload.get("state") or {}
+        next_run = state.get("next_run_at_ms")
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                cursor = connection.execute(
+                    "UPDATE cron_jobs SET owner_key=?, next_run_at_ms=?, payload=?, "
+                    "updated_at_ms=? WHERE id=?",
+                    (
+                        self._owner_key(payload),
+                        int(next_run) if next_run is not None else None,
+                        json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                        int(time.time() * 1000),
+                        job_id,
+                    ),
+                )
+                changed = int(cursor.rowcount or 0) > 0
+                if changed:
+                    connection.execute(
+                        "UPDATE cron_meta SET revision = revision + 1 WHERE singleton=1"
+                    )
+                connection.execute("COMMIT")
+                return changed
             except Exception:
                 connection.execute("ROLLBACK")
                 raise

@@ -566,6 +566,28 @@ def test_use_native_tools_false_when_no_tools_resolved() -> None:
         assert pipeline._use_native_tools(ctx) is False
 
 
+@pytest.mark.parametrize(
+    "metadata, cron_mounted",
+    [
+        ({"learning_policy": False}, True),
+        ({"learning_policy": True}, False),  # AC-19: a learning-policy account
+        ({"learning_policy": False, "origin_surface": "coworker"}, False),
+        ({}, False),  # no recorded owner fails closed
+    ],
+)
+def test_question_pipeline_mounts_cron_only_for_a_recorded_adult_owner(
+    metadata: dict[str, Any], cron_mounted: bool
+) -> None:
+    """AC-19, question pipeline: the shared composer receives the owner policy built from the
+    turn metadata the executor recorded, never from the ambient user context."""
+    from deeptutor.core.context import UnifiedContext
+
+    pipeline = _make_pipeline()
+    pipeline.kb_name = None
+    ctx = UnifiedContext(user_message="test", session_id="s1", metadata=metadata)
+    assert ("cron" in pipeline._resolved_tools(ctx)) is cron_mounted
+
+
 def test_unconfigured_generation_tools_are_not_exposed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

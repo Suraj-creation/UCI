@@ -36,6 +36,7 @@ from typing import Any
 
 from deeptutor.agents._shared.capability_result import emit_capability_result
 from deeptutor.agents._shared.tool_composition import (
+    OwnerToolPolicy,
     ToolMountFlags,
     compose_enabled_tools,
     default_optional_tools,
@@ -1609,6 +1610,7 @@ class QuestionPipeline:
             requested_tools=self.enabled_tools,
             optional_whitelist=self._optional_tools,
             mount_flags=self._mount_flags(context),
+            owner_policy=OwnerToolPolicy.from_metadata(context.metadata),
         )
         resolved = list(dict.fromkeys([*names, *self._pageindex_tool_names()]))
         return drop_unconfigured_generation_tools(resolved)

@@ -9,6 +9,7 @@ import pytest
 
 from deeptutor.agents._shared.tool_composition import (
     AUTO_MOUNTED_TOOLS,
+    OwnerToolPolicy,
     ToolMountFlags,
     compose_enabled_tools,
 )
@@ -101,6 +102,7 @@ class TestRegistration:
     def test_mounting_is_kb_owned_not_a_user_toggle(self) -> None:
         assert "knowledge_frontier" in AUTO_MOUNTED_TOOLS
         assert "knowledge_frontier" not in compose_enabled_tools(
+            owner_policy=OwnerToolPolicy.standard(),
             registry=_EmptyRegistry(),
             requested_tools=[],
             optional_whitelist=["knowledge_frontier"],
@@ -109,6 +111,7 @@ class TestRegistration:
 
     def test_mounts_with_the_same_gate_as_rag(self) -> None:
         tools = compose_enabled_tools(
+            owner_policy=OwnerToolPolicy.standard(),
             registry=_EmptyRegistry(),
             requested_tools=[],
             optional_whitelist=[],
@@ -166,6 +169,7 @@ class TestExecute:
     @pytest.mark.asyncio
     async def test_a_partner_can_deny_the_tool(self) -> None:
         tools = compose_enabled_tools(
+            owner_policy=OwnerToolPolicy.standard(),
             registry=_EmptyRegistry(),
             requested_tools=[],
             optional_whitelist=[],

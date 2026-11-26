@@ -308,7 +308,11 @@ class CronService:
         now = _now_ms()
         changed = False
         for job in list(self._jobs.values()):
-            if job.schedule.kind == "at" and (job.schedule.at_ms or 0) <= now:
+            if (
+                job.schedule.kind == "at"
+                and (job.schedule.at_ms or 0) <= now
+                and job.state.last_error != "learning_policy"
+            ):
                 del self._jobs[job.id]
                 self.repository.delete(job.id)
                 changed = True
@@ -387,7 +391,16 @@ class CronService:
         )
         job.state.run_history = job.state.run_history[-_MAX_RUN_HISTORY:]
 
-        if job.delete_after_run or job.schedule.kind == "at":
+        if error == "learning_policy" and status == "skipped":
+            # A learner's job is skipped, never run, and its record is kept (OD-7). A one-shot
+            # has nothing left to wait for, so it stops being due.
+            if job.schedule.kind == "at":
+                job.state.next_run_at_ms = None
+            else:
+                job.state.next_run_at_ms = compute_next_run(job.schedule, _now_ms())
+            if not self.repository.update_if_present(asdict(job)):
+                self._jobs.pop(job.id, None)
+        elif job.delete_after_run or job.schedule.kind == "at":
             self._jobs.pop(job.id, None)
             self.repository.delete(job.id)
         else:
@@ -395,8 +408,9 @@ class CronService:
             if job.state.next_run_at_ms is None:
                 self._jobs.pop(job.id, None)
                 self.repository.delete(job.id)
-            else:
-                self.repository.upsert(asdict(job))
+            elif not self.repository.update_if_present(asdict(job)):
+                # Cancelled while it ran: the row is gone and stays gone (OD-7, AC-20).
+                self._jobs.pop(job.id, None)
         self._changed()
 
 

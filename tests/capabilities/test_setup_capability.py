@@ -27,7 +27,11 @@ from typing import Any
 
 import pytest
 
-from deeptutor.agents._shared.tool_composition import ToolMountFlags, compose_enabled_tools
+from deeptutor.agents._shared.tool_composition import (
+    OwnerToolPolicy,
+    ToolMountFlags,
+    compose_enabled_tools,
+)
 from deeptutor.capabilities import active_loop_capabilities, any_exclusive_capability_active
 from deeptutor.capabilities.setup import SETUP_TOOL_NAMES, SetupCapability
 from deeptutor.capabilities.setup.apply import apply_setting
@@ -504,6 +508,7 @@ def test_setup_tools_reach_the_turns_tool_surface(isolated_settings: Path) -> No
     assert any(cap.name == "setup" for cap in active)
 
     composed = compose_enabled_tools(
+        owner_policy=OwnerToolPolicy.standard(),
         registry=get_tool_registry(),
         requested_tools=["web_search"],
         optional_whitelist=["web_search"],
@@ -525,6 +530,7 @@ def test_setup_tools_stay_off_an_unrelated_turn(isolated_settings: Path) -> None
 
     assert not any(cap.name == "setup" for cap in active)
     composed = compose_enabled_tools(
+        owner_policy=OwnerToolPolicy.standard(),
         registry=get_tool_registry(),
         requested_tools=["web_search"],
         optional_whitelist=["web_search"],

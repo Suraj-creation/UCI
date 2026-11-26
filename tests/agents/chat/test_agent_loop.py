@@ -3881,10 +3881,11 @@ def test_compose_enabled_tools_mounts_mastery_plugin_only_in_mastery_mode(
         get_enabled=lambda selected: [SimpleNamespace(name=n) for n in selected]
     )
 
-    ordinary = UnifiedContext(user_message="hi")
+    # The executor records the owner's learning-policy flag; an adult owner mounts `cron` (OD-7).
+    ordinary = UnifiedContext(user_message="hi", metadata={"learning_policy": False})
     mastery = UnifiedContext(
         user_message="teach me",
-        metadata={"mastery_mode": True, "mastery_path_id": "path-a"},
+        metadata={"mastery_mode": True, "mastery_path_id": "path-a", "learning_policy": False},
     )
 
     ordinary_tools = pipeline._compose_enabled_tools(ordinary)
@@ -4270,3 +4271,104 @@ async def test_image_fallback_strips_all_canonical_copies_after_wire_deduplicati
     assert not has_image_parts(messages)
     assert context.extension("source_visual_evidence")["image_hashes"] == []
     assert "Repeated image" not in str(messages)
+
+
+def _composing_pipeline(monkeypatch: pytest.MonkeyPatch) -> AgenticChatPipeline:
+    monkeypatch.setattr(
+        "deeptutor.services.memory.get_memory_store",
+        lambda: SimpleNamespace(read_raw=lambda *_args, **_kwargs: ""),
+    )
+    monkeypatch.setattr(
+        "deeptutor.services.notebook.get_notebook_manager",
+        lambda: SimpleNamespace(list_notebooks=lambda: []),
+    )
+    pipeline = AgenticChatPipeline.__new__(AgenticChatPipeline)
+    pipeline._deferred_loader = None
+    pipeline._exec_enabled = False
+    pipeline.registry = SimpleNamespace(
+        get_enabled=lambda selected: [SimpleNamespace(name=n) for n in selected]
+    )
+    return pipeline
+
+
+@pytest.mark.parametrize(
+    "metadata, cron_mounted",
+    [
+        ({"learning_policy": False}, True),  # an adult owner on the ordinary surface keeps cron
+        ({"learning_policy": False, "origin_surface": "coworker"}, False),  # AC-18 (server part)
+        ({"learning_policy": False, "origin_surface": "web"}, True),  # only "coworker" counts
+        ({"learning_policy": True}, False),  # AC-19: a learning-policy account
+        ({"learning_policy": True, "origin_surface": "coworker"}, False),
+        ({}, False),  # AC-19: no recorded owner fails closed
+        ({"learning_policy": "no"}, False),  # a non-boolean record is no record
+        ({"learning_policy": 0}, False),
+    ],
+)
+def test_cron_mounts_only_for_a_recorded_adult_owner_off_the_coworker_surface(
+    monkeypatch: pytest.MonkeyPatch, metadata: dict, cron_mounted: bool
+) -> None:
+    """AC-18 (server part) and AC-19, loop pipeline: `cron` is composed per recorded owner."""
+    pipeline = _composing_pipeline(monkeypatch)
+    composed = pipeline._compose_enabled_tools(UnifiedContext(user_message="hi", metadata=metadata))
+    assert ("cron" in composed) is cron_mounted
+    assert "ask_user" in composed and "web_fetch" in composed  # only `cron` is withdrawn
+
+
+def test_characterize_memory_tools_for_a_learning_policy_account_for_od_11(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AC-19 characterization (input to OD-11): `write_memory` and `learning_update` still mount
+    for a learning-policy account today; this test pins that so a later decision is deliberate."""
+    pipeline = _composing_pipeline(monkeypatch)
+    composed = pipeline._compose_enabled_tools(
+        UnifiedContext(user_message="hi", metadata={"learning_policy": True})
+    )
+    assert "cron" not in composed
+    assert "write_memory" in composed and "learning_update" in composed
+
+
+def test_a_partner_turn_composes_as_its_admin_owners_extension(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pipeline = _composing_pipeline(monkeypatch)
+    composed = pipeline._compose_enabled_tools(
+        UnifiedContext(user_message="hi", metadata={"source": "partner"})
+    )
+    assert "cron" in composed
+
+
+def test_compose_enabled_tools_requires_an_owner_policy_and_unknown_suppresses_cron(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AC-19: the shared composer takes the policy as a required keyword; `unknown()` (no bound
+    user context) removes `cron`, as does a learning policy or the coworker surface."""
+    from deeptutor.agents._shared.tool_composition import (
+        OwnerToolPolicy,
+        ToolMountFlags,
+        compose_enabled_tools,
+    )
+
+    registry = SimpleNamespace(get_enabled=lambda selected: [])
+    common = {
+        "registry": registry,
+        "requested_tools": [],
+        "optional_whitelist": [],
+        "mount_flags": ToolMountFlags(),
+    }
+    with pytest.raises(TypeError):
+        compose_enabled_tools(**common)  # type: ignore[call-arg]
+    assert "cron" in compose_enabled_tools(**common, owner_policy=OwnerToolPolicy.standard())
+    for policy in (
+        OwnerToolPolicy.unknown(),
+        OwnerToolPolicy(learning_policy=True),
+        OwnerToolPolicy.standard("coworker"),
+        OwnerToolPolicy.from_metadata(None),
+    ):
+        assert "cron" not in compose_enabled_tools(**common, owner_policy=policy)
+        # Not even a forced or capability-owned `cron` survives the suppression.
+        assert "cron" not in compose_enabled_tools(
+            **common, owner_policy=policy, forced=["cron"], capability_owned=["cron"]
+        )
+    assert "cron" not in compose_enabled_tools(
+        **common, owner_policy=OwnerToolPolicy.unknown(), exclusive=True, forced=["cron"]
+    )

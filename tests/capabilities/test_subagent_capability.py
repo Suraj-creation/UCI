@@ -11,7 +11,11 @@ from __future__ import annotations
 
 import pytest
 
-from deeptutor.agents._shared.tool_composition import ToolMountFlags, compose_enabled_tools
+from deeptutor.agents._shared.tool_composition import (
+    OwnerToolPolicy,
+    ToolMountFlags,
+    compose_enabled_tools,
+)
 from deeptutor.capabilities import any_exclusive_capability_active
 from deeptutor.capabilities.subagent import (
     SUBAGENT_TOOL_NAMES,
@@ -118,6 +122,7 @@ def test_exclusive_compose_drops_builtins_but_keeps_coexisting_rag() -> None:
     # real KB the capability does not own is searchable and enumerable);
     # other built-ins/toggles stay dropped.
     composed = compose_enabled_tools(
+        owner_policy=OwnerToolPolicy.standard(),
         registry=get_tool_registry(),
         requested_tools=["web_search", "rag"],
         optional_whitelist=["web_search", "rag"],
@@ -140,6 +145,7 @@ def test_exclusive_compose_drops_builtins_but_keeps_coexisting_rag() -> None:
 
 def test_exclusive_compose_pure_subagent_mounts_no_rag() -> None:
     composed = compose_enabled_tools(
+        owner_policy=OwnerToolPolicy.standard(),
         registry=get_tool_registry(),
         requested_tools=["web_search"],
         optional_whitelist=["web_search"],
