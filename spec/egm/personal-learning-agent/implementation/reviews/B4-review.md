@@ -157,3 +157,30 @@ Probes show, however, that the port can still settle a link as `refused` while i
 - Event validation and the `native_integrity` log, which close the B3 open issues.
 - OD-22 checks in the actor, the work, the loop and the offer scan.
 - Store lock and availability reasons. Logs carry identifiers, counts and keyed pseudonyms only.
+
+## Verification
+
+Fix range `ba2c741..5d19827` ("fix(s1): B4 review round 1"). I re-read the changed code in `study_review_checks.py`, `study_review.py` and `container.py`, and the new tests. No product code was changed during verification.
+
+| ID | Severity | Status | Evidence |
+|---|---|---|---|
+| F1 | blocker | **Resolved** | `_refuse` now returns `transient` for every `AccessError` from `read_event`, including the `access_denied` that the bookkeeping scope raises for a missing account record or catalog row, so no refusal commits without a successful empty read. `test_port_a_committed_event_survives_a_missing_account_record[False/True]` reproduces probe P1 through both `record` and `settle`: the link stays `pending` beside one event, and the event wins once the record is readable. Deviation 2 is superseded. |
+| F2 | major | **Resolved** | `_fresh_item` reads the entry version first and rechecks the digest second, and `_practice_review` passes that version to `PracticeStore.review`. A question, options or key edit after the recheck bumps the version through `practice_invalidate_question`, so the write fails with `ReviewConflict`. With no event under the key, the retry calls `_fresh_item` again, version then digest, and refuses `native_conflict` on a mismatch. Tests cover the P2 edit at `before_practice_commit`, a version race caused by an edit, and an unchanged-digest race that still records with `attempts=2`. |
+| F3 | major | **Resolved** | `_member_state` returns `None`, which the port treats as transient `pilot_unavailable`, while the pair has an open revoked interval. `False` is still returned first, so the refusal paths are unchanged. `_member_state` is used only by the port. The foreground path is unaffected: `actor` closes the interval first, or raises for a stale request. `test_loop_a_restored_member_waits_for_the_restoration_to_be_observed` reproduces P3: no write while the interval is open, then the restoring poll closes it and records the link with `access_checked_at >= restored_at`. |
+| F4 | major | **Resolved** | `bookkeeping_account` calls `assert_no_pending_recovery(reject_unreadable=True)` inside `workspace_context`, as `current_account` does. The resulting `WorkspaceError` becomes `AccessError("workspace_unavailable")`, which `_refuse` treats as transient. The new test covers a `transferring` journal and an unreadable one. |
+
+Minors: m1, m2, m3, m5, m6 and m7 are fixed as described in the notes. The formatting hunk in `study_review.py` is now identical to the code before B4. m4 is recorded for the architect or owner, which I accept.
+
+New observations from the fix (none blocks the batch):
+
+- **N1 (minor), reconciler starvation behind permanently transient links.** Before F1, the links of a gone account were refused and left the queue. They now stay `pending` until the erasure sweep removes them: at least 24 h, and with no limit while the sweep is suspended because too many owners vanished at once. `pending_outcomes` returns the oldest 8 links with no cursor (`_RECONCILE_BATCH = 8`, `ORDER BY o.created_at, o.id`). Eight or more such links therefore block reconciliation of every newer pending link, and each poll logs `native_pending_age` at ERROR for them. Fix: in `reconcile_pending_outcomes`, rotate through the queue with a cursor, as `native_sweep` already does with `_native_after`, or skip pairs that got a definite denial in this poll so they do not fill the batch. Add a test with nine gone-owner links and one live link.
+- **N2 (nit).** `PracticeCheckPort.__init__` assigns `self._inflight = 0` and `self._idle = threading.Condition()` twice (lines 213-216). Drop the duplicate pair.
+- Note: the F3 test asserts `access_checked_at >= restored_at` instead of `revocation_check() == 0`, because `revocation_check` counts `checked <= restored_at` as inside the interval and the synthetic clock makes the two equal. With `time.time` they differ, so no production false alarm is expected. B6/T16 may tighten the oracle to `checked < restored_at`, in line with §6.9 ("a write whose `access_checked_at` follows a restoration is valid").
+
+Checks run (fresh `DEEPTUTOR_HOME`, timeout):
+
+- `test_study_review_native_check.py`, `test_handoff_access.py`, `test_study_review_notices.py`, `tests/api/test_learning_offers.py`: 170 passed.
+- `test_study_review_execution.py`, `test_study_review_checks.py`, `test_study_review_ledger.py`, `test_study_review_learning_source.py`: 211 passed.
+- `python scripts/check_architecture.py`: "Architecture boundaries: OK". `lint-imports`: 5 kept, 0 broken.
+
+**Verdict: all original blocker and major findings (F1-F4) are resolved.** B4 can proceed. N1 should be fixed in B5 or B6, before the AC-64 and AC-67 integration tests are frozen.
