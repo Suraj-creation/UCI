@@ -1259,12 +1259,12 @@ def fill_ceiling(ledger, clock, *, scope=SCOPE):
     raise AssertionError("the ceiling was never reached")
 
 
-def test_member_reserved_tokens_stop_at_the_ceiling_for_24_hours(store):
+def test_account_reserved_tokens_stop_at_the_ceiling_for_24_hours(store):
     """AC-54 (ledger part)."""
     ledger, path, clock = store
     granted, lease, review = fill_ceiling(ledger, clock)
     assert granted == 61_440
-    assert ledger.reserved_tokens_24h(*SCOPE) == 61_440
+    assert ledger.reserved_tokens_24h(OWNER) == 61_440
     assert usage(path)[-1][3:] == (None, None)
     assert ledger.finish(
         *lease,
@@ -1275,7 +1275,7 @@ def test_member_reserved_tokens_stop_at_the_ceiling_for_24_hours(store):
     assert ledger.get(*SCOPE, review["id"], 1)["reason"] == "budget_exhausted"
 
     clock.now += 86_399
-    assert ledger.reserved_tokens_24h(*SCOPE) == 61_440
+    assert ledger.reserved_tokens_24h(OWNER) == 61_440
     ledger.action(*SCOPE, review["id"], 1, "retry")
     run = ledger.claim(ELIGIBLE)
     lease = (review["id"], 1, run["lease_id"])
@@ -1283,31 +1283,162 @@ def test_member_reserved_tokens_stop_at_the_ceiling_for_24_hours(store):
     assert not ledger.reserve_usage(*lease, "draft")  # still inside the rolling day
 
     clock.now += 2  # the first reservations age out together
-    assert ledger.reserved_tokens_24h(*SCOPE) < 61_440
+    assert ledger.reserved_tokens_24h(OWNER) < 61_440
     assert ledger.reserve_usage(*lease, "draft")
 
 
-def test_another_members_spend_never_counts_against_this_member(store):
+WORKSPACE_B = "another-workspace"
+SCOPE_B = (OWNER, WORKSPACE_B)
+
+
+def lease_in(ledger, scope, name, *, phase="drafting", lease_seconds=10**6):
+    review = ledger.admit(*scope, name, SOURCE, "Other", CRITERIA, MODEL, retention_seconds=10**6)
+    run = ledger.claim({scope}, lease_seconds=lease_seconds)
+    lease = (review["id"], 1, run["lease_id"])
+    assert ledger.checkpoint(*lease, phase=phase)
+    return review, lease
+
+
+def test_two_workspaces_of_one_account_draw_from_one_allowance(store):
+    """AC-65 (ledger part): the ceiling is per account, summed across its workspaces."""
     ledger, path, clock = store
-    granted, _, _ = fill_ceiling(ledger, clock, scope=("other-owner", ""))
-    assert granted == 61_440
-    assert ledger.reserved_tokens_24h(*SCOPE) == 0
-    review, run, lease = begin(ledger)
-    assert ledger.checkpoint(*lease, phase="drafting")
-    assert ledger.reserve_usage(*lease, "draft")
-    assert ledger.reserved_tokens_24h(*SCOPE) == 3072
+    _, lease_b = lease_in(ledger, SCOPE_B, "ws-b")
+    assert ledger.reserve_usage_result(*lease_b, "draft") == "reserved"
+    assert ledger.reserved_tokens_24h(OWNER) == 3072
+
+    granted, refused_lease, _ = fill_ceiling(ledger, clock)  # workspace A, same account
+    assert granted == 61_440 - 3072
+    assert ledger.reserved_tokens_24h(OWNER) == 61_440
+
+    # Both workspaces are now refused for the same reason, and only for that reason.
+    assert ledger.reserve_usage_result(*refused_lease, "draft") == "budget_exhausted"
+    _, another_b = lease_in(ledger, SCOPE_B, "ws-b-2")
+    assert ledger.reserve_usage_result(*another_b, "draft") == "budget_exhausted"
+    assert not ledger.reserve_usage(*another_b, "draft")
+    assert len(usage(path)) == 20  # 20 stages of 3,072; the refusals wrote nothing
 
 
-def test_the_ceiling_is_per_member_workspace_and_owner(store):
+def test_another_account_has_its_own_allowance(store):
     ledger, path, clock = store
     granted, _, _ = fill_ceiling(ledger, clock)
     assert granted == 61_440
-    other = (OWNER, "another-workspace")
-    review = ledger.admit(*other, "ws", SOURCE, "Other", CRITERIA, MODEL, retention_seconds=1200)
-    run = ledger.claim({other})
-    lease = (review["id"], 1, run["lease_id"])
+    for scope in (("other-owner", ""), ("other-owner", WORKSPACE_B)):
+        assert ledger.reserved_tokens_24h(scope[0]) == 0
+    _, other = lease_in(ledger, ("other-owner", ""), "other")
+    assert ledger.reserve_usage_result(*other, "draft") == "reserved"
+    assert ledger.reserved_tokens_24h("other-owner") == 3072
+    assert ledger.reserved_tokens_24h(OWNER) == 61_440
+    # The same account stays refused in every workspace.
+    _, same_account = lease_in(ledger, SCOPE_B, "same-account")
+    assert ledger.reserve_usage_result(*same_account, "draft") == "budget_exhausted"
+
+
+def test_the_rolling_cutoff_frees_the_account_allowance_in_every_workspace(store):
+    ledger, _, clock = store
+    granted, _, _ = fill_ceiling(ledger, clock)
+    assert granted == 61_440
+    _, lease_b = lease_in(ledger, SCOPE_B, "ws-b")
+    clock.now += 86_399
+    assert ledger.reserved_tokens_24h(OWNER) == 61_440
+    assert ledger.reserve_usage_result(*lease_b, "draft") == "budget_exhausted"
+    clock.now += 2  # the oldest reservations leave the rolling window together
+    assert ledger.reserved_tokens_24h(OWNER) < 61_440
+    assert ledger.reserve_usage_result(*lease_b, "draft") == "reserved"
+
+
+def test_held_and_settled_reservations_both_count_until_they_leave_the_window(store):
+    ledger, path, clock = store
+    # fill_ceiling closes each attempt `fenced_no_effect`: its reservation stays held.
+    granted, _, _ = fill_ceiling(ledger, clock)
+    assert granted == 61_440
+    assert all(row[3] is None and row[4] is None for row in usage(path))  # held, unsettled
+    _, lease_b = lease_in(ledger, SCOPE_B, "ws-b")
+    assert ledger.reserve_usage_result(*lease_b, "draft") == "budget_exhausted"
+
+    # Settling a held reservation records evidence but does not return the allowance.
+    first = usage(path)[0][0]
+    with closing(sqlite3.connect(path)) as raw:
+        review_id, revision = raw.execute(
+            "SELECT id, revision FROM study_review_attempts WHERE lease_id=?", (first,)
+        ).fetchone()
+    assert ledger.settle_usage(review_id, revision, first, "draft", {"output_tokens": 5})
+    assert ledger.reserved_tokens_24h(OWNER) == 61_440
+    assert ledger.reserve_usage_result(*lease_b, "draft") == "budget_exhausted"
+
+
+def test_budget_exhaustion_is_distinguishable_from_a_stale_lease(store):
+    """AC-65 (ledger part): the reason is decided in the reservation transaction, in order."""
+    ledger, path, clock = store
+    _, lease_b = lease_in(ledger, SCOPE_B, "ws-b")
+    assert ledger.reserve_usage_result(*lease_b, "draft") == "reserved"
+    # A lease that a later attempt of the same revision replaced after its expiry.
+    review_c, old = lease_in(ledger, SCOPE_B, "ws-c", lease_seconds=3)
+    clock.now += 3
+    replacement = ledger.claim({SCOPE_B})
+    assert replacement["id"] == review_c["id"]
+    new = (review_c["id"], 1, replacement["lease_id"])
+    assert ledger.checkpoint(*new, phase="drafting")
+
+    granted, refused_lease, _ = fill_ceiling(ledger, clock)
+    assert granted == 61_440 - 3072  # B's held reservation is part of the account's total
+    before = usage(path)
+
+    assert ledger.reserve_usage_result(*refused_lease, "draft") == "budget_exhausted"
+    assert ledger.reserve_usage_result(*new, "draft") == "budget_exhausted"
+    assert ledger.reserve_usage_result(*old, "draft") == "lost"  # stale, though over the ceiling
+    assert usage(path) == before
+    assert not ledger.reserve_usage(*old, "draft") and not ledger.reserve_usage(*new, "draft")
+
+
+def test_a_duplicate_at_the_ceiling_is_a_duplicate_not_a_budget_refusal(store):
+    ledger, path, clock = store
+    _, lease_b = lease_in(ledger, SCOPE_B, "ws-b")
+    assert ledger.reserve_usage_result(*lease_b, "draft") == "reserved"
+    granted, _, _ = fill_ceiling(ledger, clock)
+    assert granted == 61_440 - 3072
+    assert ledger.reserved_tokens_24h(OWNER) == 61_440
+    assert ledger.reserve_usage_result(*lease_b, "draft") == "duplicate"
+    assert ledger.reserve_usage_result(*lease_b, "verification") == "lost"  # wrong phase
+    assert ledger.reserved_tokens_24h(OWNER) == 61_440
+
+
+def test_a_stale_or_malformed_lease_is_lost_even_with_allowance_left(store):
+    ledger, _, _ = store
+    _, run, lease = begin(ledger)
+    assert ledger.reserve_usage_result(*lease, "draft") == "lost"  # phase is still reading
+    assert ledger.reserve_usage_result(lease[0], 1, "other-lease", "draft") == "lost"
+    assert ledger.reserve_usage_result(lease[0], 0, lease[2], "draft") == "lost"
+    assert ledger.reserve_usage_result(lease[0], 1, "", "draft") == "lost"
+    with pytest.raises(ValueError):
+        ledger.reserve_usage_result(*lease, "draft", max_output_tokens=3073)
+
+
+def test_reserve_usage_keeps_its_boolean_contract(store):
+    ledger, _, _ = store
+    _, run, lease = begin(ledger)
     assert ledger.checkpoint(*lease, phase="drafting")
-    assert ledger.reserve_usage(*lease, "draft")
+    assert ledger.reserve_usage(*lease, "draft") is True
+    assert ledger.reserve_usage(*lease, "draft") is False
+
+
+def test_account_reserved_tokens_ignore_the_workspace_argument_of_the_old_helper(store):
+    ledger, _, _ = store
+    _, lease_b = lease_in(ledger, SCOPE_B, "ws-b")
+    assert ledger.reserve_usage(*lease_b, "draft")
+    assert ledger.reserved_tokens_24h(OWNER) == 3072
+    assert ledger.reserved_tokens_24h(OWNER, "") == 3072  # legacy two-argument call
+    assert ledger.reserved_tokens_24h(OWNER, WORKSPACE_B) == 3072
+
+
+def test_operator_spend_counts_accounts_not_workspace_pairs(store):
+    ledger, _, clock = store
+    _, lease_b = lease_in(ledger, SCOPE_B, "ws-b")
+    assert ledger.reserve_usage(*lease_b, "draft")
+    assert ledger.operator_counts(0, clock.now + 1)["spend"] == {"accounts_at_ceiling": 0}
+    fill_ceiling(ledger, clock)  # the same account, across two workspaces, reaches the ceiling
+    fill_ceiling(ledger, clock, scope=("other-owner", ""))
+    # Neither workspace alone is at the ceiling; only account totals are counted.
+    assert ledger.operator_counts(0, clock.now + 1)["spend"] == {"accounts_at_ceiling": 2}
 
 
 def test_one_token_over_the_ceiling_is_refused_in_the_same_transaction(store):
@@ -1322,10 +1453,10 @@ def test_one_token_over_the_ceiling_is_refused_in_the_same_transaction(store):
             (100,),
         )
         raw.commit()
-    assert ledger.reserved_tokens_24h(*SCOPE) == 61_340
+    assert ledger.reserved_tokens_24h(OWNER) == 61_340
     assert not ledger.reserve_usage(*lease, "draft", max_output_tokens=101)
     assert ledger.reserve_usage(*lease, "draft", max_output_tokens=100)
-    assert ledger.reserved_tokens_24h(*SCOPE) == 61_440
+    assert ledger.reserved_tokens_24h(OWNER) == 61_440
     assert ledger.checkpoint(*lease, phase="verifying", draft={"recap": "x"})
     assert not ledger.reserve_usage(*lease, "verification", max_output_tokens=1)
 

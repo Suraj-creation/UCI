@@ -52,7 +52,9 @@ _MIGRATION_BUSY_SECONDS = 5.0
 _COPY_RETRY_SECONDS = 0.2
 _WAL_TRIES = 5
 _WAL_BACKOFF_SECONDS = 0.4
-_MEMBER_TOKEN_CEILING = 61_440  # OD-17: reserved output tokens per member per rolling day
+# OD-17 (clarified 2026-11-26): reserved output tokens per ACCOUNT (owner_id), summed across every
+# workspace of the deployment's store, per rolling day. The name predates the clarification.
+_MEMBER_TOKEN_CEILING = 61_440
 _MEMBER_TOKEN_WINDOW = 86_400
 _OUTCOME_RETENTION_SECONDS = 180 * 86_400  # OD-5
 _ERASURE_CONFIRM_SECONDS = 86_400
@@ -2321,10 +2323,10 @@ class StudyReviewLedger:
             ]
             at_ceiling = connection.execute(
                 """SELECT count(*) FROM (
-                       SELECT i.owner_id, i.workspace_id FROM study_review_usage AS u
+                       SELECT i.owner_id FROM study_review_usage AS u
                        JOIN study_review_attempts AS a USING(lease_id)
                        JOIN study_review_items AS i ON i.id=a.id
-                       WHERE u.reserved_at>? GROUP BY 1,2 HAVING sum(u.reserved_output_tokens)>?)""",
+                       WHERE u.reserved_at>? GROUP BY 1 HAVING sum(u.reserved_output_tokens)>?)""",
                 (
                     self._clock() - _MEMBER_TOKEN_WINDOW,
                     _MEMBER_TOKEN_CEILING - _MAX_STAGE_OUTPUT_TOKENS,
@@ -2377,7 +2379,7 @@ class StudyReviewLedger:
                 "confidence_by_correct": confidence,
                 "pending_over_5_minutes": sum(r["stuck"] for r in outcomes),
             },
-            "spend": {"members_at_ceiling": at_ceiling},
+            "spend": {"accounts_at_ceiling": at_ceiling},
         }
 
     def list(self, owner_id, workspace_id, *, session_id=None, ready_only=False):
@@ -2618,14 +2620,35 @@ class StudyReviewLedger:
     def reserve_usage(
         self, review_id, revision, lease_id, stage, *, max_output_tokens=_MAX_STAGE_OUTPUT_TOKENS
     ) -> bool:
-        """Reserve one dispatch for the current stage under an unfenced lease."""
+        """Reserve one dispatch for the current stage under an unfenced lease.
+
+        Boolean form of `reserve_usage_result`; a caller that must tell the budget ceiling from a
+        fence (T7) uses that method instead of inferring the reason after a `False`.
+        """
+        return (
+            self.reserve_usage_result(
+                review_id, revision, lease_id, stage, max_output_tokens=max_output_tokens
+            )
+            == "reserved"
+        )
+
+    def reserve_usage_result(
+        self, review_id, revision, lease_id, stage, *, max_output_tokens=_MAX_STAGE_OUTPUT_TOKENS
+    ) -> Literal["reserved", "lost", "duplicate", "budget_exhausted"]:
+        """Reserve one dispatch and report the refusal reason decided in the same transaction.
+
+        Checks run in this order: `lost` (stale or fenced lease, wrong phase or draft state),
+        `duplicate` (a reservation of this lease and stage exists), `budget_exhausted` (OD-17: the
+        account's reserved output tokens over the rolling day, every workspace, held included).
+        Only `budget_exhausted` is a budget refusal.
+        """
         if stage not in _USAGE_PHASES or (
             type(max_output_tokens) is not int
             or not 1 <= max_output_tokens <= _MAX_STAGE_OUTPUT_TOKENS
         ):
             raise ValueError("Invalid study review token reservation")
         if type(revision) is not int or revision < 1 or not lease_id:
-            return False
+            return "lost"
         with self._transaction(write=True) as connection:
             now = self._clock()
             row = self._lookup(connection, review_id, revision)
@@ -2634,37 +2657,41 @@ class StudyReviewLedger:
                 or row["phase"] != _USAGE_PHASES[stage]
                 or (row["draft"] is not None) != (stage == "verification")
             ):
-                return False
-            # OD-17: the member's reserved output tokens over a rolling day, one transaction.
+                return "lost"
+            if connection.execute(
+                "SELECT 1 FROM study_review_usage WHERE lease_id=? AND stage=?",
+                (lease_id, stage),
+            ).fetchone():
+                return "duplicate"
             if (
-                self._reserved_tokens(connection, row["owner_id"], row["workspace_id"], now)
-                + max_output_tokens
+                self._reserved_tokens(connection, row["owner_id"], now) + max_output_tokens
                 > _MEMBER_TOKEN_CEILING
             ):
-                return False
-            return bool(
-                connection.execute(
-                    """INSERT INTO study_review_usage
-                       (lease_id,stage,reserved_output_tokens,reserved_at) VALUES (?,?,?,?)
-                       ON CONFLICT (lease_id,stage) DO NOTHING""",
-                    (lease_id, stage, max_output_tokens, now),
-                ).rowcount
+                return "budget_exhausted"
+            connection.execute(
+                """INSERT INTO study_review_usage
+                   (lease_id,stage,reserved_output_tokens,reserved_at) VALUES (?,?,?,?)""",
+                (lease_id, stage, max_output_tokens, now),
             )
+            return "reserved"
 
     @staticmethod
-    def _reserved_tokens(connection, owner_id, workspace_id, now) -> int:
+    def _reserved_tokens(connection, owner_id, now) -> int:
         return connection.execute(
             """SELECT coalesce(sum(u.reserved_output_tokens), 0) FROM study_review_usage AS u
                JOIN study_review_attempts AS a USING(lease_id)
                JOIN study_review_items AS i ON i.id=a.id
-               WHERE i.owner_id=? AND i.workspace_id=? AND u.reserved_at>?""",
-            (owner_id, workspace_id, now - _MEMBER_TOKEN_WINDOW),
+               WHERE i.owner_id=? AND u.reserved_at>?""",
+            (owner_id, now - _MEMBER_TOKEN_WINDOW),
         ).fetchone()[0]
 
-    def reserved_tokens_24h(self, owner_id, workspace_id) -> int:
-        """Output tokens this member reserved in the last 24 hours (settled or not)."""
+    def reserved_tokens_24h(self, owner_id, workspace_id=None) -> int:
+        """Output tokens this account reserved in the last 24 hours, every workspace.
+
+        Settled or held. `workspace_id` is accepted for older callers and ignored.
+        """
         with self._transaction(write=False) as connection:
-            return self._reserved_tokens(connection, owner_id, workspace_id, self._clock())
+            return self._reserved_tokens(connection, owner_id, self._clock())
 
     def settle_usage(self, review_id, revision, lease_id, stage, usage: dict[str, int]) -> bool:
         """Attach a provider's exact numeric evidence to its original dispatch."""

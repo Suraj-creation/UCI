@@ -312,3 +312,52 @@ What the remaining batches additionally owe because of this round:
 ### Spec reconciliation: N3 closed by the architect (2026-11-26)
 
 The reconciliation review left N3 open after two rounds: revoked intervals opened only when the denied set or the profile digest changed, and `service.actor` could close an interval on a profile read that started before the revocation was observed. Fix applied to FIRST_SLICE.md: §6.9 now opens intervals from per-member state on every poll and lets `actor` close an interval only when its profile read and `current_account` check started after the interval's `observed_at`. §8.6 now matches. AC-67 adds (g), the flap case, and (h), the stale-actor case. B4 (T7) implements both sequences.
+
+## B3R — account-wide OD-17 reserved-token ceiling in the ledger
+
+Scope: T4 rework only (ledger and ledger tests). Supersedes B2 deviation 5, B2 review F6, B2 deviation 6 and the `members_at_ceiling` line of B2 deviation 12 (all marked superseded in "Continuation brief reconciliation").
+
+### Tasks done
+
+- `reserved_tokens` (`_reserved_tokens`) now sums `reserved_output_tokens` of **every reservation of the `owner_id` in the store** with `reserved_at > now - 86400`, whatever its workspace and whatever the account's current enrollment, settled or held. The `workspace_id` filter is gone.
+- New `StudyReviewLedger.reserve_usage_result(...) -> Literal["reserved","lost","duplicate","budget_exhausted"]`. The reason is decided inside the one write transaction, in the §8.2 order: `lost` (invalid revision or lease id, stale or fenced lease, wrong phase, wrong draft state), then `duplicate` (a row for this lease and stage exists; checked by a `SELECT` before the ceiling, so a duplicate at the ceiling is a duplicate), then `budget_exhausted` (`sum + max_output_tokens > 61,440`). Bad `stage` or `max_output_tokens` still raises `ValueError`. The insert no longer needs `ON CONFLICT DO NOTHING` to detect a duplicate (the write lock makes the check-then-insert atomic; the table's `(lease_id, stage)` key still backs it).
+- `reserve_usage(...) -> bool` is kept unchanged for existing callers (`== "reserved"`).
+- `reserved_tokens_24h(owner_id, workspace_id=None)`: account-wide; `workspace_id` is accepted and ignored so the uncommitted B4 call sites (`app/study_review.py`, `test_study_review_execution.py`) keep working.
+- `operator_counts(...)["spend"]` is now `{"accounts_at_ceiling": n}` (was `members_at_ceiling`): accounts whose combined reserved output tokens in the rolling day leave less than one stage (3,072) of allowance. Grouped by `owner_id` only. Nothing in committed code or web read the old key.
+- `_MEMBER_TOKEN_CEILING` keeps its name (the B4 app module and its test import it); its comment now states the account-wide meaning.
+
+### Files changed
+
+`deeptutor/services/responsibility/study_review_ledger.py`; `tests/responsibility/test_study_review_ledger.py`; this file.
+
+### Acceptance coverage (AC-65 ledger part; AC-54 ledger part; AC-48 ledger part unchanged)
+
+| Case | Test |
+| --- | --- |
+| Two workspaces of one account share one allowance; refusal is `budget_exhausted` in both | `test_two_workspaces_of_one_account_draw_from_one_allowance` |
+| Another account is independent; the same account stays refused in every workspace | `test_another_account_has_its_own_allowance` |
+| Rolling cutoff, across workspaces | `test_the_rolling_cutoff_frees_the_account_allowance_in_every_workspace`; `test_account_reserved_tokens_stop_at_the_ceiling_for_24_hours` (AC-54, renamed from the member test) |
+| Held (unsettled, `fenced_no_effect`) reservations count; settling evidence does not return allowance | `test_held_and_settled_reservations_both_count_until_they_leave_the_window` |
+| Stale lease is `lost`, not a budget refusal, at the ceiling | `test_budget_exhaustion_is_distinguishable_from_a_stale_lease` |
+| Duplicate at the ceiling is `duplicate`; wrong phase is `lost` | `test_a_duplicate_at_the_ceiling_is_a_duplicate_not_a_budget_refusal` |
+| Malformed or unknown lease, wrong phase with allowance left is `lost`; bad tokens raise | `test_a_stale_or_malformed_lease_is_lost_even_with_allowance_left` |
+| Exact boundary (one token over) | `test_one_token_over_the_ceiling_is_refused_in_the_same_transaction` (existing, now account-wide) |
+| Boolean contract of `reserve_usage` | `test_reserve_usage_keeps_its_boolean_contract` |
+| Legacy two-argument `reserved_tokens_24h` | `test_account_reserved_tokens_ignore_the_workspace_argument_of_the_old_helper` |
+| Operator spend counts accounts, not workspace pairs | `test_operator_spend_counts_accounts_not_workspace_pairs` |
+
+`test_the_ceiling_is_per_member_workspace_and_owner` and `test_another_members_spend_never_counts_against_this_member` were replaced (the latter folded into the other-account test). Loop part of AC-65 (the refused attempt finishing `failed/budget_exhausted` in the reserving workspace; attended tutoring uncounted, which holds because the table is only written by `reserve_usage` from the study-review loop) stays with T7.
+
+### Deviations
+
+1. The reason is returned by a **new method**, `reserve_usage_result`, not by changing `reserve_usage`'s return type. Reason: `reserve_usage` has committed callers and tests that use `is False` and truthiness, and uncommitted B4 code calls it as a boolean. Both read the same transaction, so there is no second read.
+2. `reserved_tokens_24h` keeps an ignored optional `workspace_id` for B4 compatibility; T7 should drop the argument when it stops using the helper to infer the refusal reason.
+3. `_MEMBER_TOKEN_CEILING` was not renamed (B4 imports it).
+
+### Open issues for later batches
+
+- **B4/T7, required:** `deeptutor/app/study_review.py::_reserve` still calls `reserve_usage` and then infers `budget_exhausted` from `reserved_tokens_24h(...) + _STAGE_TOKENS > ceiling` outside the transaction. It must call `reserve_usage_result` and map `"budget_exhausted"` to `failed/budget_exhausted` plus `study_review.budget_exhausted`, and `"lost"` and `"duplicate"` to `blocked/run_fenced` without that event. The app module's own `_MEMBER_TOKEN_CEILING` copy (and its assertion of equality with the ledger's) belongs to B4; it may be dropped then. `test_study_review_execution.py:1286` calls `reserved_tokens_24h("adult", "")`, still valid.
+- **B4/T7, AC-65 loop part:** a multi-workspace execution test (two workspaces, one account, refused attempt finishes `failed/budget_exhausted` in the reserving workspace; notices, eligibility and data stay per workspace).
+- **T16:** `spec/backend/api-responsibilities.md` must say account-wide, state the refusal order and name `accounts_at_ceiling` in the operator spend group (T8 route exposes `operator_counts`).
+- Operator route (T8) and any web/operator copy that echoed `members_at_ceiling` must use `accounts_at_ceiling` (none exist in committed code).
+- Account totals scan `study_review_usage` joined to `study_review_items` for the `owner_id`; there is no `owner_id` index on `study_review_items` (only `(owner_id, workspace_id, session_id)`, which serves this prefix scan). Acceptable at pilot scale.
