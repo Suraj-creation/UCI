@@ -9,7 +9,11 @@ label. A second process then starts on the same home and the loop reconciles. Th
 from the two SQLite files directly: exactly one Practice event under the original key and one
 matching `recorded` link, or a `refused` link with no event under the key, never a refused link
 beside a committed event; the original `native_request_id`, frozen answer, rating and origin are
-byte-identical; the entry's Practice schedule changed once or not at all.
+byte-identical; the entry's Practice schedule changed once or not at all; the guidance row is
+`checked` for every terminal link; no backend log carries `study_review.write_after_revocation`,
+and when a member was removed while the process was dead the recorded link's persisted
+`access_checked_at` precedes the removal (the section 9.1 revocation oracle across the restart:
+the loop holds intervals in memory only, so this comparison is the cross-restart half).
 
 Linux only (real process kill); the harness reports other hosts NOT RUN.
 """
@@ -92,6 +96,7 @@ class Run:
         )
         self.proc = None
         self.generation = 0
+        self.removed_at = None
         subprocess.run(
             [sys.executable, str(APP), "bootstrap", *FLAGS],
             env=self.env,
@@ -314,6 +319,18 @@ class Run:
         )
         return rows[0] if rows else None
 
+    def guidance_phase(self):
+        rows = self.rows(
+            self.ledger_path,
+            "SELECT phase FROM study_review_guidance WHERE id=? AND revision=?",
+            self.review_id,
+            self.revision,
+        )
+        return rows[0]["phase"] if rows else None
+
+    def incarnations(self):
+        return self.rows(self.ledger_path, "SELECT incarnation FROM study_review_incarnations")
+
     def receipts(self):
         return self.rows(
             self.ledger_path,
@@ -353,7 +370,12 @@ class Run:
         return {key: link[key] for key in self.FROZEN}
 
     def verify(self):
-        """The operator's check (AC-36) against both files: no link contradicts its event."""
+        """A local re-implementation of the operator's `verify_outcome_links` (AC-36).
+
+        The admin route needs an admin session, and the fixture does not expose one; this reads
+        the same two files and applies the same two rules: a `recorded` link needs its event and
+        a `refused` link has none under its key.
+        """
         keys = {event["request_id"] for event in self.events()}
         links = self.rows(self.ledger_path, "SELECT * FROM study_review_check_outcomes")
         assert [
@@ -373,6 +395,8 @@ class Run:
         profile["members"] = []
         path.write_text(json.dumps(profile))
         (self.home / "study-review-member-removed").write_text("")
+        # The process is dead: every check it persisted precedes this removal.
+        self.removed_at = time.time()
 
     def edit_entry(self):
         connection = sqlite3.connect(self.practice_path, timeout=10)
@@ -408,12 +432,39 @@ def restart(run, cause):
     wait_until(lambda: run.link()["state"] != "pending", 60, "the loop to settle the link")
 
 
+def assert_no_revocation_flag(run):
+    """The section 9.1 oracle over every incarnation's log: no write after an observed revocation."""
+    logs = sorted(run.home.glob("backend-*.log"))
+    assert len(logs) == run.generation
+    for log in logs:
+        assert b"write_after_revocation" not in log.read_bytes(), log.name
+
+
+def assert_terminal(run):
+    assert run.guidance_phase() == "checked"  # tx2 finished the guidance beside the link
+    assert_no_revocation_flag(run)
+
+
+def let_loop_poll(run, incarnation):
+    """Wait for the restarted loop's first poll (its incarnation row), then two further periods.
+
+    The loop polls every 2 s (`_POLL_SECONDS`); whatever a regression would write on its first
+    polls has been written by then.
+    """
+    wait_until(
+        lambda: len(run.incarnations()) >= incarnation, 60, "the restarted loop to start its incarnation"
+    )
+    time.sleep(4.5)
+
+
 def assert_one_event_one_link(run, frozen, receipts, *, late):
     link = run.link()
     assert link["state"] == "recorded" and link["late"] == late
     assert {key: link[key] for key in run.FROZEN} == frozen  # nothing recomputed
     assert link["pending_answer"] is None  # scrubbed by tx2
     assert link["access_checked_at"] is not None  # persisted by the writer before the commit
+    if run.removed_at is not None:  # a member removed while the process was dead
+        assert link["access_checked_at"] < run.removed_at  # the check came before the revocation
     assert [event["request_id"] for event in run.checks()] == [frozen["native_request_id"]]
     assert len(run.events()) == run.practice_before["review_count"] + 1
     state = run.practice_state()  # the schedule changed exactly once
@@ -423,6 +474,7 @@ def assert_one_event_one_link(run, frozen, receipts, *, late):
     )
     assert run.receipts() == receipts  # the original command receipt, untouched
     run.verify()
+    assert_terminal(run)
 
 
 def assert_refused_without_event(run, frozen, refusal):
@@ -438,6 +490,7 @@ def assert_refused_without_event(run, frozen, refusal):
         run.practice_before["review_count"],
     )
     run.verify()
+    assert_terminal(run)
 
 
 def assert_replay(run, body):
@@ -466,11 +519,13 @@ def test_a_process_killed_after_tx1_recovers_the_original_request(run, cause):
         assert_one_event_one_link(run, frozen, receipts, late=0)
         assert_replay(run, body)
     else:
+        # A cut after tx1 with a refusal cause never reaches Practice, however often the loop runs:
+        # let it poll again before looking.
+        let_loop_poll(run, 2)
+        assert run.proc.poll() is None
         assert_refused_without_event(
             run, frozen, "access_lost" if cause == "member_removed" else "native_conflict"
         )
-        # A cut after tx1 with a refusal cause never reaches Practice, however often the loop runs.
-        assert run.proc.poll() is None
 
 
 @pytest.mark.parametrize(
@@ -491,6 +546,8 @@ def test_a_process_killed_after_the_practice_commit_with_a_resolver_blocked_on_t
     body = run.check_body(due["version"])
     code = run.cut(cut, body)
     assert code == (EXIT if how == "exit" else -signal.SIGKILL)
+    # The resolver was still blocked on the key when the process died: it never answered.
+    assert not (run.home / "study-review-contend-result").exists()
     pending = run.link()
     assert pending["state"] == "pending"  # the resolver blocked on the key settled nothing
     assert len(run.checks()) == 1  # the writer's Practice commit is durable
@@ -534,6 +591,7 @@ def test_a_process_killed_after_tx2_leaves_one_recorded_link_and_one_event(run):
     assert (link["state"], link["late"]) == ("recorded", 0)
     frozen, receipts = run.frozen(), run.receipts()
     restart_without_wait(run)
+    let_loop_poll(run, 2)
     assert_one_event_one_link(run, frozen, receipts, late=0)
     assert_replay(run, body)
 

@@ -250,7 +250,9 @@ def study_review_crash(home, reviews):
     cut = home / STUDY_REVIEW_CRASH_CUT
     port = reviews.port
     waiting = threading.Event()
-    port.key_waiting = lambda _key: waiting.set()
+    contended = {}
+    # Only a wait on the contending request's own key counts as the resolver being blocked.
+    port.key_waiting = lambda key: key == contended.get("key") and waiting.set()
 
     def contend(expired):
         ledger = reviews.ledger()
@@ -259,6 +261,8 @@ def study_review_crash(home, reviews):
             raise RuntimeError("Expected exactly one pending outcome link to contend for")
         row = rows[0]
         op = CheckOp.from_frozen(row)
+        contended["key"] = op.native_request_id
+        waiting.clear()
         if expired:
             port.key_wait_seconds = 0
 

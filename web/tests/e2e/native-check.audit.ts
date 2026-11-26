@@ -33,12 +33,14 @@ type Practice = {
 }
 
 // X2 (FIRST_SLICE.md 3.2): journey steps 4 to 9 of 2.2 on a 412 px phone, with native checks on and visible due
-// notices, on the synthetic clock of the offer-review audit (the guided-review-clock-advanced marker).
+// notices, on the synthetic clock of the offer-review audit (the guided-review-clock-advanced marker). Every page
+// of the journey is measured again at 320 px (AC-13, AC-46).
 const expect = baseExpect.configure({ timeout: 30_000 })
 const REVIEWS = '/api/study-reviews'
 const QUESTION = 'Which gas is released during photosynthesis?'
 const RECALL = 'What gas do plants release during photosynthesis?'
 const WIDTH = 412
+const NARROW = 320
 const CAPTION = 'Last review: Check after guided review · no hints in the check · 12 h after review'
 
 function scoped(path: string, workspace: string) {
@@ -92,6 +94,25 @@ async function fits(page: Page, width: number, controls: ReturnType<Page['locato
       expect(box!.x + box!.width).toBeLessThanOrEqual(width + 0.5)
     }
   }
+}
+
+/** The same controls at 320 px, then back to the phone width. */
+async function narrow(page: Page, controls: ReturnType<Page['locator']>[]) {
+  await page.setViewportSize({ width: NARROW, height: 915 })
+  try {
+    await fits(page, NARROW, controls)
+  } finally {
+    await page.setViewportSize({ width: WIDTH, height: 915 })
+  }
+}
+
+/** A non-control element (a status chip, a message line) sits inside the screen at the current width. */
+async function inside(page: Page, width: number, element: ReturnType<Page['locator']>) {
+  const box = await element.boundingBox()
+  expect(box, 'a visible element').not.toBeNull()
+  expect(box!.x).toBeGreaterThanOrEqual(-0.5)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(width + 0.5)
+  expect((await page.evaluate(() => document.documentElement.scrollWidth)), 'no horizontal scroll').toBeLessThanOrEqual(width)
 }
 
 test.use({ locale: 'en-US', serviceWorkers: 'block' })
@@ -174,17 +195,21 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       expect(await read<Guided>(phone.request, guidedPath(review))).toMatchObject({ binding: 'practice', phase: 'comparison' })
       // The last comparison shows the schedule step directly: its primary button is Schedule check.
       await fits(phone, WIDTH, [phone.getByRole('button', { name: 'Schedule check', exact: true })])
+      await narrow(phone, [phone.getByRole('button', { name: 'Schedule check', exact: true })])
     })
 
     await test.step('Step 5: schedule the check with the reminder on, in hours that cover the whole day', async () => {
       await expect(phone.getByText(/Your check is the original Practice question, with no hints in the check/)).toBeVisible()
-      const remind = phone.getByRole('checkbox', { name: /^Remind me in AVEN/ })
+      // The default reminder hours, in the learner's time zone, before any change.
+      const remind = phone.getByRole('checkbox', { name: 'Remind me in AVEN (08:00–21:00, Europe/London)', exact: true })
+      await expect(remind).toBeVisible()
       await remind.check()
       await phone.getByRole('button', { name: 'Change hours', exact: true }).tap()
       // The audit runs at any wall-clock time, so the window covers the day: the notice is never deferred.
       await phone.getByRole('combobox', { name: /^From/ }).selectOption({ value: '0' })
       await phone.getByRole('combobox', { name: /^Until/ }).selectOption({ value: '1440' })
       await fits(phone, WIDTH, [phone.getByRole('button', { name: 'Schedule check', exact: true }), phone.getByRole('button', { name: 'Change hours', exact: true })])
+      await narrow(phone, [phone.getByRole('button', { name: 'Schedule check', exact: true }), phone.getByRole('button', { name: 'Change hours', exact: true })])
       await capture(phone, 'phone-native-check-schedule')
       await phone.getByRole('button', { name: 'Schedule check', exact: true }).tap()
       await expect(phone.locator('[data-guided-review-phase="scheduled"]')).toBeVisible()
@@ -198,8 +223,14 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       // The test process owns this fresh evaluation home: this marker advances the guided ledger's clock only.
       writeFileSync(join(home, 'guided-review-clock-advanced'), '', { flag: 'wx' })
       await expect.poll(async () => (await read<{ count: number }>(phone.request, scoped(`${REVIEWS}/notices`, workspace))).count).toBe(1)
+      // The notice is available, not yet acknowledged; opening the check acknowledges it (AC-1, step 7).
+      expect((await read<Guided>(phone.request, guidedPath(review))).notice).toMatchObject({ state: 'available' })
       await phone.goto(inbox)
       await expect(phone.getByRole('heading', { name: 'Due checks (1)' })).toBeVisible()
+      // This fixture reaches Due checks through the qualified native Inbox (responsibilities/Inbox.tsx, Results
+      // filter). The StudyReviewInboxPage path (its Ready filter, a "Ready" link) needs a home without a qualified
+      // store and is not measured here (T17 open issue); the section itself is the same component.
+      await expect(phone.getByRole('link', { name: 'Ready', exact: true })).toHaveCount(0)
       const due = phone.getByRole('region', { name: 'Due checks (1)' })
       await expect(due.getByText(/^Check from guided review · scheduled .* · due since /)).toBeVisible()
       await expect(due).not.toContainText(QUESTION)
@@ -211,18 +242,60 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       ]
       await fits(phone, WIDTH, controls)
       await capture(phone, 'phone-native-check-due-checks')
-      // The same section and the check view fit a 320 px screen with no horizontal scroll (AC-13, AC-46).
-      await phone.setViewportSize({ width: 320, height: 915 })
-      await fits(phone, 320, controls)
+      // The same section fits a 320 px screen with no horizontal scroll (AC-13, AC-46).
+      await narrow(phone, controls)
+
+      // The failure line: an aborted acknowledge leaves the row, says so in text, and fits at 320 px.
+      const noticeAction = (url: URL) => /\/notices\/[^/]+\/(acknowledge|stop)$/.test(url.pathname)
+      await phone.setViewportSize({ width: NARROW, height: 915 })
+      await phone.route(noticeAction, route => route.request().method() === 'POST' ? route.abort('failed') : route.fallback())
+      await due.getByRole('button', { name: 'Not now', exact: true }).tap()
+      const failure = due.getByText('AVEN couldn’t update that reminder. Nothing changed.', { exact: true })
+      await expect(failure).toBeVisible()
+      await expect(phone.getByRole('heading', { name: 'Due checks (1)' })).toBeVisible()
+      await inside(phone, NARROW, failure)
+      await fits(phone, NARROW, controls)
+      await capture(phone, 'phone-native-check-due-checks-failed-320')
+      await phone.unroute(noticeAction)
+
+      // The empty-state confirmation: with the answer stubbed (the server keeps the notice for the real Open below),
+      // each action removes the only row, focus lands on the confirmation line, and it fits at 320 px.
+      await phone.route(noticeAction, route => route.request().method() === 'POST'
+        ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: 'acknowledged' }) })
+        : route.fallback())
+      for (const [button, confirmation] of [['Not now', 'Reminder dismissed'], ['Stop reminders', 'Reminders stopped']]) {
+        await phone.goto(inbox)
+        await phone.getByRole('region', { name: 'Due checks (1)' }).getByRole('button', { name: button, exact: true }).tap()
+        const emptied = phone.locator('p:not(.sr-only)', { hasText: confirmation })
+        await expect(emptied).toBeVisible()
+        await expect(emptied).toBeFocused()
+        await expect(phone.getByRole('heading', { name: /^Due checks/ })).toHaveCount(0)
+        await inside(phone, NARROW, emptied)
+        await fits(phone, NARROW, [])
+      }
+      await capture(phone, 'phone-native-check-due-checks-empty-320')
+      await phone.unroute(noticeAction)
       await phone.setViewportSize({ width: WIDTH, height: 915 })
+      expect((await read<{ count: number }>(phone.request, scoped(`${REVIEWS}/notices`, workspace))).count).toBe(1)
 
       await phone.goto(chat)
       const work = phone.getByRole('region', { name: 'Continue', exact: true })
       const start = work.getByRole('link', { name: 'Start later check', exact: true })
       await expect(start).toBeVisible()
-      await expect(work.getByText('Check due', { exact: true })).toBeVisible()
+      const chip = work.getByText('Check due', { exact: true })
+      await expect(chip).toBeVisible()
       await expect(work).not.toContainText(review.title)
       await expect(work).not.toContainText(QUESTION)
+      await fits(phone, WIDTH, [start])
+      await inside(phone, WIDTH, chip)
+      await phone.setViewportSize({ width: NARROW, height: 915 })
+      try {
+        await fits(phone, NARROW, [start])
+        await inside(phone, NARROW, chip)
+        await inside(phone, NARROW, work)
+      } finally {
+        await phone.setViewportSize({ width: WIDTH, height: 915 })
+      }
     })
 
     await test.step('Step 7: open the check; only the Practice question and its options, no cue', async () => {
@@ -231,6 +304,9 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
         new URL(response.url()).pathname === `${REVIEWS}/${review.id}/guided` && response.request().method() === 'GET')
       await phone.getByRole('region', { name: 'Due checks (1)' }).getByRole('link', { name: 'Open', exact: true }).tap()
       await requested
+      // Open acknowledges the notice by itself, before any answer is submitted (AC-1's third state).
+      await expect.poll(async () => (await read<Guided>(phone.request, guidedPath(review))).notice?.state).toBe('acknowledged')
+      expect((await read<{ count: number }>(phone.request, scoped(`${REVIEWS}/notices`, workspace))).count).toBe(0)
       const check = phone.locator('[data-guided-review-phase="due"]')
       await expect(check.getByRole('heading', { name: 'Check after guided review', level: 1 })).toBeVisible()
       await expect(check.getByText('This is your original Practice question, with no hints in the check.')).toBeVisible()
@@ -256,9 +332,7 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       })
       expect(JSON.stringify(unaided)).not.toContain(RECALL)
       await fits(phone, WIDTH, [group.locator('label'), confidence.locator('label'), check.getByRole('button', { name: 'Submit check', exact: true })])
-      await phone.setViewportSize({ width: 320, height: 915 })
-      await fits(phone, 320, [group.locator('label'), confidence.locator('label')])
-      await phone.setViewportSize({ width: WIDTH, height: 915 })
+      await narrow(phone, [group.locator('label'), confidence.locator('label'), check.getByRole('button', { name: 'Submit check', exact: true })])
       await capture(phone, 'phone-native-check-question-only')
     })
 
@@ -286,8 +360,11 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       await expect(checked.getByText(/^Recorded in Practice: Good\. Next due /)).toBeVisible()
       await expect(live).toHaveText(/^Recorded in Practice: Good, next due /)
       await expect(checked.getByText('Your answer was correct.')).toBeVisible()
+      await expect(checked.getByRole('heading', { name: 'Reference answer' })).toBeVisible()
+      await expect(checked.getByText('B. Oxygen', { exact: true })).toBeVisible()
       await expect(phone.getByRole('button', { name: 'Submit check', exact: true })).toHaveCount(0)
       await fits(phone, WIDTH, [])
+      await narrow(phone, [])
       await capture(phone, 'phone-native-check-recorded')
 
       const outcome = (await read<Guided>(phone.request, guidedPath(review))).outcome
@@ -315,6 +392,7 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       await expect(caption).toBeVisible()
       await expect(phone.getByText(/unaided|no hints available/i)).toHaveCount(0)
       await fits(phone, WIDTH, [])
+      await narrow(phone, [])
       await capture(phone, 'phone-native-check-practice-caption')
     })
   } finally {
