@@ -75,3 +75,34 @@ The learning-offers pilot has `mode: "shadow" | "visible"` (`deeptutor/app/learn
 - `grep -n -F "per member" | "(owner_id, workspace_id)" | "member ceiling" | "two allowances" | "per pilot member" | "account and workspace pair"` across the package
 - `grep` for `AC-48`, `AC-6[4-7]`, `purge`, `write_after_revocation`, `access_checked_at`, `run_fenced`, `post-restore`, `SimulatedCrash`, `shadow`
 - Code facts: `deeptutor/multi_user/identity.py` (`delete_user`, `_env_admin_record`, `save_user`), `deeptutor/services/practice/storage.py:125`, `deeptutor/app/learning_offers.py:72`, `deeptutor/app/study_review.py` (`run_fenced`)
+
+## Verification
+
+Fix range verified: `4dabb0ab1d10be4d5d3f876a841d109ca9902d46..4aa90bd075af2c706c44028dba7ef6bd11c38e79` (spec only: FIRST_SLICE.md, ARCHITECTURE.md, implementation notes, this file). The brief `S1_CONTINUATION_PROMPT_2026-11-26.md` was the reference.
+
+**Verdict: all fourteen round-1 findings are resolved.** Two new findings follow: one major, one minor. Neither blocks implementation, but N1 should be fixed in the spec before T7 implements the loop oracle.
+
+| Finding | Status | Evidence |
+| --- | --- | --- |
+| B1 | Resolved | §8.1 items 1–2: the lock is taken and released inside the single `to_thread` closure, so cancelling the request cannot skip tx2. `access_checked_at` is persisted under the key before `PracticeStore.review` (`note_access_check`, content-free, applies only to a `pending` link), and tx2 runs before the key is released. `record_outcome` never overwrites a persisted value with NULL. The schema comment, the CHECK at line 342, the sequence diagram, §6.9 step 7 and §9.1 `write_after_revocation` all use the persisted value whenever it exists, `late` or not. AC-51, AC-64 and AC-67(a) now agree: the writer records the link with `late = 0` in its own closure, and a crash at `after_practice` gives `late = 1` with the persisted check kept. |
+| M1 | Resolved | AC-64 (2): no refusal path performs a lookup while the writer holds the key. Each is observed in `key_waiting`, and an injected expiring wait returns transient. The valid empty read moved to ordering (4). |
+| M2 | Resolved | §10.1 crash points add the `contend` line, so the process dies with a resolver blocked on the key. AC-64 (5) covers process kill at `after_tx1` and at `after_practice` with `contend`. T15 Done owns them. The in-process variant stops the old loop and joins its resolver threads before starting the fresh service. |
+| M3 | Resolved | §5.3 step 1 resolves the identity source through the identity module with the bootstrap admin merged in. An operator record is required when the cross-check is vacuous or `users.json` is `{}`. Step 3's authoritative evidence excludes both cases. AC-66 (a) and (b) test both cohort sizes. |
+| M4 | Resolved | "Restore and blocked restore" covers v1/v2 pre-upgrade copies and v3 cold backups. The current erasure set is the union of the live store, the verified identity source and the operator record. An operator record is required when the live store is missing or empty, and the explicit refusals are listed. Location rule: the pre-upgrade copy sits beside the live store, and a cold backup may be anywhere but must be listed in `study-review-backups.json`. The inventory is rewritten atomically after a purge. AC-66 (c1)–(c3) name the copy and the command. T18 is updated. |
+| M5 | Resolved | ARCHITECTURE §12.7 (Backup) now says purge within the erasure window, delete when a safe purge cannot be established, and block a restore that cannot reapply erasures. |
+| M6 | Resolved | AC-67 (c), AC-8 (FIRST_SLICE and ARCHITECTURE §17) and ARCHITECTURE §12.4 now say "no learner-originated ledger write and no new Practice write". |
+| M7 | Resolved | §11.1 adds the offers `mode` row, and §11.3 step 3 sets both flags for each phase. Shadow-week checks do not count. Code check: `review_source` raises `LearningOffersUnavailable` unless the phase is `visible` (`deeptutor/app/learning_offers.py:307-311`), and practice/mastery reviews start only through `/offers/{offer_id}`, so the claim that no practice-bound check starts in shadow holds. |
+| m1, m2, m4, m5, m6 | Resolved | §8.1 items 1 and 4 (refcounted map with a guard mutex; injectable `key_wait_seconds`, which bounds liveness only); §8.2 ceiling row ("whatever its workspace and whatever the account's current enrollment"); §5.3 steps 2 and 5; superseded markers at notes lines 93, 117 and 140. |
+| m3 | Resolved, one leftover (N2) | §8.2, ARCHITECTURE §7.3, §12.4, §12.6 and both repair tables are aligned. The FIRST_SLICE F14 row was missed. |
+
+### New findings
+
+- **N1 (major): the production `write_after_revocation` oracle has no way to observe that access was restored.** §9.1 has the loop emit ERROR for any recorded link whose persisted `access_checked_at` is later than the member's *last* `revocation_observed`, and §9.6 makes that a hard integrity stop. A member who is legitimately readmitted, for example re-added to the pilot file after an operator edit, or whose account is re-enabled ("blocked --> queued: retry after access returns", ARCHITECTURE §7.3), then has every new valid check flagged, and the pilot halts. The B1 fix rewrote this row but kept "last revocation_observed" as the only bound. **Fix:** have the loop log an `access_restored_observed` (or equivalent) event when a member previously observed `denied` passes the recheck again. The oracle then flags only an `access_checked_at` that falls inside an observed revoked interval, from `revocation_observed` to the next restoration. Add a readmission case to AC-8 or AC-67.
+- **N2 (minor): FIRST_SLICE F14 (line 71) still says a timeout makes the revision "`failed/provider_unavailable`, retryable".** That contradicts the bounded requeue in §8.2 and AC-48. **Fix:** use the m3 wording: `queued/provider_unavailable` below three attempts, then `failed/provider_unavailable` (learner-retryable) at the third.
+
+### Checks run
+- `git diff --stat` and `git diff --word-diff` over the fix range for the three spec files.
+- Read the current FIRST_SLICE §5.3, §6.9 step 7, §8.1, §8.2, §9.1, §10.1, AC-8, AC-48, AC-51, AC-64 to AC-67, §11.1, §11.3, T15 and T18, and ARCHITECTURE §7.3 and §12.4 to §12.7.
+- `grep` for `provider_unavailable`, `access_checked_at`, `write_after_revocation`, `revocation_observed` and the superseded markers in the notes.
+- Code facts: `deeptutor/app/learning_offers.py` (`phase`, `review_source`) and `deeptutor/api/routers/study_reviews.py` (`_offer_pin`, admission routes).
+- No tests were run: the range changes no code.
