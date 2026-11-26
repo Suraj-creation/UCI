@@ -225,6 +225,31 @@ def test_unavailable_sources_hide_titles_and_reject_actions(setup):
     assert state["history"][0]["title"] is None
 
 
+def test_a_recorded_minor_is_neither_shown_acted_on_nor_evaluated(setup):
+    """OD-22 (AC-50, offer scan part): a recorded age below 18 is refused in route and scan."""
+    client, owner, native, _, _ = setup
+    opt_in(client)
+    owner.evaluate_once()
+    (offer,) = client.get("/api/learning-offers").json()["items"]
+    owner._age_refused = lambda account: account == "alice"
+    assert client.get("/api/learning-offers").status_code == 404
+    assert (
+        client.post(
+            f"/api/learning-offers/{offer['id']}/action",
+            json={"action": "dismiss", "version": offer["version"]},
+        ).status_code
+        == 404
+    )
+    native["scans"].clear()
+    owner.evaluate_once()
+    assert native["scans"] == []  # a recorded minor is never evaluated
+    # With the recorded age removed the member is admitted again (attestation is operator-side).
+    owner._age_refused = lambda account: False
+    owner.evaluate_once()
+    assert native["scans"] == ["mastery", "practice"]
+    assert len(client.get("/api/learning-offers").json()["items"]) == 1
+
+
 def test_shadow_permission_does_not_enable_the_visible_pilot(setup):
     client, owner, _, write_profile, _ = setup
     write_profile("shadow")

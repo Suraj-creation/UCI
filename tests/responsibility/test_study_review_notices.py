@@ -743,6 +743,91 @@ def test_a_late_link_takes_the_events_rating_without_an_access_check(ledger, clo
     assert (row["late"], row["access_checked_at"], row["rating"]) == (1, None, "easy")
 
 
+def _pending_link(ledger, clock, seq):
+    rid = due_check(ledger, clock)
+    version = ledger.guided(*OWNER, rid, 1, "practice")["version"]
+    frozen = ledger.submit_check(
+        *OWNER,
+        rid,
+        1,
+        version,
+        command_id=seq(),
+        answer="B",
+        entry_id=7,
+        entry_version=0,
+        correct=True,
+    )
+    return rid, frozen["native_request_id"]
+
+
+def test_note_access_check_persists_the_time_on_a_pending_link_and_changes_nothing_else(
+    ledger, clock, seq
+):
+    """T6: the writer persists `access_checked_at` before the Practice write (content-free)."""
+    rid, key = _pending_link(ledger, clock, seq)
+    before = link(ledger, rid)
+    guidance = table(ledger, "SELECT * FROM study_review_guidance WHERE id=?", rid)
+    assert before["access_checked_at"] is None
+    assert ledger.note_access_check(rid, 1, key, clock.now + 1) is True
+    assert ledger.note_access_check(rid, 1, key, clock.now + 2) is True  # a later recheck wins
+    after = link(ledger, rid)
+    assert after["access_checked_at"] == clock.now + 2
+    assert {k: v for k, v in after.items() if k != "access_checked_at"} == {
+        k: v for k, v in before.items() if k != "access_checked_at"
+    }
+    assert table(ledger, "SELECT * FROM study_review_guidance WHERE id=?", rid) == guidance
+    with pytest.raises(StudyReviewNotFound):
+        ledger.note_access_check(rid, 1, "f" * 32, clock.now)
+    with pytest.raises(ValueError):
+        ledger.note_access_check(rid, 1, key, "now")
+    ledger.refuse_outcome(rid, 1, key, "access_lost")
+    assert ledger.note_access_check(rid, 1, key, clock.now + 3) is False  # terminal: untouched
+    assert link(ledger, rid)["access_checked_at"] == clock.now + 2
+
+
+def test_a_recorded_link_keeps_the_persisted_access_check_and_never_overwrites_it_with_null(
+    ledger, clock, seq
+):
+    rid, key = _pending_link(ledger, clock, seq)
+    assert ledger.note_access_check(rid, 1, key, clock.now + 1)
+    # A late record (a resolver found the event) passes no time; the persisted one stays.
+    ledger.record_outcome(rid, 1, key, "easy", True, clock.now + 5, late=True)
+    row = link(ledger, rid)
+    assert (row["late"], row["access_checked_at"]) == (1, clock.now + 1)
+
+    other, other_key = _pending_link(ledger, clock, seq)
+    # Not late and nothing persisted or given: the write was never access-checked.
+    with pytest.raises(ValueError):
+        ledger.record_outcome(other, 1, other_key, "good", True, None)
+    assert ledger.note_access_check(other, 1, other_key, clock.now + 4)
+    ledger.record_outcome(other, 1, other_key, "good", True, None)  # persisted value suffices
+    row = link(ledger, other)
+    assert (row["state"], row["late"], row["access_checked_at"]) == ("recorded", 0, clock.now + 4)
+    # An explicit time (the loop's older path) still replaces a persisted one.
+    third, third_key = _pending_link(ledger, clock, seq)
+    ledger.note_access_check(third, 1, third_key, clock.now + 1)
+    ledger.record_outcome(third, 1, third_key, "good", True, None, access_checked_at=clock.now + 9)
+    assert link(ledger, third)["access_checked_at"] == clock.now + 9
+
+
+def test_outcome_link_reads_state_payload_and_check_time_for_one_exact_key(ledger, clock, seq):
+    rid, key = _pending_link(ledger, clock, seq)
+    row = ledger.outcome_link(rid, 1, key)
+    assert (row["state"], row["access_checked_at"], row["late"]) == ("pending", None, False)
+    assert row["payload"]["answer"] == "B" and row["payload"]["rating"] == "good"
+    assert (row["owner_id"], row["workspace_id"]) == OWNER
+    assert ledger.outcome_link(rid, 1, "f" * 32) is None  # another key
+    assert ledger.outcome_link("0" * 32, 1, key) is None
+    ledger.note_access_check(rid, 1, key, clock.now + 1)
+    ledger.record_outcome(rid, 1, key, "good", True, None)
+    done = ledger.outcome_link(rid, 1, key)
+    assert (done["state"], done["access_checked_at"], done["payload"]["answer"]) == (
+        "recorded",
+        clock.now + 1,
+        None,
+    )
+
+
 def test_pending_outcomes_lists_old_unresolved_links_with_their_frozen_payload(ledger, clock, seq):
     rid = due_check(ledger, clock)
     version = ledger.guided(*OWNER, rid, 1, "practice")["version"]

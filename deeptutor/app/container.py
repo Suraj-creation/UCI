@@ -231,6 +231,54 @@ class NativeResponsibilityAccess:
         except (WorkspaceError, OSError):
             raise AccessError("workspace_unavailable") from None
 
+    @contextlib.contextmanager
+    def bookkeeping_account(self, account_id, workspace_id, *, write=False):
+        """Read-only scope in the owner's own workspace for content-free bookkeeping.
+
+        It carries no authority: a disabled account, a learner preset, a learning policy or an
+        archived workspace still opens, so a refusal can ask Practice whether the event under a
+        key exists before it is refused (FIRST_SLICE.md 6.9, AC-67). A missing account record
+        or workspace is a definite denial (the store is gone with them). The caller reads
+        identifiers, rating, correctness and due date only, and never returns learner content.
+        """
+        from deeptutor.multi_user import identity
+        from deeptutor.multi_user.models import CurrentUser
+        from deeptutor.multi_user.paths import scope_for_user, user_context
+        from deeptutor.services.responsibility.access import AccessError
+        from deeptutor.services.workspace import get_content_workspace_service
+        from deeptutor.services.workspace.activity import data_activity
+        from deeptutor.services.workspace.context import workspace_context
+        from deeptutor.services.workspace.models import WorkspaceError
+
+        if write or not self.enabled():
+            raise AccessError("native_source_unavailable")
+        try:
+            existing = identity.read_current_native_record(account_id)
+            if not existing:
+                raise AccessError("access_denied")
+            role = existing[1]["role"]
+            user = CurrentUser(
+                id=account_id,
+                username=existing[0],
+                role=role,
+                scope=scope_for_user(account_id, is_admin=role == "admin"),
+            )
+        except (identity.NativeIdentityStorageError, OSError, ValueError):
+            raise AccessError("native_source_unavailable") from None
+        try:
+            with user_context(user), data_activity():
+                if workspace_id and not any(
+                    row["workspace_id"] == workspace_id and row.get("kind") == "workspace"
+                    for row in get_content_workspace_service()._catalog()
+                ):
+                    raise AccessError("access_denied")
+                with workspace_context(workspace_id) as current:
+                    if current.workspace_id != workspace_id:
+                        raise AccessError("access_denied")
+                    yield current
+        except (WorkspaceError, OSError):
+            raise AccessError("workspace_unavailable") from None
+
 
 class StoreProvider:
     def get(self) -> SessionStoreProtocol:

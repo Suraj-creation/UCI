@@ -2025,7 +2025,8 @@ class StudyReviewLedger:
         if recorded is not None:
             connection.execute(
                 """UPDATE study_review_check_outcomes SET state='recorded', refusal=NULL,
-                   pending_answer=NULL, correct=?, native_due_at=?, access_checked_at=?, late=?,
+                   pending_answer=NULL, correct=?, native_due_at=?,
+                   access_checked_at=COALESCE(?, access_checked_at), late=?,
                    rating=?, recorded_at=? WHERE id=? AND revision=? AND state='pending'""",
                 (
                     recorded["correct"],
@@ -2072,14 +2073,17 @@ class StudyReviewLedger:
     ) -> dict:
         """tx2: the Practice event exists. Idempotent on a terminal link.
 
-        A write the foreground made carries `access_checked_at`. A `late` link comes from an
-        event found under the key after access, expiry or content changed; it takes the event's
-        rating and needs no access check.
+        A write the foreground made carries `access_checked_at`, persisted by `note_access_check`
+        before the Practice write began; a value already persisted is never overwritten with
+        NULL. A `late` link comes from an event found under the key after access, expiry or
+        content changed; it takes the event's rating and needs no access check.
         """
         if rating not in {"again", "hard", "good", "easy"} or type(late) is not bool:
             raise ValueError("Invalid outcome")
-        if not late and not isinstance(access_checked_at, (int, float)):
-            raise ValueError("A recorded outcome needs its access check time")
+        if access_checked_at is not None and (
+            isinstance(access_checked_at, bool) or not isinstance(access_checked_at, (int, float))
+        ):
+            raise ValueError("Invalid access check time")
         if native_due_at is not None and not isinstance(native_due_at, (int, float)):
             raise ValueError("Invalid outcome")
         with self._transaction(write=True) as connection:
@@ -2087,6 +2091,8 @@ class StudyReviewLedger:
             row = self._pending_link(connection, review_id, revision, native_request_id_)
             if row["state"] != "pending":
                 return self._outcome_view(row)
+            if not late and access_checked_at is None and row["access_checked_at"] is None:
+                raise ValueError("A recorded outcome needs its access check time")
             if row["self_report"]:
                 correct = None
             elif type(correct) is not bool:
@@ -2110,6 +2116,47 @@ class StudyReviewLedger:
                 refusal=None,
             )
             return self._outcome_view(self._link(connection, review_id, revision))
+
+    def note_access_check(self, review_id, revision, native_request_id_, checked_at) -> bool:
+        """Persist the time the writer's authority recheck passed, before its Practice write.
+
+        Content-free: it changes nothing but `access_checked_at` and only on a `pending` link
+        (FIRST_SLICE.md 8.1 item 2). Returns whether the link was pending and was updated.
+        """
+        if isinstance(checked_at, bool) or not isinstance(checked_at, (int, float)):
+            raise ValueError("Invalid access check time")
+        with self._transaction(write=True) as connection:
+            row = self._pending_link(connection, review_id, revision, native_request_id_)
+            if row["state"] != "pending":
+                return False
+            connection.execute(
+                """UPDATE study_review_check_outcomes SET access_checked_at=?
+                   WHERE id=? AND revision=? AND state='pending'""",
+                (float(checked_at), review_id, revision),
+            )
+            return True
+
+    def outcome_link(self, review_id, revision, native_request_id_) -> dict | None:
+        """The link under one exact key for the Practice port: state, frozen payload, check time.
+
+        Identifiers, states and the frozen payload only; `None` when no link has that key.
+        """
+        with self._transaction(write=False) as connection:
+            row = self._link(connection, review_id, revision)
+            if row is None or row["native_request_id"] != native_request_id_:
+                return None
+            return {
+                **self._frozen(row),
+                "review_id": row["id"],
+                "revision": row["revision"],
+                "owner_id": row["owner_id"],
+                "workspace_id": row["workspace_id"],
+                "state": row["state"],
+                "refusal": row["refusal"],
+                "late": bool(row["late"]),
+                "access_checked_at": row["access_checked_at"],
+                "created_at": row["created_at"],
+            }
 
     def refuse_outcome(self, review_id, revision, native_request_id_, refusal) -> dict:
         """tx2: no Practice event exists and none will be written. Idempotent on a terminal link."""
@@ -2169,7 +2216,7 @@ class StudyReviewLedger:
         with self._transaction(write=False) as connection:
             rows = connection.execute(
                 """SELECT id, revision, owner_id, workspace_id, native_request_id, entry_id, state,
-                          refusal, late, self_report, created_at
+                          refusal, late, self_report, created_at, access_checked_at, recorded_at
                    FROM study_review_check_outcomes ORDER BY created_at DESC, id LIMIT ?""",
                 (limit,),
             ).fetchall()

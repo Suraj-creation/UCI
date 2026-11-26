@@ -152,6 +152,65 @@ async def test_token_free_recheck_applies_every_slice1_predicate_except_token(na
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "case",
+    [
+        "disabled",
+        "learner_preset",
+        "learning_policy",
+        "workspace_archived",
+        "absent_record",
+        "not_owned",
+    ],
+)
+async def test_bookkeeping_scope_carries_no_authority_but_needs_a_real_account_and_workspace(
+    native, case
+):
+    """AC-67: a refusal reads the event under its key even after authority is gone (read-only)."""
+    from deeptutor.multi_user import grants, identity
+    from deeptutor.services.responsibility.access import AccessError
+    from deeptutor.services.workspace.context import get_workspace_scope
+
+    n = native
+    one = n.records[0]["id"]
+    workspace = ""
+    if case == "disabled":
+        n.patch_record(n.names[0], disabled=True)
+    elif case == "learner_preset":
+        n.patch_record(n.names[0], preset="learner")
+    elif case == "learning_policy":
+        grants.save_grant(one, grants.learner_grant(one))
+    elif case == "workspace_archived":
+        workspace = create_workspace(n.users[0], "Archived workspace", archive=True)
+    elif case == "absent_record":
+        identity.delete_user(n.names[0])
+    else:
+        workspace = create_workspace(n.users[1], "Other account's workspace")
+    if case in {"absent_record", "not_owned"}:
+        with (
+            pytest.raises(AccessError) as gone,
+            n.access.bookkeeping_account(one, workspace, write=False),
+        ):
+            pytest.fail("a missing account or a foreign workspace has no store to read")
+        assert gone.value.code == "access_denied"
+    else:
+        with pytest.raises(AccessError) as denied:
+            with n.access.current_account(one, workspace, write=True):
+                pass
+        assert denied.value.code == "access_denied" or case == "workspace_archived"
+        with n.access.bookkeeping_account(one, workspace, write=False) as current:
+            assert current.workspace_id == workspace
+            assert get_workspace_scope().workspace_id == workspace
+    # A write scope is never opened through this door.
+    with (
+        pytest.raises(AccessError) as write,
+        n.access.bookkeeping_account(n.records[1]["id"], "", write=True),
+    ):
+        pytest.fail("bookkeeping is read-only")
+    assert write.value.code == "native_source_unavailable"
+
+
+@pytest.mark.asyncio
 async def test_expired_browser_session_does_not_stop_planning(native):
     from jose import jwt
     from pydantic import SecretStr
