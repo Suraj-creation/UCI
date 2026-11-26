@@ -109,3 +109,58 @@
 ## Not in scope here (tracked by later tasks)
 
 T5 writes to the v3 outcome, notice and shadow tables and extends `erase_account` and `retire_expired`. T7 owns the heartbeat, the incarnation call, `budget_exhausted` (the interim loop still finishes an over-ceiling reservation as `blocked/run_fenced`) and the availability mapping. T8 owns the AC-49 offer 404. T16 owns the contracts. T18 owns the CLI.
+
+## Verification
+
+| Field | Value |
+| --- | --- |
+| Reviewer | Same independent reviewer |
+| Date | 2026-11-26 |
+| Fix commits | `0975cc17..f35ff7c7` (one commit, `f35ff7c`) |
+| Verdict | **F1 resolved.** No blockers or majors remain. Three new minor findings (V1 to V3), none blocking. |
+
+### Commands
+
+| Command | Result |
+| --- | --- |
+| `export DEEPTUTOR_HOME=$(mktemp -d) && timeout 300 python -m pytest tests/responsibility/test_study_review_ledger.py tests/responsibility/test_study_review_guidance.py -q -p no:cacheprovider` | 84 passed (76 before, plus 8 new) |
+| same, the other ledger consumers (`test_study_review_execution.py`, `test_study_review_learning_source.py`, `test_study_review_source.py`, `test_handoff_listener.py`, `tests/api/test_continue.py`, `test_learning_offers.py`, `test_session_handoff.py`) | 87 passed |
+| `python scripts/check_architecture.py` | Architecture boundaries: OK |
+| `timeout 300 lint-imports` | Contracts: 5 kept, 0 broken |
+| `ruff check` on the two changed Python files | clean |
+| `ruff format --check` on the two changed Python files | the ledger is formatted; the test file is not (V3) |
+| `git diff --name-only 0975cc17 f35ff7c7` | 4 files: the ledger, its test, the notes and this report. All are in scope, and no `.env`, `data/` or key files. |
+| probe (scratchpad only): the original F1 scenario | `StudyReviewLedger(<other dir>/x.sqlite3).fence_restored_copy(copy)` now raises `StudyReviewConflict("The live study review store holds no reviews")`. The copy is byte-identical and keeps both items. |
+
+### F1 (major): resolved
+
+- `fence_restored_copy` reads the copy's items inside `BEGIN IMMEDIATE`. Before any data write, it refuses in two cases. The first is when the copy has items and the live store has none (`items and not held`), and this applies even when `erased_owners` is passed. The second is when the owners who are absent from the live store and not named in `erased_owners` number more than `max(2, len(copy_owners) // 10)`. Either refusal rolls back, and only `PRAGMA secure_delete` was issued before it, which is connection-level. Both new tests assert that the copy is byte-identical. The second test also checks the exemption: two absent owners plus three named owners pass, three owners are erased, and two items remain.
+- The `max(2, 10 %)` rule and its "more than" comparison match §8.6. The floor in `// 10` matches `10 %` for the integer owner counts involved.
+- The T5 dependency is recorded under "B2 review round 1" in S1_IMPLEMENTATION_NOTES.md: `erase_account` must delete the owner's `study_review_items` rows. `erase_account` does not exist yet, so nothing currently contradicts this. A small wording issue: the notes say "Deviation 7 above now reads with these two guards", but the text of deviation 7 itself was not edited. A reader of deviation 7 alone will not see the guards. This is acceptable because the round-1 entry is explicit.
+
+### Other round-1 fixes, checked for regressions
+
+- F2: correct apart from V1. The losing opener's copy is deleted only when `_migrate` reports `v3`. Because of `O_EXCL`, that file is always the one this call created. The winner's copy holds the pre-v3 state. `restart` and `aborted` copies are logged with `outcome`, and `_log_upgrade` guards `stat()` with `exists()`.
+- F3: correct. `OperationalError`, which covers busy and unable-to-open, keeps its existing handling. Any other `DatabaseError` becomes `StudyReviewConflict`. The garbage-file case is in the AC-22 parametrized test.
+- F4 and F6 are recorded in the notes, as the findings asked.
+- F5: correct. `upgrade_copy_failed` is raised only when the last attempt failed on `_CopyExists`. It was already an existing reason in `_pre_upgrade_copy`, and the new T8 open issue maps it.
+- F7: the new tests pin the §9.1 fields of both events, the WAL retry count, and the lapsed-lease `stop_basis` close.
+
+### New findings
+
+#### V1 (minor): the losing opener skips the WAL switch when it deletes its copy
+
+- **Where:** `_open_store`, `if outcome == "v3" and copy is not None: copy.unlink(...); return`.
+- **Problem:** This early return skips `self._enable_wal()`. Every other path runs it: the v3 fast path, the no-copy `v3` path and `migrated`. If the winner's WAL switch failed (it raises `store_busy`), the loser returns a working ledger on a store that is still in rollback-journal mode. Only the next open repairs it. §5.2 step 7 requires `wal` on open.
+- **Fix:** Unlink the copy and fall through to `self._enable_wal()`. That means `return` only after the switch, and skipping the log for `outcome == "v3"`.
+
+#### V2 (minor): a non-empty but wrong live store can still erase a small copy
+
+- **Where:** `fence_restored_copy`, the absent-owner guard.
+- **Problem:** The empty-store guard covers the case F1 named. For a copy with at most 29 owners, though, up to 2 absent owners are still erased. Probe: a misdirected live store that holds one unrelated review (a different owner) erased both reviews of a one-owner copy, `{'erased_owners': 1, 'erased_reviews': 2}`. Early pilots are likely to have one or two members, so in practice the second guard is off for them. This is a residual of the rule the review itself proposed, not a defect in the fix.
+- **Fix (optional, cheap):** Also refuse when the copy has items and none of the copy's review ids appear in the live store. Every v3 store descends from its copy, so a real live store shares at least one id unless every copy review was later erased or deleted. If an operator hits that case, they can pass `erased_owners` and purge the copy instead, which OD-5 already prefers.
+
+#### V3 (minor): the test file is not `ruff format`-clean
+
+- **Where:** `tests/responsibility/test_study_review_ledger.py:759`. The `parametrize` list now exceeds the line length.
+- **Fix:** Run `ruff format tests/responsibility/test_study_review_ledger.py`. The only change is wrapping that list.
