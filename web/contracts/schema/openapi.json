@@ -5255,12 +5255,58 @@
       },
       "ContinueTarget": {
         "properties": {
+          "check_notice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "deferred",
+                  "available",
+                  "acknowledged",
+                  "suppressed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Notice"
+          },
+          "check_notice_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Notice Reason"
+          },
+          "check_outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "recorded",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Outcome"
+          },
           "guided": {
             "anyOf": [
               {
                 "enum": [
                   "in_progress",
-                  "due"
+                  "due",
+                  "submitted"
                 ],
                 "type": "string"
               },
@@ -5303,6 +5349,17 @@
             "default": false,
             "title": "Place Changed",
             "type": "boolean"
+          },
+          "practised_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Practised At"
           },
           "revision": {
             "anyOf": [
@@ -6612,6 +6669,71 @@
           "content"
         ],
         "title": "DocumentUpdate",
+        "type": "object"
+      },
+      "DueNotice": {
+        "properties": {
+          "available_at": {
+            "title": "Available At",
+            "type": "number"
+          },
+          "due_at": {
+            "title": "Due At",
+            "type": "number"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "notice_id": {
+            "title": "Notice Id",
+            "type": "string"
+          },
+          "review_id": {
+            "title": "Review Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "why": {
+            "additionalProperties": true,
+            "title": "Why",
+            "type": "object"
+          }
+        },
+        "required": [
+          "notice_id",
+          "review_id",
+          "revision",
+          "due_at",
+          "available_at",
+          "href",
+          "why"
+        ],
+        "title": "DueNotice",
+        "type": "object"
+      },
+      "DueNoticeList": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DueNotice"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ],
+        "title": "DueNoticeList",
         "type": "object"
       },
       "DuplicateCheckRequest": {
@@ -8761,6 +8883,209 @@
           "extensions"
         ],
         "title": "GuardianRestrictionsPayload",
+        "type": "object"
+      },
+      "GuidedCheckItem": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "objective",
+              "prose"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "multi": {
+            "title": "Multi",
+            "type": "boolean"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          }
+        },
+        "required": [
+          "kind",
+          "options",
+          "multi"
+        ],
+        "title": "GuidedCheckItem",
+        "type": "object"
+      },
+      "GuidedNotice": {
+        "properties": {
+          "available_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "deferred",
+              "available",
+              "acknowledged",
+              "suppressed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "available_at"
+        ],
+        "title": "GuidedNotice",
+        "type": "object"
+      },
+      "GuidedOutcome": {
+        "properties": {
+          "correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct"
+          },
+          "native_due_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Native Due At"
+          },
+          "preceded_by_native": {
+            "title": "Preceded By Native",
+            "type": "boolean"
+          },
+          "rating": {
+            "enum": [
+              "again",
+              "hard",
+              "good",
+              "easy"
+            ],
+            "title": "Rating",
+            "type": "string"
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "enum": [
+                  "native_conflict",
+                  "native_source_unavailable",
+                  "access_lost"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          },
+          "self_report": {
+            "title": "Self Report",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "recorded",
+              "refused"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "refusal",
+          "rating",
+          "correct",
+          "self_report",
+          "recorded_at",
+          "native_due_at",
+          "preceded_by_native"
+        ],
+        "title": "GuidedOutcome",
+        "type": "object"
+      },
+      "GuidedWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "start": {
+            "maximum": 1439.0,
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "tz": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Tz",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tz",
+          "start",
+          "end"
+        ],
+        "title": "GuidedWindow",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -19189,7 +19514,10 @@
               "reveal",
               "answer",
               "advance",
-              "check"
+              "check",
+              "rate",
+              "self_assess",
+              "remind"
             ],
             "title": "Action",
             "type": "string"
@@ -19206,17 +19534,96 @@
             ],
             "title": "Answer"
           },
+          "command_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command Id"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "enum": [
+                  "again",
+                  "hard",
+                  "good",
+                  "easy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "remind": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind"
+          },
           "revision": {
             "maximum": 9.223372036854776e+18,
             "minimum": 1.0,
             "title": "Revision",
             "type": "integer"
           },
+          "self_assessment": {
+            "anyOf": [
+              {
+                "enum": [
+                  "got_it",
+                  "partly",
+                  "not_yet"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Assessment"
+          },
           "version": {
             "maximum": 9.223372036854776e+18,
             "minimum": 0.0,
             "title": "Version",
             "type": "integer"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuidedWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -19248,9 +19655,28 @@
             "title": "Assisted",
             "type": "integer"
           },
+          "binding": {
+            "default": "private",
+            "enum": [
+              "private",
+              "practice"
+            ],
+            "title": "Binding",
+            "type": "string"
+          },
           "can_write": {
             "title": "Can Write",
             "type": "boolean"
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuidedCheckItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "due_at": {
             "anyOf": [
@@ -19278,12 +19704,38 @@
             "title": "Id",
             "type": "string"
           },
+          "needs_rating": {
+            "default": false,
+            "title": "Needs Rating",
+            "type": "boolean"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuidedNotice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuidedOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "phase": {
             "enum": [
               "question",
               "comparison",
               "scheduled",
               "due",
+              "submitted",
               "checked",
               "finished"
             ],
@@ -19293,6 +19745,17 @@
           "position": {
             "title": "Position",
             "type": "integer"
+          },
+          "practised_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Practised At"
           },
           "question": {
             "anyOf": [
@@ -19316,9 +19779,41 @@
             ],
             "title": "Reference"
           },
+          "remind": {
+            "default": false,
+            "title": "Remind",
+            "type": "boolean"
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
+          },
+          "self_assessment": {
+            "anyOf": [
+              {
+                "enum": [
+                  "got_it",
+                  "partly",
+                  "not_yet"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Assessment"
           },
           "source_href": {
             "anyOf": [
@@ -19362,6 +19857,17 @@
             ],
             "title": "Source Title"
           },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
           "title": {
             "anyOf": [
               {
@@ -19384,6 +19890,16 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuidedWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -24023,6 +24539,45 @@
           "criteria"
         ],
         "title": "_Admission",
+        "type": "object"
+      },
+      "_NoticeAcknowledge": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "format": "uuid",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "opened",
+              "not_now"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "reason"
+        ],
+        "title": "_NoticeAcknowledge",
+        "type": "object"
+      },
+      "_NoticeStop": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "format": "uuid",
+            "title": "Command Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id"
+        ],
+        "title": "_NoticeStop",
         "type": "object"
       },
       "_OwnerAction": {
@@ -75691,6 +76246,241 @@
         ]
       }
     },
+    "/api/study-reviews/notices": {
+      "get": {
+        "operationId": "list_notices_api_study_reviews_notices_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueNoticeList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Notices",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/notices/{notice_id}/acknowledge": {
+      "post": {
+        "operationId": "acknowledge_notice_api_study_reviews_notices__notice_id__acknowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notice_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Notice Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_NoticeAcknowledge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuidedNotice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acknowledge Notice",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/notices/{notice_id}/stop": {
+      "post": {
+        "operationId": "stop_notice_api_study_reviews_notices__notice_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notice_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Notice Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_NoticeStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuidedNotice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Notice",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
     "/api/study-reviews/offers/{offer_id}": {
       "get": {
         "operationId": "preview_offer_api_study_reviews_offers__offer_id__get",
@@ -75852,6 +76642,154 @@
           }
         },
         "summary": "Admit Offer",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/operator/outcome-links/verify": {
+      "get": {
+        "operationId": "verify_outcome_links_api_study_reviews_operator_outcome_links_verify_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Outcome Links",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/operator/summary": {
+      "get": {
+        "operationId": "operator_summary_api_study_reviews_operator_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Operator Summary",
         "tags": [
           "study-reviews"
         ]

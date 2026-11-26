@@ -644,7 +644,7 @@ Page copy per phase follows §2.2–§2.3. Disclosure rules: in `due`, `question
 | 503 | Existing `"Study review is temporarily unavailable."` | `ProfileError`, `OwnerError`, incompatible store; a `check` or `rate` in a process that does not hold `study-reviews.lock` (checked before tx1, §8.1) |
 | 200 with `outcome.state = "pending"` | Projection | Practice write failed transiently after tx1 |
 
-**Command receipt lookup.** `GET /api/study-reviews/commands/{command_id}` (existing route, `study_reviews.py:457-505`) also answers guided and notice receipts: `200 {"command_id", "action": "guided:<action>" | "notice:<action>", "review_id", "revision", "accepted_at", "available": bool}`, where `available` is false once the review is retired, withdrawn or no longer accessible. The client shows "Check saved" when `available` is true, and "This check is no longer available" (no resubmit control) when it is false. `404 receipt_missing` means the command never committed; only then does the client offer "Not saved yet. Submit again?" with the same `command_id`. A retired review keeps no receipts (existing retirement), so a lookup after retirement returns `404` with code `review_unavailable` rather than `receipt_missing`, and the client shows "This check is no longer available".
+**Command receipt lookup.** `GET /api/study-reviews/commands/{command_id}` (existing route, `study_reviews.py:457-505`) also answers guided and notice receipts: `200 {"command_id", "action": "guided:<action>" | "notice:<action>", "review_id", "revision", "accepted_at", "available": bool}`, where `available` is false once the review is retired, withdrawn or no longer accessible. The client shows "Check saved" when `available` is true, and "This check is no longer available" (no resubmit control) when it is false. `404 receipt_missing` means the command never committed; only then does the client offer "Not saved yet. Submit again?" with the same `command_id`. A retired review keeps its receipt rows (command id, review id, revision, action, time) until the account is erased, but not what they were computed from: retirement replaces every receipt fingerprint of the review, in the same `secure_delete` transaction, with the constant `retired` (B5 review M1: the unkeyed guided fingerprint over a short answer could otherwise be recovered by enumeration). A lookup after retirement therefore returns `404` with code `review_unavailable` rather than `receipt_missing`, and the client shows "This check is no longer available". While a source cannot be read for a moment the lookup, and the reply to a check that just committed, answer the generic `503`, never `404`.
 
 #### 6.1.4 Notice rules (pure functions in `study_review_checks.py`)
 
@@ -906,7 +906,7 @@ Each 2 s poll of `StudyReviewService._run` runs, in order: incarnation (first ti
 
 | Condition | Behaviour |
 | --- | --- |
-| Auth disabled (T1) | Loop never starts (`access.enabled()` false); routes 404; Continue 404 (`continue_targets.py:76-79`) |
+| Auth disabled (T1) | Loop never starts (`access.enabled()` false); protected routes 404; Continue 404 (`continue_targets.py:76-79`); `GET /availability` answers `200 {enabled: false}` with reason `unavailable` (`auth_disabled` for an admin), so the page can say why (B5 deviation 1, amended from "routes 404") |
 | `backend_workers > 1`, reload, unsupported SQLite or storage | `owner.study_review_ledger()` raises `ProfileError`; availability reports the reason to admins; the loop logs it once per change |
 | Store lock held by another process | No loop; availability `unsupported_topology` for admins; `study_review.store_locked` logged once (§8.2) |
 | WAL switch busy at open | `store_busy`, transient; the next open retries (§5.2 step 7) |
@@ -973,7 +973,7 @@ When a check is scheduled without a reminder, or with `due_notices = "shadow"`, 
 
 | Record | Where | Append-only? |
 | --- | --- | --- |
-| Command receipts for guided and notice actions | `study_review_receipts` | Yes; removed only with the review at retirement (existing behaviour) |
+| Command receipts for guided and notice actions | `study_review_receipts` | Yes; the row stays until account erasure, and retirement scrubs its fingerprint so no learner input can be derived from it (§6.1.3) |
 | Outcome links | `study_review_check_outcomes` | State moves forward only: `pending` → `recorded` or `refused` |
 | Practice events with `origin` | Practice `practice_review_events` | Yes (Practice owner) |
 | Profile digest and member count | Log | — |
@@ -1068,7 +1068,7 @@ Domains refer to ARCHITECTURE.md: §5 identity and evidence, §6 proactivity, §
 | AC-30 | An event exists for key K | `PracticeStore.review` with key K and a different `origin` | `ReviewConflict` | unit | `tests/api/test_practice.py` | N | §7 |
 | AC-31 | Member in workspaces A and B; check due in A | List Continue and notices in B; POST the check with B's scope | Not listed; 404 | api | `tests/api/test_continue.py` (extend) | E | §5, §11 |
 | AC-32 | Device-credential session of a member | Guided, notices, Continue | 404 | api | `test_study_review_native_check.py` | E | §5 |
-| AC-33 | Auth disabled; and `backend_workers = 2` | Availability; loop start | Auth disabled: 404 and no loop; workers 2: availability `unsupported_topology` for an admin, `unavailable` for a member; one log event | api | `test_study_review_native_check.py` | N | §12 |
+| AC-33 | Auth disabled; and `backend_workers = 2` | Availability; loop start | Auth disabled: protected routes 404, availability `200 enabled:false`, and no loop; workers 2: availability `unsupported_topology` for an admin, `unavailable` for a member; one log event | api | `test_study_review_native_check.py` | N | §12 |
 | AC-34 | Owner with links, notices and shadow rows | The account record is deleted; one erasure sweep | All rows of that owner gone; `study_review.erased` logged | api | `test_study_review_notices.py` | V | §5, §12 |
 | AC-35 | Ledger with 3 recorded links | Admin and member call the summary | Admin: cells under 5 suppressed, no content fields; member: 403 | api | `test_study_review_native_check.py` | N | §12 |
 | AC-36 | Recorded link; Practice DB restored from a cut before the write. Separately, a link forced to `refused` while its event exists | `verify` | First: listed in `recorded_missing_in_practice`. Second: listed in `refused_but_present_in_practice`. No Practice write occurs | api | same | R | §12 |

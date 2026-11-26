@@ -358,6 +358,11 @@ def _fingerprint(value) -> str:
     return sha256(_encode(value).encode("ascii")).hexdigest()
 
 
+# What a receipt keeps once its review is retired: nothing derived from the learner's input
+# (a guided fingerprint over a short answer or choice could be recovered by enumeration).
+_RETIRED_FINGERPRINT = "retired"
+
+
 def _valid_native_event(event) -> bool:
     """A Practice event the ledger may record: a known rating and a numeric or absent due time."""
     if type(event) is not dict or event.get("rating") not in {"again", "hard", "good", "easy"}:
@@ -694,7 +699,7 @@ class StudyReviewLedger:
                WHERE owner_id=? AND workspace_id=? AND command_id=?""",
             (owner_id, workspace_id, command_id),
         ).fetchone()
-        if prior is not None and prior["fingerprint"] != fingerprint:
+        if prior is not None and prior["fingerprint"] not in {fingerprint, _RETIRED_FINGERPRINT}:
             raise StudyReviewConflict("Study review command ID was already used")
         return prior
 
@@ -2458,21 +2463,19 @@ class StudyReviewLedger:
             return dict(row) if row is not None else None
 
     def receipt(self, owner_id, workspace_id, command_id):
-        """A command's receipt even after its review expired or was retired, with `live`.
+        """A command's receipt even after its review expired or was retired.
 
         `command` hides the receipts of retired reviews; the lookup route uses this to tell a
         command that committed (its review is gone) from one that never did.
         """
         with self._transaction(write=False) as connection:
             row = connection.execute(
-                """SELECT e.command_id, e.id, e.revision, e.action, e.created_at,
-                          (i.expires_at>? AND i.retired_at IS NULL) AS live
-                   FROM study_review_receipts AS e
-                   JOIN study_review_items AS i USING(id, owner_id, workspace_id)
-                   WHERE e.owner_id=? AND e.workspace_id=? AND e.command_id=?""",
-                (self._clock(), owner_id, workspace_id, command_id),
+                """SELECT command_id, id, revision, action, created_at
+                   FROM study_review_receipts
+                   WHERE owner_id=? AND workspace_id=? AND command_id=?""",
+                (owner_id, workspace_id, command_id),
             ).fetchone()
-            return None if row is None else {**dict(row), "live": bool(row["live"])}
+            return None if row is None else dict(row)
 
     def list_commands(self, owner_id, workspace_id):
         with self._transaction(write=False) as connection:
@@ -2947,6 +2950,16 @@ class StudyReviewLedger:
                 """UPDATE study_review_items SET title='', session_id='', source='{}',
                    criteria='[]', model='{}', retired_at=? WHERE id=?""",
                 ((now, row["id"]) for row in items),
+            )
+            # Section 9.5: a retired review keeps its receipt rows (the lookup still tells a
+            # retired check from a command that never committed) but not what they were
+            # computed from. Rows scrubbed earlier are skipped.
+            connection.execute("PRAGMA secure_delete=ON")
+            connection.execute(
+                """UPDATE study_review_receipts SET fingerprint=?
+                   WHERE fingerprint!=? AND id IN (
+                       SELECT id FROM study_review_items WHERE retired_at IS NOT NULL)""",
+                (_RETIRED_FINGERPRINT, _RETIRED_FINGERPRINT),
             )
             revisions = connection.execute(
                 """SELECT r.id, r.revision FROM study_review_items AS i

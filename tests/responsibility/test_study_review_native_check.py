@@ -37,6 +37,7 @@ from deeptutor.app.study_review_source import StudySourceUnavailable
 from deeptutor.services.path_service import get_path_service
 from deeptutor.services.practice.storage import PracticeStore, ReviewConflict
 from deeptutor.services.responsibility.access import AccessError
+from deeptutor.services.responsibility.owner import OwnerError
 from deeptutor.services.responsibility.study_review_checks import (
     native_request_id,
     objective_rating,
@@ -2364,6 +2365,20 @@ async def test_route_a_prose_check_waits_for_the_learners_rating(route_env):
     assert len(_events(env, review.entry_id)) == 1
 
 
+async def test_route_a_confidence_on_a_prose_check_is_409_and_writes_nothing(route_env):
+    """B5 m6: the prose path never stores it, so it is refused rather than dropped."""
+    env = route_env
+    review = await _routed(env, prose=True)
+    due = await _state(env, review)
+    receipts = table(env.ledger, "SELECT * FROM study_review_receipts")
+    refused = await _post(env, review.path, _check(due, "Light becomes energy.", confidence=3))
+    assert refused.status_code == 409
+    assert table(env.ledger, "SELECT * FROM study_review_receipts") == receipts
+    assert link(env.ledger, review.rid) is None and _events(env, review.entry_id) == []
+    allowed = await _post(env, review.path, _check(due, "Light becomes energy."))
+    assert allowed.status_code == 200 and allowed.json()["needs_rating"] is True
+
+
 async def test_route_two_clients_one_submits_and_the_other_gets_409_and_the_result(route_env):
     """AC-14: the second device sees the recorded result and exactly one event exists."""
     env = route_env
@@ -2775,7 +2790,9 @@ async def test_route_after_a_revocation_is_observed_every_protected_read_is_a_40
         assert continued.status_code == 404  # no Continue target at all for an archived space
     else:
         assert continued.status_code == 200 and continued.json() == {"items": []}
-    # Native Practice keeps its ordinary archive behaviour: the entry is still readable.
+    # Native Practice is untouched by S1 (the pilot adds no Practice route and changes none), so
+    # its own archive behaviour is not re-tested through an HTTP route here; the store is read
+    # directly to show the review's revocation never reached the Practice entry.
     assert _store(env).state(review.entry_id)["review_count"] == 1
 
 
@@ -2817,6 +2834,21 @@ async def test_route_availability_names_the_reason_only_to_an_admin(route_env):
     fresh = env.make_service(lock=False)
     fresh.start()
     assert fresh._worker is None and not fresh.holds_store_lock()
+
+
+async def test_route_availability_during_shutdown_is_a_200_never_a_500(route_env, monkeypatch):
+    """B5 m3: `owner_closed` from the ledger accessor reads as a busy store."""
+    env = route_env
+
+    def closed():
+        raise OwnerError("owner_closed")
+
+    monkeypatch.setattr(env.service, "ledger", closed)
+    member = await _get(env, f"{BASE}/availability")
+    assert member.status_code == 200
+    assert member.json() == {"enabled": False, "can_prepare": False, "reason": "unavailable"}
+    admin = await _get(env, f"{BASE}/availability", role="admin")
+    assert admin.json()["reason"] == "store_busy"
 
 
 async def test_route_a_store_that_cannot_open_is_a_503_and_never_a_conflict_or_a_500(route_env):
@@ -3413,6 +3445,124 @@ async def test_route_a_write_admitted_before_the_revocation_finishes_but_the_rep
     assert link(env.ledger, other.rid) is None and _events(env, other.entry_id) == []
     assert table(env.ledger, "SELECT count(*) AS n FROM study_review_receipts") == receipts
     assert len(_events(env, review.entry_id)) == 1
+
+
+async def test_route_a_poll_during_the_practice_read_before_tx1_stops_the_ledger_write(
+    route_env, monkeypatch, caplog
+):
+    """AC-8 and AC-67 (c): the loop observes the revocation while the router awaits check_item;
+    tx1 must not start afterwards (no receipt, link, guidance change or Practice event)."""
+    env = route_env
+    review = await _routed(env)
+    body = _check(await _state(env, review), "B")
+    await env.service.poll_once()  # baseline: the member is listed and allowed
+    guidance = table(env.ledger, "SELECT * FROM study_review_guidance")
+    receipts = table(env.ledger, "SELECT * FROM study_review_receipts")
+    original = env.service.port.check_item
+
+    async def read_then_observe(workspace, pin):
+        item = await original(workspace, pin)
+        _remove_member(env)
+        env.clock.now += 1
+        await env.service.poll_once()  # the loop observes the revocation mid-request
+        return item
+
+    monkeypatch.setattr(env.service.port, "check_item", read_then_observe)
+    with caplog.at_level(logging.INFO):
+        done = await _post(env, review.path, body)
+    assert len(_events_logged(caplog, "study_review.revocation_observed")) == 1
+    assert done.status_code == 404
+    assert done.json() == {"detail": "This review is unavailable."}
+    assert link(env.ledger, review.rid) is None and _events(env, review.entry_id) == []
+    assert table(env.ledger, "SELECT * FROM study_review_receipts") == receipts
+    assert table(env.ledger, "SELECT * FROM study_review_guidance") == guidance
+
+
+async def test_route_a_poll_during_the_bind_read_of_a_first_command_stops_the_ledger_write(
+    route_env, monkeypatch, caplog
+):
+    """The same guarantee for the first command, whose bind step awaits Practice too."""
+    env = route_env
+    entry_id, pin, _ = await _seed(env)
+    rid = publish(env.ledger, env.scope, entry=entry_id, source=pin)
+    await env.service.poll_once()
+    receipts = table(env.ledger, "SELECT * FROM study_review_receipts")
+    original = env.service.port.bind_reason
+
+    async def read_then_observe(workspace, pin):
+        reason = await original(workspace, pin)
+        _remove_member(env)
+        env.clock.now += 1
+        await env.service.poll_once()
+        return reason
+
+    monkeypatch.setattr(env.service.port, "bind_reason", read_then_observe)
+    with caplog.at_level(logging.INFO):
+        done = await _post(
+            env, f"{BASE}/{rid}/guided", {"revision": 1, "version": 0, "action": "reveal"}
+        )
+    assert len(_events_logged(caplog, "study_review.revocation_observed")) == 1
+    assert done.status_code == 404
+    assert table(env.ledger, "SELECT * FROM study_review_guidance") == []
+    assert table(env.ledger, "SELECT * FROM study_review_receipts") == receipts
+
+
+def _source_unreadable(env, monkeypatch):
+    """A switch that makes the review's source unreadable for the projection (a brief outage)."""
+    down = SimpleNamespace(on=False)
+    real = env.service.projection_source
+
+    async def projection_source(record):
+        if down.on:
+            raise StudySourceUnavailable("unavailable")
+        return await real(record)
+
+    monkeypatch.setattr(env.service, "projection_source", projection_source)
+    return down
+
+
+async def test_route_a_saved_check_whose_reply_cannot_be_built_is_503_not_a_404(
+    route_env, monkeypatch
+):
+    """B5 m1: the check committed; the reply must not claim the review is unavailable."""
+    env = route_env
+    review = await _routed(env)
+    down = _source_unreadable(env, monkeypatch)
+    body = _check(await _state(env, review), "B")
+    real_record = env.service.port.record
+
+    async def record_then_outage(*args, **kwargs):
+        result = await real_record(*args, **kwargs)
+        down.on = True  # Practice becomes unreadable once the link is recorded
+        return result
+
+    monkeypatch.setattr(env.service.port, "record", record_then_outage)
+    done = await _post(env, review.path, body)
+    assert done.status_code == 503
+    assert done.json() == {"detail": "Study review is temporarily unavailable."}
+    assert link(env.ledger, review.rid)["state"] == "recorded"
+    assert len(_events(env, review.entry_id)) == 1
+    down.on = False
+    again = await _post(env, review.path, body)  # the replay now shows the saved result
+    assert again.status_code == 200 and again.json()["phase"] == "checked"
+
+
+async def test_route_a_receipt_lookup_during_a_source_outage_is_503_not_a_404(
+    route_env, monkeypatch
+):
+    """B5 m1: neither receipt_missing nor review_unavailable while the source cannot be read."""
+    env = route_env
+    review = await _routed(env)
+    body = _check(await _state(env, review), "B")
+    assert (await _post(env, review.path, body)).status_code == 200
+    down = _source_unreadable(env, monkeypatch)
+    down.on = True
+    outage = await _get(env, f"{BASE}/commands/{body['command_id']}")
+    assert outage.status_code == 503
+    assert outage.json() == {"detail": "Study review is temporarily unavailable."}
+    down.on = False
+    found = await _get(env, f"{BASE}/commands/{body['command_id']}")
+    assert found.status_code == 200 and found.json()["available"] is True
 
 
 async def test_route_readmission_restores_true_states_and_new_checks_follow_the_restoration(

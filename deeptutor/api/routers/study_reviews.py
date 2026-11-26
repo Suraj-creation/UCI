@@ -441,7 +441,10 @@ async def availability(request: Request, payload=Depends(require_auth)):
         return {"enabled": False, "can_prepare": False, "reason": "not_member"}
     # Topology, storage and auth reasons are operator detail: a learner sees `unavailable`, or
     # `not_member` when only this account is outside the pilot.
-    detail = service.availability_reason()
+    try:
+        detail = service.availability_reason()
+    except OwnerError:  # the owner is closing: busy, never a 500
+        detail = "store_busy"
     if detail:
         admin = getattr(payload, "role", None) == "admin"
         return {
@@ -664,10 +667,20 @@ async def recover_command(request: Request, command_id: UUID, payload=Depends(re
         return item
 
 
+def _source_busy(service, proof) -> HTTPException:
+    """A source that cannot be read right now is a 503, unless access is gone (then a 404)."""
+    with service.actor(proof):
+        pass
+    return _store_unavailable()
+
+
 async def _check_receipt(service, ledger, proof, receipt: dict, record: dict) -> dict:
     """A guided or notice receipt: committed, and whether its check is still available."""
     target = receipt["id"], receipt["revision"]
-    available = await service.projection_source(record) is not None
+    try:
+        available = await service.projection_source(record) is not None
+    except StudySourceUnavailable as exc:
+        raise _source_busy(service, proof) from exc
     with service.actor(proof):
         if not ledger.live_revisions(proof.principal_id, proof.workspace_id, [target]):
             raise _review_unavailable()
@@ -964,6 +977,15 @@ def _reference(item: CheckItem) -> str:
     return "; ".join(f"{key}. {item.options[key]}" for key in chosen) or answer
 
 
+def _write(service, proof):
+    """Authority re-validated with no await before the learner-originated ledger write.
+
+    The router awaits Practice between its first actor check and the write; a poll that observed
+    a revocation in that gap must stop tx1 (FIRST_SLICE.md 6.9, AC-8, AC-67 c).
+    """
+    return service.actor(proof, write=True)
+
+
 async def _apply(service, ledger, proof, profile, record: dict, args, command, binding: str):
     """Run one guided command and return the guidance projection (one ledger write path each).
 
@@ -995,23 +1017,25 @@ async def _apply(service, ledger, proof, profile, record: dict, args, command, b
     if action == "rate" and not practice:
         raise StudyReviewConflict("Guided review action is unavailable")
     if not (practice and action in {"check", "rate"}):
-        return ledger.guided_action(*args, command.version, action, **shared, **options)
+        with _write(service, proof):
+            return ledger.guided_action(*args, command.version, action, **shared, **options)
     if command_id is None:
         raise _invalid_command()
     pin = record["source"]
     if ledger.command(owner, workspace, command_id) is not None:
         # Replay: the receipt exists, so nothing is written and Practice is not read.
-        if action == "check":
-            return ledger.guided_action(*args, command.version, action, **shared, **options)
-        ledger.rate(
-            *args,
-            command.version,
-            command_id=command_id,
-            rating=command.rating,
-            entry_id=int(pin["item_id"]),
-            entry_version=0,
-        )
-        return ledger.guided(*args, binding)
+        with _write(service, proof):
+            if action == "check":
+                return ledger.guided_action(*args, command.version, action, **shared, **options)
+            ledger.rate(
+                *args,
+                command.version,
+                command_id=command_id,
+                rating=command.rating,
+                entry_id=int(pin["item_id"]),
+                entry_version=0,
+            )
+            return ledger.guided(*args, binding)
     wanted = "due" if action == "check" else "submitted"
     if current["version"] != command.version or current["phase"] != wanted:
         raise StudyReviewConflict("Guided review version changed")
@@ -1028,31 +1052,35 @@ async def _apply(service, ledger, proof, profile, record: dict, args, command, b
     except NativeUnavailable as exc:
         raise _native_unavailable() from exc
     if action == "check" and item.kind == "prose":
-        return ledger.guided_action(*args, command.version, action, **shared, **options)
+        if command.confidence is not None:  # the rating step, not this one, makes the link
+            raise StudyReviewConflict("Guided review action is unavailable")
+        with _write(service, proof):
+            return ledger.guided_action(*args, command.version, action, **shared, **options)
     if (action == "check") != (item.kind == "objective"):
         raise StudyReviewConflict("Guided review action is unavailable")
-    if action == "check":
-        frozen = ledger.submit_check(
-            *args,
-            command.version,
-            command_id=command_id,
-            answer=answer,
-            confidence=command.confidence,
-            entry_id=item.entry_id,
-            entry_version=item.version,
-            correct=bool(item.grade(answer)),
-            preceded_by_native=preceded,
-        )
-    else:
-        frozen = ledger.rate(
-            *args,
-            command.version,
-            command_id=command_id,
-            rating=command.rating,
-            entry_id=item.entry_id,
-            entry_version=item.version,
-            preceded_by_native=preceded,
-        )
+    with _write(service, proof):  # no await from here to the end of tx1
+        if action == "check":
+            frozen = ledger.submit_check(
+                *args,
+                command.version,
+                command_id=command_id,
+                answer=answer,
+                confidence=command.confidence,
+                entry_id=item.entry_id,
+                entry_version=item.version,
+                correct=bool(item.grade(answer)),
+                preceded_by_native=preceded,
+            )
+        else:
+            frozen = ledger.rate(
+                *args,
+                command.version,
+                command_id=command_id,
+                rating=command.rating,
+                entry_id=item.entry_id,
+                entry_version=item.version,
+                preceded_by_native=preceded,
+            )
     service._crash("after_tx1")
     if not frozen["replayed"]:
         op = CheckOp.from_frozen(frozen, owner_id=owner, review_id=review_id, revision=revision)
@@ -1139,14 +1167,20 @@ async def _guide(request, payload, review_id, revision, command=None):
                         "review_id": args[2],
                         "revision": revision,
                         "binding": guide["binding"],
-                        "reason": reason,
+                        # another first command may have bound the row before this one
+                        "reason": reason
+                        if guide["binding"] == binding
+                        else "bound_by_other_request",
                     },
                 )
             native = (
                 await _native_view(service, record, guide) if guide["binding"] == "practice" else {}
             )
         # The pin may be revoked while the owner's state is read or written.
-        reviewed = await _guide_projection(service, proof, review_id, revision)
+        try:
+            reviewed = await _guide_projection(service, proof, review_id, revision)
+        except StudySourceUnavailable as exc:
+            raise _source_busy(service, proof) from exc  # saved, but the reply cannot be built
         question_only = guide["phase"] == "due"
         return StudyReviewGuidedView(
             id=str(review_id),

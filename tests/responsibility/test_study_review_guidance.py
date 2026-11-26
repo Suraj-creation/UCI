@@ -482,6 +482,54 @@ def test_held_back_hides_the_private_check_question_until_the_check_is_done(nati
     assert ledger.held_back("neighbor", "biology", review_id, 1, "private") is False
 
 
+def test_retirement_scrubs_every_receipt_of_the_review_so_the_answer_cannot_be_derived(native):
+    """B5 M1 / section 9.5: the row stays (the lookup tells a retired check apart), its
+    fingerprint no longer depends on the learner's answer, and the command is no live receipt."""
+    ledger, scope = native.ledger, SCOPED_OWNER
+    review_id = native.admit()
+    version = private_check(native, review_id)
+    ledger.guided_action(
+        *scope,
+        review_id,
+        1,
+        version,
+        "check",
+        answer="C",
+        pilot_ends_at=FAR,
+        command_id="check-1",
+    )
+
+    def fingerprints():
+        with sqlite3.connect(native.ledger.path) as connection:
+            return connection.execute(
+                "SELECT command_id, fingerprint FROM study_review_receipts ORDER BY command_id"
+            ).fetchall()
+
+    before = dict(fingerprints())
+    guess = study_review_ledger._fingerprint(
+        ["guided", "check", review_id, 1, version, "C", None, None, None, None, None]
+    )
+    assert guess in before.values()  # the unkeyed fingerprint is guessable while the review lives
+    native.clock.now += 400 * 86400
+    assert ledger.retire_expired() >= 1
+    after = fingerprints()
+    assert {name for name, _ in after} == set(before)  # the rows stay
+    assert {value for _, value in after} == {"retired"}
+    assert ledger.command(*scope, "check-1") is None
+    seen = ledger.receipt(*scope, "check-1")
+    assert seen and seen["action"].startswith("guided:") and "fingerprint" not in seen
+    with pytest.raises(study_review_ledger.StudyReviewNotFound):  # a replayed admit: expired
+        ledger.admit(
+            *scope,
+            "original",
+            native.source,
+            "Title holds Protected reference 5",
+            ["Explain retrieval"],
+            CHOICES,
+            retention_seconds=2 * GUARD_SECONDS,
+        )
+
+
 def test_a_one_question_private_review_holds_nothing_back(native):
     other = native.admit(result={**RESULT, "questions": RESULT["questions"][:1]})
     assert native.ledger.held_back(*SCOPED_OWNER, other, 1, "private") is False  # Q16
