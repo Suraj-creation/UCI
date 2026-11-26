@@ -114,3 +114,45 @@ All three are one-line assertions.
 7. **offer-review locator repair.** Justified and necessary.
 8. **OD-7 contract placement in the cron, shared-agents and session-turns contracts.** Justified: those are contract files.
 9. **`check:fast` not run in full.** I ran it. It stops only at the pre-existing `chat-idle-recovery` failure, and lint and i18n pass separately.
+
+## Verification
+
+Fix range `5de4730..7f8d5d0`; the fixer's notes are under "### B9 review round 1" in `S1_IMPLEMENTATION_NOTES.md`. The range changes no product code. It changes the harness (`tests/responsibility/evaluation_app.py`, `test_study_review_native_crash.py`), the audit (`web/tests/e2e/native-check.audit.ts`), two contract files and the notes.
+
+### M1: resolved
+
+- **(1) Revocation oracle across the restart.** `remove_member` records `removed_at`. For the case where the member is removed while the process is dead and the link is recorded late (`sigkill-member_removed`), `assert_one_event_one_link` asserts `access_checked_at < removed_at`, so the assertion is not vacuous there. The same test already asserts that `access_checked_at` is never overwritten. `assert_no_revocation_flag` reads every `backend-{n}.log` and requires one log per incarnation. I checked how the ERROR reaches those logs. `evaluation_app.py` does not import `deeptutor/api/main.py`, so `configure_logging` never runs. Its uvicorn server keeps the default `LOGGING_CONFIG`, which configures only the `uvicorn*` loggers. In a fresh process that imports the same routers, the root logger has no handlers. There, `study_review.write_after_revocation` at ERROR goes to stderr through `logging.lastResort`, and an INFO line does not. The harness redirects stderr into the backend log, so a flag would be seen. The in-memory `revocation_check` skips links checked before its incarnation started (`app/study_review.py`), so the `removed_at` comparison is the correct cross-restart half. The flag has no positive control in the crash harness; the notes say so, and the in-process test still covers it.
+- **(2) Guidance `checked`.** `assert_terminal` reads `study_review_guidance.phase` for the review and revision. Both oracles require `checked`, for recorded and for refused links. A missing row returns `None` and fails the assertion, so it cannot pass vacuously.
+- **(3) `verify`.** The docstring now labels it a local re-implementation of `verify_outcome_links` with the same two rules. The reason given (the fixture exposes no admin session) is the option my fix allowed.
+
+### M2: resolved
+
+- **Continue:** the Start later check link is measured with `fits` at 412 and 320 px. The Check due chip and the Continue region are checked to sit inside the viewport with no horizontal scroll.
+- **Failure line:** the acknowledge POST is aborted with `page.route`. The audit then asserts the exact failure text, that the row remains, and that the line and the Due checks controls fit at 320 px.
+- **Empty-state confirmations:** Not now and Stop reminders are both pressed with a stubbed 200 response, so the server keeps the notice for the real Open in step 7. The audit asserts that the confirmation line is visible and focused, that the section is gone, and that the line fits at 320 px. The stub body `{state: 'acknowledged'}` passes `noticeAction`'s state check (`features/study-review/api.ts:180-184`). Afterwards the audit asserts that the server count is still 1.
+- **Submit check** is now in the 320 px pass.
+- **Ready-filter path:** this is carried forward as a T17 open issue, with the reason (the fixture uses a qualified store). The audit asserts that the Ready link is absent, so a fixture change will be noticed. My fix allowed this ("Otherwise, record each item as a T17 open issue"). The fixer's partial rebuttal holds: the path cannot be reached from this fixture.
+
+### Minor findings
+
+I spot-checked m2 to m6. Each is applied as the notes describe:
+- **m2:** the contend handshake fires only on the contending request's own key, and the `after_practice` cases assert that no contend result exists.
+- **m3:** the citations in `spec/backend/api-responsibilities.md` match the code. `_MAX_ATTEMPTS` is at `services/responsibility/study_review_ledger.py:65`, and the router lines are `:1018` and `:1055`. The contract's loop order matches `poll_once`. The routes table now includes the notices and operator routes.
+- **m4:** the B9 open issues now include the B6 carry-overs.
+- **m5:** the three assertions were added.
+- **m6:** the 320 px sentence in `spec/web/features-responsibilities.md` matches what the audit measures.
+
+The notes give the file as `study_review_ledger.py:65` without its directory. The file is under `deeptutor/services/responsibility/`, not `deeptutor/app/`. This is cosmetic and not a finding.
+
+### New problems
+
+None found at blocker or major severity. One note: the Not now and Stop reminders paths use a stubbed server response. The server side of `/notices/{id}/acknowledge` with `not_now` and of `/stop` is therefore not exercised in the browser. This is recorded in the T17 open issue, and the backend tests cover it.
+
+### Runs (this verification)
+
+- `pytest tests/responsibility/test_study_review_native_crash.py tests/responsibility/test_study_review_live.py` (fresh `DEEPTUTOR_HOME`): 9 passed, 1 skipped (120 s).
+- `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium python scripts/verify_responsibility_slice.py --phase native-check-browser`: exit 0, Playwright 1 expected, 0 unexpected, 0 flaky. This used `--retries=0` with `CI` unset, so the config's `on-first-retry` trace never runs.
+- `python scripts/check_architecture.py`: "Architecture boundaries: OK". `lint-imports`: 5 kept, 0 broken.
+- `npm run check:fast`: `contracts:check`, `architecture:check` and `typecheck` pass. It then stops at the known B7 `test:node` failure (`chat-idle-recovery.test.js`, "the loader vets the stored status…"), which involves no touched file. `eslint tests/e2e/native-check.audit.ts` and `npm run i18n:check` pass on their own.
+
+**Result: M1 and M2 are resolved, and no new blocker or major problem was found.**
