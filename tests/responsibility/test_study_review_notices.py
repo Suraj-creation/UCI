@@ -4,6 +4,7 @@ Everything here runs against a real ledger with a synthetic clock; no Practice s
 The Practice side is represented by the values the port would pass in.
 """
 
+from contextlib import closing
 from datetime import datetime, timezone
 import json
 import logging
@@ -891,6 +892,29 @@ def test_pending_outcomes_pages_after_a_cursor_in_a_total_order(ledger, clock, s
     for bad in ((1.0, "x"), ("1", "x", 1), (1.0, 5, 1), (1.0, "x", True), "cursor"):
         with pytest.raises(ValueError):
             ledger.pending_outcomes(10, 2, after=bad)
+
+
+def test_pending_outcomes_without_a_cursor_includes_links_created_before_time_zero(
+    ledger, clock, seq
+):
+    """BC m3: a link stamped below the old -1.0 sentinel must stay in the uncursored queue."""
+    rid = due_check(ledger, clock, entry=1)
+    version = ledger.guided(*OWNER, rid, 1, "practice")["version"]
+    ledger.submit_check(
+        *OWNER,
+        rid,
+        1,
+        version,
+        command_id=seq(),
+        answer="B",
+        entry_id=1,
+        entry_version=0,
+        correct=True,
+    )
+    with closing(sqlite3.connect(ledger.path)) as raw, raw:
+        raw.execute("UPDATE study_review_check_outcomes SET created_at=-5000.0 WHERE id=?", (rid,))
+    clock.now += 11
+    assert [row["review_id"] for row in ledger.pending_outcomes(10, 100)] == [rid]
 
 
 def test_outcome_reads_are_scoped_to_the_member(ledger, clock, seq):

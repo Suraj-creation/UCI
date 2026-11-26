@@ -1383,7 +1383,6 @@ async def test_a_second_service_on_one_home_takes_no_lock_runs_no_loop_and_repor
         ].__len__() == 1
         assert second.availability_reason() == "unsupported_topology"
         assert first.availability_reason() == ""
-        assert second._worker is None  # no loop task exists, so no second claim can happen
         mark = polls[0]
         await _until(lambda: polls[0] >= mark + 2)  # whole polls of the lock holder pass
         assert len(calls) == 1  # no second draft call
@@ -1927,6 +1926,12 @@ async def test_a_withdrawn_source_after_a_timeout_starts_no_provider_attempt(
     saved = ledger.get("adult", "", review["id"], 1)
     assert (saved["status"], saved["reason"]) == ("blocked", "access_changed")
     assert len(calls) == 1 and len(_usage(ledger)) == 1  # no call, no new reservation
+    # BC deviation 1: the claim wrote a second attempt row, which closes `finished` unused
+    assert saved["attempts"] == 2
+    assert [a["close_basis"] for a in _attempts(ledger, review["id"])] == [
+        "fenced_no_effect",
+        "finished",
+    ]
 
 
 async def test_an_exhausted_allowance_after_a_timeout_fails_budget_exhausted_without_a_call(

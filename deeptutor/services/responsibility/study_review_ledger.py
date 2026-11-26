@@ -2265,25 +2265,22 @@ class StudyReviewLedger:
             and type(after[2]) is int
         ):
             raise ValueError("Invalid pending outcome cursor")
-        after = (-1.0, "", 0) if after is None else tuple(after)
+        page = (
+            ""
+            if after is None
+            else (
+                " AND (o.created_at>? OR (o.created_at=? AND (o.id>? OR (o.id=? AND o.revision>?))))"
+            )
+        )
+        cursor = () if after is None else (after[0], after[0], after[1], after[1], after[2])
         with self._transaction(write=False) as connection:
             now = self._clock()
             rows = connection.execute(
-                """SELECT o.*, (i.expires_at>? AND i.retired_at IS NULL) AS review_live
+                f"""SELECT o.*, (i.expires_at>? AND i.retired_at IS NULL) AS review_live
                    FROM study_review_check_outcomes AS o JOIN study_review_items AS i ON i.id=o.id
-                   WHERE o.state='pending' AND o.created_at<=?
-                     AND (o.created_at>? OR (o.created_at=? AND (o.id>? OR (o.id=? AND o.revision>?))))
+                   WHERE o.state='pending' AND o.created_at<=?{page}
                    ORDER BY o.created_at, o.id, o.revision LIMIT ?""",
-                (
-                    now,
-                    self._guided_clock() - older_than,
-                    after[0],
-                    after[0],
-                    after[1],
-                    after[1],
-                    after[2],
-                    limit,
-                ),
+                (now, self._guided_clock() - older_than, *cursor, limit),
             ).fetchall()
             return [
                 {
