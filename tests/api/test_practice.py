@@ -510,16 +510,36 @@ def test_read_helpers_open_the_notebook_read_only(bank, tmp_path):
     readonly = PracticeStore(tmp_path / "missing.db")
     for call in (
         lambda: readonly.read_check_item(entry["id"]),
-        lambda: readonly.read_native_reviews_since(entry["id"], 0.0),
+        lambda: readonly.read_native_reviews_since(entry["id"], 0.0, exclude_origin=("r" * 32, 1)),
         lambda: readonly.read_first_native_review_after(entry["id"], 0.0),
         lambda: readonly.read_event("anything"),
     ):
         with pytest.raises(sqlite3.OperationalError):
             call()
     assert not (tmp_path / "missing.db").exists()
-    with sqlite3.connect(f"{store.db_path.resolve().as_uri()}?mode=ro", uri=True) as conn:
-        with pytest.raises(sqlite3.OperationalError):
-            conn.execute("DELETE FROM practice_review_events")
+    repo.review(entry["id"], "native-seed", 0, "good", "B", now=100.0)
+    db = store.db_path
+    before = (db.read_bytes(), db.stat().st_mtime_ns)
+    mine = ("r" * 32, 1)
+    assert repo.read_check_item(entry["id"])["question"] == "2 + 2?"
+    assert repo.read_native_reviews_since(entry["id"], 0.0, exclude_origin=mine) == 100.0
+    assert repo.read_first_native_review_after(entry["id"], 0.0)["reviewed_at"] == 100.0
+    assert repo.read_event("native-seed")["entry_id"] == entry["id"]
+    assert (db.read_bytes(), db.stat().st_mtime_ns) == before
+    # A WAL reader may create empty -wal/-shm sidecars; nothing may be written to them.
+    names = {p.name for p in db.parent.iterdir()}
+    assert f"{db.name}-journal" not in names
+    wal = db.parent / f"{db.name}-wal"
+    assert not wal.exists() or wal.stat().st_size == 0
+
+
+def test_read_native_reviews_since_requires_the_excluded_origin(bank):
+    store, repo, _ = bank
+    entry = seed(store)
+    with pytest.raises(TypeError):
+        repo.read_native_reviews_since(entry["id"], 0.0)
+    with pytest.raises(TypeError):
+        repo.read_native_reviews_since(entry["id"], 0.0, exclude_origin=None)
 
 
 def test_read_native_reviews_since_ignores_the_same_revision_and_counts_another(bank):

@@ -215,6 +215,7 @@ class PracticeStore:
 
     def state(self, entry_id: int) -> dict:
         with self.connect() as conn:
+            conn.execute("BEGIN")  # one snapshot for the state row and the newest event
             row = conn.execute(
                 "SELECT * FROM practice_review_state WHERE entry_id=?", (entry_id,)
             ).fetchone()
@@ -378,21 +379,21 @@ class PracticeStore:
         return {**dict(row), "withdrawn": bool(row["withdrawn"])}
 
     def read_native_reviews_since(
-        self, entry_id: int, since: float, *, exclude_origin: tuple[str, int] | None = None
+        self, entry_id: int, since: float, *, exclude_origin: tuple[str, int]
     ) -> float | None:
         """Latest review time after ``since`` that supersedes a guided check, or ``None``.
 
         Counts events with no origin (native Practice) and events whose origin belongs to a
-        different ``(review_id, revision)`` than ``exclude_origin``.
+        different ``(review_id, revision)`` than ``exclude_origin``. ``exclude_origin`` is
+        required so a check's own guided event can never count as superseding activity.
         """
-        review_id, revision = exclude_origin if exclude_origin is not None else (None, None)
+        review_id, revision = exclude_origin
         with closing(self._connect_readonly(self.db_path)) as conn:
             row = conn.execute(
                 """
                 SELECT MAX(reviewed_at) FROM practice_review_events
                 WHERE entry_id = :entry_id AND reviewed_at > :since
                   AND (json_extract(outcome_json, '$.origin') IS NULL
-                       OR :review_id IS NULL
                        OR json_extract(outcome_json, '$.origin.review_id') IS NOT :review_id
                        OR json_extract(outcome_json, '$.origin.revision') IS NOT :revision)
                 """,

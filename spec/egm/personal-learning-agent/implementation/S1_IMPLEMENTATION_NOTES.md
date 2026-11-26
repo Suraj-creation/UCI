@@ -54,3 +54,14 @@ Tasks: T1, T2.
 - `read_first_native_review_after` and `read_event` are unused until T7/T8 (operator summary, reconciliation and verification).
 - Practice analytics and the notebook queue read check events unchanged, as decided in F17; T8 must add the operator-summary half of AC-52.
 - `spec/backend/api-practice.md` still needs the T16 contract update (`origin`, `last_review`, read helpers). B1 did not touch spec contracts because T16 owns them.
+
+### B1 review round 1
+
+Review: `implementation/reviews/B1-review.md` (4 minor findings, all verified against the code; none rebutted).
+
+- **F1: fixed.** `read_native_reviews_since` now takes `exclude_origin: tuple[str, int]` as a required keyword (the `OR :review_id IS NULL` clause is gone), as §6.5 gives it. Passing nothing or `None` raises `TypeError`; new test `test_read_native_reviews_since_requires_the_excluded_origin`. This supersedes deviation 2 above: there is no count-everything mode.
+- **F2: fixed.** `Window.parse` accepts only names in `zoneinfo.available_timezones()` minus the pseudo-zones `localtime`, `posixrules` and `Factory` (probe on this host confirmed `localtime` and `Factory` were accepted before). The set is computed once at import. `localtime`, `posixrules` and `Factory` were added to `test_window_parse_rejects_invalid_zone_or_bounds`. T8 should keep the same rule.
+- **F3: fixed.** `test_read_helpers_open_the_notebook_read_only` now runs each helper against the seeded database (with a native review) and asserts the database bytes and mtime are unchanged and no `-journal` exists. Deviation from the reviewer's wording: a `mode=ro` reader of a WAL database creates empty `-wal`/`-shm` sidecars, so the test accepts those only if the WAL is empty (size 0). The SQLite-refuses-DELETE half was dropped.
+- **F4: fixed.** `state()` opens one deferred `BEGIN` on its connection before the two SELECTs, so the state row and the newest event come from one snapshot (the connection context manager commits on exit).
+
+Verification: `tests/api` (1284 passed, 30 skipped), `tests/responsibility/test_study_review_checks.py`, `check_architecture.py` (OK), `lint-imports` (5 kept, 0 broken), ruff check clean.

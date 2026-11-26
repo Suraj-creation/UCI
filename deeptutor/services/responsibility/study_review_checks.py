@@ -11,7 +11,7 @@ from datetime import datetime
 import math
 from typing import Literal, NamedTuple
 from uuid import NAMESPACE_URL, uuid5
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 NS = uuid5(NAMESPACE_URL, "aven:study-review:native-check:v1")
 _MINUTES_PER_DAY = 1440
@@ -26,6 +26,13 @@ def native_request_id(review_id: str, revision: int, guidance_version: int) -> s
 
 def notice_id(review_id: str, revision: int) -> str:
     return uuid5(NS, f"{review_id}:{revision}:check_due").hex
+
+
+# Host-dependent pseudo-zones that ZoneInfo may resolve on some systems.
+_PSEUDO_ZONES = frozenset({"localtime", "posixrules", "Factory"})
+
+
+_KNOWN_ZONES = frozenset(available_timezones()) - _PSEUDO_ZONES
 
 
 def _strict_int(value: object) -> bool:
@@ -47,6 +54,8 @@ class Window:
         tz, start, end = raw["tz"], raw["start"], raw["end"]
         if not isinstance(tz, str) or not 1 <= len(tz) <= _ZONE_NAME_LIMIT:
             raise ValueError("The window time zone must be a short name")
+        if tz not in _KNOWN_ZONES:
+            raise ValueError("Unknown window time zone")
         try:
             ZoneInfo(tz)
         except (ZoneInfoNotFoundError, ValueError, OSError) as exc:

@@ -102,6 +102,9 @@ def test_window_parse_accepts_valid_bounds(raw):
         {"tz": "x" * 65, "start": 480, "end": 1260},
         {"tz": "../etc/passwd", "start": 480, "end": 1260},
         {"tz": 1, "start": 480, "end": 1260},
+        {"tz": "localtime", "start": 480, "end": 1260},  # host-dependent
+        {"tz": "posixrules", "start": 480, "end": 1260},
+        {"tz": "Factory", "start": 480, "end": 1260},
         {"tz": "UTC", "start": -1, "end": 600},
         {"tz": "UTC", "start": 1440, "end": 1441},
         {"tz": "UTC", "start": 0, "end": 0},
