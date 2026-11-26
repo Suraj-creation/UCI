@@ -442,3 +442,194 @@ def test_existing_v1_store_migrates_and_retires_guidance_with_the_review(tmp_pat
     with sqlite3.connect(path) as connection:
         assert connection.execute("SELECT count(*) FROM study_review_guidance").fetchone()[0] == 0
     assert ledger.guided_status(*SCOPED_OWNER, "old-review", 1) is None
+
+
+# -- T5: binding, held-back question, self-assessment and command receipts (ledger level) --
+
+
+def private_check(native, review_id):
+    """Walk a private review to a due check at the ledger and return its version."""
+    ledger, scope = native.ledger, SCOPED_OWNER
+    state = ledger.guided(*scope, review_id, 1)
+    for _ in range(3):
+        state = ledger.guided_action(
+            *scope, review_id, 1, state["version"], "reveal", pilot_ends_at=FAR
+        )
+        state = ledger.guided_action(
+            *scope, review_id, 1, state["version"], "advance", pilot_ends_at=FAR
+        )
+    assert state["phase"] == "scheduled"
+    native.clock.now = state["due_at"]
+    return ledger.guided(*scope, review_id, 1)["version"]
+
+
+FAR = 4_000_000_000.0
+
+
+def test_held_back_hides_the_private_check_question_until_the_check_is_done(native):
+    ledger, scope = native.ledger, SCOPED_OWNER
+    review_id = native.admit()
+    assert ledger.held_back(*scope, review_id, 1, "private") is True
+    assert ledger.held_back(*scope, review_id, 1, "practice") is False  # nothing is held back
+    version = private_check(native, review_id)
+    assert ledger.held_back(*scope, review_id, 1, "private") is True
+    checked = ledger.guided_action(
+        *scope, review_id, 1, version, "check", answer="My recall", pilot_ends_at=FAR
+    )
+    assert checked["phase"] == "checked" and checked["reference"] == "Protected reference 5"
+    assert checked["binding"] == "private" and checked["submitted_at"] == native.clock.now
+    assert ledger.held_back(*scope, review_id, 1, "private") is False
+    assert ledger.held_back("neighbor", "biology", review_id, 1, "private") is False
+
+
+def test_a_one_question_private_review_holds_nothing_back(native):
+    other = native.admit(result={**RESULT, "questions": RESULT["questions"][:1]})
+    assert native.ledger.held_back(*SCOPED_OWNER, other, 1, "private") is False  # Q16
+
+
+def test_a_private_self_assessment_is_stored_once(native):
+    ledger, scope = native.ledger, SCOPED_OWNER
+    review_id = native.admit()
+    version = private_check(native, review_id)
+    checked = ledger.guided_action(
+        *scope, review_id, 1, version, "check", answer="x", pilot_ends_at=FAR
+    )
+    assessed = ledger.guided_action(
+        *scope,
+        review_id,
+        1,
+        checked["version"],
+        "self_assess",
+        self_assessment="partly",
+        pilot_ends_at=FAR,
+    )
+    assert assessed["self_assessment"] == "partly" and assessed["version"] == checked["version"] + 1
+    with pytest.raises(study_review_ledger.StudyReviewConflict):
+        ledger.guided_action(
+            *scope,
+            review_id,
+            1,
+            assessed["version"],
+            "self_assess",
+            self_assessment="got_it",
+            pilot_ends_at=FAR,
+        )
+    assert ledger.guided(*scope, review_id, 1)["self_assessment"] == "partly"
+    with pytest.raises(ValueError):
+        ledger.guided_action(
+            *scope,
+            review_id,
+            1,
+            assessed["version"],
+            "self_assess",
+            self_assessment="perfect",
+            pilot_ends_at=FAR,
+        )
+
+
+def test_self_assessment_needs_a_finished_private_check(native):
+    ledger, scope = native.ledger, SCOPED_OWNER
+    review_id = native.admit()
+    version = private_check(native, review_id)
+    with pytest.raises(study_review_ledger.StudyReviewConflict):
+        ledger.guided_action(
+            *scope,
+            review_id,
+            1,
+            version,
+            "self_assess",
+            self_assessment="got_it",
+            pilot_ends_at=FAR,
+        )
+
+
+def test_the_binding_is_fixed_when_the_row_is_created(native):
+    ledger, scope = native.ledger, SCOPED_OWNER
+    review_id = native.admit()
+    prospective = ledger.guided(*scope, review_id, 1, "practice")
+    assert (prospective["binding"], prospective["total"], prospective["version"]) == (
+        "practice",
+        3,
+        0,
+    )
+    assert ledger.guided(*scope, review_id, 1)["binding"] == "private"
+    started = ledger.guided_action(
+        *scope, review_id, 1, 0, "reveal", pilot_ends_at=FAR, binding="practice"
+    )
+    assert started["binding"] == "practice"
+    # A later call cannot rebind: the row decides.
+    assert ledger.guided(*scope, review_id, 1, "private")["binding"] == "practice"
+    advanced = ledger.guided_action(
+        *scope, review_id, 1, started["version"], "advance", pilot_ends_at=FAR, binding="private"
+    )
+    assert advanced["binding"] == "practice" and advanced["position"] == 2
+
+
+def test_a_practice_binding_uses_up_to_three_questions_and_no_generated_check():
+    from deeptutor.services.responsibility.study_review_guidance import GuidedQuestions
+
+    private = GuidedQuestions.for_binding(RESULT, "private")
+    practice = GuidedQuestions.for_binding(RESULT, "practice")
+    assert [q["question"] for q in private.practice] == [f"Recall question {i}" for i in (1, 2, 3)]
+    assert private.check["question"] == "Recall question 5"
+    assert [q["question"] for q in practice.practice] == [f"Recall question {i}" for i in (1, 2, 3)]
+    assert practice.check is None
+    single = {**RESULT, "questions": RESULT["questions"][:1]}
+    assert len(GuidedQuestions.for_binding(single, "practice").practice) == 1
+    assert GuidedQuestions.for_binding(single, "private").check["question"] == "Recall question 1"
+    with pytest.raises(ValueError):
+        GuidedQuestions.for_binding(RESULT, "other")
+
+
+def test_private_check_rejects_fields_it_does_not_take(native):
+    ledger, scope = native.ledger, SCOPED_OWNER
+    review_id = native.admit()
+    version = private_check(native, review_id)
+    with pytest.raises(study_review_ledger.StudyReviewConflict):  # confidence is practice-only
+        ledger.guided_action(
+            *scope, review_id, 1, version, "check", answer="x", confidence=3, pilot_ends_at=FAR
+        )
+    for fields in ({"remind": True}, {"window": {"tz": "UTC", "start": 0, "end": 1440}}):
+        with pytest.raises(ValueError):
+            ledger.guided_action(
+                *scope, review_id, 1, version, "check", answer="x", pilot_ends_at=FAR, **fields
+            )
+    with pytest.raises(ValueError):
+        ledger.guided_action(*scope, review_id, 1, version, "rate", pilot_ends_at=FAR)
+    assert ledger.guided(*scope, review_id, 1)["phase"] == "due"
+
+
+def test_a_guided_command_id_replays_and_conflicts_on_a_changed_payload(native):
+    ledger, scope = native.ledger, SCOPED_OWNER
+    review_id = native.admit()
+    first = ledger.guided_action(
+        *scope, review_id, 1, 0, "help", pilot_ends_at=FAR, command_id="guided-1"
+    )
+    assert ledger.command(*scope, "guided-1")["action"] == "guided:help"
+    replay = ledger.guided_action(
+        *scope, review_id, 1, 0, "help", pilot_ends_at=FAR, command_id="guided-1"
+    )
+    assert replay == first
+    ledger.guided_action(
+        *scope, review_id, 1, first["version"], "answer", answer="later", pilot_ends_at=FAR
+    )
+    # Replay is of the receipt, not of the version: the current projection comes back.
+    assert (
+        ledger.guided_action(
+            *scope, review_id, 1, 0, "help", pilot_ends_at=FAR, command_id="guided-1"
+        )["phase"]
+        == "comparison"
+    )
+    with pytest.raises(study_review_ledger.StudyReviewConflict):
+        ledger.guided_action(
+            *scope, review_id, 1, 0, "reveal", pilot_ends_at=FAR, command_id="guided-1"
+        )
+
+
+def test_the_projection_of_a_private_review_has_the_new_fields_at_their_defaults(native):
+    review_id = native.admit()
+    view = native.ledger.guided(*SCOPED_OWNER, review_id, 1)
+    assert view["binding"] == "private" and view["outcome"] is None and view["notice"] is None
+    assert view["needs_rating"] is False and view["remind"] is False and view["window"] is None
+    assert view["scheduled_at"] is None and view["submitted_at"] is None
+    assert view["self_assessment"] is None

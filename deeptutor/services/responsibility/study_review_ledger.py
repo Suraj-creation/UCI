@@ -20,10 +20,23 @@ import sqlite3
 import time
 from typing import Literal
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
+from .study_review_checks import (
+    Window,
+    native_request_id,
+    notice_initial_state,
+    notice_release,
+    objective_rating,
+    origin_record,
+)
+from .study_review_checks import (
+    notice_id as make_notice_id,
+)
 from .study_review_errors import StudyReviewConflict, StudyReviewNotFound, StudyReviewUnavailable
 from .study_review_guidance import (
     ANSWER_LIMIT,
+    CHECK_DELAY_SECONDS,
     GuidanceAction,
     GuidedPractice,
     GuidedQuestions,
@@ -41,6 +54,9 @@ _WAL_TRIES = 5
 _WAL_BACKOFF_SECONDS = 0.4
 _MEMBER_TOKEN_CEILING = 61_440  # OD-17: reserved output tokens per member per rolling day
 _MEMBER_TOKEN_WINDOW = 86_400
+_OUTCOME_RETENTION_SECONDS = 180 * 86_400  # OD-5
+_ERASURE_CONFIRM_SECONDS = 86_400
+_NOTICE_OPEN = frozenset({"pending", "deferred", "available"})
 _TRANSACTION_SECONDS = 1.0
 _MAX_OPEN = 3
 _MAX_ATTEMPTS = 3
@@ -828,33 +844,90 @@ class StudyReviewLedger:
             now = self._clock()
             return {(row["id"], row["revision"]) for row in rows if row["expires_at"] > now}
 
-    def _guided_practice(self, connection, owner_id, workspace_id, review_id, revision):
+    # -- guided practice, outcome links and due notices (FIRST_SLICE.md sections 5.1, 6.1, 6.2) --
+
+    @staticmethod
+    def _link(connection, review_id, revision):
+        return connection.execute(
+            "SELECT * FROM study_review_check_outcomes WHERE id=? AND revision=?",
+            (review_id, revision),
+        ).fetchone()
+
+    @staticmethod
+    def _notice(connection, review_id, revision):
+        return connection.execute(
+            "SELECT * FROM study_review_notices WHERE id=? AND revision=? AND kind='check_due'",
+            (review_id, revision),
+        ).fetchone()
+
+    @staticmethod
+    def _outcome_view(row) -> dict | None:
+        if row is None:
+            return None
+        return {
+            "state": row["state"],
+            "refusal": row["refusal"],
+            "rating": row["rating"],
+            "correct": None if row["correct"] is None else bool(row["correct"]),
+            "self_report": bool(row["self_report"]),
+            "recorded_at": row["recorded_at"],
+            "native_due_at": row["native_due_at"],
+            "preceded_by_native": bool(row["preceded_by_native"]),
+        }
+
+    @staticmethod
+    def _notice_view(row) -> dict | None:
+        if row is None:
+            return None
+        return {
+            "state": row["state"],
+            "reason": row["reason"],
+            "available_at": row["available_at"],
+        }
+
+    def _guided_practice(
+        self, connection, owner_id, workspace_id, review_id, revision, binding="private"
+    ):
         if type(revision) is not int or revision < 1:
             raise StudyReviewNotFound()
+        if binding not in ("private", "practice"):
+            raise ValueError("Invalid guidance binding")
         review = connection.execute(
             "SELECT i.expires_at, r.result" + _JOIN + _GUIDANCE_SCOPE,
             (owner_id, workspace_id, review_id, revision, self._clock()),
         ).fetchone()
         if review is None:
             raise StudyReviewNotFound()
-        questions = GuidedQuestions.from_result(json.loads(review["result"]))
         row = connection.execute(
             "SELECT * FROM study_review_guidance WHERE id=? AND revision=?",
             (review_id, revision),
         ).fetchone()
+        # The binding is fixed when the row is created; later calls cannot change it.
+        bound = row["binding"] if row is not None else binding
+        questions = GuidedQuestions.for_binding(json.loads(review["result"]), bound)
         return (
-            GuidedPractice.from_row(row, len(questions.practice)),
+            GuidedPractice.from_row(row, len(questions.practice), bound),
             questions,
             review["expires_at"],
         )
 
-    def guided(self, owner_id, workspace_id, review_id, revision):
+    def _projection(self, connection, state, questions, review_id, revision, now):
+        return state.projection(
+            questions,
+            now,
+            outcome=self._outcome_view(self._link(connection, review_id, revision)),
+            notice=self._notice_view(self._notice(connection, review_id, revision)),
+        )
+
+    def guided(self, owner_id, workspace_id, review_id, revision, binding="private"):
         """Read one published revision's guidance without starting practice."""
         with self._transaction(write=False) as connection:
             state, questions, _ = self._guided_practice(
-                connection, owner_id, workspace_id, review_id, revision
+                connection, owner_id, workspace_id, review_id, revision, binding
             )
-            return state.projection(questions, self._guided_clock())
+            return self._projection(
+                connection, state, questions, review_id, revision, self._guided_clock()
+            )
 
     def guided_status(self, owner_id, workspace_id, review_id, revision):
         """Return only persisted guidance availability for an exact review revision."""
@@ -876,7 +949,7 @@ class StudyReviewLedger:
             return {"phase": phase, "updated_at": updated_at}
 
     def guided_targets(self, owner_id, workspace_id):
-        """Find retained exact revisions with unfinished practice or a due check."""
+        """Find retained exact revisions with unfinished practice, a due check or a saving one."""
         with self._transaction(write=False) as connection:
             rows = connection.execute(
                 "SELECT g.id, g.revision"
@@ -886,7 +959,8 @@ class StudyReviewLedger:
                 WHERE i.owner_id=? AND i.workspace_id=?
                   AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL
                   AND r.result IS NOT NULL
-                  AND (g.phase IN ('question','comparison') OR (g.phase='scheduled' AND g.due_at<=?))
+                  AND (g.phase IN ('question','comparison','submitted')
+                       OR (g.phase='scheduled' AND g.due_at<=?))
                 ORDER BY CASE g.phase WHEN 'scheduled' THEN MAX(g.updated_at,g.due_at)
                         ELSE g.updated_at END DESC, g.id, g.revision DESC
                 LIMIT 12
@@ -894,6 +968,61 @@ class StudyReviewLedger:
                 (owner_id, workspace_id, self._clock(), self._guided_clock()),
             ).fetchall()
             return [(row["id"], row["revision"]) for row in rows]
+
+    @staticmethod
+    def _window_json(window: dict | None) -> str | None:
+        return None if window is None else _encode(Window.parse(window).as_dict())
+
+    @staticmethod
+    def _write_guidance(connection, review_id, revision, state, fingerprint, now):
+        connection.execute(
+            """INSERT INTO study_review_guidance
+               (id,revision,version,binding,phase,position,responses,due_at,check_answer,
+                submitted_at,self_assessment,remind,window_json,last_command,updated_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(id,revision) DO UPDATE SET version=excluded.version,
+               phase=excluded.phase, position=excluded.position, responses=excluded.responses,
+               due_at=excluded.due_at, check_answer=excluded.check_answer,
+               submitted_at=excluded.submitted_at, self_assessment=excluded.self_assessment,
+               remind=excluded.remind, window_json=excluded.window_json,
+               last_command=excluded.last_command, updated_at=excluded.updated_at""",
+            (
+                review_id,
+                revision,
+                state.version,
+                state.binding,
+                state.phase,
+                state.position,
+                _encode(state.responses),
+                state.due_at,
+                state.check_answer,
+                state.submitted_at,
+                state.self_assessment,
+                int(state.remind),
+                None if state.window is None else _encode(state.window),
+                fingerprint,
+                now,
+            ),
+        )
+
+    @staticmethod
+    def _guided_fingerprints(
+        action,
+        review_id,
+        revision,
+        version,
+        answer,
+        confidence,
+        rating,
+        self_assessment,
+        remind,
+        window,
+    ):
+        fields = [answer, confidence, rating, self_assessment, remind, window]
+        return (
+            _fingerprint(["guided", action, review_id, revision, version, *fields]),
+            _fingerprint([action, *fields]),
+        )
 
     def guided_action(
         self,
@@ -906,58 +1035,1289 @@ class StudyReviewLedger:
         *,
         answer=None,
         pilot_ends_at,
+        binding="private",
+        command_id=None,
+        confidence=None,
+        self_assessment=None,
+        remind=None,
+        window=None,
+        due_notices="shadow",
     ):
+        """Apply a guided action that needs no Practice write (section 6.1.1).
+
+        `binding` is used only when this call creates the row. A practice-bound `check` here is
+        the prose path (`submitted`); an objective check goes through `submit_check` and a
+        prose rating through `rate`, because those create the outcome link.
+        """
         if type(version) is not int or version < 0:
             raise ValueError("Invalid guided review version")
+        if action == "rate":
+            raise ValueError("A rating is written through rate()")
+        if due_notices not in ("shadow", "visible"):
+            raise ValueError("Invalid due-notice mode")
         if action in {"answer", "check"}:
             if not _check_text(answer, limit=ANSWER_LIMIT).strip():
                 raise ValueError("A guided answer is required")
         elif answer is not None:
             raise ValueError("Only a submission can include an answer")
-        fingerprint = _fingerprint([action, answer])
+        if confidence is not None and (
+            action != "check" or type(confidence) is not int or not 1 <= confidence <= 4
+        ):
+            raise ValueError("Invalid confidence")
+        if (self_assessment is not None) != (action == "self_assess") or (
+            action == "self_assess" and self_assessment not in {"got_it", "partly", "not_yet"}
+        ):
+            raise ValueError("A self-assessment belongs to its own action")
+        if remind is not None and (type(remind) is not bool or action not in {"advance", "remind"}):
+            raise ValueError("Invalid reminder choice")
+        if action == "remind" and remind is None:
+            raise ValueError("A reminder action needs a choice")
+        if window is not None and (
+            action not in {"advance", "remind"} or (action == "remind" and not remind)
+        ):
+            raise ValueError("A window belongs to scheduling or enabling a reminder")
+        window_json = self._window_json(window)
+        if window is not None:
+            window = json.loads(window_json)
+        if command_id is not None:
+            _check_text(command_id)
+        receipt_fp, fingerprint = self._guided_fingerprints(
+            action,
+            review_id,
+            revision,
+            version,
+            answer,
+            confidence,
+            None,
+            self_assessment,
+            remind,
+            window,
+        )
+        scheduled = False
         with self._transaction(write=True) as connection:
-            state, questions, expires_at = self._guided_practice(
-                connection, owner_id, workspace_id, review_id, revision
-            )
             now = self._guided_clock()
+            if command_id is not None:
+                prior = self._repeat(connection, owner_id, workspace_id, command_id, receipt_fp)
+                if prior is not None:
+                    state, questions, _ = self._guided_practice(
+                        connection, owner_id, workspace_id, review_id, revision, binding
+                    )
+                    return self._projection(connection, state, questions, review_id, revision, now)
+            state, questions, expires_at = self._guided_practice(
+                connection, owner_id, workspace_id, review_id, revision, binding
+            )
             if version != state.version:
                 if version + 1 == state.version and fingerprint == state.last_command:
-                    return state.projection(questions, now)
+                    return self._projection(connection, state, questions, review_id, revision, now)
                 raise StudyReviewConflict("Guided review version changed")
+            if confidence is not None and state.binding != "practice":
+                raise StudyReviewConflict("Guided review action is unavailable")
+            notice = self._notice(connection, review_id, revision)
+            if action == "remind" and remind:
+                # A reminder released to the learner is never offered again for this check.
+                if notice is not None and not (
+                    notice["state"] == "suppressed"
+                    and notice["reason"] == "opt_in_off"
+                    and notice["available_day"] is None
+                ):
+                    raise StudyReviewConflict("Guided review action is unavailable")
+            was_scheduled = state.phase == "scheduled"
             state.apply(
                 action,
                 answer.strip() if answer is not None else None,
                 now=now,
                 schedule_until=min(expires_at, pilot_ends_at),
+                self_assessment=self_assessment,
+                remind=remind,
+                window=window,
+                notices_visible=due_notices == "visible",
             )
+            scheduled = state.phase == "scheduled" and not was_scheduled
             state.version += 1
             state.updated_at = now
             state.last_command = fingerprint
-            connection.execute(
-                """INSERT INTO study_review_guidance
-                   (id,revision,version,phase,position,responses,due_at,check_answer,submitted_at,
-                    last_command,updated_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?)
-                   ON CONFLICT(id,revision) DO UPDATE SET version=excluded.version,
-                   phase=excluded.phase, position=excluded.position, responses=excluded.responses,
-                   due_at=excluded.due_at, check_answer=excluded.check_answer,
-                   submitted_at=excluded.submitted_at,
-                   last_command=excluded.last_command, updated_at=excluded.updated_at""",
-                (
+            self._write_guidance(connection, review_id, revision, state, fingerprint, now)
+            events: list[dict] = []
+            if scheduled:
+                self._supersede_earlier_revisions(connection, review_id, revision, now, events)
+                if state.remind:
+                    self._open_notice(
+                        connection, owner_id, workspace_id, review_id, revision, state, now, events
+                    )
+                elif state.window is not None:
+                    self._open_shadow(
+                        connection, owner_id, workspace_id, review_id, revision, state
+                    )
+            elif action == "check":
+                self._settle_notice_on_check(connection, review_id, revision, now, events)
+            elif action == "remind" and remind:
+                self._open_notice(
+                    connection, owner_id, workspace_id, review_id, revision, state, now, events
+                )
+            elif action == "remind":
+                self._suppress(connection, review_id, revision, "opt_in_off", events)
+            if command_id is not None:
+                self._receipt(
+                    connection,
+                    owner_id,
+                    workspace_id,
+                    command_id,
+                    receipt_fp,
                     review_id,
                     revision,
-                    state.version,
-                    state.phase,
-                    state.position,
-                    _encode(state.responses),
+                    f"guided:{action}",
+                    now,
+                )
+            view = self._projection(connection, state, questions, review_id, revision, now)
+        self._log_notice_events(events)
+        if scheduled:
+            logger.info(
+                "study_review.check_scheduled",
+                extra={
+                    "event": "study_review.check_scheduled",
+                    "review_id": review_id,
+                    "revision": revision,
+                    "binding": state.binding,
+                    "remind": state.remind,
+                    "due_notices": due_notices,
+                },
+            )
+        return view
+
+    # -- notices --
+
+    @staticmethod
+    def _log_notice_events(events) -> None:
+        for event in events:
+            logger.info(
+                "study_review.notice_transition",
+                extra={"event": "study_review.notice_transition", **event},
+            )
+
+    @staticmethod
+    def _event(row, to, reason, lag_s=None) -> dict:
+        return {
+            "notice_id": row["notice_id"],
+            "from": row["state"],
+            "to": to,
+            "reason": reason,
+            "lag_s": lag_s,
+        }
+
+    def _open_notice(
+        self, connection, owner_id, workspace_id, review_id, revision, state, now, events
+    ):
+        """Create the check's notice, or reopen one the learner stopped before it was released."""
+        window = Window.parse(state.window)
+        initial, reason = notice_initial_state(state.due_at, window)
+        existing = self._notice(connection, review_id, revision)
+        window_json = _encode(window.as_dict())
+        if existing is None:
+            row = {
+                "notice_id": make_notice_id(review_id, revision),
+                "state": "created",
+            }
+            connection.execute(
+                """INSERT INTO study_review_notices
+                   (notice_id,id,revision,kind,owner_id,workspace_id,due_at,window_json,state,
+                    reason,created_at) VALUES (?,?,?,'check_due',?,?,?,?,?,?,?)""",
+                (
+                    row["notice_id"],
+                    review_id,
+                    revision,
+                    owner_id,
+                    workspace_id,
                     state.due_at,
-                    state.check_answer,
-                    now if state.phase == "checked" else None,
-                    fingerprint,
+                    window_json,
+                    initial,
+                    reason,
                     now,
                 ),
             )
-            return state.projection(questions, now)
+            events.append(self._event(row, initial, reason))
+        else:
+            connection.execute(
+                """UPDATE study_review_notices SET state=?, reason=?, window_json=?, due_at=?
+                   WHERE notice_id=?""",
+                (initial, reason, window_json, state.due_at, existing["notice_id"]),
+            )
+            events.append(self._event(existing, initial, reason))
+        connection.execute(
+            "UPDATE study_review_shadow_notices SET state='closed' WHERE id=? AND revision=?"
+            " AND state='waiting'",
+            (review_id, revision),
+        )
+
+    @staticmethod
+    def _open_shadow(connection, owner_id, workspace_id, review_id, revision, state):
+        connection.execute(
+            """INSERT OR REPLACE INTO study_review_shadow_notices
+               (id,revision,owner_id,workspace_id,due_at,window_json,state)
+               VALUES (?,?,?,?,?,?, 'waiting')""",
+            (
+                review_id,
+                revision,
+                owner_id,
+                workspace_id,
+                state.due_at,
+                _encode(Window.parse(state.window).as_dict()),
+            ),
+        )
+
+    def _supersede_earlier_revisions(self, connection, review_id, revision, now, events):
+        """One entry yields one notice: an earlier revision's open notice yields to this one.
+
+        Every revision of a review item shares its pin, so no entry lookup is needed.
+        """
+        rows = connection.execute(
+            """SELECT * FROM study_review_notices WHERE id=? AND revision<? AND kind='check_due'
+               AND state IN ('pending','deferred','available')""",
+            (review_id, revision),
+        ).fetchall()
+        for row in rows:
+            self._set_suppressed(connection, row, "superseded_by_revision", events)
+        connection.execute(
+            """UPDATE study_review_shadow_notices SET state='closed'
+               WHERE id=? AND revision<? AND state='waiting'""",
+            (review_id, revision),
+        )
+
+    def _set_suppressed(self, connection, row, reason, events):
+        # An available notice keeps its day, so the daily cap still counts it.
+        connection.execute(
+            "UPDATE study_review_notices SET state='suppressed', reason=? WHERE notice_id=?",
+            (reason, row["notice_id"]),
+        )
+        events.append(self._event(row, "suppressed", reason))
+
+    def _suppress(self, connection, review_id, revision, reason, events):
+        row = self._notice(connection, review_id, revision)
+        if row is not None and row["state"] in _NOTICE_OPEN:
+            self._set_suppressed(connection, row, reason, events)
+
+    def _settle_notice_on_check(self, connection, review_id, revision, now, events):
+        """A submitted check acknowledges a released notice and makes an unreleased one stale."""
+        row = self._notice(connection, review_id, revision)
+        if row is not None:
+            if row["state"] == "available":
+                connection.execute(
+                    "UPDATE study_review_notices SET state='acknowledged', acknowledged_at=?"
+                    " WHERE notice_id=?",
+                    (now, row["notice_id"]),
+                )
+                events.append(self._event(row, "acknowledged", None))
+            elif row["state"] in {"pending", "deferred"}:
+                self._set_suppressed(connection, row, "stale", events)
+        connection.execute(
+            "UPDATE study_review_shadow_notices SET state='closed' WHERE id=? AND revision=?"
+            " AND state='waiting'",
+            (review_id, revision),
+        )
+
+    def list_notices(self, owner_id, workspace_id, limit=20) -> list[dict]:
+        """Released notices of this member and workspace, oldest first, for live reviews."""
+        if type(limit) is not int or not 1 <= limit <= 20:
+            raise ValueError("Invalid notice limit")
+        with self._transaction(write=False) as connection:
+            rows = connection.execute(
+                """SELECT n.notice_id, n.id, n.revision, n.due_at, n.available_at, n.window_json
+                   FROM study_review_notices AS n
+                   JOIN study_review_items AS i ON i.id=n.id
+                   JOIN study_review_revisions AS r ON r.id=n.id AND r.revision=n.revision
+                   WHERE n.owner_id=? AND n.workspace_id=? AND n.state='available'
+                     AND i.owner_id=n.owner_id AND i.workspace_id=n.workspace_id
+                     AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL
+                   ORDER BY n.due_at, n.notice_id LIMIT ?""",
+                (owner_id, workspace_id, self._clock(), limit),
+            ).fetchall()
+            return [
+                {
+                    "notice_id": row["notice_id"],
+                    "review_id": row["id"],
+                    "revision": row["revision"],
+                    "due_at": row["due_at"],
+                    "available_at": row["available_at"],
+                    "scheduled_at": row["due_at"] - CHECK_DELAY_SECONDS,
+                    "window": json.loads(row["window_json"]),
+                }
+                for row in rows
+            ]
+
+    def _scoped_notice(self, connection, owner_id, workspace_id, notice_id):
+        row = connection.execute(
+            """SELECT n.* FROM study_review_notices AS n
+               JOIN study_review_items AS i ON i.id=n.id
+               JOIN study_review_revisions AS r ON r.id=n.id AND r.revision=n.revision
+               WHERE n.notice_id=? AND n.owner_id=? AND n.workspace_id=?
+                 AND i.owner_id=n.owner_id AND i.workspace_id=n.workspace_id
+                 AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL""",
+            (notice_id, owner_id, workspace_id, self._clock()),
+        ).fetchone()
+        if row is None:
+            raise StudyReviewNotFound()
+        return row
+
+    def acknowledge_notice(self, owner_id, workspace_id, notice_id, command_id, reason):
+        """`available` to `acknowledged` ("opened" or "not_now"). Repeats return the notice."""
+        if reason not in {"opened", "not_now"}:
+            raise ValueError("Invalid acknowledgement reason")
+        _check_text(command_id)
+        _check_text(notice_id, limit=32)
+        fingerprint = _fingerprint(["notice", "acknowledge", notice_id, reason])
+        events: list[dict] = []
+        with self._transaction(write=True) as connection:
+            now = self._guided_clock()
+            prior = self._repeat(connection, owner_id, workspace_id, command_id, fingerprint)
+            row = self._scoped_notice(connection, owner_id, workspace_id, notice_id)
+            if prior is None:
+                if row["state"] == "available":
+                    connection.execute(
+                        "UPDATE study_review_notices SET state='acknowledged', acknowledged_at=?"
+                        " WHERE notice_id=?",
+                        (now, notice_id),
+                    )
+                    events.append(self._event(row, "acknowledged", reason))
+                elif row["state"] != "acknowledged":
+                    raise StudyReviewConflict("The notice is no longer available")
+                self._receipt(
+                    connection,
+                    owner_id,
+                    workspace_id,
+                    command_id,
+                    fingerprint,
+                    row["id"],
+                    row["revision"],
+                    "notice:acknowledge",
+                    now,
+                )
+            view = self._notice_view(self._notice(connection, row["id"], row["revision"]))
+        self._log_notice_events(events)
+        return view
+
+    def stop_notice(self, owner_id, workspace_id, notice_id, command_id):
+        """Stop reminders for one check: guidance `remind = 0` and `version + 1`."""
+        _check_text(command_id)
+        _check_text(notice_id, limit=32)
+        fingerprint = _fingerprint(["notice", "stop", notice_id])
+        events: list[dict] = []
+        with self._transaction(write=True) as connection:
+            now = self._guided_clock()
+            prior = self._repeat(connection, owner_id, workspace_id, command_id, fingerprint)
+            row = self._scoped_notice(connection, owner_id, workspace_id, notice_id)
+            if prior is None:
+                repeat = row["state"] == "suppressed" and row["reason"] == "opt_in_off"
+                if not repeat:
+                    if row["state"] in _NOTICE_OPEN:
+                        self._set_suppressed(connection, row, "opt_in_off", events)
+                    changed = connection.execute(
+                        """UPDATE study_review_guidance SET remind=0, version=version+1,
+                           last_command=?, updated_at=? WHERE id=? AND revision=? AND remind=1""",
+                        (f"notice:stop:{notice_id}", now, row["id"], row["revision"]),
+                    ).rowcount
+                    if not changed and not events:
+                        raise StudyReviewConflict("The notice is no longer available")
+                self._receipt(
+                    connection,
+                    owner_id,
+                    workspace_id,
+                    command_id,
+                    fingerprint,
+                    row["id"],
+                    row["revision"],
+                    "notice:stop",
+                    now,
+                )
+            view = self._notice_view(self._notice(connection, row["id"], row["revision"]))
+        self._log_notice_events(events)
+        return view
+
+    def suppress_notices(
+        self, owner_id, workspace_id, reason, *, review_id=None, revision=None
+    ) -> int:
+        """Suppress this member's non-terminal notices (optionally one check) with a reason."""
+        if reason not in {
+            "stale",
+            "superseded_by_native",
+            "access_lost",
+            "expired",
+            "opt_in_off",
+        }:
+            raise ValueError("Invalid suppression reason")
+        events: list[dict] = []
+        with self._transaction(write=True) as connection:
+            query = """SELECT * FROM study_review_notices WHERE owner_id=? AND workspace_id=?
+                       AND state IN ('pending','deferred','available')"""
+            params: list = [owner_id, workspace_id]
+            if review_id is not None:
+                query += " AND id=? AND revision=?"
+                params += [review_id, revision]
+            for row in connection.execute(query, params).fetchall():
+                self._set_suppressed(connection, row, reason, events)
+            self._close_shadows(connection, owner_id, workspace_id, review_id, revision)
+        self._log_notice_events(events)
+        return len(events)
+
+    def suppress_ineligible_notices(
+        self, eligible: set[tuple[str, str]], reason="access_lost"
+    ) -> int:
+        """Suppress notices of every member missing from `eligible` (batch of 100)."""
+        if reason not in {"access_lost", "expired"}:
+            raise ValueError("Invalid suppression reason")
+        scope_json = _encode(sorted(eligible))
+        events: list[dict] = []
+        with self._transaction(write=True) as connection:
+            rows = connection.execute(
+                """SELECT n.* FROM study_review_notices AS n
+                   WHERE n.state IN ('pending','deferred','available')
+                   AND NOT EXISTS (
+                       SELECT 1 FROM json_each(?) AS scope
+                       WHERE json_extract(scope.value,'$[0]')=n.owner_id
+                         AND json_extract(scope.value,'$[1]')=n.workspace_id
+                   ) ORDER BY n.due_at LIMIT ?""",
+                (scope_json, _MAX_LIST),
+            ).fetchall()
+            for row in rows:
+                self._set_suppressed(connection, row, reason, events)
+        self._log_notice_events(events)
+        return len(events)
+
+    @staticmethod
+    def _close_shadows(connection, owner_id, workspace_id, review_id=None, revision=None):
+        query = (
+            "UPDATE study_review_shadow_notices SET state='closed'"
+            " WHERE owner_id=? AND workspace_id=? AND state='waiting'"
+        )
+        params: list = [owner_id, workspace_id]
+        if review_id is not None:
+            query += " AND id=? AND revision=?"
+            params += [review_id, revision]
+        connection.execute(query, params)
+
+    @staticmethod
+    def _window_opened_at(window: Window, at: float) -> float:
+        day = datetime.fromtimestamp(at, ZoneInfo(window.tz)).date()
+        opened = datetime(
+            day.year,
+            day.month,
+            day.day,
+            window.start // 60,
+            window.start % 60,
+            tzinfo=ZoneInfo(window.tz),
+        )
+        return opened.timestamp()
+
+    def release_due_notices(self, batch=16) -> list[dict]:
+        """Release due notices, one transaction each; also settle shadow rows (section 9.4).
+
+        A failure on one notice is logged and skipped. Returns the transitions made.
+        """
+        if type(batch) is not int or not 1 <= batch <= 100:
+            raise ValueError("Invalid release batch")
+        now = self._guided_clock()
+        with self._transaction(write=False) as connection:
+            due = [
+                row["notice_id"]
+                for row in connection.execute(
+                    """SELECT n.notice_id FROM study_review_notices AS n
+                       WHERE n.state IN ('pending','deferred') AND n.due_at<=?
+                       ORDER BY n.due_at, n.notice_id LIMIT ?""",
+                    (now, batch * 4),
+                ).fetchall()
+            ]
+            shadows = [
+                (row["id"], row["revision"])
+                for row in connection.execute(
+                    """SELECT id, revision FROM study_review_shadow_notices
+                       WHERE state='waiting' AND due_at<=? ORDER BY due_at, id LIMIT ?""",
+                    (now, batch * 4),
+                ).fetchall()
+            ]
+        released: list[dict] = []
+        for notice_id_ in due:
+            if len(released) >= batch:
+                break
+            try:
+                released.extend(self._release_one(notice_id_))
+            except Exception:
+                logger.exception("Study review notice release failed")
+        for key in shadows:
+            try:
+                self._settle_shadow(*key)
+            except Exception:
+                logger.exception("Study review shadow release failed")
+        return released
+
+    def _release_one(self, notice_id_) -> list[dict]:
+        events: list[dict] = []
+        with self._transaction(write=True) as connection:
+            now = self._guided_clock()
+            row = connection.execute(
+                """SELECT n.* FROM study_review_notices AS n
+                   JOIN study_review_items AS i ON i.id=n.id
+                   JOIN study_review_revisions AS r ON r.id=n.id AND r.revision=n.revision
+                   WHERE n.notice_id=? AND n.state IN ('pending','deferred')
+                     AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL""",
+                (notice_id_, self._clock()),
+            ).fetchone()
+            if row is None:
+                return []
+            window = Window.parse(json.loads(row["window_json"]))
+
+            def day_taken(day: str) -> bool:
+                return (
+                    connection.execute(
+                        """SELECT 1 FROM study_review_notices WHERE owner_id=? AND workspace_id=?
+                           AND available_day=?""",
+                        (row["owner_id"], row["workspace_id"], day),
+                    ).fetchone()
+                    is not None
+                )
+
+            release = notice_release(row["due_at"], window, now, day_taken)
+            if release is None:
+                return []
+            if release.state == "suppressed":
+                connection.execute(
+                    "UPDATE study_review_notices SET state='suppressed', reason='cap'"
+                    " WHERE notice_id=?",
+                    (notice_id_,),
+                )
+                events.append(self._event(row, "suppressed", "cap"))
+            else:
+                connection.execute(
+                    """UPDATE study_review_notices SET state='available', reason=NULL,
+                       available_at=?, available_day=? WHERE notice_id=?""",
+                    (release.available_at, release.available_day, notice_id_),
+                )
+                lag = max(0.0, now - max(row["due_at"], self._window_opened_at(window, now)))
+                events.append(self._event(row, "available", None, lag))
+        self._log_notice_events(events)
+        return events
+
+    def _settle_shadow(self, review_id, revision) -> None:
+        with self._transaction(write=True) as connection:
+            now = self._guided_clock()
+            row = connection.execute(
+                "SELECT * FROM study_review_shadow_notices WHERE id=? AND revision=?"
+                " AND state='waiting'",
+                (review_id, revision),
+            ).fetchone()
+            if row is None:
+                return
+            window = Window.parse(json.loads(row["window_json"]))
+
+            def day_taken(day: str) -> bool:
+                return (
+                    connection.execute(
+                        """SELECT 1 FROM study_review_notices WHERE owner_id=? AND workspace_id=?
+                           AND available_day=?
+                           UNION ALL
+                           SELECT 1 FROM study_review_shadow_notices WHERE owner_id=?
+                           AND workspace_id=? AND state='would_release' AND would_release_day=?""",
+                        (
+                            row["owner_id"],
+                            row["workspace_id"],
+                            day,
+                            row["owner_id"],
+                            row["workspace_id"],
+                            day,
+                        ),
+                    ).fetchone()
+                    is not None
+                )
+
+            release = notice_release(row["due_at"], window, now, day_taken)
+            if release is None:
+                return
+            day = window.local(now)[1]
+            state = "would_cap" if release.state == "suppressed" else "would_release"
+            connection.execute(
+                """UPDATE study_review_shadow_notices SET state=?, would_release_at=?,
+                   would_release_day=? WHERE id=? AND revision=?""",
+                (state, now, day, review_id, revision),
+            )
+
+    def open_native_targets(self, batch=16, *, after=None) -> list[dict]:
+        """Practice-bound scheduled checks still unsubmitted, for the native-review sweep.
+
+        `after` is the `(id, revision)` of the last target of the previous page.
+        """
+        if type(batch) is not int or not 1 <= batch <= 100:
+            raise ValueError("Invalid sweep batch")
+        after = ("", 0) if after is None else after
+        with self._transaction(write=False) as connection:
+            rows = connection.execute(
+                """SELECT g.id, g.revision, g.due_at, i.owner_id, i.workspace_id,
+                          json_extract(i.source,'$.item_id') AS entry
+                   FROM study_review_guidance AS g
+                   JOIN study_review_items AS i ON i.id=g.id
+                   JOIN study_review_revisions AS r ON r.id=g.id AND r.revision=g.revision
+                   WHERE g.binding='practice' AND g.phase='scheduled'
+                     AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL
+                     AND (g.id>? OR (g.id=? AND g.revision>?))
+                   ORDER BY g.id, g.revision LIMIT ?""",
+                (self._clock(), after[0], after[0], after[1], batch),
+            ).fetchall()
+            targets = []
+            for row in rows:
+                entry = row["entry"]
+                if not isinstance(entry, str) or not entry.isdecimal() or int(entry) < 1:
+                    continue
+                notice = self._notice(connection, row["id"], row["revision"])
+                targets.append(
+                    {
+                        "review_id": row["id"],
+                        "revision": row["revision"],
+                        "owner_id": row["owner_id"],
+                        "workspace_id": row["workspace_id"],
+                        "entry_id": int(entry),
+                        "scheduled_at": row["due_at"] - CHECK_DELAY_SECONDS,
+                        "notice_state": notice["state"] if notice is not None else None,
+                    }
+                )
+            return targets
+
+    def held_back(self, owner_id, workspace_id, review_id, revision, prospective_binding) -> bool:
+        """True while the generated check question must stay out of the result and download."""
+        if type(revision) is not int or revision < 1:
+            return False
+        with self._transaction(write=False) as connection:
+            review = connection.execute(
+                "SELECT r.result" + _JOIN + _GUIDANCE_SCOPE,
+                (owner_id, workspace_id, review_id, revision, self._clock()),
+            ).fetchone()
+            if review is None:
+                return False
+            questions = json.loads(review["result"]).get("questions")
+            if not isinstance(questions, list) or len(questions) < 2:
+                return False
+            row = connection.execute(
+                "SELECT binding, phase FROM study_review_guidance WHERE id=? AND revision=?",
+                (review_id, revision),
+            ).fetchone()
+            binding = row["binding"] if row is not None else prospective_binding
+            phase = row["phase"] if row is not None else "question"
+            return binding == "private" and phase not in {"checked", "finished"}
+
+    # -- outcome links (tx1 and tx2 of a native check, section 2.4) --
+
+    @staticmethod
+    def _practice_pin(connection, review_id, entry_id) -> dict:
+        row = connection.execute(
+            "SELECT source FROM study_review_items WHERE id=?", (review_id,)
+        ).fetchone()
+        pin = json.loads(row["source"]) if row is not None else {}
+        if (
+            type(entry_id) is not int
+            or entry_id < 1
+            or pin.get("kind") != "practice"
+            or pin.get("item_id") != str(entry_id)
+        ):
+            raise StudyReviewConflict("The check does not belong to this entry")
+        return pin
+
+    @staticmethod
+    def _frozen(row) -> dict:
+        """The Practice payload, rebuilt only from the link row (every write is identical)."""
+        return {
+            "native_request_id": row["native_request_id"],
+            "payload": {
+                "answer": row["pending_answer"],
+                "rating": row["rating"],
+                "self_report": bool(row["self_report"]),
+                "origin": json.loads(row["origin_json"]),
+            },
+            "entry_id": row["entry_id"],
+            "entry_version": row["entry_version"],
+        }
+
+    def _create_link(
+        self,
+        connection,
+        owner_id,
+        workspace_id,
+        review_id,
+        revision,
+        state,
+        now,
+        *,
+        entry_id,
+        entry_version,
+        answer,
+        rating,
+        self_report,
+        confidence,
+        preceded,
+    ) -> dict:
+        pin = self._practice_pin(connection, review_id, entry_id)
+        delay = now - (state.due_at - CHECK_DELAY_SECONDS)
+        origin = origin_record(
+            review_id, revision, max(delay, float(CHECK_DELAY_SECONDS)), preceded
+        )
+        key = native_request_id(review_id, revision, state.version)
+        try:
+            connection.execute(
+                """INSERT INTO study_review_check_outcomes
+                   (id,revision,owner_id,workspace_id,native_owner,native_request_id,entry_id,
+                    entry_version,state,pending_answer,self_report,confidence,rating,origin_json,
+                    delay_seconds,preceded_by_native,offer_id,offer_version,created_at,retain_until)
+                   VALUES (?,?,?,?,'practice',?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    review_id,
+                    revision,
+                    owner_id,
+                    workspace_id,
+                    key,
+                    entry_id,
+                    entry_version,
+                    answer,
+                    int(self_report),
+                    confidence,
+                    rating,
+                    _encode(origin),
+                    origin["delay_s"],
+                    int(preceded),
+                    pin.get("offer_id") if isinstance(pin.get("offer_id"), str) else None,
+                    pin.get("offer_version") if type(pin.get("offer_version")) is int else None,
+                    now,
+                    now + _OUTCOME_RETENTION_SECONDS,
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise StudyReviewConflict("Guided review action is unavailable") from exc
+        return self._frozen(self._link(connection, review_id, revision))
+
+    def submit_check(
+        self,
+        owner_id,
+        workspace_id,
+        review_id,
+        revision,
+        version,
+        *,
+        command_id,
+        answer,
+        confidence=None,
+        entry_id,
+        entry_version,
+        correct,
+        preceded_by_native=False,
+    ) -> dict:
+        """tx1 of an objective practice check: receipt, guidance `submitted`, link `pending`.
+
+        `correct` is the port's grade (it also derives the rating Practice will accept). The
+        link freezes the answer, rating and origin, so the foreground write and the reconciler
+        send identical payloads. Returns that frozen payload; `replayed` is true when this
+        command already committed (the caller then writes nothing).
+        """
+        if type(version) is not int or version < 0 or type(correct) is not bool:
+            raise ValueError("Invalid check")
+        _check_text(command_id)
+        if not _check_text(answer, limit=ANSWER_LIMIT).strip():
+            raise ValueError("A guided answer is required")
+        if confidence is not None and (type(confidence) is not int or not 1 <= confidence <= 4):
+            raise ValueError("Invalid confidence")
+        if (
+            type(entry_version) is not int
+            or entry_version < 0
+            or type(preceded_by_native) is not bool
+        ):
+            raise ValueError("Invalid check")
+        answer = answer.strip()
+        receipt_fp, fingerprint = self._guided_fingerprints(
+            "check", review_id, revision, version, answer, confidence, None, None, None, None
+        )
+        events: list[dict] = []
+        with self._transaction(write=True) as connection:
+            now = self._guided_clock()
+            prior = self._repeat(connection, owner_id, workspace_id, command_id, receipt_fp)
+            if prior is not None:
+                link = self._link(connection, review_id, revision)
+                if link is None:
+                    raise StudyReviewConflict("Guided review action is unavailable")
+                return {**self._frozen(link), "replayed": True, "version": None}
+            state, _, _ = self._guided_practice(
+                connection, owner_id, workspace_id, review_id, revision, "practice"
+            )
+            if (
+                version != state.version
+                or state.binding != "practice"
+                or state.visible_phase(now) != "due"
+            ):
+                raise StudyReviewConflict("Guided review version changed")
+            frozen = self._create_link(
+                connection,
+                owner_id,
+                workspace_id,
+                review_id,
+                revision,
+                state,
+                now,
+                entry_id=entry_id,
+                entry_version=entry_version,
+                answer=answer,
+                rating=objective_rating(correct),
+                self_report=False,
+                confidence=confidence,
+                preceded=preceded_by_native,
+            )
+            state.check_answer, state.submitted_at, state.phase = answer, now, "submitted"
+            state.version += 1
+            self._write_guidance(connection, review_id, revision, state, fingerprint, now)
+            self._settle_notice_on_check(connection, review_id, revision, now, events)
+            self._receipt(
+                connection,
+                owner_id,
+                workspace_id,
+                command_id,
+                receipt_fp,
+                review_id,
+                revision,
+                "guided:check",
+                now,
+            )
+        self._log_notice_events(events)
+        return {**frozen, "replayed": False, "version": state.version}
+
+    def rate(
+        self,
+        owner_id,
+        workspace_id,
+        review_id,
+        revision,
+        version,
+        *,
+        command_id,
+        rating,
+        entry_id,
+        entry_version,
+        preceded_by_native=False,
+    ) -> dict:
+        """tx1 for a prose practice check: the learner's rating creates the link (`self_report`)."""
+        if (
+            type(version) is not int
+            or version < 0
+            or rating not in {"again", "hard", "good", "easy"}
+        ):
+            raise ValueError("Invalid rating")
+        _check_text(command_id)
+        if (
+            type(entry_version) is not int
+            or entry_version < 0
+            or type(preceded_by_native) is not bool
+        ):
+            raise ValueError("Invalid rating")
+        receipt_fp, fingerprint = self._guided_fingerprints(
+            "rate", review_id, revision, version, None, None, rating, None, None, None
+        )
+        with self._transaction(write=True) as connection:
+            now = self._guided_clock()
+            prior = self._repeat(connection, owner_id, workspace_id, command_id, receipt_fp)
+            if prior is not None:
+                link = self._link(connection, review_id, revision)
+                if link is None:
+                    raise StudyReviewConflict("Guided review action is unavailable")
+                return {**self._frozen(link), "replayed": True, "version": None}
+            state, _, _ = self._guided_practice(
+                connection, owner_id, workspace_id, review_id, revision, "practice"
+            )
+            if (
+                version != state.version
+                or state.binding != "practice"
+                or state.phase != "submitted"
+                or state.check_answer is None
+                or self._link(connection, review_id, revision) is not None
+            ):
+                raise StudyReviewConflict("Guided review version changed")
+            frozen = self._create_link(
+                connection,
+                owner_id,
+                workspace_id,
+                review_id,
+                revision,
+                state,
+                now,
+                entry_id=entry_id,
+                entry_version=entry_version,
+                answer=state.check_answer,
+                rating=rating,
+                self_report=True,
+                confidence=None,
+                preceded=preceded_by_native,
+            )
+            state.version += 1
+            self._write_guidance(connection, review_id, revision, state, fingerprint, now)
+            self._receipt(
+                connection,
+                owner_id,
+                workspace_id,
+                command_id,
+                receipt_fp,
+                review_id,
+                revision,
+                "guided:rate",
+                now,
+            )
+        return {**frozen, "replayed": False, "version": state.version}
+
+    def _settle_link(self, connection, row, now, *, recorded: dict | None, refusal: str | None):
+        """Move a pending link to its terminal state and finish guidance (tx2)."""
+        if recorded is not None:
+            connection.execute(
+                """UPDATE study_review_check_outcomes SET state='recorded', refusal=NULL,
+                   pending_answer=NULL, correct=?, native_due_at=?, access_checked_at=?, late=?,
+                   rating=?, recorded_at=? WHERE id=? AND revision=? AND state='pending'""",
+                (
+                    recorded["correct"],
+                    recorded["native_due_at"],
+                    recorded["access_checked_at"],
+                    int(recorded["late"]),
+                    recorded["rating"],
+                    now,
+                    row["id"],
+                    row["revision"],
+                ),
+            )
+            outcome = "recorded"
+        else:
+            connection.execute(
+                """UPDATE study_review_check_outcomes SET state='refused', refusal=?,
+                   pending_answer=NULL WHERE id=? AND revision=? AND state='pending'""",
+                (refusal, row["id"], row["revision"]),
+            )
+            outcome = "refused"
+        connection.execute(
+            """UPDATE study_review_guidance SET phase='checked', version=version+1,
+               last_command=?, updated_at=? WHERE id=? AND revision=? AND phase='submitted'""",
+            (f"native:{outcome}", now, row["id"], row["revision"]),
+        )
+
+    def _pending_link(self, connection, review_id, revision, native_id):
+        row = self._link(connection, review_id, revision)
+        if row is None or row["native_request_id"] != native_id:
+            raise StudyReviewNotFound()
+        return row
+
+    def record_outcome(
+        self,
+        review_id,
+        revision,
+        native_request_id_,
+        rating,
+        correct,
+        native_due_at,
+        *,
+        access_checked_at=None,
+        late=False,
+    ) -> dict:
+        """tx2: the Practice event exists. Idempotent on a terminal link.
+
+        A write the foreground made carries `access_checked_at`. A `late` link comes from an
+        event found under the key after access, expiry or content changed; it takes the event's
+        rating and needs no access check.
+        """
+        if rating not in {"again", "hard", "good", "easy"} or type(late) is not bool:
+            raise ValueError("Invalid outcome")
+        if not late and not isinstance(access_checked_at, (int, float)):
+            raise ValueError("A recorded outcome needs its access check time")
+        if native_due_at is not None and not isinstance(native_due_at, (int, float)):
+            raise ValueError("Invalid outcome")
+        with self._transaction(write=True) as connection:
+            now = self._guided_clock()
+            row = self._pending_link(connection, review_id, revision, native_request_id_)
+            if row["state"] != "pending":
+                return self._outcome_view(row)
+            if row["self_report"]:
+                correct = None
+            elif type(correct) is not bool:
+                raise ValueError("An objective outcome needs a definite grade")
+            if not late and rating != row["rating"]:
+                raise StudyReviewConflict("The recorded rating differs from the frozen payload")
+            self._settle_link(
+                connection,
+                row,
+                now,
+                recorded={
+                    "correct": None if correct is None else int(correct),
+                    "native_due_at": native_due_at,
+                    "access_checked_at": access_checked_at,
+                    "late": late,
+                    "rating": rating,
+                },
+                refusal=None,
+            )
+            return self._outcome_view(self._link(connection, review_id, revision))
+
+    def refuse_outcome(self, review_id, revision, native_request_id_, refusal) -> dict:
+        """tx2: no Practice event exists and none will be written. Idempotent on a terminal link."""
+        if refusal not in {"native_conflict", "native_source_unavailable", "access_lost"}:
+            raise ValueError("Invalid refusal")
+        with self._transaction(write=True) as connection:
+            now = self._guided_clock()
+            row = self._pending_link(connection, review_id, revision, native_request_id_)
+            if row["state"] != "pending":
+                return self._outcome_view(row)
+            self._settle_link(connection, row, now, recorded=None, refusal=refusal)
+            return self._outcome_view(self._link(connection, review_id, revision))
+
+    def pending_outcomes(self, older_than, limit) -> list[dict]:
+        """Pending links at least `older_than` seconds old, oldest first (the reconciler's queue)."""
+        if (
+            isinstance(older_than, bool)
+            or not isinstance(older_than, (int, float))
+            or older_than < 0
+            or type(limit) is not int
+            or not 1 <= limit <= 100
+        ):
+            raise ValueError("Invalid pending outcome query")
+        with self._transaction(write=False) as connection:
+            now = self._clock()
+            rows = connection.execute(
+                """SELECT o.*, (i.expires_at>? AND i.retired_at IS NULL) AS review_live
+                   FROM study_review_check_outcomes AS o JOIN study_review_items AS i ON i.id=o.id
+                   WHERE o.state='pending' AND o.created_at<=? ORDER BY o.created_at, o.id LIMIT ?""",
+                (now, self._guided_clock() - older_than, limit),
+            ).fetchall()
+            return [
+                {
+                    **self._frozen(row),
+                    "review_id": row["id"],
+                    "revision": row["revision"],
+                    "owner_id": row["owner_id"],
+                    "workspace_id": row["workspace_id"],
+                    "created_at": row["created_at"],
+                    "review_live": bool(row["review_live"]),
+                }
+                for row in rows
+            ]
+
+    def outcome(self, owner_id, workspace_id, review_id, revision) -> dict | None:
+        """The link of one exact revision in this member's scope, as the learner view shows it."""
+        with self._transaction(write=False) as connection:
+            row = self._link(connection, review_id, revision)
+            if row is None or (row["owner_id"], row["workspace_id"]) != (owner_id, workspace_id):
+                return None
+            return self._outcome_view(row)
+
+    def outcome_links(self, limit=200) -> list[dict]:
+        """Newest links with identifiers only, for operator verification against Practice."""
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("Invalid limit")
+        with self._transaction(write=False) as connection:
+            rows = connection.execute(
+                """SELECT id, revision, owner_id, workspace_id, native_request_id, entry_id, state,
+                          refusal, late, self_report, created_at
+                   FROM study_review_check_outcomes ORDER BY created_at DESC, id LIMIT ?""",
+                (limit,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    # -- erasure and operator counts --
+
+    def known_owners(self, *, limit=32, after=None) -> list[str]:
+        """Distinct owners holding any row of this store, in a stable order, for the erasure sweep."""
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("Invalid limit")
+        with self._transaction(write=False) as connection:
+            rows = connection.execute(
+                """SELECT owner_id FROM (
+                       SELECT owner_id FROM study_review_items
+                       UNION SELECT owner_id FROM study_review_check_outcomes
+                       UNION SELECT owner_id FROM study_review_notices
+                       UNION SELECT owner_id FROM study_review_shadow_notices)
+                   WHERE owner_id>? ORDER BY owner_id LIMIT ?""",
+                (after or "", limit),
+            ).fetchall()
+            return [row["owner_id"] for row in rows]
+
+    def observe_absence(self, absent: Iterable[str], present: Iterable[str]) -> list[str]:
+        """Record account-record observations; return owners absent on two sweeps 24 h apart."""
+        absent, present = set(absent), set(present)
+        confirmed = []
+        with self._transaction(write=True) as connection:
+            now = self._clock()
+            connection.executemany(
+                "DELETE FROM study_review_erasure_candidates WHERE owner_id=?",
+                ((owner,) for owner in present),
+            )
+            for owner in sorted(absent - present):
+                connection.execute(
+                    "INSERT OR IGNORE INTO study_review_erasure_candidates VALUES (?,?)",
+                    (owner, now),
+                )
+                since = connection.execute(
+                    "SELECT absent_since FROM study_review_erasure_candidates WHERE owner_id=?",
+                    (owner,),
+                ).fetchone()["absent_since"]
+                if now - since >= _ERASURE_CONFIRM_SECONDS:
+                    confirmed.append(owner)
+        return confirmed
+
+    def erase_account(self, owner_id) -> dict:
+        """Delete every row of one account (OD-5), including its reviews, so a restore fences it."""
+        _check_text(owner_id)
+        counts = {}
+        with self._transaction(write=True) as connection:
+            connection.execute("PRAGMA secure_delete=ON")
+            ids = "(SELECT id FROM study_review_items WHERE owner_id=?)"
+            for name, sql in (
+                (
+                    "usage",
+                    f"""DELETE FROM study_review_usage WHERE lease_id IN
+                        (SELECT lease_id FROM study_review_attempts WHERE id IN {ids})""",
+                ),
+                ("attempts", f"DELETE FROM study_review_attempts WHERE id IN {ids}"),
+                ("guidance", f"DELETE FROM study_review_guidance WHERE id IN {ids}"),
+                ("outcomes", "DELETE FROM study_review_check_outcomes WHERE owner_id=?"),
+                ("notices", "DELETE FROM study_review_notices WHERE owner_id=?"),
+                ("shadow", "DELETE FROM study_review_shadow_notices WHERE owner_id=?"),
+                ("receipts", "DELETE FROM study_review_receipts WHERE owner_id=?"),
+                ("revisions", f"DELETE FROM study_review_revisions WHERE id IN {ids}"),
+                ("reviews", "DELETE FROM study_review_items WHERE owner_id=?"),
+                ("candidates", "DELETE FROM study_review_erasure_candidates WHERE owner_id=?"),
+            ):
+                counts[name] = connection.execute(sql, (owner_id,)).rowcount
+        return {**counts, "rows": sum(counts.values())}
+
+    def operator_counts(self, since, until=None) -> dict:
+        """Aggregate counts over [since, until) for the operator summary (section 9.3).
+
+        Identifiers and counts only; small-cell suppression is the router's job.
+        """
+        until = self._clock() if until is None else until
+        if not all(isinstance(value, (int, float)) for value in (since, until)) or until < since:
+            raise ValueError("Invalid summary window")
+        window = (since, until)
+
+        def grouped(connection, sql, params=window):
+            return {
+                tuple(row)[:-1] if len(row) > 2 else row[0]: row[-1]
+                for row in connection.execute(sql, params).fetchall()
+            }
+
+        with self._transaction(write=False) as connection:
+            attempts = grouped(
+                connection,
+                """SELECT coalesce(close_basis,'legacy'), count(*) FROM study_review_attempts
+                   WHERE ended_at>=? AND ended_at<? GROUP BY 1""",
+            )
+            held = connection.execute(
+                """SELECT count(*) FROM study_review_usage AS u JOIN study_review_attempts AS a
+                   USING(lease_id) WHERE a.ended_at>=? AND a.ended_at<? AND u.settled_at IS NULL""",
+                window,
+            ).fetchone()[0]
+            unconfirmed = connection.execute(
+                "SELECT count(*) FROM study_review_revisions WHERE status='stop_not_confirmed'"
+            ).fetchone()[0]
+            guidance_by_binding = grouped(
+                connection,
+                "SELECT binding, count(*) FROM study_review_guidance"
+                " WHERE updated_at>=? AND updated_at<? GROUP BY 1",
+            )
+            scheduled = connection.execute(
+                """SELECT count(*), coalesce(sum(remind),0) FROM study_review_guidance
+                   WHERE due_at IS NOT NULL AND due_at-?>=? AND due_at-?<?""",
+                (CHECK_DELAY_SECONDS, since, CHECK_DELAY_SECONDS, until),
+            ).fetchone()
+            finished = connection.execute(
+                """SELECT count(*) FROM study_review_guidance WHERE phase='finished'
+                   AND updated_at>=? AND updated_at<?""",
+                window,
+            ).fetchone()[0]
+            notices = {
+                (row["state"], row["reason"]): row["n"]
+                for row in connection.execute(
+                    """SELECT state, reason, count(*) AS n FROM study_review_notices
+                       WHERE created_at>=? AND created_at<? GROUP BY 1,2""",
+                    window,
+                ).fetchall()
+            }
+            lags = []
+            for row in connection.execute(
+                """SELECT due_at, window_json, available_at FROM study_review_notices
+                   WHERE available_at>=? AND available_at<?""",
+                window,
+            ).fetchall():
+                opened = self._window_opened_at(
+                    Window.parse(json.loads(row["window_json"])), row["available_at"]
+                )
+                lags.append(max(0.0, row["available_at"] - max(row["due_at"], opened)))
+            lags.sort()
+            shadow = grouped(
+                connection,
+                """SELECT state, would_release_day, count(*) FROM study_review_shadow_notices
+                   WHERE state IN ('would_release','would_cap') AND would_release_at>=?
+                   AND would_release_at<? GROUP BY 1,2""",
+            )
+            outcomes = [
+                dict(row)
+                for row in connection.execute(
+                    """SELECT state, refusal, late, rating, correct, self_report, confidence,
+                              preceded_by_native, (state='pending' AND created_at<?) AS stuck
+                       FROM study_review_check_outcomes WHERE created_at>=? AND created_at<?""",
+                    (self._clock() - 300, since, until),
+                ).fetchall()
+            ]
+            at_ceiling = connection.execute(
+                """SELECT count(*) FROM (
+                       SELECT i.owner_id, i.workspace_id FROM study_review_usage AS u
+                       JOIN study_review_attempts AS a USING(lease_id)
+                       JOIN study_review_items AS i ON i.id=a.id
+                       WHERE u.reserved_at>? GROUP BY 1,2 HAVING sum(u.reserved_output_tokens)>?)""",
+                (
+                    self._clock() - _MEMBER_TOKEN_WINDOW,
+                    _MEMBER_TOKEN_CEILING - _MAX_STAGE_OUTPUT_TOKENS,
+                ),
+            ).fetchone()[0]
+
+        def count(key, rows):
+            result: dict = {}
+            for row in rows:
+                result[row[key]] = result.get(row[key], 0) + 1
+            return result
+
+        def percentile(fraction):
+            return lags[min(len(lags) - 1, int(fraction * len(lags)))] if lags else None
+
+        confidence = {}
+        for row in outcomes:
+            if row["confidence"] is not None and row["correct"] is not None:
+                key = f"{row['confidence']}:{row['correct']}"
+                confidence[key] = confidence.get(key, 0) + 1
+        return {
+            "executor": {
+                "attempts_by_close_basis": attempts,
+                "reservations_held": held,
+                "stop_not_confirmed": unconfirmed,
+            },
+            "guidance": {
+                "by_binding": guidance_by_binding,
+                "checks_scheduled": scheduled[0],
+                "scheduled_with_reminder": scheduled[1],
+                "finished_without_check": finished,
+            },
+            "notices": {
+                "by_state": {
+                    f"{state}/{reason or ''}": n for (state, reason), n in notices.items()
+                },
+                "release_lag_median_s": percentile(0.5),
+                "release_lag_p95_s": percentile(0.95),
+            },
+            "shadow": {f"{state}/{day}": n for (state, day), n in shadow.items()},
+            "outcomes": {
+                "by_state": count("state", outcomes),
+                "refused_by_reason": count("refusal", [r for r in outcomes if r["refusal"]]),
+                "late": sum(r["late"] for r in outcomes),
+                "by_rating": count("rating", [r for r in outcomes if r["state"] == "recorded"]),
+                "correct": sum(1 for r in outcomes if r["correct"] == 1),
+                "incorrect": sum(1 for r in outcomes if r["correct"] == 0),
+                "self_report": sum(r["self_report"] for r in outcomes),
+                "preceded_by_native": sum(r["preceded_by_native"] for r in outcomes),
+                "confidence_by_correct": confidence,
+                "pending_over_5_minutes": sum(r["stuck"] for r in outcomes),
+            },
+            "spend": {"members_at_ceiling": at_ceiling},
+        }
 
     def list(self, owner_id, workspace_id, *, session_id=None, ready_only=False):
         with self._transaction(write=False) as connection:
@@ -1345,10 +2705,74 @@ class StudyReviewLedger:
                 self._fence(connection, row, now, "blocked")
             return len(rows)
 
-    def retire_expired(self) -> int:
-        """Drop expired review content in bounded batches, retaining proof metadata."""
+    def _expired_pending_links(self, limit=_RETIRE_BATCH) -> list[dict]:
+        with self._transaction(write=False) as connection:
+            rows = connection.execute(
+                """SELECT o.* FROM study_review_check_outcomes AS o
+                   JOIN study_review_items AS i ON i.id=o.id
+                   WHERE o.state='pending' AND i.expires_at<=? ORDER BY o.created_at, o.id LIMIT ?""",
+                (self._clock(), limit),
+            ).fetchall()
+            return [
+                {
+                    **self._frozen(row),
+                    "review_id": row["id"],
+                    "revision": row["revision"],
+                    "owner_id": row["owner_id"],
+                    "workspace_id": row["workspace_id"],
+                    "self_report": bool(row["self_report"]),
+                }
+                for row in rows
+            ]
+
+    def retire_expired(self, *, native_event=None) -> int:
+        """Drop expired review content in bounded batches, retaining proof metadata.
+
+        A link still pending at review expiry is resolved here (section 5.7). `native_event`
+        maps such a link to the Practice event under its key (`{rating, correct, native_due_at}`)
+        or `None`; an event makes the link `recorded` with `late`, no event makes it
+        `refused/native_source_unavailable`. Without a callback every such link is refused. A
+        callback that raises leaves its link pending for the reconciler. It runs before the
+        transaction so a slow Practice read never holds the ledger.
+        """
+        resolutions: dict[str, dict | None] = {}
+        for link in self._expired_pending_links():
+            if native_event is None:
+                resolutions[link["native_request_id"]] = None
+                continue
+            try:
+                resolutions[link["native_request_id"]] = native_event(link)
+            except Exception:
+                logger.exception("Study review expiry could not read the native event")
         with self._transaction(write=True) as connection:
             now = self._clock()
+            for key, event in resolutions.items():
+                row = connection.execute(
+                    "SELECT * FROM study_review_check_outcomes WHERE native_request_id=?", (key,)
+                ).fetchone()
+                if row is None or row["state"] != "pending":
+                    continue
+                if event is None:
+                    self._settle_link(
+                        connection, row, now, recorded=None, refusal="native_source_unavailable"
+                    )
+                else:
+                    correct = None if row["self_report"] else event.get("correct")
+                    if not row["self_report"] and type(correct) is not bool:
+                        continue
+                    self._settle_link(
+                        connection,
+                        row,
+                        now,
+                        recorded={
+                            "correct": None if correct is None else int(correct),
+                            "native_due_at": event.get("native_due_at"),
+                            "access_checked_at": None,
+                            "late": True,
+                            "rating": event["rating"],
+                        },
+                        refusal=None,
+                    )
             items = connection.execute(
                 """SELECT id FROM study_review_items WHERE expires_at<=? AND retired_at IS NULL
                    ORDER BY expires_at, rowid LIMIT ?""",
@@ -1356,9 +2780,14 @@ class StudyReviewLedger:
             ).fetchall()
             if items:
                 connection.execute("PRAGMA secure_delete=ON")
-                connection.executemany(
-                    "DELETE FROM study_review_guidance WHERE id=?", ((row["id"],) for row in items)
-                )
+                for table in (
+                    "study_review_guidance",
+                    "study_review_notices",
+                    "study_review_shadow_notices",
+                ):
+                    connection.executemany(
+                        f"DELETE FROM {table} WHERE id=?", ((row["id"],) for row in items)
+                    )
             connection.executemany(
                 """UPDATE study_review_items SET title='', session_id='', source='{}',
                    criteria='[]', model='{}', retired_at=? WHERE id=?""",
@@ -1376,7 +2805,13 @@ class StudyReviewLedger:
                    lease_id=NULL, lease_expires_at=NULL, retired_at=? WHERE id=? AND revision=?""",
                 ((now, row["id"], row["revision"]) for row in revisions),
             )
-            return len(items) + len(revisions)
+            expired = connection.execute(
+                """DELETE FROM study_review_check_outcomes WHERE rowid IN (
+                       SELECT rowid FROM study_review_check_outcomes
+                       WHERE state!='pending' AND retain_until<=? ORDER BY retain_until LIMIT ?)""",
+                (now, _RETIRE_BATCH),
+            ).rowcount
+            return len(items) + len(revisions) + expired
 
     def fence_restored_copy(self, restored_path, *, erased_owners: Iterable[str] = ()) -> dict:
         """Make a stopped pre-upgrade copy safe to restore (FIRST_SLICE.md section 5.3).

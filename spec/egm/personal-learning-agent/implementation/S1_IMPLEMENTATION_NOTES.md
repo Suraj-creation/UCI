@@ -141,3 +141,67 @@ Tasks: T3, T4. Ledger only: no loop, router or CLI change (T7, T8, T18 consume t
 - **F7: fixed.** New tests: `test_the_upgrade_logs_the_copy_with_its_outcome_and_no_learner_text` (every §9.1 `study_review.upgrade` field; no title text in the log), `test_start_incarnation_logs_counts_only` (`study_review.incarnation` fields; no draft or title text), `test_a_busy_wal_switch_retries_then_reports_a_transient_store_busy` now records the back-off sleeps and asserts `_WAL_TRIES - 1` retries, and `test_a_lapsed_lease_still_closes_its_attempt_with_the_stop_basis` (`finish(stop_basis="fenced_no_effect")` after the lease lapsed returns False, closes the attempt `fenced_no_effect`, leaves the review `queued/worker_lease_expired`, and the next claim is attempt 2). No code change was needed for the last one.
 
 Open issue added for T8: map `StudyReviewUnavailable` (reason `store_busy`, `upgrade_copy_failed`, `upgrade_copy_unsafe`) to HTTP 503 and to the §6.6 availability reason in `_actor`, `availability` and `continue_targets` of `deeptutor/api/routers/study_reviews.py`; a busy WAL switch on first open must not surface as a 500.
+
+## B3 — ledger guidance, outcome links and due notices
+
+Tasks: T5. Ledger and guidance module only: no router, loop, port, Continue or web change (T6 to T9, T12 to T14 consume this API). Every new parameter of an existing method is optional with the old behaviour as its default, so the unchanged router and Continue keep working (the extra projection keys are ignored by `StudyReviewGuidedView`).
+
+### Files changed
+
+- `deeptutor/services/responsibility/study_review_guidance.py`
+- `deeptutor/services/responsibility/study_review_ledger.py`
+- `tests/responsibility/test_study_review_guidance.py` (extended)
+- `tests/responsibility/test_study_review_notices.py` (new)
+
+### Behaviour
+
+Guidance module: `GuidanceAction` and `GuidancePhase` carry the new values; `GuidedQuestions.for_binding(result, binding)` (practice = `questions[:3]` and no generated check; `from_result` stays, private); `GuidedPractice` gains `binding`, `submitted_at`, `self_assessment`, `remind`, `window`; `apply` implements `check` (private to `checked`, practice prose to `submitted`), `advance` with window and reminder, `self_assess` and `remind`; the projection adds `binding`, `outcome`, `needs_rating`, `notice`, `remind`, `window`, `scheduled_at`, `submitted_at`, `self_assessment`. `check` (the Practice item) and `practised_at` are not in the ledger projection: the router adds them (they need Practice). For a practice binding the ledger returns no `question`, `reference` or Practice options in `due`, `submitted` or `checked`.
+
+Ledger:
+
+- `guided(…, binding="private")`, `guided_action(…, binding, command_id, confidence, self_assessment, remind, window, due_notices)`: the binding applies only when the row is created. A `command_id` writes a receipt `guided:<action>` (fingerprint of §6.1.1) and replays to the current projection. Scheduling creates the notice (`notice_initial_state`) or, with a window and no reminder, a shadow row, and supersedes earlier revisions' open notices in the same transaction. `check` acknowledges a released notice or makes an unreleased one `suppressed/stale`, and closes the shadow row. `check_scheduled` is logged after commit.
+- `submit_check` (tx1 of an objective check), `rate` (tx1 of a prose rating), `record_outcome` and `refuse_outcome` (tx2, idempotent on a terminal link, guidance `checked`, `version + 1`, `last_command = native:<state>`), `pending_outcomes(older_than_seconds, limit)`, `outcome`, `outcome_links`. The link freezes answer, rating, `self_report` and the full origin at tx1 (`origin_record` called once, `delay_s = tx1 - scheduled_at`); `pending_outcomes` and the tx1 return value rebuild the payload from the row only.
+- Notices: `list_notices`, `acknowledge_notice`, `stop_notice`, `release_due_notices` (one transaction per notice, per-notice exceptions logged and skipped, `study_review.notice_transition` logged after commit with `lag_s`), `suppress_notices` (by reason, optionally one check), `suppress_ineligible_notices`, `open_native_targets`, reminder re-enable from `suppressed/opt_in_off` only while `available_day IS NULL`. The daily cap is per `(owner, workspace, day)`; a capped notice is written without a day.
+- `held_back`, `erase_account`, `operator_counts(since, until)`, `known_owners`, `observe_absence`; `guided_status` and `guided_targets` include `submitted`; `retire_expired(*, native_event=None)` also deletes notices and shadow rows with the guidance, resolves pending links of expired reviews, and deletes recorded or refused links past `retain_until` (16 per call).
+
+### Acceptance cases covered (ledger level)
+
+| AC | Test |
+| --- | --- |
+| AC-6 | `test_notice_is_deferred_until_the_window_opens_and_released_within_two_seconds`, `test_a_notice_due_inside_the_window_is_pending_then_released_at_due` |
+| AC-7 | `test_the_second_notice_of_a_day_is_capped_without_taking_the_day`, `test_each_workspace_gets_its_own_daily_notice`, `test_a_stopped_released_notice_keeps_its_day_so_the_cap_still_holds` |
+| AC-10 (ledger) | `test_study_review_guidance.py::test_held_back_hides_the_private_check_question_until_the_check_is_done`, `test_a_one_question_private_review_holds_nothing_back`, `test_a_private_self_assessment_is_stored_once`, `test_self_assessment_needs_a_finished_private_check`, `test_private_check_rejects_fields_it_does_not_take` |
+| AC-15 | `test_expiry_deletes_review_state_resolves_pending_links_and_keeps_recorded_ones` (including deletion at `retain_until`) |
+| AC-27 | `test_acknowledge_not_now_is_idempotent_and_leaves_the_check_in_continue`, `test_stop_suppresses_with_opt_in_off_bumps_the_version_and_blocks_a_released_reenable` |
+| AC-28 | `test_reminder_off_writes_no_notice_but_a_shadow_row_that_would_release`, `test_shadow_mode_rejects_a_reminder_and_records_shadow_rows_only`, `test_a_shadow_row_counts_the_cap_against_real_notices_and_other_shadow_rows` |
+| AC-34 | `test_an_account_absent_on_two_observations_a_day_apart_is_confirmed_then_erased` (the `study_review.erased` log is T7) |
+| AC-57 (ledger) | `test_a_later_revision_scheduling_supersedes_the_earlier_open_notice` |
+| AC-58 (ledger) | `test_an_account_absent_on_two_observations_a_day_apart_is_confirmed_then_erased`, `test_a_returning_account_clears_its_erasure_candidacy` (the `{}` suspension is T7) |
+| AC-61 | `test_stop_before_release_can_be_reversed_into_pending_or_deferred`, `test_stop_suppresses_with_opt_in_off_…` (second case) |
+| AC-1/2/25/26 (ledger part) | `test_objective_check_freezes_the_payload_then_records_the_outcome`, `test_a_wrong_answer_freezes_the_rating_again`, `test_the_same_command_replays_and_a_changed_payload_or_stale_version_conflicts`, `test_prose_check_is_submitted_then_rated_once_with_a_self_report` |
+| AC-51 (ledger part) | `test_a_late_link_takes_the_events_rating_without_an_access_check`, `test_an_expired_pending_link_becomes_late_when_practice_holds_the_event` |
+| Other | binding fixed at creation, question split, command receipts, `submit_check`/`rate` refusals, `refuse_outcome`, `pending_outcomes`, `list_notices`, suppression, `open_native_targets`, `operator_counts`, `retire_expired` callback failure and ungraded event |
+
+### Deviations and conservative choices
+
+1. `guided_action` refuses `action="rate"` (ValueError): a rating creates the outcome link and goes through `rate()`. A practice-bound `check` in `guided_action` is the prose path (`submitted`); the router decides objective versus prose from the Practice item and calls `submit_check` for objective items. The ledger cannot tell them apart.
+2. `confidence` is accepted by `guided_action("check")` for a practice binding so the receipt fingerprint covers it, but it is not stored for the prose path: the link does not exist until `rate` and the rate command carries no confidence. `confidence` on a private check raises `StudyReviewConflict` (409), as §6.1.3 lists.
+3. Field-matrix violations raise `ValueError` in the ledger, as the existing answer rule does. The router (T8) must validate them to 422 before calling; until T8 an unknown combination reaches the old router as a 500. Missing windows for `remind=true` raise `ValueError`; `remind=true` while `due_notices != "visible"` raises `StudyReviewConflict`.
+4. `due_notices` is a keyword of `guided_action` (default `"shadow"`), because the ledger cannot read the pilot file. The router passes `profile.due_notices`.
+5. `supersede_earlier_revisions` is an internal helper without an `entry_id` argument: every revision of a review item shares its pin, so the entry is the same by construction. It also closes the earlier revisions' waiting shadow rows.
+6. `pending_outcomes(older_than, limit)`: `older_than` is an age in seconds (10 for the reconciler); rows include `review_live` and also cover links of expired reviews.
+7. `retire_expired` resolves pending links of expired reviews itself (AC-15) and takes an optional `native_event(link) -> {rating, correct, native_due_at} | None` so T7 can look for the Practice event first (AC-51a: the §8.6 order runs `retire_expired` before reconciliation). Without a callback every such link is refused `native_source_unavailable`. A callback that raises, or an event without a grade for an objective link, leaves the link pending for the reconciler. The callback runs before the ledger transaction.
+8. `record_outcome` for a `late` link takes the event's rating (not the frozen one) and stores `access_checked_at` as given (NULL allowed); a non-late call with a rating other than the frozen one is a `StudyReviewConflict`. `recorded_at` is the ledger clock.
+9. `known_owners` includes owners with review items, not only links, notices and shadow rows (§8.6 lists three tables), so account erasure also removes review content and the restore fence's "erased from v3" test (B2 review F1) stays true. `erase_account` deletes the owner's items, revisions, attempts, usage, receipts and guidance as well as links, notices, shadow rows and its erasure candidacy, and returns counts only. The owner hash and the `study_review.erased` log are T7's.
+10. `observe_absence(absent, present)` is the ledger side of the two-observation rule (`present` clears a candidate, `absent` records or confirms after 86,400 s). The 10 % suspension and `erasure_suspended` stay with the T7 sweep, which supplies the lookup.
+11. A `would_cap` shadow row stores the local day in `would_release_day` (the CHECK only needs `would_release_at`), so per-day counts work. The cap check for shadow rows counts real notice days and `would_release` days only.
+12. `operator_counts` returns raw counts for one `[since, until)` window (call once per UTC day for per-day series); `members_at_ceiling` counts members with fewer than one stage's tokens left in the rolling 24 h; "reservations refused" is not persisted anywhere and is omitted; the Practice-origin breakdown, next native outcome and integrity groups belong to T7 (they read Practice). Cell suppression below 5 is the T8 route's job.
+13. `list_notices` returns plain data (no `href`, `why`): the router builds those from `scheduled_at`, `due_at` and `window`.
+
+### Open issues for later batches
+
+- T7: call `release_due_notices` each poll, `retire_expired(native_event=…)`, `suppress_ineligible_notices(allowed ∪ unknown)` for `access_lost`, `suppress_notices(…, "expired")` when `ends_at` passes, `suppress_notices(…, "superseded_by_native", review_id, revision)` and `open_native_targets` for the 60 s sweep, `pending_outcomes(10, 8)` for the reconciler (a link with `review_live` false resolves by `read_event` then `refuse_outcome(native_source_unavailable)`), and the erasure sweep over `known_owners`/`observe_absence`/`erase_account`. Log `study_review.erased`, `native_pending_age` and `revocation_observed` there.
+- T8: the router must pass `binding` (prospective, computed once), `due_notices`, `command_id` and the new fields; validate the field matrix to 422; add `check` and `practised_at` to the view; route `check` for objective items through `submit_check` and prose through `guided_action`, `rate` through `rate`; treat `replayed` as "write nothing"; build `DueNotice.href` and `why`; hide the held-back question via `held_back`.
+- T9: `guided_targets` and `guided_status` now return `submitted` (Continue currently ignores it). Notice state and outcome for the Continue fields come from `guided()`; `list_notices` is scoped to one workspace.
+- `study_review.attempt_closed` is still unlogged (T7).
+- Contracts (T16) are untouched.
