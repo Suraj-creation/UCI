@@ -4221,7 +4221,8 @@ export function ChatStateAdapterProvider({
           matchesScope(runner.scope, target) &&
           pendingSubmissionIdsRef.current.get(key)?.submissionId === input.submissionId;
       };
-      accepted = await invokeSendMessage(input.text, undefined, undefined, undefined, undefined,
+      // The Coworker panel declares its surface so the server mounts no `cron` tool for it (OD-7).
+      accepted = await invokeSendMessage(input.text, undefined, { origin_surface: "coworker" }, undefined, undefined,
         undefined, undefined, undefined, undefined, { input, binding, runner, current });
       attempted = tracked.writtenGeneration !== null;
       return accepted ? "locally_queued" : "not_sent";

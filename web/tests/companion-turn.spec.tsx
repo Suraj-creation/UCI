@@ -175,7 +175,7 @@ it("binds one reviewed submission during the physical write and suppresses fresh
   expect(socket.sent).toHaveLength(1);
   expect(socket.sent[0]).toMatchObject({ type: "start_turn", protocol_version: "2.0",
     content: reviewed.text, client_submission_id: reviewed.submissionId,
-    workspace_id: "", llm_selection: reviewed.selection });
+    workspace_id: "", llm_selection: reviewed.selection, config: { origin_surface: "coworker" } });
   expect(chat.state.messages[0].requestSnapshot?.llmSelection).toEqual(reviewed.selection);
   expect(chat.companionBinding).toMatchObject({ originalKey: original, sessionKey: "native-session",
     sessionId: "native-session", turnId: "native-turn", phase: "running" });
@@ -195,6 +195,8 @@ it("binds one reviewed submission during the physical write and suppresses fresh
   const other = await open();
   expect(other).not.toBe(socket);
   expect(other.sent[0].parent_message_id).toBe(42);
+  // Only the Coworker panel declares a surface; an ordinary chat send never does.
+  expect(other.sent[0].config ?? {}).not.toHaveProperty("origin_surface");
   expect(chat.companionBinding).toBeNull();
   act(() => socket.event("done", 99, { user_message_id: 811, assistant_message_id: 812 }));
   expect(chat.state.isStreaming).toBe(true);

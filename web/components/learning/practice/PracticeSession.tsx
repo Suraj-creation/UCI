@@ -13,6 +13,7 @@ import {
   getPracticeQuestion,
   PracticeRequestError,
   savePracticeReview,
+  type PracticeLastReview,
   type PracticeQuestion,
   type PracticeRef,
   type PracticeRating,
@@ -126,6 +127,16 @@ export function PracticeSession({
   )
 }
 
+/**
+ * Label the newest review when it was a later check after a guided review. The wording never calls
+ * the check unaided: the reference stays retrievable (ARCHITECTURE.md 5.4). A prose item was
+ * rated by the learner, an objective one graded by Practice.
+ */
+function checkCaption(last: PracticeLastReview | null | undefined) {
+  if (last?.origin?.kind !== 'guided_check') return null
+  return last.self_report ? 'practice.lastReview.prose' : 'practice.lastReview.objective'
+}
+
 function PracticeTurn({
   id,
   workspaceId,
@@ -226,6 +237,7 @@ function PracticeTurn({
     setReload(value => value + 1)
   }
   const entry = question?.entry
+  const lastReviewCaption = checkCaption(question?.state.last_review)
   const multi =
     entry?.question_type === 'multi_choice' || entry?.question_type === 'multiple_select'
   return (
@@ -262,6 +274,11 @@ function PracticeTurn({
               </span>
             ))}
           </div>
+          {lastReviewCaption && (
+            <p className="mb-3 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              {t(lastReviewCaption)}
+            </p>
+          )}
           <div className="text-base leading-relaxed">
             <Markdown
               content={practiceMarkdown(entry.question)}

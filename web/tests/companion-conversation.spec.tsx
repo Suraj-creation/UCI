@@ -1150,6 +1150,8 @@ describe("authorisation of Play and Cancel", () => {
 /* 8. A typed "yes"                                                           */
 /* -------------------------------------------------------------------------- */
 
+const scheduleSaved = "Saved as a scheduled chat job (not a work item)";
+
 describe("a typed yes", () => {
   it("shows scheduling confirmed by the scoped chat tool, independent of the reply wording", async () => {
     await mountApp();
@@ -1161,10 +1163,14 @@ describe("a typed yes", () => {
       socket.event("tool_result", 3, { tool: "calendar", tool_metadata: { job_id: "other" } }, "native-turn", "Unrelated result");
     });
     await settle();
-    expect(panel().queryByText("Scheduled task saved")).toBeNull();
+    expect(panel().queryByText(scheduleSaved)).toBeNull();
     act(() => socket.event("tool_result", 4, { tool: "cron", tool_metadata: { job_id: "scheduled-1" } }, "native-turn", "Task stored"));
     await settle();
-    expect(panel().getByText("Scheduled task saved")).toBeVisible();
+    expect(panel().getByText(scheduleSaved)).toBeVisible();
+    expect(scheduleSaved).toBe("Saved as a scheduled chat job (not a work item)");
+    expect(document.body.textContent).not.toContain("Scheduled task saved");
+    // The Coworker panel declares its surface, so the server mounts no cron tool for it (AC-18).
+    expect(starts()[0]).toMatchObject({ config: { origin_surface: "coworker" } });
     expect(panel().getByText("Remind me about the chapter", { exact: true })).toBeVisible();
     expect(panel().getByRole("link", { name: "Open conversation" })).toHaveAttribute("href", "/chat/native-session?dt_workspace=builtinGeneral");
   });

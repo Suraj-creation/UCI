@@ -89,6 +89,81 @@ it("hides reference answers, waits for the server, and only counts saved reviews
   );
 });
 
+const guidedOrigin = {
+  kind: "guided_check",
+  aid: "none_offered",
+  reference_access: "retrievable",
+  delay_s: 43512.4,
+};
+
+it("captions a check recorded from an objective item without claiming it was unaided (AC-45)", async () => {
+  const first = vi.mocked(api.getPracticeQuestion).getMockImplementation()!;
+  vi.mocked(api.getPracticeQuestion).mockImplementation(async (...args) => {
+    const question = await first(...args);
+    return {
+      ...question,
+      state: {
+        ...question.state,
+        last_review: { reviewed_at: 90, rating: "good", self_report: false, origin: guidedOrigin },
+      },
+    };
+  });
+  render(<PracticeSession ids={[8]} onClose={vi.fn()} />);
+  await screen.findByText("Which ocean?");
+  expect(
+    screen.getByText(
+      "Last review: Check after guided review · no hints in the check · 12 h after review",
+    ),
+  ).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/unaided|no hints available/i);
+  // The native answer component is unchanged.
+  expect(screen.getByRole("radio", { name: "B Atlantic" })).toBeInTheDocument();
+  expect(screen.getByRole("group")).toBeInTheDocument();
+});
+
+it("captions a prose check as self-rated (AC-45)", async () => {
+  const first = vi.mocked(api.getPracticeQuestion).getMockImplementation()!;
+  vi.mocked(api.getPracticeQuestion).mockImplementation(async (...args) => {
+    const question = await first(...args);
+    return {
+      ...question,
+      state: {
+        ...question.state,
+        last_review: { reviewed_at: 90, rating: "hard", self_report: true, origin: guidedOrigin },
+      },
+    };
+  });
+  render(<PracticeSession ids={[8]} onClose={vi.fn()} />);
+  await screen.findByText("Which ocean?");
+  expect(
+    screen.getByText("Last review: Self-rated check after guided review · 12 h after review"),
+  ).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/unaided|no hints/i);
+});
+
+it.each([
+  ["no earlier review", null],
+  ["a review with no origin", { reviewed_at: 90, rating: "good", self_report: false, origin: null }],
+  [
+    "a review from another origin kind",
+    {
+      reviewed_at: 90,
+      rating: "good",
+      self_report: false,
+      origin: { kind: "other", aid: "none_offered", reference_access: "retrievable", delay_s: 1 },
+    },
+  ],
+] as const)("shows no check caption for %s", async (_name, last_review) => {
+  const first = vi.mocked(api.getPracticeQuestion).getMockImplementation()!;
+  vi.mocked(api.getPracticeQuestion).mockImplementation(async (...args) => {
+    const question = await first(...args);
+    return { ...question, state: { ...question.state, last_review } };
+  });
+  render(<PracticeSession ids={[8]} onClose={vi.fn()} />);
+  await screen.findByText("Which ocean?");
+  expect(screen.queryByText(/Last review:/)).not.toBeInTheDocument();
+});
+
 it("keeps a failed save retryable with the same submission ID", async () => {
   vi.mocked(api.savePracticeReview).mockRejectedValueOnce(new Error("Network interrupted"));
   render(<PracticeSession ids={[8]} onClose={vi.fn()} />);

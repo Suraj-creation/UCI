@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { scopedUrl } from '@/lib/workspace-scope'
 import { offersInboxHref } from '@/features/learning-offers/model'
+import DueChecks from '@/features/study-review/DueChecks'
 import StudyReviewInbox from '@/features/study-review/StudyReviewInbox'
 import type { ReviewScope } from '@/features/study-review/model'
 import { Button, EmptyState, InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
@@ -310,6 +311,9 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
       </div>
       {pageChanged && (
         <InlineAlert>{t('responsibilitiesInbox.pageChanged')}</InlineAlert>
+      )}
+      {studyReviewScope && filter === 'results' && !history && (
+        <DueChecks key={studyReviewScope.principal + ':' + studyReviewScope.workspace} scope={studyReviewScope} />
       )}
       {studyReviewScope && ((filter === 'results' && !history) || filter === 'reconciliation') && (
         <div className="rounded-xl border border-border p-4 sm:p-5">

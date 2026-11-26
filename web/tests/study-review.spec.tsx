@@ -331,3 +331,85 @@ it.each([
   fetch.mockResolvedValue(Response.json(payload))
   await expect(readStudyReview(scope.workspace, target, new AbortController().signal)).rejects.toThrow()
 })
+
+function resultPage(review: Record<string, unknown>) {
+  fetch.mockImplementation(async () => Response.json(custodyResponse('available', { ...metadata, ...review })))
+  window.history.replaceState(null, '', reviewHref(target, scope.workspace))
+  return render(<StudyReviewResultPage scope={scope} target={target} workspace={scope.workspace} />)
+}
+
+it('says one question is held back for the later check only while the server holds one back', async () => {
+  const held = resultPage({ result: checkedResult, held_back: 1 })
+  expect(await screen.findByText('One question is held back for your later check.')).toBeVisible()
+  held.unmount()
+  resultPage({ result: checkedResult, held_back: 0 })
+  expect(await screen.findByText('Checked content')).toBeVisible()
+  expect(screen.queryByText(/held back/)).toBeNull()
+})
+
+const forbiddenClaim = /provider|billed|\bbill|charged|finished|\bstopped\b|\bterminated\b/i
+
+it.each([
+  { status: 'queued', reason: 'provider_unavailable', copy: null, chip: 'Queued' },
+  { status: 'failed', reason: 'provider_unavailable', copy: 'AVEN couldn’t finish this review. You can retry it from this revision.' },
+  { status: 'failed', reason: 'attempts_exhausted', copy: 'AVEN couldn’t finish this review. You can retry it from this revision.' },
+  { status: 'failed', reason: 'budget_exhausted',
+    copy: 'This review reached today’s study-review allowance for your account. You can retry it once the allowance renews.' },
+  { status: 'cancelled', reason: 'owner_cancelled', copy: null, chip: 'Cancelled' },
+  { status: 'stopping', reason: null, copy: 'AVEN is checking whether the running step has ended.' },
+  { status: 'stop_not_confirmed', reason: null, copy: 'AVEN is still holding usage for the last step.' },
+])('shows only AVEN-side copy for $status/$reason and never claims what the provider did (AC-48)', async ({ status, reason, copy, chip }) => {
+  resultPage({ status, reason, result: null })
+  if (copy) expect(await screen.findByText(copy)).toBeVisible()
+  else expect((await screen.findAllByText(chip!)).length).toBeGreaterThan(0)
+  const page = document.body.textContent ?? ''
+  expect(page).not.toMatch(forbiddenClaim)
+  if (status !== 'failed' || reason !== 'budget_exhausted') expect(page).not.toMatch(/allowance/)
+})
+
+it('keeps every English status and notice string free of provider, stopped, finished or billing claims', async () => {
+  const locale = (await import('@/locales/en/app.json')).default as Record<string, string>
+  const keys = Object.keys(locale).filter(key => /^studyReview\.(notice|status)\./.test(key))
+  expect(keys).toContain('studyReview.notice.budget_exhausted')
+  for (const key of keys) expect(locale[key], key).not.toMatch(forbiddenClaim)
+})
+
+function continueItem(over: Record<string, unknown>) {
+  return { ...metadata, kind: 'review', href: reviewHref(metadata, scope.workspace) + '&guided=1', ...over }
+}
+
+it('labels a due check "Check due" with no title or source, and says when Practice already saw the item', async () => {
+  fetch.mockResolvedValue(Response.json({ items: [
+    continueItem({ guided: 'due', title: null, source_title: null, check_notice: 'available' }),
+  ] }))
+  const first = render(<ContinueCard workspace={scope.workspace} principal={scope.principal} />)
+  const list = await screen.findByRole('region', { name: /^Continue$/ })
+  expect(within(list).getByText('Check due')).toBeVisible()
+  expect(within(list).getByRole('link', { name: 'Start later check' })).toBeVisible()
+  expect(list.textContent).not.toMatch(/Light reactions|Biology class|practised/)
+  first.unmount()
+  fetch.mockResolvedValue(Response.json({ items: [
+    continueItem({ guided: 'due', title: null, source_title: null, check_notice: 'suppressed',
+      check_notice_reason: 'superseded_by_native', practised_at: 1700003000 }),
+  ] }))
+  render(<ContinueCard workspace={scope.workspace} principal={scope.principal} />)
+  const again = await screen.findByRole('region', { name: /^Continue$/ })
+  expect(within(again).getByText(/^You practised this in Practice on .+\. You can still take the check\.$/)).toBeVisible()
+  expect(within(again).getByText('Check due')).toBeVisible()
+})
+
+it.each([
+  { check_outcome: 'pending', label: 'Saving to Practice…' },
+  { check_outcome: 'refused', label: 'Not recorded in Practice.' },
+  { check_outcome: null, label: 'Check submitted' },
+])('labels a submitted check by the link’s true state: $label', async ({ check_outcome, label }) => {
+  fetch.mockResolvedValue(Response.json({ items: [
+    continueItem({ guided: 'submitted', check_outcome, check_notice: 'acknowledged' }),
+  ] }))
+  render(<ContinueCard workspace={scope.workspace} principal={scope.principal} />)
+  const list = await screen.findByRole('region', { name: /^Continue$/ })
+  expect(within(list).getByText(label)).toBeVisible()
+  expect(within(list).queryByText('Check due')).toBeNull()
+  // A pending write is never reported as recorded.
+  if (check_outcome === 'pending') expect(list.textContent).not.toMatch(/Recorded in Practice/)
+})

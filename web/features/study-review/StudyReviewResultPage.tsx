@@ -67,7 +67,8 @@ function Checks({ items, keep }: { items: ReviewResult['checks']; keep?: ReactNo
   </section>
 }
 
-function ResultSections({ result, keep, source, workspace, learningSource }: {
+function ResultSections({ result, keep, source, workspace, learningSource, heldBack }: {
+  heldBack: boolean
   result: ReviewResult
   keep: (section: ReviewSection) => ReactNode
   source: Pick<ReviewDetail, 'session_id' | 'branch_id'>
@@ -94,6 +95,7 @@ function ResultSections({ result, keep, source, workspace, learningSource }: {
       <ol className="space-y-2.5">
         {result.questions.map((entry, i) => <Question entry={entry} open={open} isLearning={isLearning} key={i} />)}
       </ol>
+      {heldBack && <p className="text-sm text-muted-foreground">{t('studyReview.heldBack')}</p>}
     </section>
     {citation && <ReviewDialog open title={t(isLearning ? 'studyReview.sourcePassage' : 'studyReview.sourceMessage')} onClose={() => open(null)}>
       <blockquote className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{citation.quote}</blockquote>
@@ -103,7 +105,13 @@ function ResultSections({ result, keep, source, workspace, learningSource }: {
   </div>
 }
 
-function noticeKey(status: ReviewStatus) {
+/**
+ * Learner copy for a review that needs attention (FIRST_SLICE.md 8.2). It speaks only of AVEN's own
+ * state: it never says the provider stopped, finished or billed, because AVEN cannot know that.
+ * A failed review that hit the account allowance says so; every other failure keeps the retry copy.
+ */
+function noticeKey(status: ReviewStatus, reason?: string | null) {
+  if (status === 'failed' && reason === 'budget_exhausted') return 'studyReview.notice.budget_exhausted'
   if (status === 'blocked' || status === 'failed' || status === 'stopping' || status === 'stop_not_confirmed') return 'studyReview.notice.' + status
   return null
 }
@@ -173,7 +181,7 @@ function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrit
 
   const status = detail.status
   const result = hasReviewResult(status) ? detail.result : null
-  const notice = noticeKey(status)
+  const notice = noticeKey(status, detail.reason)
   const SourceIcon = detail.source_kind === 'mastery' ? GraduationCap
     : detail.source_kind === 'practice' ? ListChecks : MessageSquareText
   const latestRevision = detail.latest_revision ?? detail.revision
@@ -259,7 +267,7 @@ function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrit
           {t('studyReview.guided.start')}<ArrowRight aria-hidden size={16} />
         </Link>}
         {result && <ResultSections
-          result={result} source={detail} workspace={scope.workspace} learningSource={learningSource} keep={value => (
+          result={result} source={detail} workspace={scope.workspace} learningSource={learningSource} heldBack={detail.held_back === 1} keep={value => (
             <KeepPlaceButton workspace={workspace} place={{ kind: 'review', id: detail.id, revision: detail.revision, section: value }} />
           )} />}
         <div className="sticky bottom-0 flex min-w-0 flex-wrap items-center gap-2 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11">
