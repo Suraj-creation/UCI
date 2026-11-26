@@ -1,6 +1,7 @@
 import { scopedUrl } from '@/lib/workspace-scope'
 import type { ReviewSection } from '@/features/continue/model'
 import { offerDestination, type OfferSource } from '@/features/learning-offers/model'
+import type { PracticeRating } from '@/lib/practice-api'
 import { normalizeInternalReturnPath } from '@/shared/auth/return-url'
 
 export type ReviewTarget = { id: string; revision: number }
@@ -55,14 +56,36 @@ export type ReviewResult = {
   worked_example: CitedText
   checks: { criterion: string; status: 'met' | 'not_met' | 'unchecked'; detail: string }[]
 }
-export type ReviewDetail = ReviewMetadata & { result: ReviewResult | null; latest_revision?: number }
+export type ReviewDetail = ReviewMetadata & {
+  result: ReviewResult | null; latest_revision?: number
+  /** 1 while a private check question is withheld from the result until the check is done. */
+  held_back?: 0 | 1
+}
 export type ReviewCustodyState = 'source_withdrawn' | 'expired_cleanup_pending' | 'expired_removed'
 export type ReviewCustodyView = { state: 'available'; expiresAt: Date; review: ReviewDetail } |
   { state: ReviewCustodyState; expiresAt: Date; review: null }
 
-export const guidedReviewPhases = ['question', 'comparison', 'scheduled', 'due', 'checked', 'finished'] as const
+export const guidedReviewPhases = ['question', 'comparison', 'scheduled', 'due', 'submitted', 'checked', 'finished'] as const
 export type GuidedReviewPhase = typeof guidedReviewPhases[number]
-export type GuidedReviewAction = 'help' | 'reveal' | 'answer' | 'advance' | 'check'
+export type GuidedReviewAction = 'help' | 'reveal' | 'answer' | 'advance' | 'check' | 'rate' | 'self_assess' | 'remind'
+export type GuidedWindow = { tz: string; start: number; end: number }
+export type GuidedSelfAssessment = 'got_it' | 'partly' | 'not_yet'
+export type GuidedOutcome = {
+  state: 'pending' | 'recorded' | 'refused'
+  refusal: 'native_conflict' | 'native_source_unavailable' | 'access_lost' | null
+  rating: PracticeRating
+  correct: boolean | null
+  self_report: boolean
+  recorded_at: number | null
+  native_due_at: number | null
+  preceded_by_native: boolean
+}
+export type GuidedNotice = {
+  state: 'pending' | 'deferred' | 'available' | 'acknowledged' | 'suppressed'
+  reason: string | null
+  available_at: number | null
+}
+export type GuidedCheckItem = { kind: 'objective' | 'prose'; options: Record<string, string> | null; multi: boolean }
 export type GuidedReview = ReviewTarget & {
   version: number
   phase: GuidedReviewPhase
@@ -82,7 +105,50 @@ export type GuidedReview = ReviewTarget & {
   answered: number
   assisted: number
   can_write: boolean
+  binding: 'private' | 'practice'
+  check: GuidedCheckItem | null
+  outcome: GuidedOutcome | null
+  needs_rating: boolean
+  notice: GuidedNotice | null
+  remind: boolean
+  window: GuidedWindow | null
+  scheduled_at: number | null
+  submitted_at: number | null
+  self_assessment: GuidedSelfAssessment | null
+  practised_at: number | null
 }
+export type GuidedCommand = {
+  command_id?: string
+  revision: number
+  version: number
+  action: GuidedReviewAction
+  answer?: string
+  confidence?: 1 | 2 | 3 | 4
+  rating?: PracticeRating
+  self_assessment?: GuidedSelfAssessment
+  remind?: boolean
+  window?: GuidedWindow
+}
+export type DueNotice = {
+  notice_id: string
+  review_id: string
+  revision: number
+  due_at: number
+  available_at: number
+  href: string
+  why: Record<string, unknown>
+}
+/** What `GET /commands/{id}` says about a guided or notice command (FIRST_SLICE.md 6.1.3). */
+export type CommandReceipt = {
+  command_id: string
+  action: string
+  review_id: string
+  revision: number
+  accepted_at: number
+  available: boolean
+}
+/** The truth about a command id: committed and live, committed but gone, or never committed. */
+export type CommandLookup = { state: 'saved'; receipt: CommandReceipt } | { state: 'unavailable' } | { state: 'missing' }
 
 export function reviewHref(target: ReviewTarget, workspace: string, section?: ReviewSection): string {
   const params = new URLSearchParams({ study_review: target.id, revision: String(target.revision), dt_workspace: workspace })

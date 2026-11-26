@@ -32,6 +32,7 @@ const base = {
   source_label: 'Chemiosmosis', source_href: source, question: 'What drives ATP synthesis?',
   hint: null, answer: null, reference: null, due_at: null, answered: 0, assisted: 0, can_write: true,
 }
+const uuid = expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
 const projectedCheck = {
   ...base, version: 5, phase: 'due', question: 'How does the proton gradient do work?',
   due_at: 1795350000,
@@ -40,6 +41,7 @@ const projectedCheck = {
 }
 
 beforeEach(() => {
+  window.sessionStorage.clear()
   window.history.replaceState(null, '', guidedReviewHref(target, scope.workspace))
   updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: 'pilot' })
   fetch.mockReset()
@@ -106,14 +108,15 @@ it('compares a saved response and opens the delayed check state while preserving
   expect(await screen.findByRole('heading', { name: 'Compare with the reference' })).toBeVisible()
   expect(screen.getByText('My explanation')).toBeVisible()
   expect(screen.getByText('The saved reference')).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: 'Finish guided review' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule check' }))
   expect(await screen.findByRole('heading', { name: 'Later check scheduled' })).toHaveFocus()
   expect(screen.queryByText('The saved reference')).not.toBeInTheDocument()
   expect(sent).toEqual([
-    { revision: 2, version: 1, action: 'help' },
-    { revision: 2, version: 2, action: 'answer', answer: 'My explanation' },
-    { revision: 2, version: 3, action: 'advance' },
+    { command_id: uuid, revision: 2, version: 1, action: 'help' },
+    { command_id: uuid, revision: 2, version: 2, action: 'answer', answer: 'My explanation' },
+    { command_id: uuid, revision: 2, version: 3, action: 'advance' },
   ])
+  expect(new Set(sent.map(command => command.command_id)).size).toBe(3)
 })
 
 it('routes a due check directly to its cue-free guided projection and reveals comparison only after submission', async () => {
@@ -144,7 +147,7 @@ it('routes a due check directly to its cue-free guided projection and reveals co
   expect(screen.getByText('My independent explanation')).toBeVisible()
   expect(screen.getByText('The saved reference')).toBeVisible()
   expect(screen.getByRole('link', { name: 'Back to saved review' })).toHaveAttribute('href', reviewHref(target, scope.workspace))
-  expect(submitted).toEqual([{ revision: 2, version: 5, action: 'check', answer: 'My independent explanation' }])
+  expect(submitted).toEqual([{ command_id: uuid, revision: 2, version: 5, action: 'check', answer: 'My independent explanation' }])
 })
 
 it('rechecks conflicts, retains the draft on the same question, and redacts state on revoked access', async () => {
@@ -188,5 +191,366 @@ it('reads saved progress after a reveal response is lost and shows the helped co
   expect(await screen.findByText('The saved reference')).toBeVisible()
   expect(screen.getByText('Practiced with help')).toBeVisible()
   expect(screen.queryByRole('textbox', { name: 'Your response' })).not.toBeInTheDocument()
-  expect(recorded).toHaveBeenCalledExactlyOnceWith({ revision: 2, version: 1, action: 'reveal' })
+  expect(recorded).toHaveBeenCalledExactlyOnceWith({ command_id: uuid, revision: 2, version: 1, action: 'reveal' })
+})
+
+/* ── The native (Practice-bound) check, its recovery and its truthful states (FIRST_SLICE.md 2.2-2.5, 6.1, 8.3) ── */
+
+const nowSeconds = () => Math.floor(Date.now() / 1000)
+const practiceDue = {
+  ...base, version: 5, phase: 'due', binding: 'practice', source_kind: 'practice',
+  question: 'Which gas do plants release?', due_at: 1795350000, title: null, source_title: null, source_label: null,
+  source_href: null, hint: null, answer: null, reference: null,
+  check: { kind: 'objective', options: { A: 'Carbon dioxide', B: 'Oxygen' }, multi: false },
+}
+const proseDue = { ...practiceDue, check: { kind: 'prose', options: null, multi: false } }
+const recorded = (over: Record<string, unknown> = {}) => ({
+  state: 'recorded', refusal: null, rating: 'good', correct: true, self_report: false,
+  recorded_at: nowSeconds(), native_due_at: nowSeconds() + 3 * 86_400, preceded_by_native: false, ...over,
+})
+const checkedView = (outcome: Record<string, unknown> | null, over: Record<string, unknown> = {}) => ({
+  ...practiceDue, phase: 'checked', version: 7, answer: 'B', reference: 'B. Oxygen', submitted_at: nowSeconds(),
+  check: practiceDue.check, outcome, ...over,
+})
+const receipt = (commandId: string, over: Record<string, unknown> = {}) => ({
+  command_id: commandId, action: 'guided:check', review_id: target.id, revision: 2, accepted_at: nowSeconds(), available: true, ...over,
+})
+const pendingKey = () => 'aven.check:' + encodeURIComponent(JSON.stringify(['user:pilot', scope.workspace, target.id, 2]))
+
+type Handlers = {
+  get: () => Response | Promise<Response>
+  post?: (command: Record<string, unknown>) => Response | Promise<Response>
+  command?: (id: string) => Response | Promise<Response>
+}
+function route({ get, post, command }: Handlers) {
+  const posts: Record<string, unknown>[] = []
+  const lookups: string[] = []
+  fetch.mockImplementation(async (input, options) => {
+    const url = new URL(String(input), window.location.origin)
+    const lookup = /^\/api\/study-reviews\/commands\/([0-9a-f-]+)$/.exec(url.pathname)
+    if (lookup) {
+      lookups.push(lookup[1])
+      return command!(lookup[1])
+    }
+    assertRequest(input)
+    if (options?.method !== 'POST') return get()
+    const body = JSON.parse(String(options.body))
+    posts.push(body)
+    return post!(body)
+  })
+  return { posts, lookups }
+}
+const problem = (status: number, code?: string) => Response.json(code ? { detail: { code, message: code } } : { detail: 'x' }, { status })
+const visible = { selector: ':not([aria-live])' }
+const livePolite = () => document.querySelector('[aria-live="polite"]') as HTMLElement
+
+it('a Practice objective check shows only the question and options, with verbal confidence anchors and Skip selected', async () => {
+  let state: Record<string, unknown> = practiceDue
+  const { posts } = route({
+    get: () => Response.json(state),
+    post: command => {
+      state = checkedView(recorded())
+      return Response.json(state)
+    },
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByRole('heading', { name: 'Check after guided review' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Which gas do plants release?' })).toHaveFocus()
+  for (const cue of ['Reference answer', 'Show worked example', 'Open learning source']) expect(screen.queryByText(cue)).not.toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'Your answer' })).toContainElement(screen.getByRole('radio', { name: /Oxygen/ }))
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  const chips = screen.getByRole('group', { name: 'How sure are you? (optional)' })
+  expect([...chips.querySelectorAll('label')].map(label => label.textContent)).toEqual(['Skip', 'Guessing', 'Unsure', 'Fairly sure', 'Certain'])
+  expect(screen.getByRole('radio', { name: 'Skip' })).toBeChecked()
+  expect(screen.getByRole('button', { name: 'Submit check' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('radio', { name: /Oxygen/ }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Fairly sure' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Submit check' }))
+  expect(await screen.findByText(/^Recorded in Practice: Good\. Next due \S+/, visible)).toBeVisible()
+  expect(posts).toEqual([{ command_id: uuid, revision: 2, version: 5, action: 'check', answer: 'B', confidence: 3 }])
+  expect(screen.getByRole('heading', { name: 'Check complete' })).toHaveFocus()
+  expect(screen.queryByRole('button', { name: 'Submit check' })).not.toBeInTheDocument()
+  await waitFor(() => expect(livePolite()).toHaveTextContent(/^Recorded in Practice: Good, next due /))
+  expect(window.sessionStorage.getItem(pendingKey())).toBeNull()
+})
+
+it('a Practice prose check is rated by the learner, with no confidence scale, and is labelled as self-rated', async () => {
+  let state: Record<string, unknown> = proseDue
+  const { posts } = route({
+    get: () => Response.json(state),
+    post: command => {
+      if (command.action === 'check') state = { ...proseDue, phase: 'submitted', version: 6, answer: 'It releases oxygen',
+        reference: 'Oxygen', needs_rating: true, submitted_at: nowSeconds() }
+      else state = checkedView(recorded({ rating: 'hard', correct: null, self_report: true, native_due_at: nowSeconds() + 600 }),
+        { check: proseDue.check, answer: 'It releases oxygen', reference: 'Oxygen' })
+      return Response.json(state)
+    },
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  const box = await screen.findByRole('textbox', { name: 'Your response' })
+  expect(screen.queryByRole('group', { name: 'How sure are you? (optional)' })).not.toBeInTheDocument()
+  fireEvent.change(box, { target: { value: 'It releases oxygen' } })
+  fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true })
+  const rating = await screen.findByRole('heading', { name: 'How did you do?' })
+  await waitFor(() => expect(rating).toHaveFocus())
+  expect(screen.getByText('Oxygen')).toBeVisible()
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^Hard / }))
+  const line = await screen.findByText('Recorded in Practice as your own rating: Hard. Next due in 10 minutes.')
+  await waitFor(() => expect(line).toHaveFocus())
+  expect(screen.getByText('Self-rated')).toBeVisible()
+  expect(posts).toEqual([
+    { command_id: uuid, revision: 2, version: 5, action: 'check', answer: 'It releases oxygen' },
+    { command_id: uuid, revision: 2, version: 6, action: 'rate', rating: 'hard' },
+  ])
+})
+
+it('never says recorded for a pending link and never offers a resubmit for a saved check', async () => {
+  route({ get: () => Response.json(checkedView({ ...recorded(), state: 'pending', recorded_at: null, native_due_at: null, correct: null }, { phase: 'submitted' })) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByText('Saving to Practice…')).toBeVisible()
+  expect(screen.queryByText(/Recorded in Practice/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/Next due/)).not.toBeInTheDocument()
+  for (const name of ['Submit check', 'Submit again', /^Again /]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+})
+
+it('shows a refused link as not recorded, with its reason and no way to send it again', async () => {
+  route({ get: () => Response.json(checkedView({ ...recorded(), state: 'refused', refusal: 'native_conflict', recorded_at: null, native_due_at: null, correct: null })) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByText('Not recorded in Practice.')).toBeVisible()
+  expect(screen.getByText('The Practice question changed before your check could be saved.')).toBeVisible()
+  expect(screen.queryByText(/^Recorded in Practice/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Submit/ })).not.toBeInTheDocument()
+})
+
+it('looks up the receipt after the network drops, shows Check saved, and never posts a second time (AC-38)', async () => {
+  let committed = false
+  const { posts, lookups } = route({
+    get: () => Response.json(committed ? checkedView(recorded()) : practiceDue),
+    post: () => {
+      committed = true
+      throw new TypeError('Network dropped after the server committed')
+    },
+    command: id => Response.json(receipt(id)),
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('radio', { name: /Oxygen/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Submit check' }))
+  expect(await screen.findByText('Check saved', visible)).toBeVisible()
+  await waitFor(() => expect(livePolite()).toHaveTextContent(/Check saved|Recorded in Practice/))
+  expect(await screen.findByText(/^Recorded in Practice: Good/, visible)).toBeVisible()
+  expect(posts).toHaveLength(1)
+  expect(lookups).toEqual([posts[0].command_id])
+  expect(screen.queryByRole('button', { name: /Submit/ })).not.toBeInTheDocument()
+  expect(window.sessionStorage.getItem(pendingKey())).toBeNull()
+})
+
+it.each([
+  ['a receipt for a check that is no longer available', (id: string) => Response.json(receipt(id, { available: false }))],
+  ['a retired review', () => problem(404, 'review_unavailable')],
+])('says this check is no longer available for %s and offers no resubmit (AC-63)', async (_, answer) => {
+  const { posts } = route({
+    get: () => Response.json(practiceDue),
+    post: () => { throw new TypeError('Network dropped') },
+    command: id => answer(id),
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('radio', { name: /Oxygen/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Submit check' }))
+  expect(await screen.findByText('This check is no longer available.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /Submit|Again/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  expect(posts).toHaveLength(1)
+  expect(window.sessionStorage.getItem(pendingKey())).toBeNull()
+})
+
+it('offers Submit again, with the same command id and payload, only when the receipt never committed', async () => {
+  let committed = false
+  const { posts, lookups } = route({
+    get: () => Response.json(committed ? checkedView(recorded()) : practiceDue),
+    post: () => {
+      if (posts.length === 1) throw new TypeError('Never reached the server')
+      committed = true
+      return Response.json(checkedView(recorded()))
+    },
+    command: () => problem(404, 'receipt_missing'),
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('radio', { name: /Oxygen/ }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Certain' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Submit check' }))
+  expect(await screen.findByText('Not saved yet. Submit again?')).toBeVisible()
+  expect(window.sessionStorage.getItem(pendingKey())).not.toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Submit again' }))
+  expect(await screen.findByText(/^Recorded in Practice: Good/, visible)).toBeVisible()
+  expect(posts).toHaveLength(2)
+  expect(posts[1]).toEqual(posts[0])
+  expect(lookups).toEqual([posts[0].command_id])
+})
+
+it('says it could not confirm when the lookup itself fails, and offers only another lookup', async () => {
+  const { posts, lookups } = route({
+    get: () => Response.json(practiceDue),
+    post: () => problem(503),
+    command: () => problem(503),
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('radio', { name: /Oxygen/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Submit check' }))
+  expect(await screen.findByText(/couldn’t confirm whether your check was saved/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: /Submit/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+  await waitFor(() => expect(lookups).toHaveLength(2))
+  expect(posts).toHaveLength(1)
+})
+
+it('recovers a check sent before the page loaded by asking for its receipt, without posting (V8)', async () => {
+  const commandId = '4b0d3a9e-5d9c-4d3e-8d5f-3f6f7a1b2c3d'
+  window.sessionStorage.setItem(pendingKey(), JSON.stringify({ command_id: commandId, action: 'check', version: 5, answer: 'B' }))
+  const { posts, lookups } = route({
+    get: () => Response.json(checkedView(recorded())),
+    command: id => Response.json(receipt(id)),
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByText('Check saved', visible)).toBeVisible()
+  expect(lookups).toEqual([commandId])
+  expect(posts).toEqual([])
+  await waitFor(() => expect(window.sessionStorage.getItem(pendingKey())).toBeNull())
+})
+
+it('keeps the answer and says Practice is unavailable when nothing was written (V7)', async () => {
+  const { lookups } = route({
+    get: () => Response.json(practiceDue),
+    post: () => problem(503, 'native_source_unavailable'),
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('radio', { name: /Oxygen/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Submit check' }))
+  expect(await screen.findByText('Practice is temporarily unavailable. Your check is still due.')).toBeVisible()
+  expect(screen.getByRole('radio', { name: /Oxygen/ })).toBeChecked()
+  expect(screen.getByRole('button', { name: 'Submit check' })).toBeEnabled()
+  expect(lookups).toEqual([])
+  expect(window.sessionStorage.getItem(pendingKey())).toBeNull()
+})
+
+it('replaces a stale check control with the other device\'s result, focuses it and announces it once (AC-14, AC-62)', async () => {
+  let committed = false
+  route({
+    get: () => Response.json(committed ? checkedView(recorded(), { submitted_at: 1795353600 }) : practiceDue),
+    post: () => {
+      committed = true
+      return problem(409)
+    },
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('radio', { name: /Oxygen/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Submit check' }))
+  const message = await screen.findByRole('heading', { name: /^This check was submitted on another device at / })
+  await waitFor(() => expect(message).toHaveFocus())
+  expect(screen.getByText(/^Recorded in Practice: Good/, visible)).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Submit check' })).not.toBeInTheDocument()
+  expect(screen.queryByText('This review changed. Check the current question before submitting.')).not.toBeInTheDocument()
+  expect(livePolite().textContent).toBe(message.textContent)
+  expect(window.sessionStorage.getItem(pendingKey())).toBeNull()
+})
+
+it('schedules with a reminder, the hours disclosure closes on Escape, and the scheduled view tells the truth about it', async () => {
+  const lastComparison = { ...base, version: 3, phase: 'comparison', answer: 'Mine', reference: 'The saved reference', answered: 1 }
+  let state: Record<string, unknown> = lastComparison
+  const { posts } = route({
+    get: () => Response.json(state),
+    post: command => {
+      if (command.action === 'advance') state = { ...base, version: 4, phase: 'scheduled', question: null, due_at: 1795350000,
+        remind: true, window: command.window, notice: { state: 'deferred', reason: 'quiet', available_at: null } }
+      else state = { ...(state as object), version: 5, remind: false, notice: { state: 'suppressed', reason: 'opt_in_off', available_at: null } }
+      return Response.json(state)
+    },
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByText(/^One question from this review is held back for your later check, from /)).toBeVisible()
+  fireEvent.click(screen.getByRole('checkbox', { name: /^Remind me in AVEN \(08:00–21:00, \S+\)$/ }))
+  const toggle = screen.getByRole('button', { name: 'Change hours' })
+  fireEvent.click(toggle)
+  fireEvent.change(screen.getByRole('combobox', { name: 'From' }), { target: { value: '540' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Until' }), { target: { value: '540' } })
+  expect(screen.getByText('Choose hours that are at least one hour apart.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Schedule check' })).toBeDisabled()
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'From' }), { key: 'Escape' })
+  expect(screen.queryByRole('combobox', { name: 'From' })).not.toBeInTheDocument()
+  expect(toggle).toHaveFocus()
+  fireEvent.click(toggle)
+  fireEvent.change(screen.getByRole('combobox', { name: 'Until' }), { target: { value: '1200' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule check' }))
+  expect(await screen.findByRole('heading', { name: 'Later check scheduled' })).toHaveFocus()
+  expect(posts[0]).toEqual({ command_id: uuid, revision: 2, version: 3, action: 'advance', remind: true,
+    window: { tz: expect.any(String), start: 540, end: 1200 } })
+  expect(await screen.findByText(/^Reminder on \(09:00–20:00, /)).toBeVisible()
+  await waitFor(() => expect(livePolite()).toHaveTextContent(/^Check scheduled for .*Reminder on\.$/))
+  expect(screen.queryByRole('button', { name: 'Remind me in AVEN' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Stop reminders for this check' }))
+  expect(await screen.findByText('No reminder for this check.')).toBeVisible()
+  expect(posts[1]).toEqual({ command_id: uuid, revision: 2, version: 4, action: 'remind', remind: false })
+  expect(livePolite()).toHaveTextContent('Reminders stopped.')
+  expect(screen.getByRole('button', { name: 'Remind me in AVEN' })).toBeVisible()
+})
+
+it('does not offer to turn a reminder back on once its notice was released, and says so when the server refuses', async () => {
+  const released = { ...base, version: 4, phase: 'scheduled', question: null, due_at: 1795350000, remind: false,
+    notice: { state: 'suppressed', reason: 'opt_in_off', available_at: 1795353600 } }
+  route({ get: () => Response.json(released) })
+  const { unmount } = render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByText('No reminder for this check.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Remind me in AVEN' })).not.toBeInTheDocument()
+  unmount()
+  const open = { ...released, notice: null }
+  route({ get: () => Response.json(open), post: () => problem(409) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Remind me in AVEN' }))
+  expect(await screen.findByText('Reminders are not available for this check.')).toBeVisible()
+})
+
+it('saves a private check\'s self-assessment once and records nothing as Practice', async () => {
+  let state: Record<string, unknown> = { ...base, version: 6, phase: 'checked', question: 'How does the proton gradient do work?',
+    answer: 'Mine', reference: 'The saved reference', self_assessment: null }
+  const { posts } = route({
+    get: () => Response.json(state),
+    post: command => {
+      state = { ...state, version: 7, self_assessment: command.self_assessment }
+      return Response.json(state)
+    },
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByRole('heading', { name: 'How did it go?' })).toBeVisible()
+  expect(screen.queryByText(/Practice:/)).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Partly' }))
+  expect(await screen.findByText('You marked this: Partly.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Got it' })).not.toBeInTheDocument()
+  expect(posts).toEqual([{ command_id: uuid, revision: 2, version: 6, action: 'self_assess', self_assessment: 'partly' }])
+})
+
+it('keeps the delayed check cue-free for a Practice binding even when a response carries cues', async () => {
+  route({ get: () => Response.json({ ...practiceDue, hint: 'A hint', answer: 'Earlier', reference: 'B. Oxygen',
+    outcome: recorded(), practised_at: 1795000000, title: 'Leaky title', needs_rating: true }) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByRole('heading', { name: 'Which gas do plants release?' })).toBeVisible()
+  for (const cue of ['A hint', 'Earlier', 'B. Oxygen', 'Leaky title']) expect(screen.queryByText(cue)).not.toBeInTheDocument()
+  expect(screen.queryByText(/Recorded in Practice/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'How did you do?' })).not.toBeInTheDocument()
+})
+
+it('looks a stored command up once, however often the parent rebuilds the target', async () => {
+  const commandId = '4b0d3a9e-5d9c-4d3e-8d5f-3f6f7a1b2c3d'
+  window.sessionStorage.setItem(pendingKey(), JSON.stringify({ command_id: commandId, action: 'check', version: 5, answer: 'B' }))
+  const { posts, lookups } = route({
+    get: () => Response.json(practiceDue),
+    command: () => problem(404, 'receipt_missing'),
+  })
+  const { rerender } = render(<GuidedReviewPage scope={scope} target={{ ...target }} workspace={scope.workspace} />)
+  expect(await screen.findByText('Not saved yet. Submit again?')).toBeVisible()
+  rerender(<GuidedReviewPage scope={scope} target={{ ...target }} workspace={scope.workspace} />)
+  rerender(<GuidedReviewPage scope={scope} target={{ ...target }} workspace={scope.workspace} />)
+  expect(screen.getByText('Not saved yet. Submit again?')).toBeVisible()
+  expect(lookups).toEqual([commandId])
+  expect(posts).toEqual([])
 })

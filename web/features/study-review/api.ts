@@ -1,7 +1,8 @@
 import { scopedUrl } from '@/lib/workspace-scope'
 import { apiFetch } from '@/shared/api/client'
 import {
-  guidedReviewPhases, studyLearningSourceHref, type GuidedReview, type GuidedReviewAction,
+  guidedReviewPhases, studyLearningSourceHref, type CommandLookup, type CommandReceipt, type DueNotice,
+  type GuidedCommand, type GuidedNotice, type GuidedReview,
   type OfferReviewAdmission, type OfferReviewPreview, type OfferReviewTarget,
   type ReviewAction, type ReviewAdmission, type ReviewCustodyView, type ReviewDetail, type ReviewMetadata, type ReviewedSource,
   type ReviewSource, type ReviewTarget, type SourceSelection,
@@ -34,9 +35,17 @@ async function json<T>(workspace: string, path: string, signal: AbortSignal, dat
   return (await fetchReview(workspace, path, signal, data)).json()
 }
 
+export type AvailabilityReason = '' | 'not_member' | 'unavailable' | 'auth_disabled' | 'unsupported_topology' |
+  'unsupported_sqlite_runtime' | 'unsupported_storage' | 'store_incompatible' | 'store_busy'
+
 export async function reviewEnabled(workspace: string, signal: AbortSignal) {
-  const status = await json<{enabled: boolean; can_prepare?: boolean}>(workspace, '/availability', signal)
-  return { enabled: status.enabled === true, canPrepare: status.enabled === true && status.can_prepare !== false }
+  const status = await json<{enabled: boolean; can_prepare?: boolean; reason?: string}>(workspace, '/availability', signal)
+  // A learner only ever sees '', 'not_member' or 'unavailable'; the operator reasons reach an admin alone.
+  return {
+    enabled: status.enabled === true,
+    canPrepare: status.enabled === true && status.can_prepare !== false,
+    reason: (typeof status.reason === 'string' ? status.reason : '') as AvailabilityReason,
+  }
 }
 
 export async function readReviewSource(workspace: string, sessionId: string, branchId: number | undefined, signal: AbortSignal) {
@@ -115,32 +124,97 @@ export async function readStudyReview(workspace: string, target: ReviewTarget, s
   throw new Error('Invalid study review custody')
 }
 
+const bindings = ['private', 'practice']
+const outcomeStates = ['pending', 'recorded', 'refused']
+const noticeStates = ['pending', 'deferred', 'available', 'acknowledged', 'suppressed']
+
 function guidedProjection(raw: GuidedReview, target: ReviewTarget): GuidedReview {
   if (!raw || raw.id !== target.id || raw.revision !== target.revision) throw new StudyReviewHttpError(404)
+  const binding = raw.binding ?? 'private'
   if (!guidedReviewPhases.includes(raw.phase) || !Number.isSafeInteger(raw.version) || raw.version < 0 ||
       !Number.isSafeInteger(raw.position) || raw.position < 1 || !Number.isSafeInteger(raw.total) ||
-      !['chat', 'mastery', 'practice'].includes(raw.source_kind) || typeof raw.can_write !== 'boolean') {
+      !['chat', 'mastery', 'practice'].includes(raw.source_kind) || typeof raw.can_write !== 'boolean' ||
+      !bindings.includes(binding) || (raw.outcome && !outcomeStates.includes(raw.outcome.state)) ||
+      (raw.notice && !noticeStates.includes(raw.notice.state))) {
     throw new Error('Invalid guided review')
   }
-  if (raw.phase === 'due') {
+  // Fields an older server does not send take their neutral value, so the page never guesses a state.
+  const view: GuidedReview = {
+    ...raw, binding,
+    // The answer options exist only for a Practice-bound check; a private check never carries them.
+    check: binding === 'practice' ? raw.check ?? null : null,
+    outcome: raw.outcome ?? null, needs_rating: raw.needs_rating === true, notice: raw.notice ?? null,
+    remind: raw.remind === true, window: raw.window ?? null, scheduled_at: raw.scheduled_at ?? null,
+    submitted_at: raw.submitted_at ?? null, self_assessment: raw.self_assessment ?? null,
+    practised_at: raw.practised_at ?? null,
+  }
+  if (view.phase === 'due') {
     // Keep the delayed check question-only even if a response carries extra fields.
     return {
-      ...raw, title: null, source_title: null, source_label: null, source_href: null,
+      ...view, title: null, source_title: null, source_label: null, source_href: null,
       hint: null, answer: null, reference: null, used_help: false,
+      outcome: null, practised_at: null, needs_rating: false, self_assessment: null,
     }
   }
-  return raw
+  return view
 }
 
 export async function readGuidedReview(workspace: string, target: ReviewTarget, signal: AbortSignal) {
   return guidedProjection(await json<GuidedReview>(workspace, reviewPath(target, '/guided'), signal), target)
 }
 
-export async function submitGuidedReviewAction(
-  workspace: string, target: ReviewTarget, version: number, action: GuidedReviewAction, signal: AbortSignal, answer?: string,
-) {
-  const command = { revision: target.revision, version, action, ...(answer === undefined ? {} : { answer }) }
+export async function submitGuidedReviewAction(workspace: string, target: ReviewTarget, command: GuidedCommand, signal: AbortSignal) {
+  if (command.revision !== target.revision) throw new Error('Guided command revision mismatch')
   return guidedProjection(await json<GuidedReview>(workspace, reviewPath(target, '/guided'), signal, command), target)
+}
+
+export async function listDueNotices(workspace: string, signal: AbortSignal): Promise<DueNotice[]> {
+  const response = await json<{items: DueNotice[]; count: number}>(workspace, '/notices', signal)
+  if (!Array.isArray(response?.items) || response.items.some(item => typeof item?.notice_id !== 'string' ||
+      typeof item.review_id !== 'string' || !Number.isSafeInteger(item.revision) || typeof item.href !== 'string')) {
+    throw new Error('Invalid due check list')
+  }
+  return response.items
+}
+
+async function noticeAction(workspace: string, noticeId: string, verb: 'acknowledge' | 'stop', signal: AbortSignal, command: object) {
+  const notice = await json<GuidedNotice>(workspace, '/notices/' + encodeURIComponent(noticeId) + '/' + verb, signal, command)
+  if (!notice || !noticeStates.includes(notice.state)) throw new Error('Invalid due check notice')
+  return notice
+}
+
+export function acknowledgeNotice(
+  workspace: string, noticeId: string, command: { command_id: string; reason: 'opened' | 'not_now' }, signal: AbortSignal,
+) {
+  return noticeAction(workspace, noticeId, 'acknowledge', signal, command)
+}
+
+export function stopNotice(workspace: string, noticeId: string, command: { command_id: string }, signal: AbortSignal) {
+  return noticeAction(workspace, noticeId, 'stop', signal, command)
+}
+
+/**
+ * Ask whether a guided or notice command committed (FIRST_SLICE.md 6.1.3). Only `missing` means it
+ * never did; `unavailable` (a live receipt whose check is gone, or a retired review) and `saved`
+ * both mean it did, so neither is ever a reason to send the command again. Anything else rejects:
+ * the caller must say it could not confirm and still offer no resubmit.
+ */
+export async function readCommand(workspace: string, commandId: string, signal: AbortSignal): Promise<CommandLookup> {
+  let receipt: CommandReceipt
+  try {
+    receipt = await json<CommandReceipt>(workspace, '/commands/' + encodeURIComponent(commandId), signal)
+  } catch (failure) {
+    if (failure instanceof StudyReviewHttpError && failure.status === 404) {
+      if (failure.code === 'receipt_missing') return { state: 'missing' }
+      if (failure.code === 'review_unavailable') return { state: 'unavailable' }
+    }
+    throw failure
+  }
+  if (receipt?.command_id !== commandId || typeof receipt.action !== 'string' || typeof receipt.available !== 'boolean' ||
+      !/^(guided|notice):/.test(receipt.action)) {
+    throw new Error('Invalid command receipt')
+  }
+  return receipt.available ? { state: 'saved', receipt } : { state: 'unavailable' }
 }
 
 export function submitReviewAction(workspace: string, target: ReviewTarget, action: ReviewAction, signal: AbortSignal, note?: string) {
