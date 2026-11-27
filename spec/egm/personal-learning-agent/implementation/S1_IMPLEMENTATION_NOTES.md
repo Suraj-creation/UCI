@@ -1208,3 +1208,8 @@ AC-81 keeps the existing Practice renderer and the due-check disclosure rules. T
 AC-80 extends the packaged native journey with two earlier questions, an actual saved comparison, and math and long inline code in the original Practice question. The fixture opt-in is separate from the process-kill harness. The audit measures 44 px targets and horizontal fit at 412 px and 320 px, verifies question focus and the real counting open, and exercises the review-only Inbox at 320 px by simulating an unavailable tracking store while reading the real scoped notice. D9 remains separate from this journey.
 
 Windows test-first evidence: 18 missing caption and Markdown assertions and two locale assertions failed before the changes. Afterward 75 focused Vitest tests and seven Node locale tests passed. Typecheck, i18n, architecture and generated contract checks passed. Targeted ESLint had zero errors and two existing image warnings. Packaged-browser results are recorded in the H4 review and the exact-candidate record when run.
+
+### H4 review round 1
+
+- The guided question, comparison reference and native choices share the same inert Markdown settings. The two renderer paths retain authored alternative text without loading images. Practice currently stores free-form question content without image-dependence metadata.
+- The packaged audit now checks the long literal within its content column and includes the checkbox label hit area, hour selectors and scheduled actions. The original H4 candidate passed the native packaged journey including the Ready fallback. That run preceded these additional assertions and does not qualify the fix revision.

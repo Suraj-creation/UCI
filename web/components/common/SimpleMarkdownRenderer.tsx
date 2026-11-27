@@ -381,7 +381,7 @@ export default function SimpleMarkdownRenderer({
       );
     },
     img: ({ node, src, alt, ...props }: any) => {
-      if (!enableImages) return null;
+      if (!enableImages) return alt ? <span>{alt}</span> : null;
       const attachmentName = parseAttachmentHref(src);
       const className = `${gap} inline-block max-w-full rounded-lg border border-[var(--border)]`;
       if (attachmentName) {

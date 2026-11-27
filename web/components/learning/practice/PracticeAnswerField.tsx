@@ -1,7 +1,7 @@
 'use client'
 
 import Markdown from '@/components/common/MarkdownRenderer'
-import { practiceMarkdown } from '@/lib/practice-content'
+import { INERT_PRACTICE_MARKDOWN, practiceMarkdown } from '@/lib/practice-content'
 import { useTranslation } from 'react-i18next'
 
 export function PracticeAnswerField({
@@ -11,6 +11,7 @@ export function PracticeAnswerField({
   answer,
   onChange,
   disabled,
+  inertMarkdown = false,
 }: {
   id: number | string
   multi: boolean
@@ -18,9 +19,11 @@ export function PracticeAnswerField({
   answer: string
   onChange: (answer: string) => void
   disabled: boolean
+  inertMarkdown?: boolean
 }) {
   const { t } = useTranslation()
   const choices = Object.entries(options || {})
+  const markdownProps = inertMarkdown ? INERT_PRACTICE_MARKDOWN : { allowHtml: false }
   return (
     <>
       {multi && (
@@ -57,7 +60,7 @@ export function PracticeAnswerField({
                 />
                 <span className="font-semibold">{key}</span>
                 <div className="min-w-0">
-                  <Markdown content={practiceMarkdown(text)} allowHtml={false} />
+                  <Markdown content={practiceMarkdown(text)} {...markdownProps} className={inertMarkdown ? 'overflow-x-auto' : undefined} />
                 </div>
               </label>
             )

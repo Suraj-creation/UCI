@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import Markdown from '@/components/common/MarkdownRenderer'
 import { FeaturePage, PAGE_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { PracticeAnswerField } from '@/components/learning/practice/PracticeAnswerField'
-import { practiceMarkdown } from '@/lib/practice-content'
+import { INERT_PRACTICE_MARKDOWN, practiceMarkdown } from '@/lib/practice-content'
 import { randomUuid } from '@/lib/random-uuid'
 import { recoveryPrincipalSnapshot } from '@/lib/recovery-principal'
 import { Button, Field, InlineAlert, StatusChip } from '@/shared/ui'
@@ -410,7 +410,7 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
           {inputPhase && state.can_write && promptKey && !formLocked && <form onSubmit={answer} className="space-y-3">
             {due && objective ? <>
               <PracticeAnswerField id={'check-' + id} multi={objective.multi} options={objective.options} answer={text}
-                onChange={value => setDraft({ key: promptKey, value })} disabled={busy} />
+                onChange={value => setDraft({ key: promptKey, value })} disabled={busy} inertMarkdown />
               <ConfidenceChips name={'confidence-' + id} value={confidence} disabled={busy}
                 onChange={value => setConfidenceChoice({ key: promptKey, value })} />
             </> : <Field label={t(prefix + 'response')}>
@@ -474,11 +474,7 @@ function GuidedMarkdown({ content, className }: { content: string; className: st
   return <Markdown
     content={practiceMarkdown(content)}
     variant="prose"
-    allowHtml={false}
-    enableCode={false}
-    enableMermaid={false}
-    enableImages={false}
-    enableLinks={false}
+    {...INERT_PRACTICE_MARKDOWN}
     className={'min-w-0 overflow-x-auto [overflow-wrap:anywhere] [&_pre]:max-w-full [&_pre]:overflow-x-auto ' + className}
   />
 }

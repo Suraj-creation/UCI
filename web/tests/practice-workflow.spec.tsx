@@ -90,6 +90,24 @@ it("hides reference answers, waits for the server, and only counts saved reviews
   );
 });
 
+it("keeps images and links in ordinary Practice choices", async () => {
+  const initial = vi.mocked(api.getPracticeQuestion).getMockImplementation()!;
+  vi.mocked(api.getPracticeQuestion).mockImplementation(async (...args) => {
+    const question = await initial(...args);
+    return {
+      ...question,
+      entry: {
+        ...question.entry,
+        options: { A: "![Pacific diagram](/fixture-image.svg) [Chart](/fixture-material)", B: "Atlantic" },
+      },
+    };
+  });
+  render(<PracticeSession ids={[8]} onClose={vi.fn()} />);
+  expect(await screen.findByRole("img", { name: "Pacific diagram" })).toHaveAttribute("src", "/fixture-image.svg");
+  expect(screen.getByRole("link", { name: "Chart" })).toHaveAttribute("href", "/fixture-material");
+  expect(screen.getByRole("radio", { name: /A Pacific diagram Chart/ })).toBeEnabled();
+});
+
 const guidedOrigin = {
   kind: "guided_check",
   aid: "none_offered",

@@ -181,6 +181,7 @@ it.each([
   expect(prompt.getByText('mass').tagName).toBe('CODE')
   await waitFor(() => expect(heading.querySelector('.katex')).toBeInTheDocument())
   expect(prompt.getByText('variable name')).toBeVisible()
+  expect(prompt.getByText('Unneeded figure')).toBeVisible()
   expect(prompt.queryByRole('link')).not.toBeInTheDocument()
   expect(prompt.queryByRole('img')).not.toBeInTheDocument()
   expect(heading.querySelector('#raw-question-control')).not.toBeInTheDocument()
@@ -208,6 +209,18 @@ it('keeps images and links inert in a prompt without rich Markdown (AC-81)', asy
   expect(within(heading).queryByRole('img')).not.toBeInTheDocument()
   expect(within(heading).queryByRole('link')).not.toBeInTheDocument()
   expect(within(heading).getByText('Variable name')).toBeVisible()
+  expect(within(heading).getByText('Unneeded figure')).toBeVisible()
+})
+
+it('keeps a question written entirely as image alternative text readable (AC-81)', async () => {
+  route({ get: () => Response.json({
+    ...projectedCheck, question: '![What does the dotted line mean?](/fixture-image.svg)',
+  }) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  const heading = await screen.findByRole('heading', { name: 'What does the dotted line mean?', level: 2 })
+  expect(heading).toHaveFocus()
+  expect(within(heading).queryByRole('img')).not.toBeInTheDocument()
+  expect(heading.querySelector('[src], [href]')).not.toBeInTheDocument()
 })
 
 it('rechecks conflicts, retains the draft on the same question, and redacts state on revoked access', async () => {
@@ -264,6 +277,32 @@ const practiceDue = {
   check: { kind: 'objective', options: { A: 'Carbon dioxide', B: 'Oxygen' }, multi: false },
 }
 const proseDue = { ...practiceDue, check: { kind: 'prose', options: null, multi: false } }
+
+it('renders native guided choice labels as inert Markdown while keeping them selectable (AC-81)', async () => {
+  route({ get: () => Response.json({
+    ...practiceDue,
+    check: {
+      ...practiceDue.check,
+      options: {
+        A: '![Diagram label](/fixture-image.svg) [Study material](/fixture-material) and $O_2$',
+        B: 'A second option',
+      },
+    },
+  }) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+
+  const answers = within(await screen.findByRole('group', { name: 'Your answer' }))
+  const choice = await answers.findByRole('radio', { name: /^A Diagram label Study material/ })
+  expect(answers.getByText('Diagram label')).toBeVisible()
+  expect(answers.getByText('Study material')).toBeVisible()
+  expect(answers.queryByRole('img')).not.toBeInTheDocument()
+  expect(answers.queryByRole('link')).not.toBeInTheDocument()
+  await waitFor(() => expect(choice.closest('label')?.querySelector('.katex')).toBeInTheDocument())
+  fireEvent.click(choice)
+  expect(choice).toBeChecked()
+  expect(screen.getByRole('button', { name: 'Submit check' })).toBeEnabled()
+})
+
 const recorded = (over: Record<string, unknown> = {}) => ({
   state: 'recorded', refusal: null, rating: 'good', correct: true, self_report: false,
   recorded_at: nowSeconds(), native_due_at: nowSeconds() + 3 * 86_400, preceded_by_native: false, ...over,

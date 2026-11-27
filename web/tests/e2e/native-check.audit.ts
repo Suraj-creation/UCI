@@ -123,8 +123,9 @@ async function fitsPrompt(
   page: Page, heading: ReturnType<Page['locator']>, controls: ReturnType<Page['locator']>[],
 ) {
   const formula = heading.locator('.katex')
+  const literal = heading.locator('code', { hasText: LONG_CODE })
   await expect(heading.getByText('whole prompt', { exact: true })).toBeVisible()
-  await expect(heading.locator('code', { hasText: LONG_CODE })).toBeVisible()
+  await expect(literal).toBeVisible()
   await expect(formula).toBeVisible()
   await fits(page, WIDTH, controls)
   await inside(page, WIDTH, formula)
@@ -133,6 +134,9 @@ async function fitsPrompt(
     await fits(page, NARROW, controls)
     await inside(page, NARROW, heading)
     await inside(page, NARROW, formula)
+    await inside(page, NARROW, literal)
+    const [client, scroll] = await heading.locator('.md-renderer').evaluate(el => [el.clientWidth, el.scrollWidth])
+    expect(scroll, 'the long literal wraps inside the question column').toBeLessThanOrEqual(client)
   } finally {
     await page.setViewportSize({ width: WIDTH, height: 915 })
   }
@@ -242,14 +246,26 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       await remind.check()
       await phone.getByRole('button', { name: 'Change hours', exact: true }).tap()
       // The audit runs at any wall-clock time, so the window covers the day: the notice is never deferred.
-      await phone.getByRole('combobox', { name: /^From/ }).selectOption({ value: '0' })
-      await phone.getByRole('combobox', { name: /^Until/ }).selectOption({ value: '1440' })
-      await fits(phone, WIDTH, [phone.getByRole('button', { name: 'Schedule check', exact: true }), phone.getByRole('button', { name: 'Change hours', exact: true })])
-      await narrow(phone, [phone.getByRole('button', { name: 'Schedule check', exact: true }), phone.getByRole('button', { name: 'Change hours', exact: true })])
+      const from = phone.getByRole('combobox', { name: /^From/ })
+      const until = phone.getByRole('combobox', { name: /^Until/ })
+      await from.selectOption({ value: '0' })
+      await until.selectOption({ value: '1440' })
+      const controls = [
+        phone.locator('[data-guided-review-phase="comparison"]').getByRole('link'),
+        phone.locator('label').filter({ has: phone.getByRole('checkbox', { name: /^Remind me in AVEN/ }) }),
+        phone.getByRole('button', { name: 'Schedule check', exact: true }),
+        phone.getByRole('button', { name: 'Change hours', exact: true }), from, until,
+      ]
+      await fits(phone, WIDTH, controls)
+      await narrow(phone, controls)
       await capture(phone, 'phone-native-check-schedule')
       await phone.getByRole('button', { name: 'Schedule check', exact: true }).tap()
-      await expect(phone.locator('[data-guided-review-phase="scheduled"]')).toBeVisible()
+      const scheduledView = phone.locator('[data-guided-review-phase="scheduled"]')
+      await expect(scheduledView).toBeVisible()
       await expect(live).toHaveText(/^Check scheduled for /)
+      const scheduledControls = [scheduledView.getByRole('link'), scheduledView.getByRole('button')]
+      await fits(phone, WIDTH, scheduledControls)
+      await narrow(phone, scheduledControls)
       const scheduled = await read<Guided>(phone.request, guidedPath(review))
       expect(scheduled).toMatchObject({ phase: 'scheduled', remind: true, question: null, answer: null, reference: null })
       expect(scheduled.notice).toMatchObject({ state: expect.stringMatching(/^(pending|deferred)$/) })
