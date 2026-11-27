@@ -6,6 +6,7 @@ export interface MarkdownRendererProps {
   enableCode?: boolean;
   enableMermaid?: boolean;
   enableImages?: boolean;
+  enableLinks?: boolean;
   allowHtml?: boolean;
   /** Add source-line markers used by synchronized editor previews. */
   trackSourceLines?: boolean;

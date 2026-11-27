@@ -1338,6 +1338,8 @@ def browser(
     while frontend_port == backend_port:
         frontend_port = port()
     bootstrap_args, serve_args = fixture_args, fixture_args
+    if native_check:
+        bootstrap_args = [*bootstrap_args, "--native-check-layout"]
     if handoff:
         # A version 2 store: the registration is the operator act before the first start.
         listener_port = port()

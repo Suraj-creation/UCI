@@ -9,6 +9,7 @@ type Fixture = {
   workspaces: string[]
   offer_review: true
   native_check: boolean
+  native_check_layout: boolean
   learning_offers: { workspace: string; practice: { id: number; title: string }[] }
 }
 type Offer = { id: string; kind: 'mastery' | 'practice'; title: string; version: number; status: string }
@@ -32,16 +33,16 @@ type Practice = {
   state: { review_count: number; version: number; last_review: { origin?: { kind: string; aid: string; reference_access: string; delay_s: number } | null; self_report: boolean } | null }
 }
 
-// X2 (FIRST_SLICE.md 3.2): journey steps 4 to 9 of 2.2 on a 412 px phone, with native checks on and visible due
-// notices, on the synthetic clock of the offer-review audit (the guided-review-clock-advanced marker). Every page
-// of the journey is measured again at 320 px (AC-13, AC-46).
+// X2 (FIRST_SLICE.md 3.2): journey steps 4 to 9 on a phone with native checks and visible notices.
+// The synthetic clock advances the ledger. Both widths cover the real stored question and comparison (AC-80).
 const expect = baseExpect.configure({ timeout: 30_000 })
 const REVIEWS = '/api/study-reviews'
 const QUESTION = 'Which gas is released during photosynthesis?'
 const RECALL = 'What gas do plants release during photosynthesis?'
 const WIDTH = 412
 const NARROW = 320
-const CAPTION = 'Last review: Check after guided review · no hints in the check · 12 h after review'
+const CAPTION = 'Last review: Check after guided review · no hints in the check · 12 h after scheduling'
+const LONG_CODE = 'photosynthesisPracticeQuestionWithAnUnbrokenLayoutTestIdentifier'
 
 function scoped(path: string, workspace: string) {
   return path + (path.includes('?') ? '&' : '?') + 'dt_workspace=' + encodeURIComponent(workspace)
@@ -82,15 +83,18 @@ async function isolate(context: BrowserContext, origin: string, outside: string[
 
 /** No horizontal scroll at the current width, and every listed control at least 44 px each way. */
 async function fits(page: Page, width: number, controls: ReturnType<Page['locator']>[]) {
-  const [inner, scroll] = await page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])
+  const [inner, client, scroll] = await page.evaluate(() => [
+    innerWidth, document.documentElement.clientWidth, document.documentElement.scrollWidth,
+  ])
   expect(inner).toBe(width)
-  expect(scroll, 'no horizontal scroll').toBeLessThanOrEqual(width)
+  expect(scroll, 'no horizontal scroll').toBeLessThanOrEqual(client)
   for (const control of controls) {
     expect(await control.count(), 'a control to measure').toBeGreaterThan(0)
     for (const box of await Promise.all((await control.all()).map(item => item.boundingBox()))) {
       expect(box, 'a visible control').not.toBeNull()
-      expect(box!.height).toBeGreaterThanOrEqual(43.5)
-      expect(box!.width).toBeGreaterThanOrEqual(43.5)
+      expect(box!.height).toBeGreaterThanOrEqual(44)
+      expect(box!.width).toBeGreaterThanOrEqual(44)
+      expect(box!.x).toBeGreaterThanOrEqual(-0.5)
       expect(box!.x + box!.width).toBeLessThanOrEqual(width + 0.5)
     }
   }
@@ -115,6 +119,25 @@ async function inside(page: Page, width: number, element: ReturnType<Page['locat
   expect((await page.evaluate(() => document.documentElement.scrollWidth)), 'no horizontal scroll').toBeLessThanOrEqual(width)
 }
 
+async function fitsPrompt(
+  page: Page, heading: ReturnType<Page['locator']>, controls: ReturnType<Page['locator']>[],
+) {
+  const formula = heading.locator('.katex')
+  await expect(heading.getByText('whole prompt', { exact: true })).toBeVisible()
+  await expect(heading.locator('code', { hasText: LONG_CODE })).toBeVisible()
+  await expect(formula).toBeVisible()
+  await fits(page, WIDTH, controls)
+  await inside(page, WIDTH, formula)
+  await page.setViewportSize({ width: NARROW, height: 915 })
+  try {
+    await fits(page, NARROW, controls)
+    await inside(page, NARROW, heading)
+    await inside(page, NARROW, formula)
+  } finally {
+    await page.setViewportSize({ width: WIDTH, height: 915 })
+  }
+}
+
 test.use({ locale: 'en-US', serviceWorkers: 'block' })
 
 test('journey steps 4 to 9: schedule, due notice, objective check, Practice record and caption on a 412 px phone', async ({
@@ -133,7 +156,9 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
     throw Error('The native check audit requires its own loopback frontend')
   }
   const fixture: Fixture = JSON.parse(readFileSync(join(home, 'browser-fixture.json'), 'utf8'))
-  if (fixture.offer_review !== true || fixture.native_check !== true) throw Error('The native check fixture is required')
+  if (!fixture.offer_review || !fixture.native_check || !fixture.native_check_layout) {
+    throw Error('The native check layout fixture is required')
+  }
   const { workspace, practice } = fixture.learning_offers
   const entry = practice[0]
   const origin = endpoint.origin
@@ -167,8 +192,8 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       let offer: Offer | undefined
       await expect.poll(async () => {
         offer = (await read<{ items: Offer[] }>(api, scoped('/api/learning-offers', workspace))).items.find(item => item.kind === 'practice')
-        return offer?.title
-      }).toBe(QUESTION)
+        return offer?.title ?? ''
+      }).toMatch(/^Which gas is released during photosynthesis\?/)
       const brief = await read<Brief>(api, scoped(`${REVIEWS}/offers/${offer!.id}?version=${offer!.version}`, workspace))
       const admitted = await api.post(scoped(`${REVIEWS}/offers/${offer!.id}`, workspace), {
         data: {
@@ -185,13 +210,24 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
     const before = (await read<Practice>(phone.request, practicePath)).state
     expect(before).toMatchObject({ review_count: 2, last_review: { origin: null } })
 
-    await test.step('Step 4: start the guided review; its binding is the Practice item', async () => {
+    await test.step('Step 4: read the long question and comparison before scheduling the Practice check', async () => {
       await phone.goto(scoped(`/responsibilities?study_review=${review.id}&revision=${review.revision}`, workspace))
       await phone.getByRole('link', { name: 'Start guided review', exact: true }).tap()
-      await expect(phone.locator('[data-guided-review-phase="question"]')).toBeVisible()
+      const question = phone.locator('[data-guided-review-phase="question"]')
+      const comparison = phone.locator('[data-guided-review-phase="comparison"]')
+      const earlierPrompt = (section: typeof question) => section.getByRole('heading', { name: /^What gas do plants release/, level: 2 })
+      await expect(earlierPrompt(question)).toBeFocused()
+      await fitsPrompt(phone, earlierPrompt(question), [question.getByRole('link'), question.getByRole('textbox'), question.getByRole('button')])
+      await phone.getByRole('textbox', { name: 'Your response', exact: true }).fill('I think plants release oxygen. ' + LONG_CODE)
+      await phone.getByRole('button', { name: 'Compare my answer', exact: true }).tap()
+      await expect(comparison).toBeVisible()
+      await expect(comparison.locator('strong', { hasText: /^Oxygen$/ })).toBeVisible()
+      await fitsPrompt(phone, earlierPrompt(comparison), [comparison.getByRole('link'), comparison.getByRole('button')])
+      await phone.getByRole('button', { name: 'Next question', exact: true }).tap()
+      await expect(question).toBeVisible()
       await phone.getByRole('textbox', { name: 'Your response', exact: true }).fill('I think plants release oxygen.')
       await phone.getByRole('button', { name: 'Compare my answer', exact: true }).tap()
-      await expect(phone.locator('[data-guided-review-phase="comparison"]')).toBeVisible()
+      await expect(comparison).toBeVisible()
       expect(await read<Guided>(phone.request, guidedPath(review))).toMatchObject({ binding: 'practice', phase: 'comparison' })
       // The last comparison shows the schedule step directly: its primary button is Schedule check.
       await fits(phone, WIDTH, [phone.getByRole('button', { name: 'Schedule check', exact: true })])
@@ -227,9 +263,7 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       expect((await read<Guided>(phone.request, guidedPath(review))).notice).toMatchObject({ state: 'available' })
       await phone.goto(inbox)
       await expect(phone.getByRole('heading', { name: 'Due checks (1)' })).toBeVisible()
-      // This fixture reaches Due checks through the qualified native Inbox (responsibilities/Inbox.tsx, Results
-      // filter). The StudyReviewInboxPage path (its Ready filter, a "Ready" link) needs a home without a qualified
-      // store and is not measured here (T17 open issue); the section itself is the same component.
+      // The qualified native Inbox takes precedence when its store is available.
       await expect(phone.getByRole('link', { name: 'Ready', exact: true })).toHaveCount(0)
       const due = phone.getByRole('region', { name: 'Due checks (1)' })
       await expect(due.getByText(/^Check from guided review · scheduled .* · due since /)).toBeVisible()
@@ -278,6 +312,23 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       await phone.setViewportSize({ width: WIDTH, height: 915 })
       expect((await read<{ count: number }>(phone.request, scoped(`${REVIEWS}/notices`, workspace))).count).toBe(1)
 
+      const nativeAvailability = (url: URL) => url.pathname === '/api/responsibilities/v1/availability'
+      await phone.route(nativeAvailability, route => route.fulfill({ status: 404, json: { detail: 'not_found' } }))
+      await phone.setViewportSize({ width: NARROW, height: 915 })
+      try {
+        // Simulate an unavailable tracking store while using the same real study-review API and notice.
+        await phone.goto(inbox)
+        const ready = phone.getByRole('link', { name: 'Ready', exact: true })
+        await expect(ready).toHaveAttribute('aria-current', 'page')
+        const fallback = phone.getByRole('region', { name: 'Due checks (1)' })
+        await expect(fallback.getByText(/^Check from guided review · scheduled .* · due since /)).toBeVisible()
+        await fits(phone, NARROW, [ready, fallback.getByRole('link'), fallback.getByRole('button')])
+        await capture(phone, 'phone-review-only-inbox-ready-320')
+      } finally {
+        await phone.unroute(nativeAvailability)
+        await phone.setViewportSize({ width: WIDTH, height: 915 })
+      }
+
       await phone.goto(chat)
       const work = phone.getByRole('region', { name: 'Continue', exact: true })
       const start = work.getByRole('link', { name: 'Start later check', exact: true })
@@ -302,15 +353,22 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       await phone.goto(inbox)
       const requested = phone.waitForResponse(response =>
         new URL(response.url()).pathname === `${REVIEWS}/${review.id}/guided` && response.request().method() === 'GET')
+      const opened = phone.waitForResponse(response =>
+        new URL(response.url()).pathname === `${REVIEWS}/${review.id}/guided/open` && response.request().method() === 'POST')
       await phone.getByRole('region', { name: 'Due checks (1)' }).getByRole('link', { name: 'Open', exact: true }).tap()
       await requested
-      // Open acknowledges the notice by itself, before any answer is submitted (AC-1's third state).
+      const openReceipt = await opened
+      expect(openReceipt.request().postDataJSON()).toMatchObject({ entry: 'due_checks', revision: review.revision })
+      expect(openReceipt.status()).toBe(200)
+      expect(await openReceipt.json()).toEqual({ counted: true })
+      // The link acknowledges separately from the counting receipt, before submission (AC-1 and AC-76).
       await expect.poll(async () => (await read<Guided>(phone.request, guidedPath(review))).notice?.state).toBe('acknowledged')
       expect((await read<{ count: number }>(phone.request, scoped(`${REVIEWS}/notices`, workspace))).count).toBe(0)
       const check = phone.locator('[data-guided-review-phase="due"]')
       await expect(check.getByRole('heading', { name: 'Check after guided review', level: 1 })).toBeVisible()
       await expect(check.getByText('This is your original Practice question, with no hints in the check.')).toBeVisible()
-      await expect(check.getByRole('heading', { name: QUESTION, level: 2 })).toBeVisible()
+      const dueHeading = check.getByRole('heading', { name: /^Which gas is released during photosynthesis/, level: 2 })
+      await expect(dueHeading).toBeFocused()
       await expect(check.getByText(QUESTION, { exact: true })).toHaveCount(1)
       const group = check.getByRole('group', { name: 'Your answer' })
       await expect(group.getByRole('radio')).toHaveCount(2)
@@ -324,15 +382,15 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       const confidence = check.getByRole('group', { name: 'How sure are you? (optional)' })
       await expect(confidence.locator('label')).toHaveText(['Skip', 'Guessing', 'Unsure', 'Fairly sure', 'Certain'])
       await expect(confidence.getByRole('radio', { name: 'Skip' })).toBeChecked()
-      const unaided = await read<Guided>(phone.request, guidedPath(review))
-      expect(unaided).toMatchObject({
+      const dueState = await read<Guided>(phone.request, guidedPath(review))
+      expect(dueState).toMatchObject({
         phase: 'due', binding: 'practice', title: null, source_title: null, source_label: null,
+        question: entry.title,
         source_href: null, hint: null, answer: null, reference: null,
         check: { kind: 'objective', options: { A: 'Nitrogen', B: 'Oxygen' }, multi: false },
       })
-      expect(JSON.stringify(unaided)).not.toContain(RECALL)
-      await fits(phone, WIDTH, [group.locator('label'), confidence.locator('label'), check.getByRole('button', { name: 'Submit check', exact: true })])
-      await narrow(phone, [group.locator('label'), confidence.locator('label'), check.getByRole('button', { name: 'Submit check', exact: true })])
+      expect(JSON.stringify(dueState)).not.toContain(RECALL)
+      await fitsPrompt(phone, dueHeading, [check.getByRole('link'), group.locator('label'), confidence.locator('label'), check.getByRole('button', { name: 'Submit check', exact: true })])
       await capture(phone, 'phone-native-check-question-only')
     })
 

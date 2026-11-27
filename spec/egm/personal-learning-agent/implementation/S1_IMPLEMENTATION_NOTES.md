@@ -1198,3 +1198,13 @@ Windows evidence: 9 targeted route and Practice cases, 63 notice cases and 57 fo
 
 - AC-76 waits for the first authorized state. A transient initial HTTP failure leaves the navigation pending. Retry can record its first due view, and a first accepted non-due view still consumes that navigation. The new regression reproduced zero opens before the fix. It passed with the three focused navigation and refresh cases afterward.
 - AC-16 distinguishes the holdout's phase-scoped opportunity tally from a study-review model or token reservation. The route test verifies generic denial for every supported offer action, zero review, guidance, notice and usage rows, one holdout tally, and the unchanged native schedule. The case passed in a fresh Windows test home.
+
+## H4 — elapsed captions, guided Markdown and phone audits
+
+Base `faa263892559fbde2af8b08798e250e3fde551d9`. AC-45 uses the persisted delay with whole localized hours below 48 hours and days from 48 hours. A missing, negative or nonfinite delay gets the legacy caption. Objective and self-reported results retain different labels and the native answer control is unchanged.
+
+AC-81 keeps the existing Practice renderer and the due-check disclosure rules. The focusable level-two heading accepts block Markdown and math. Guided Markdown disables HTML, images, links, diagrams and interactive code controls. The saved reference uses the same renderer outside the cue-free check. AC-79 updates all six scheduled chat job locations and the German informal review copy.
+
+AC-80 extends the packaged native journey with two earlier questions, an actual saved comparison, and math and long inline code in the original Practice question. The fixture opt-in is separate from the process-kill harness. The audit measures 44 px targets and horizontal fit at 412 px and 320 px, verifies question focus and the real counting open, and exercises the review-only Inbox at 320 px by simulating an unavailable tracking store while reading the real scoped notice. D9 remains separate from this journey.
+
+Windows test-first evidence: 18 missing caption and Markdown assertions and two locale assertions failed before the changes. Afterward 75 focused Vitest tests and seven Node locale tests passed. Typecheck, i18n, architecture and generated contract checks passed. Targeted ESLint had zero errors and two existing image warnings. Packaged-browser results are recorded in the H4 review and the exact-candidate record when run.

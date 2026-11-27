@@ -65,6 +65,7 @@ def bootstrap(
     offer_review=False,
     history_search=False,
     native_check=False,
+    native_check_layout=False,
 ):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
@@ -167,10 +168,14 @@ def bootstrap(
             pilot_configuration(alice_user.id, workspace_id),
         )
         with user_context(alice_user):
-            fixture["learning_offers"] = asyncio.run(seed_learning_records(workspace_id))
+            fixture["learning_offers"] = asyncio.run(
+                seed_learning_records(workspace_id, layout_questions=native_check_layout)
+            )
     if offer_review:
         fixture["offer_review"] = True
         fixture["native_check"] = native_check
+        if native_check_layout:
+            fixture["native_check_layout"] = True
     if history_search:
         from tests.responsibility.history_search_fixture import seed_history_search
 
@@ -1537,7 +1542,12 @@ def make_app(
 
                 seeded = fixture["learning_offers"]
                 review_workspace = seeded["workspace"]
-                completion = offer_review_completion(observations, seeded, COMPANION_PAIR)
+                completion = offer_review_completion(
+                    observations,
+                    seeded,
+                    COMPANION_PAIR,
+                    layout_questions=fixture.get("native_check_layout", False),
+                )
             else:
                 review_workspace = fixture["study_review"]["workspace"]
                 container.study_reviews = StudyReviewService(
@@ -2013,6 +2023,7 @@ if __name__ == "__main__":
     parser.add_argument("--offer-review", action="store_true")
     # The combined fixture with native checks and visible due notices on, and the crash cut.
     parser.add_argument("--native-check", action="store_true")
+    parser.add_argument("--native-check-layout", action="store_true")
     # Seeded conversations only; the served routers are the ordinary companion set.
     parser.add_argument("--history-search", action="store_true")
     # Slice 2: a version 2 store (registration before the first start) and its listener.
@@ -2039,6 +2050,8 @@ if __name__ == "__main__":
         parser.error("--offer-review is the combined pilot fixture in companion mode")
     if args.native_check and not args.offer_review:
         parser.error("--native-check applies to the --offer-review fixture")
+    if args.native_check_layout and (not args.native_check or args.action != "bootstrap"):
+        parser.error("--native-check-layout applies to bootstrap --native-check")
     if args.history_search and (
         args.mode != "companion" or args.study_review or args.learning_offers or args.offer_review
     ):
@@ -2090,6 +2103,7 @@ if __name__ == "__main__":
                 offer_review=args.offer_review,
                 history_search=args.history_search,
                 native_check=args.native_check,
+                native_check_layout=args.native_check_layout,
             )
     elif args.handoff:
         asyncio.run(

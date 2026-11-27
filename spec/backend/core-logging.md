@@ -60,6 +60,12 @@ Observed direct importing consumers in the analyzed platform/domain scope: [deep
 
 - configure_logging installs managed handlers once; force removes/closes only managed handlers. Root/deeptutor loggers stay at DEBUG while each sink enforces configured level. ContextFilter copies request ContextVars onto records. A record with `event` set to a name in `EVENT_FIELDS` has only that event's allow-listed `extra` attributes written, as `event` and `fields` in JSONL and as `key=value` pairs on the console; unlisted events and keys are never written (S1 section 9.1). [deeptutor/logging/events.py:event_fields] [deeptutor/logging/configure.py:configure_logging] [deeptutor/logging/formatters.py:ContextFilter]
 
+### Study-review backup custody
+
+`study_review.copy_purged` records `purged` or `delete_required` at INFO. The latter retires a cut that cannot be purged safely. The event permits `copy_generation`, `schema`, `accounts`, `named`, `owner_hashes`, `rows`, `sidecars`, `practice_backups` and the counts by disposition (`purged`, `kept`, `delete`, `deleted`). Owner pseudonyms use the deployment key when usable, with a per-run key otherwise. The event carries no account IDs or backup paths.
+
+A `refused` WARNING carries `refusal`, `copy_generation` (nullable), `accounts = 0`, `named` and `rows = 0`. Refusal reasons cover home and lock checks (`home_unknown`, `store_locked`), operator and inventory records (`operator_record_invalid`, `inventory_invalid`, `inventory_mismatch`, `generation_unknown`), copy eligibility (`copy_unavailable`, `copy_is_live`, `copy_not_cold`), and erasure proof (`identity_wrong_home`, `identity_unverified`, `no_account_named`, `identity_mismatch`, `account_still_current`, `no_evidence`). `fence-restore` reports verification counts and refusal codes through the CLI. [Event allow-list](../../deeptutor/logging/events.py) · [CLI outcomes and codes](../../deeptutor_cli/study_review_cmd.py) · [S1 logging contract](../egm/personal-learning-agent/FIRST_SLICE.md#91-structured-log-events)
+
 ## Side Effects
 
 - Console handler writes to supplied stream or stdout. File output creates owner-private log directory and rotating deeptutor.jsonl (default 10 MiB, five backups), formats JSONL and bridges optional loguru to stdlib. Process-log capture adds/removes a matching handler; statistics mutate in-process per-call/aggregate counters.

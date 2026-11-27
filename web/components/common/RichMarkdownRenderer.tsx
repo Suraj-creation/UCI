@@ -110,6 +110,7 @@ export default function RichMarkdownRenderer({
   enableCode = false,
   enableMermaid = false,
   enableImages = true,
+  enableLinks = true,
   allowHtml = false,
   trackSourceLines = false,
 }: MarkdownRendererProps) {
@@ -523,6 +524,7 @@ export default function RichMarkdownRenderer({
       );
     },
     a: ({ node, href, children, title, ...props }: any) => {
+      if (!enableLinks) return <span>{children}</span>;
       const attachmentName = parseAttachmentHref(href);
       if (attachmentName) {
         return <InlineFileCard name={attachmentName} fallback={children} />;
@@ -683,6 +685,7 @@ export default function RichMarkdownRenderer({
       enableMermaid,
       enableCode,
       enableImages,
+      enableLinks,
       trackSourceLines,
     ],
   );

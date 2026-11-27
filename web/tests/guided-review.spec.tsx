@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import GuidedReviewPage from '@/features/study-review/GuidedReviewPage'
@@ -42,6 +42,16 @@ const projectedCheck = {
   // A malformed projection must not render these cues or previous answers on the check screen.
   hint: 'The gradient powers ATP synthase', answer: 'Earlier response', reference: 'The saved reference',
 }
+
+const formattedQuestion = [
+  'Which idea connects **force** and *acceleration* to $F = ma$?',
+  '1. Explain the first step.',
+  '2. Use the variable `mass`.',
+  '',
+  'Use the [variable name](/fixture-material) in your reasoning.',
+  '![Unneeded figure](/fixture-image.svg)',
+  '<button id="raw-question-control">Raw control</button>',
+].join('\n')
 
 beforeEach(() => {
   window.sessionStorage.clear()
@@ -153,6 +163,51 @@ it('routes a due check directly to its cue-free guided projection and reveals co
   expect(screen.getByText('The saved reference')).toBeVisible()
   expect(screen.getByRole('link', { name: 'Back to saved review' })).toHaveAttribute('href', reviewHref(target, scope.workspace))
   expect(submitted).toEqual([{ command_id: uuid, revision: 2, version: 5, action: 'check', answer: 'My independent explanation' }])
+})
+
+it.each([
+  ['question', base],
+  ['comparison', { ...base, phase: 'comparison', reference: 'A **saved reference** has $a = F/m$.' }],
+  ['due', projectedCheck],
+] as const)('renders the stored question as safe Markdown and math in %s (AC-81)', async (phase, projection) => {
+  route({ get: () => Response.json({ ...projection, question: formattedQuestion }) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+
+  const heading = await screen.findByRole('heading', { name: /^Which idea connects force and acceleration to/, level: 2 })
+  const prompt = within(heading)
+  expect(prompt.getByText('force').tagName).toBe('STRONG')
+  expect(prompt.getByText('acceleration').tagName).toBe('EM')
+  expect(prompt.getAllByRole('listitem')).toHaveLength(2)
+  expect(prompt.getByText('mass').tagName).toBe('CODE')
+  await waitFor(() => expect(heading.querySelector('.katex')).toBeInTheDocument())
+  expect(prompt.getByText('variable name')).toBeVisible()
+  expect(prompt.queryByRole('link')).not.toBeInTheDocument()
+  expect(prompt.queryByRole('img')).not.toBeInTheDocument()
+  expect(heading.querySelector('#raw-question-control')).not.toBeInTheDocument()
+
+  if (phase === 'comparison') {
+    expect(screen.getByRole('heading', { name: 'Compare with the reference', level: 1 })).toHaveFocus()
+    expect(screen.getByText('saved reference').tagName).toBe('STRONG')
+    await waitFor(() => expect(document.querySelectorAll('.katex')).toHaveLength(2))
+  } else {
+    expect(heading).toHaveFocus()
+  }
+  if (phase === 'due') {
+    for (const cue of [base.title, base.source_title, base.source_label, projectedCheck.hint, projectedCheck.answer, projectedCheck.reference]) {
+      expect(screen.queryByText(cue)).not.toBeInTheDocument()
+    }
+  }
+})
+
+it('keeps images and links inert in a prompt without rich Markdown (AC-81)', async () => {
+  route({ get: () => Response.json({
+    ...projectedCheck, question: 'Name the process. ![Unneeded figure](/fixture-image.svg) [Variable name](/fixture-material)',
+  }) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  const heading = await screen.findByRole('heading', { name: /^Name the process/, level: 2 })
+  expect(within(heading).queryByRole('img')).not.toBeInTheDocument()
+  expect(within(heading).queryByRole('link')).not.toBeInTheDocument()
+  expect(within(heading).getByText('Variable name')).toBeVisible()
 })
 
 it('rechecks conflicts, retains the draft on the same question, and redacts state on revoked access', async () => {

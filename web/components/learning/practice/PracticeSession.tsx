@@ -6,6 +6,7 @@ import { randomUuid } from '@/lib/random-uuid'
 import { WorkspaceLabel } from '../LibraryWorkspace'
 import { PracticeAnswerField } from './PracticeAnswerField'
 import { useEffect, useRef, useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react'
 import {
@@ -132,9 +133,19 @@ export function PracticeSession({
  * the check unaided: the reference stays retrievable (ARCHITECTURE.md 5.4). A prose item was
  * rated by the learner, an objective one graded by Practice.
  */
-function checkCaption(last: PracticeLastReview | null | undefined) {
+function checkCaption(last: PracticeLastReview | null | undefined, t: TFunction, language: string) {
   if (last?.origin?.kind !== 'guided_check') return null
-  return last.self_report ? 'practice.lastReview.prose' : 'practice.lastReview.objective'
+  const caption = last.self_report
+    ? t('practice.lastReview.prose')
+    : t('practice.lastReview.objective')
+  const delay = last.origin.delay_s
+  if (typeof delay !== 'number' || !Number.isFinite(delay) || delay < 0) return caption
+
+  const hours = Math.floor(delay / 3600)
+  const elapsed = hours < 48
+    ? t('practice.lastReview.hours', { hours })
+    : new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(Math.floor(hours / 24))
+  return caption + ' · ' + t('practice.lastReview.elapsed', { elapsed })
 }
 
 function PracticeTurn({
@@ -152,7 +163,7 @@ function PracticeTurn({
   onSkip: () => void
   onBusy: (busy: boolean) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [question, setQuestion] = useState<PracticeQuestion | null>(null)
   const [answer, setAnswer] = useState('')
   const [revealed, setRevealed] = useState(false)
@@ -237,7 +248,7 @@ function PracticeTurn({
     setReload(value => value + 1)
   }
   const entry = question?.entry
-  const lastReviewCaption = checkCaption(question?.state.last_review)
+  const lastReviewCaption = checkCaption(question?.state.last_review, t, i18n.language)
   const multi =
     entry?.question_type === 'multi_choice' || entry?.question_type === 'multiple_select'
   return (
@@ -276,7 +287,7 @@ function PracticeTurn({
           </div>
           {lastReviewCaption && (
             <p className="mb-3 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-              {t(lastReviewCaption)}
+              {lastReviewCaption}
             </p>
           )}
           <div className="text-base leading-relaxed">

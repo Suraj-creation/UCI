@@ -4,8 +4,10 @@ import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import Markdown from '@/components/common/MarkdownRenderer'
 import { FeaturePage, PAGE_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { PracticeAnswerField } from '@/components/learning/practice/PracticeAnswerField'
+import { practiceMarkdown } from '@/lib/practice-content'
 import { randomUuid } from '@/lib/random-uuid'
 import { recoveryPrincipalSnapshot } from '@/lib/recovery-principal'
 import { Button, Field, InlineAlert, StatusChip } from '@/shared/ui'
@@ -77,7 +79,7 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
   const active = useRef<AbortController | null>(null)
   const looking = useRef<AbortController | null>(null)
   const titleHeading = useRef<HTMLHeadingElement>(null)
-  const questionHeading = useRef<HTMLHeadingElement>(null)
+  const questionHeading = useRef<HTMLDivElement>(null)
   const staleHeading = useRef<HTMLHeadingElement>(null)
   const ratingHeading = useRef<HTMLHeadingElement>(null)
   const outcomeLine = useRef<HTMLParagraphElement>(null)
@@ -390,12 +392,14 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
             if (pending) void lookup(pending)
           }} />}
         {interactive && !state.can_write && <InlineAlert>{t(prefix + 'readOnly')}</InlineAlert>}
-        {question && <section className="space-y-4 rounded-xl border border-border bg-card px-4 py-4 sm:p-6 [overflow-wrap:anywhere]">
+        {question && <section className="min-w-0 space-y-4 rounded-xl border border-border bg-card px-4 py-4 sm:p-6 [overflow-wrap:anywhere]">
           {inputPhase && !due && <p className="text-sm font-medium text-muted-foreground">{t(prefix + 'progress', {
             position: state.position, total: state.total,
           })}</p>}
           {due && practice && <p className="text-sm text-muted-foreground">{t(prefix + 'practiceNote')}</p>}
-          <h2 ref={inputPhase ? questionHeading : undefined} tabIndex={-1} className={'whitespace-pre-wrap font-serif text-xl font-semibold leading-snug text-foreground sm:text-2xl ' + headingFocus}>{question}</h2>
+          <div role="heading" aria-level={2} ref={inputPhase ? questionHeading : undefined} tabIndex={-1} className={headingFocus}>
+            <GuidedMarkdown content={question} className="text-xl font-semibold leading-snug text-foreground sm:text-2xl" />
+          </div>
           {state.hint && phase === 'question' && <div className="space-y-1.5 rounded-xl bg-muted p-3 text-sm">
             <h3 className="flex items-center gap-2 font-semibold"><BookOpen aria-hidden size={16} />{t('studyReview.example')}</h3>
             <p className="whitespace-pre-wrap leading-relaxed text-muted-foreground">{state.hint}</p>
@@ -437,7 +441,7 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
             </div>}
             {state.reference && <div className="min-w-0 space-y-1.5">
               <h3 className="text-sm font-semibold">{t(prefix + 'reference')}</h3>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed">{state.reference}</p>
+              <GuidedMarkdown content={state.reference} className="text-sm leading-relaxed" />
             </div>}
           </div>
           {!(practice && phase !== 'comparison') && <p className="text-sm text-muted-foreground">{t(prefix + 'savedPractice')}</p>}
@@ -464,6 +468,19 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
       </>}
     </div>
   </FeaturePage>
+}
+
+function GuidedMarkdown({ content, className }: { content: string; className: string }) {
+  return <Markdown
+    content={practiceMarkdown(content)}
+    variant="prose"
+    allowHtml={false}
+    enableCode={false}
+    enableMermaid={false}
+    enableImages={false}
+    enableLinks={false}
+    className={'min-w-0 overflow-x-auto [overflow-wrap:anywhere] [&_pre]:max-w-full [&_pre]:overflow-x-auto ' + className}
+  />
 }
 
 function RecoveryNotice({ recovery, busy, onResubmit, onCheckAgain }: {
