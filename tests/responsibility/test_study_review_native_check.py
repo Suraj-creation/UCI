@@ -3961,9 +3961,14 @@ async def test_port_a_transient_result_at_the_final_admission_leaves_the_link_pe
     assert len(_events(env, check.entry_id)) == 1
 
 
-@pytest.mark.parametrize(
-    "cause", [_remove_member, _deny_account, _archive], ids=["removed", "denied", "archived"]
+_ROLLBACK_CAUSES = pytest.mark.parametrize(
+    "cause",
+    [_remove_member, _deny_account, _archive, _age_refuse],
+    ids=["removed", "denied", "archived", "age_refused"],
 )
+
+
+@_ROLLBACK_CAUSES
 async def test_route_a_revocation_after_the_first_version_rollback_stops_the_retry(
     route_env, monkeypatch, caplog, cause
 ):
@@ -4000,6 +4005,47 @@ async def test_route_a_revocation_after_the_first_version_rollback_stops_the_ret
     )
     assert row["access_checked_at"] == first  # the rolled-back transaction's witness, unreplaced
     await _assert_no_guided_write(env, review, body, before, usage, caplog)
+
+
+@_ROLLBACK_CAUSES
+async def test_loop_a_revocation_after_the_first_version_rollback_stops_the_reconcilers_retry(
+    loop_env, monkeypatch, caplog, cause
+):
+    """AC-69 (a), the reconciler: its retry after a rollback needs a new admission too."""
+    env = loop_env
+    caplog.set_level(logging.INFO)
+    check = await _due_check(env)
+    await env.service.poll_once()  # baseline; the link is too young to reconcile
+    before = _practice_row(env, check.entry_id)
+    _one_conflict(monkeypatch)
+    seen = _spy_writes(env, monkeypatch)
+    env.clock.now += 11
+    env.service.port.key_wait_seconds = 0  # the observing poll's own resolver gives up at once
+    pause = _Pause()
+    env.service.port.after_version_rollback = pause.hook
+    reconciler = asyncio.create_task(env.service.reconcile_pending_outcomes())
+    await _wait(pause.reached)
+    (first,) = seen.witnesses  # the first transaction was admitted, then rolled back
+    assert _link(env, check)["access_checked_at"] == first
+    cause(env)
+    env.clock.now += 1
+    await env.service.poll_once()
+    (observed,) = _events_logged(caplog, "study_review.revocation_observed")
+    assert first < observed.observed_at
+    pause.release.set()
+    assert await reconciler == 1
+    assert seen.witnesses == [first]  # no second witness: the retry was never admitted
+    assert len(seen.reviews) == 1  # no further Practice transaction started
+    row = _link(env, check)
+    assert (row["state"], row["refusal"], row["pending_answer"], row["access_checked_at"]) == (
+        "refused",
+        "access_lost",
+        None,
+        first,
+    )
+    assert _events(env, check.entry_id) == [] and _practice_row(env, check.entry_id) == before
+    assert await env.service.revocation_check(env.ledger) == 0
+    assert _events_logged(caplog, "study_review.write_after_revocation") == []
 
 
 async def test_port_a_version_retry_earns_a_new_admission_and_keeps_the_committed_witness(
@@ -4173,11 +4219,42 @@ async def test_loop_expiry_scrubs_content_and_the_reconciler_settles_every_link_
     assert {c.key: len(_events(env, c.entry_id)) for c in (recorded, unsent, committed)} == events
 
 
-@pytest.mark.parametrize("fault", ["unreadable", "malformed"])
+_GOOD = {"rating": "good", "outcome": {"correct": True, "due_at": 1.0}}
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "unreadable",
+        {"rating": "bogus", "outcome": {}},
+        {"rating": "good"},
+        {**_GOOD, "outcome": "good"},
+        {**_GOOD, "outcome": {"correct": True, "due_at": "tomorrow"}},
+        {**_GOOD, "outcome": {"correct": True, "due_at": float("inf")}},
+        {**_GOOD, "outcome": {"correct": True, "due_at": float("nan")}},
+        {**_GOOD, "outcome": {"correct": "yes", "due_at": 1.0}},
+        "good",
+    ],
+    ids=[
+        "unreadable",
+        "bogus_rating",
+        "no_outcome",
+        "outcome_not_a_dict",
+        "string_due_at",
+        "infinite_due_at",
+        "nan_due_at",
+        "string_correct",
+        "event_not_a_dict",
+    ],
+)
 async def test_loop_an_expired_link_stays_pending_while_its_event_cannot_be_read(
     loop_env, monkeypatch, fault
 ):
-    """AC-15 / AC-71: an unreadable or malformed event read never settles the link."""
+    """AC-15 / AC-71: an unreadable or malformed event read never settles the link.
+
+    The malformed shapes are those the removed ledger expiry callback rejected (FINAL F5),
+    now on the product path: the reconciler's event read through the port.
+    """
     env = loop_env
     check = await _due_check(env)
     real_read = PracticeStore.read_event
@@ -4185,7 +4262,7 @@ async def test_loop_an_expired_link_stays_pending_while_its_event_cannot_be_read
     def failing(self, key):
         if fault == "unreadable":
             raise sqlite3.OperationalError("database is locked")
-        return {"rating": "bogus", "outcome": {}}
+        return fault
 
     monkeypatch.setattr(PracticeStore, "read_event", failing)
     expires = table(env.ledger, "SELECT expires_at FROM study_review_items")[0]["expires_at"]

@@ -22,8 +22,9 @@ expresses on Linux, each by editing the stopped or running home's own files: **p
 the process is dead after a cut at `after_tx1` and observed by the restarted loop, (2) applied and
 observed by the live loop while the writer is parked after its Practice commit, then SIGKILL, and
 (3) applied before a restart and restored after it, the restoration observed before the original
-write. Not expressed here (in-process only, in `test_study_review_native_check.py`): the
-learning policy (see `REVOCATIONS`) and the OD-22 age refusal.
+write. The **learning policy** (a valid `learning_policy` in the account's native grant file,
+`LEARNING_POLICY`) runs the same three cases. Not expressed here (in-process only, in
+`test_study_review_native_check.py`): the OD-22 age refusal.
 
 Linux only (real process kill); the harness reports other hosts NOT RUN.
 """
@@ -461,7 +462,7 @@ class Run:
         if cause == "account_disabled":
             self.disable_account()
         elif cause == "learning_policy":
-            self.set_learning_policy({"age_band": "adult"})
+            self.set_learning_policy(LEARNING_POLICY)
         else:
             self.archive_workspace()
 
@@ -497,11 +498,17 @@ def replace_json(path, value):
     os.replace(temporary, path)
 
 
-# The learning-policy cause is not expressed across a process kill yet: with a policy written
-# to the grant file this fixture's app exits at startup (code 3) and its live loop observes no
-# denial, so the cause stays in-process only (`test_study_review_native_check.py`) until the
-# fixture can seed a policy the native adapter reads (open issue, H1 notes).
-REVOCATIONS = ["member_removed", "account_disabled", "workspace_archived"]
+# A learning policy the native grant store accepts (`grants.validate_grant`): with it the real
+# adapter's `current_account` refuses the adult practice work (`access_denied`; entitlements are
+# off). An invalid policy would make the grant unreadable, a transient result, never a denial.
+LEARNING_POLICY = {
+    "age_band": "13-15",
+    "locked_persona": "teacher",
+    "allowed_capabilities": ["chat"],
+    "default_capability": "chat",
+    "allowed_surfaces": ["chat"],
+}
+REVOCATIONS = ["member_removed", "account_disabled", "learning_policy", "workspace_archived"]
 
 
 @pytest.fixture
@@ -605,6 +612,7 @@ def assert_replay(run, body):
         "member_removed",
         "entry_changed",
         "account_disabled",
+        "learning_policy",
         "workspace_archived",
     ],
 )
@@ -630,7 +638,7 @@ def test_a_process_killed_after_tx1_recovers_the_original_request(run, cause):
         assert_refused_without_event(
             run, frozen, "native_conflict" if cause == "entry_changed" else "access_lost"
         )
-        if cause in {"account_disabled", "workspace_archived"}:
+        if cause in {"account_disabled", "learning_policy", "workspace_archived"}:
             # AC-70: the restarted loop observed the revocation before it refused the link.
             assert b"study_review.revocation_observed" in run.log()
 
@@ -755,7 +763,14 @@ def test_access_restored_after_a_restart_lets_the_original_write_follow_the_rest
     observes it (account causes; a profile removal is not an interval after a restart, because
     intervals are in memory and the new process never listed the member), the operator restores
     access and the loop observes the restoration, and only then does the link age past the
-    reconciler's minimum. The original request records once, after the restoration."""
+    reconciler's minimum. The original request records once, after the restoration.
+
+    This case checks only the order after the restoration: the synthetic clock keeps the link
+    younger than the reconciler's minimum while the cause holds, so no write is attempted inside
+    the interval and `access_checked_at > restored` follows from that gate. The guarantee that no
+    write starts inside an observed interval across a restart is carried by case (1),
+    `test_a_process_killed_after_tx1_recovers_the_original_request` (refused, no event), and
+    in-process by the AC-68 tests in `test_study_review_native_check.py`."""
     due = run.prepare()
     body = run.check_body(due["version"])
     assert run.cut("after_tx1", body) == EXIT
@@ -766,7 +781,9 @@ def test_access_restored_after_a_restart_lets_the_original_write_follow_the_rest
     (run.home / "study-review-crash-cut").unlink()
     run.start(login=cause != "account_disabled")
     let_loop_poll(run, 2)
-    assert run.link()["state"] == "pending" and run.checks() == []
+    held = run.link()
+    assert held["state"] == "pending" and run.checks() == []
+    assert held["access_checked_at"] is None  # no witness persisted while the cause held
     if cause != "member_removed":
         assert b"study_review.revocation_observed" in run.log()
     run.restore(cause)

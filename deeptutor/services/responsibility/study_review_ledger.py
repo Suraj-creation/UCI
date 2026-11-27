@@ -3310,8 +3310,10 @@ class StudyReviewLedger:
         """Close the attempt and settle its revision.
 
         `stop_basis` names a closure that is not ordinary completion: `fenced_no_effect` for a
-        call that may still be outstanding, `fenced` for a claim closed before any provider
-        work because the source was withdrawn (AC-48 (b)).
+        call that may still be outstanding, `fenced` for a claim AVEN closed without completing
+        it (a definitive source withdrawal, AC-48 (b); the ineligibility fence also closes
+        `fenced`). `fenced` says nothing about provider work: an earlier stage's dispatch shows
+        only through the attempt's reservations (`provider_attempts` in `operator_counts`).
         """
         if state not in _FINISH_STATES or (state in _RESULT_STATES) != (result is not None):
             raise ValueError("Invalid study review outcome")
