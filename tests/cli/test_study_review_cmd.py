@@ -1057,6 +1057,74 @@ def test_a_retained_paired_file_whose_bytes_differ_from_the_inventory_blocks_res
     assert d.snapshot() == before
 
 
+def test_disposition_confirmation_does_not_authorize_missing_current_practice(deployment):
+    d = deployment
+    cold = paired_cut(d)
+    d.keep_only("pilot-a", "pilot-b")
+    assert d.purge(cold, "bystander").exit_code == 0
+    d.practice_file("bystander").unlink()
+    confirmed = d.record(confirm=0)
+    d.practice_file("pilot-a").unlink()
+    before = d.snapshot()
+
+    refused(d.fence(cold, confirmed), "inventory_mismatch")
+    assert d.snapshot() == before
+
+
+@pytest.mark.parametrize("same_cut", [True, False], ids=["within-cut", "across-cuts"])
+def test_purge_retires_cuts_that_share_a_physical_practice_file(deployment, same_cut):
+    d = deployment
+    cold = paired_cut(d)
+    other = cold if same_cut else d.cold("second", practice=("pilot-b",))
+    d.cold("unrelated", practice=("pilot-b",))
+    erased = d.practice_file("bystander")
+    alias_cut = 0 if same_cut else 1
+    alias = d.practice_file("pilot-a" if same_cut else "pilot-b", cut=alias_cut)
+    alias.unlink()
+    os.link(erased, alias)
+    inventory = d.inventory()
+    entries = inventory["backups"]
+    listed_alias = next(file for file in entries[alias_cut]["files"] if Path(file["path"]) == alias)
+    listed_alias["sha256"] = hashlib.sha256(alias.read_bytes()).hexdigest()
+    d.inventory_path.write_text(json.dumps(inventory))
+    d.inventory_path.chmod(0o600)
+    d.keep_only("pilot-a", "pilot-b")
+
+    result = d.purge(cold, "bystander")
+
+    assert result.exit_code == 1 and "Cut: retired" in result.output
+    updated = d.inventory()["backups"]
+    assert updated[0]["delete_marked_at"]
+    if not same_cut:
+        assert updated[1]["delete_marked_at"]
+        assert updated[1]["files"] == entries[1]["files"]
+    assert updated[-1] == entries[-1]
+    refused(d.fence(other), "recovery_set_marked_for_deletion")
+
+
+def test_purge_reports_the_inventory_position_without_disclosing_backup_basename(deployment):
+    d = deployment
+    cold = paired_cut(d)
+    backup = d.practice_file("bystander")
+    identifying_name = backup.with_name(d.ids["bystander"] + ".db")
+    backup.rename(identifying_name)
+    inventory = d.inventory()
+    files = inventory["backups"][0]["files"]
+    position = next(
+        index for index, file in enumerate(files, start=1) if Path(file["path"]) == backup
+    )
+    files[position - 1]["path"] = str(identifying_name)
+    d.inventory_path.write_text(json.dumps(inventory))
+    d.inventory_path.chmod(0o600)
+    d.keep_only("pilot-a", "pilot-b")
+
+    result = d.purge(cold, "bystander")
+
+    assert result.exit_code == 0
+    assert f"inventory file {position}" in result.output
+    assert identifying_name.name not in result.output and identifying_name.stem not in result.output
+
+
 @pytest.mark.parametrize("sidecar", ["-wal", "-journal"])
 def test_a_paired_practice_file_that_is_not_cold_blocks_restore(deployment, sidecar):
     """AC-73 (b): every retained paired file is cold before the live set is replaced."""

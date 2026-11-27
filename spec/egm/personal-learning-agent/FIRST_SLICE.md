@@ -461,7 +461,9 @@ The command refuses, writing nothing, when it cannot establish the current erasu
 
 The command reapplies erasures itself, so the restored store does not wait for the 24 h two-observation erasure sweep (§8.6) before the loop claims. For a cold backup, the runbook then replaces the live store and the paired `chat_history.db` files from the same cut only after the command has verified every retained file's digest and coldness (all paired files cold before the live set is replaced), deletes the live `-wal` and `-shm`, starts the process and runs `verify` with complete coverage (§6.7, AC-74).
 
-If retirement marks a file for deletion, every other cut that lists that file is retired in the same inventory update. Their other file dispositions stay intact. This covers a shared physical backup even when its other listing names a different owner. A fence resumed from an intent marker reports the re-established copy separately from files whose digests matched the inventory.
+If retirement marks a file for deletion, every other cut that lists the same physical file is retired in the same inventory update. This covers distinct paths to one file and different owner labels. A paired Practice file with multiple links cannot be approved for path-only deletion. The operator resolves the linked files before disposing of the affected recovery set. The inventory retains the other dispositions of dependent cuts. A fence resumed from an intent marker reports the re-established copy separately from files whose digests matched the inventory.
+
+A current owner's paired Practice backup must exist, be cold and match its recorded digest. An unexpectedly missing kept file returns `inventory_mismatch` before the command writes anything. Disposition confirmation applies to verified removals, including an erased owner's absent Practice backup. A file marked `delete` or `deleted` must remain absent. The CLI reports listed members by their one-based position in the cut's `files` array, alongside the role, disposition and keyed owner reference. The operator resolves a position in the private inventory.
 
 ### 5.4 Practice record shape
 

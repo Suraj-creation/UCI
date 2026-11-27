@@ -1213,3 +1213,13 @@ Windows test-first evidence: 18 missing caption and Markdown assertions and two 
 
 - The guided question, comparison reference and native choices share the same inert Markdown settings. The two renderer paths retain authored alternative text without loading images. Practice currently stores free-form question content without image-dependence metadata.
 - The packaged audit now checks the long literal within its content column and includes the checkbox label hit area, hour selectors and scheduled actions. The original H4 candidate passed the native packaged journey including the Ready fallback. That run preceded these additional assertions and does not qualify the fix revision.
+
+## H5 — whole-hardening review and restore custody
+
+### Review round 1
+
+- The coordinated restore requires a cold, matching Practice file for each current paired owner. A disposition confirmation covers removal of an erased owner's file. An unexpectedly missing current owner's file leaves both the cut and its inventory unchanged, with `inventory_mismatch`.
+- The retained inventory recognizes a physical file across paths and cut entries. Retirement of an affected backup also retires the cuts sharing its files. A Practice backup with multiple links requires disposition of the affected cut. The test covers sharing within a cut, across cuts and preservation of an unrelated cut.
+- A purge identifies a listed file by its one-based position in the private cut inventory. The output retains disposition and keyed owner reference without exposing a basename.
+
+On Windows the four new CLI cases failed before implementation. Seven focused CLI cases passed after the fix, including the confirmed disposition workflow. Ruff lint and whitespace checks passed.

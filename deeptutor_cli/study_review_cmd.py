@@ -429,25 +429,22 @@ class _Member:
     path: Path
     owner_id: str | None = None
     disposition: str = "kept"
+    inventory_position: int | None = None
 
 
 def _members(copy: _Copy) -> list[_Member]:
     """The coordinated recovery set as it stands before the run: the copy, each SQLite sidecar
     present, and (for a cold backup) the sidecars and paired Practice backups its inventory lists."""
-    members = [_Member("study_review", copy.path)]
-    seen = {copy.path}
-    for sidecar in copy.sidecars:
-        members.append(_Member("sidecar", sidecar))
-        seen.add(sidecar)
-    for member in (copy.entry or {}).get("files", ()):
-        path = (
-            _real(Path(member["path"])) if os.path.lexists(member["path"]) else Path(member["path"])
-        )
-        if member["role"] == "study_review" or path in seen:
+    members = {copy.path: _Member("study_review", copy.path)}
+    members.update({path: _Member("sidecar", path) for path in copy.sidecars})
+    for position, listed in enumerate((copy.entry or {}).get("files", ()), start=1):
+        path = _listed_path(listed)
+        if listed["role"] == "study_review" and path != copy.path:
             continue
-        seen.add(path)
-        members.append(_Member(member["role"], path, member.get("owner_id")))
-    return members
+        member = members.setdefault(path, _Member(listed["role"], path, listed.get("owner_id")))
+        if member.inventory_position is None:
+            member.inventory_position = position
+    return list(members.values())
 
 
 def _dispose(copy: _Copy, members: list[_Member], purged: set[str], *, safe: bool) -> None:
@@ -470,7 +467,7 @@ def _dispose(copy: _Copy, members: list[_Member], purged: set[str], *, safe: boo
             member.disposition = "delete"
         elif member.role == "study_review":
             member.disposition = "purged"
-        elif member.owner_id in purged or previous.get(member.path) == "delete":
+        elif member.owner_id in purged or previous.get(member.path) in ("delete", "deleted"):
             member.disposition = "delete"
         else:
             member.disposition = "kept"
@@ -552,8 +549,13 @@ def _print_inventory(members: list[_Member], owner_hash) -> None:
             "sidecar": "sidecar",
             "practice": "practice backup",
         }[member.role]
+        if member.inventory_position is not None:
+            label += f"  inventory file {member.inventory_position}"
+        elif member.role == "sidecar":
+            suffix = next(suffix for suffix in _SIDECARS if member.path.name.endswith(suffix))
+            label += f"  {suffix}"
         who = f"  owner {owner_hash(member.owner_id)}" if member.owner_id else ""
-        typer.echo(f"  {label}  {member.path.name}{who}  {member.disposition}")
+        typer.echo(f"  {label}{who}  {member.disposition}")
 
 
 def _practice_owners(copy: _Copy) -> set[str]:
@@ -571,21 +573,47 @@ def _listed_path(member: dict) -> Path:
     return _real(path) if os.path.lexists(path) else path
 
 
+_FileKey = Path | tuple[int, int]
+
+
+def _backup_identity(path: Path) -> tuple[_FileKey, int]:
+    """Use physical file identity where available, and the inventoried path for absent files."""
+    try:
+        info = path.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return path, 0
+    except OSError:
+        raise Refused("inventory_mismatch") from None
+    return ((info.st_dev, info.st_ino) if info.st_ino else path), info.st_nlink
+
+
+def _listed_file_key(member: dict) -> _FileKey:
+    return _backup_identity(_listed_path(member))[0]
+
+
 def _shared_practice_backup(copy: _Copy, named: set[str]) -> bool:
     """A Practice backup of an erased owner is shared when the same file is listed for an owner
     who is not erased, or in another cut of the inventory (or is the copy itself)."""
     entry = copy.entry
     if entry is None or copy.inventory is None:
         return False
-    owners_of: dict[Path, set[str]] = {}
+    owners_of: dict[_FileKey, set[str]] = {}
     for member in entry["files"]:
         if member["role"] == "practice":
-            owners_of.setdefault(_listed_path(member), set()).add(member["owner_id"])
-    erased_files = {path for path, owners in owners_of.items() if owners & named}
-    if any(owners_of[path] - named for path in erased_files) or copy.path in erased_files:
+            key, links = _backup_identity(_listed_path(member))
+            if links > 1 and member["owner_id"] in named:
+                return True  # A second physical link means removal of this path is insufficient.
+            owners_of.setdefault(key, set()).add(member["owner_id"])
+    erased_files = {key for key, owners in owners_of.items() if owners & named}
+    if not erased_files:
+        return False
+    if (
+        any(owners_of[key] - named for key in erased_files)
+        or _backup_identity(copy.path)[0] in erased_files
+    ):
         return True
     return any(
-        member["role"] == "practice" and _listed_path(member) in erased_files
+        _listed_file_key(member) in erased_files
         for other in copy.inventory["backups"]
         if other is not entry
         for member in other["files"]
@@ -735,10 +763,12 @@ def _unsafe(paths, copy, members, owner_hash, named, *, schema) -> PurgeReport:
     that depend on a file marked for deletion without changing their other dispositions."""
     _dispose(copy, members, set(named), safe=False)
     retired_at = datetime.now(timezone.utc).date().isoformat()
-    retiring_files = {member.path for member in members if member.disposition == "delete"}
+    retiring_files = {
+        _backup_identity(member.path)[0] for member in members if member.disposition == "delete"
+    }
     for entry in (copy.inventory or {}).get("backups", ()):
         if entry is not copy.entry and any(
-            _listed_path(member) in retiring_files for member in entry["files"]
+            _listed_file_key(member) in retiring_files for member in entry["files"]
         ):
             entry.setdefault("delete_marked_at", retired_at)
     _update_inventory(paths, copy, members, delete_marked_at=retired_at)
@@ -926,24 +956,26 @@ def _check_recovery_set(copy: _Copy, erasure: set[str], record: _OperatorRecord 
         raise Refused("recovery_set_marked_for_deletion")
     # Earlier versions could retire just one cut while another still listed its removed files.
     retired_files = {
-        _listed_path(member)
+        _listed_file_key(member)
         for other in (copy.inventory or {}).get("backups", ())
         if other is not entry and "delete_marked_at" in other
         for member in other["files"]
         if member.get("disposition") in ("delete", "deleted")
     }
-    if any(_listed_path(member) in retired_files for member in files):
+    if retired_files and any(_listed_file_key(member) in retired_files for member in files):
         raise Refused("recovery_set_marked_for_deletion")
     for member in files:
-        if os.path.lexists(member["path"]) and member.get("disposition") == "delete":
+        if os.path.lexists(member["path"]) and member.get("disposition") in ("delete", "deleted"):
             raise Refused("recovery_set_marked_for_deletion")
     for member in files:
-        if (
-            os.path.lexists(member["path"])
-            and member["role"] == "practice"
-            and member.get("owner_id") in erasure
-        ):
+        if member["role"] != "practice":
+            continue
+        exists = os.path.lexists(member["path"])
+        owner_erased = member["owner_id"] in erasure
+        if owner_erased and exists:
             raise Refused("practice_backup_of_erased_owner")
+        if not owner_erased and not exists:
+            raise Refused("inventory_mismatch")
     # Every paired file is cold before the live set is replaced, then compared with the
     # approved inventory. Sidecars are volatile: their coldness is what matters, not their bytes.
     retained = [
