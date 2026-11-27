@@ -41,11 +41,11 @@ The exact product lineage was checked before fixture runs. The packaged build ca
 | `python -m pytest` with `tests/app/test_waiting_turn_recovery.py`, `test_blocked_session_reclaims_itself.py`, `tests/runtime/coordination/test_journal_recovery.py`, contract export, handoff compatibility and integration | 34 passed, two skipped. |
 | `python -m pytest` with `tests/api/test_practice.py`, `test_learning_offers.py`, `test_continue.py`, `tests/services/cron`, `tests/agents/chat/test_agent_loop.py`, `tests/agents/question` and `tests/app/test_turn_owner_policy_metadata.py` | 293 passed. |
 | `python -m pytest` with `tests/cli/test_study_review_cmd.py`, entitlements, handoff access, and the auth context and cookie suites | 129 passed, six failed. See the platform breakdown below. |
-| `python -m pytest -q -p no:cacheprovider --tb=no tests` in a fresh home (E8) | Full Windows run started on the exact candidate and had reached 13% at this checkpoint. Final counts and failure classification are pending. Qualified Linux E8 remains open. |
+| `python -m pytest -q -p no:cacheprovider --tb=no tests` in a fresh home (E8) | Full Windows run started on the exact candidate and had reached 32% at this checkpoint. Final counts and failure classification are pending. Qualified Linux E8 remains open. |
 | `python scripts/check_architecture.py`, `lint-imports`, `python scripts/export_frontend_contracts.py --check` | Architecture OK, five kept and zero broken, contracts match. |
 | `npm run check:fast` | Contracts, dependency boundaries and typecheck passed. Node stopped the command at the named stale-turn test. Its full Node component reported 1,625 passed and one failed. |
 | `npm run lint` and `npm run i18n:check` | ESLint exited zero with 52 warnings. Locale checks passed across all six catalogs. |
-| `npm run test:unit -- --maxWorkers=1` | Full frontend run is in progress on identical web inputs. The known explainer failures reproduced. The names of all eight inherited unit failures were confirmed separately. |
+| `npm run test:unit -- --maxWorkers=1` | 2,058 passed and eight failed across 245 files on identical web inputs. All eight failure names matched the pre-S1 comparison. |
 | Focused S1 web files and locale tests | All 268 focused tests across eight S1 files passed. Node locale quality passed seven tests. |
 
 The combined suite's two POSIX-mode assertions were `test_owner_hash_is_a_keyed_stable_pseudonym_and_the_key_is_private` and `test_v2_store_upgrades_in_place_with_a_private_pre_upgrade_copy`. Its three symlink cases were `test_the_upgrade_refuses_a_copy_path_that_is_a_symlink`, `test_fence_restored_copy_refuses_anything_but_a_stopped_study_review_copy`, and `test_purge_copy_refuses_what_is_not_a_stopped_recognised_copy_and_changes_nothing`. Twenty of the 22 skips were Linux-only process cuts. A POSIX log-mode fixture and the opt-in live-provider fixture accounted for the other two. Each failure or skip stays visible for qualification.
@@ -58,8 +58,8 @@ The access and restore group hit one missing `fcntl` check, one symlink privileg
 | --- | --- |
 | `offer-review-browser` | 1 expected, zero unexpected, skipped or flaky. Both native suggestions prepare the exact private review and reproduce the cue-free private later check with native checking disabled. |
 | `native-check-browser` | 1 expected, zero unexpected, skipped or flaky. The real due open, canonical Practice check, 320 px and 412 px layout, long stored question and comparison, reminder targets and Ready fallback passed. |
-| `study-review-browser` | Exact-candidate legacy regression started after the two S1 audits. Results pending at this checkpoint. |
-| `companion-browser` | Queued separately. The historical D9 case remains open. |
+| `study-review-browser` | 1 expected, zero unexpected, skipped or flaky. The legacy private study review, cross-device result and Continue flow passed. |
+| `companion-browser` | Running separately. The historical D9 case remains open. |
 
 ## 5. Acceptance coverage, AC-1 to AC-81 and AC-3P
 
@@ -82,7 +82,7 @@ The referenced tests trace each acceptance requirement to its fixture. These row
 | AC-12 | `test_restart_requeues_a_working_revision_and_holds_its_reservation`; `test_restart_closes_the_old_attempt_and_the_next_claim_stamps_the_new_incarnation` | Windows fixture |
 | AC-13 | web `guided-review.spec.tsx` "a Practice objective check shows only the question and options"; web `guided-review.spec.tsx` "a Practice prose check is rated by the learner"; e2e native-check.audit.ts 412/320 px | Windows fixture |
 | AC-14 | `test_route_two_clients_one_submits_and_the_other_gets_409_and_the_result`; web `guided-review.spec.tsx` "replaces a stale check control with the other device" | Windows fixture |
-| AC-15 | `test_expiry_deletes_review_state_resolves_pending_links_and_keeps_recorded_ones` (content deletion and retention, at ledger level); product settlement path: `test_loop_an_expired_review_with_no_event_is_refused_source_unavailable_and_scrubbed`, `test_loop_expiry_passes_no_callback_so_an_expired_link_stays_pending_for_the_resolver`, `test_no_product_code_passes_a_native_event_callback_to_the_ledger` | Windows fixture |
+| AC-15 | `test_expiry_deletes_review_content_settles_no_link_and_retention_deletes_settled_ones`; `test_loop_expiry_scrubs_content_and_the_reconciler_settles_every_link_ac15`; no-callback and expired-source tests | Windows fixture |
 | AC-16 | `test_holdout_can_review_in_practice_without_offer_derived_work` | Windows fixture |
 | AC-17 | `test_route_a_check_in_a_review_bound_before_native_check_went_off_still_records` | Windows fixture |
 | AC-18 | `test_cron_mounts_only_for_a_recorded_adult_owner_off_the_coworker_surface`; `test_a_coworker_send_records_its_surface_and_an_adult_owner`; web `companion-conversation.spec.tsx` "shows scheduling confirmed by the scoped chat tool" | Windows fixture |
@@ -141,7 +141,7 @@ The referenced tests trace each acceptance requirement to its fixture. These row
 | AC-71 | `test_loop_expiry_scrubs_content_and_the_reconciler_settles_every_link_ac15`; expiry no-callback proof, timed close and ownership recheck | Windows fixture |
 | AC-72 | `test_study_review_cmd.py` paired Practice-only owners, verified removal, current file completeness, physical-file sharing, unrelated cut preservation and inventory-position output | Windows fixture |
 | AC-73 | `test_study_review_cmd.py` digest mismatch, warm file or lock, intent-marker recovery and operator record; real CLI rehearsal | Warm file/digest proof and CLI rehearsal; Windows reader/writer lock gap, Linux pending |
-| AC-74 | `test_study_review_native_check.py` complete pagination, older link, unreadable/empty, cursor and bidirectional verification; nonempty restored v3 rehearsal | Windows fixture |
+| AC-74 | `test_study_review_native_check.py` complete pagination, older link, unreadable/empty and cursor verification; clean and two-finding paired v3 restore rehearsals | Windows fixture and real synthetic CLI |
 | AC-75 | `test_two_authorized_revisions_record_two_native_events_but_one_d6_observation`; bounded cohort window | Windows fixture |
 | AC-76 | `test_route_check_open_replays_its_disposition_and_keeps_notice_state`; `test_route_d6_window_verdict_survives_privacy_suppression`; persisted thresholds, guided navigation tests and native packaged audit | Windows backend and native browser |
 | AC-77 | `test_opted_in_shadow_opportunity_is_persistent_and_never_backfilled`; phase transition notice release cases | Windows fixture |
@@ -161,6 +161,7 @@ Actual `python -m deeptutor_cli.main study-review ...` commands used seeded temp
 | Last member | With no evidence, `purge-copy` refused `no_evidence`. A different deployment refused `generation_unknown`. Both left the copy byte-identical. The confirmed purge removed two rows and kept the v2 shape with zero owners. |
 | Practice-only owner | Restore refused `practice_backup_of_erased_owner`. Classification succeeded. The file still present refused `recovery_set_marked_for_deletion`. Its absence without confirmation refused `disposition_unconfirmed`. The separately undeleted current file stayed intact. Digest mismatch returned `inventory_mismatch` and the warm pair returned `copy_not_cold`, both with unchanged bytes. After confirmed disposition, the cold retained pair passed. |
 | Restored v3 with a real Practice link | The CLI verified two cold matching files. Both databases were restored from the same cut. The operator route reported `checked=1`, `unreadable=0`, empty recorded-missing and refused-present findings, `complete=true`, `clean=true`, and the original Practice event count was one. The restarted store used WAL. |
+| Restored v3 with expected findings | A separate paired fixture preserved the original Practice event for a refused link and held a recorded link with no Practice event. The CLI verified two cold files before both were restored. The operator route reported `checked=2`, `unreadable=0`, one recorded-missing and one refused-present finding, `complete=true`, and `clean=false`. |
 
 ## 7. Baseline comparisons
 
