@@ -41,7 +41,7 @@ The exact product lineage was checked before fixture runs. The packaged build ca
 | `python -m pytest` with `tests/app/test_waiting_turn_recovery.py`, `test_blocked_session_reclaims_itself.py`, `tests/runtime/coordination/test_journal_recovery.py`, contract export, handoff compatibility and integration | 34 passed, two skipped. |
 | `python -m pytest` with `tests/api/test_practice.py`, `test_learning_offers.py`, `test_continue.py`, `tests/services/cron`, `tests/agents/chat/test_agent_loop.py`, `tests/agents/question` and `tests/app/test_turn_owner_policy_metadata.py` | 293 passed. |
 | `python -m pytest` with `tests/cli/test_study_review_cmd.py`, entitlements, handoff access, and the auth context and cookie suites | 129 passed, six failed. See the platform breakdown below. |
-| `python -m pytest -q -p no:cacheprovider --tb=no tests` in a fresh home (E8) | Full Windows run started on the exact candidate and had reached 32% at this checkpoint. Final counts and failure classification are pending. Qualified Linux E8 remains open. |
+| `python -m pytest -q -p no:cacheprovider --tb=no tests` in a fresh home (E8) | Full Windows run started on the exact candidate and had reached 37% at this checkpoint. Final counts and failure classification are pending. Qualified Linux E8 remains open. |
 | `python scripts/check_architecture.py`, `lint-imports`, `python scripts/export_frontend_contracts.py --check` | Architecture OK, five kept and zero broken, contracts match. |
 | `npm run check:fast` | Contracts, dependency boundaries and typecheck passed. Node stopped the command at the named stale-turn test. Its full Node component reported 1,625 passed and one failed. |
 | `npm run lint` and `npm run i18n:check` | ESLint exited zero with 52 warnings. Locale checks passed across all six catalogs. |
@@ -59,7 +59,7 @@ The access and restore group hit one missing `fcntl` check, one symlink privileg
 | `offer-review-browser` | 1 expected, zero unexpected, skipped or flaky. Both native suggestions prepare the exact private review and reproduce the cue-free private later check with native checking disabled. |
 | `native-check-browser` | 1 expected, zero unexpected, skipped or flaky. The real due open, canonical Practice check, 320 px and 412 px layout, long stored question and comparison, reminder targets and Ready fallback passed. |
 | `study-review-browser` | 1 expected, zero unexpected, skipped or flaky. The legacy private study review, cross-device result and Continue flow passed. |
-| `companion-browser` | Running separately. The historical D9 case remains open. |
+| `companion-browser` | 2 expected, zero unexpected, skipped or flaky. Desktop and mobile passed, including the German 200% equivalent layout at 206 px. D9 did not reproduce in this Windows run. |
 
 ## 5. Acceptance coverage, AC-1 to AC-81 and AC-3P
 
@@ -179,13 +179,13 @@ The pre-S1 worktree used `1e6881c4434dd29e0f82d0f8fe81801d6734ecfc` and the same
 | `handoff-effect-replay.spec.tsx`, code sign-in with strict mode off | Failed | Failed | Inherited |
 | Same file, code sign-in with strict mode on | Failed | Failed | Inherited |
 
-D9 is the tracked companion dialog overflow at 200% zoom in German, previously reproduced on the base. The current companion run is reported separately from the two S1 package gates above.
+D9 is the tracked companion dialog overflow at 200% zoom in German, previously reproduced on the base. The exact-candidate Windows replay passed at that layout. Keep the historical comparison for the Linux rerun. The companion run is separate from the two S1 package gates.
 
 ## 8. Defects and gaps found
 
 | Prior finding or new correction | Disposition |
 | --- | --- |
-| D1 and D9 | X6 remains open. D9 stays a separate companion layout case. |
+| D1 and D9 | X6 stays open on the nine named inherited failures. The separate D9 companion case passed on Windows and retains its historical result for Linux qualification. |
 | D2 and D3 | H3 adds both authorized native-revision orders and replays, the separate later-activity count, and ordinary holdout Practice. Verified in `0b12f6234`. |
 | D4 | Owner resolutions incorporated in H0 and H1. H3 and H4 reconcile open/acknowledgement and logging contracts. |
 | D5 | H4 adds the 320 px review-only Ready fixture with tracking availability simulated unavailable and a real study-review notice. H4 also covers the earlier question and comparison at both widths. |
@@ -224,3 +224,14 @@ Stop affected writes on duplicate native evidence, a refused link with an event,
 ### 9.5 Owner decisions and open rollout choices
 
 OD-5 erasure priority and affected-cut dispositions are settled. AC-48(b) requires zero new provider dispatches and token reservations after observed withdrawal and reports a local closed claim independently. The account-wide ceiling is 61,440 reserved output tokens per rolling 24 hours and the model-only retry is bounded. The elapsed caption, guided rendering, German copy and reverse scheduling are implemented. The private held-back exposure limit and usage indexing stay recorded in the design. Later slices and student enablement retain their own review and owner gates. [Owner decisions](../OWNER_DECISIONS_2026-11-26.md#hardening-clarifications-2026-11-27)
+
+## Audit
+
+An independent reviewer confirmed Windows fixture evidence for `2293b0d1e4e8e032c729747e747c162b8a5ccf53`. The diff from that product commit under `deeptutor`, `deeptutor_cli`, `web`, `tests` and `scripts` was empty before and after the replay. All 82 acceptance rows were present.
+
+- Sampled 16 acceptance rows, including expiry, holdout, caption, withdrawal, both native revisions, keyed settlement, backup custody, readmission, write admission and retry, open receipts and the guided page. Focused reruns passed 18 backend and 22 web tests.
+- The combined logging and study-review rerun confirmed 557 passed, five failed and 22 skipped. The five failure identifiers matched §4. Notice and schedule logging and the shutdown cases passed.
+- An independent `native-check-browser` replay passed with one expected and zero unexpected, skipped or flaky results in 243.5 seconds. The harness used the verified packaged frontend with the exact backend on fresh loopback ports. It recorded zero outbound attempts and no remaining owned processes after shutdown.
+- The audit corrected the AC-15 references and identified the second AC-74 paired restore variant now recorded in §6.
+
+Linux qualification, X6, the real-host rehearsal, the live canary and the measured pilot remain open.
