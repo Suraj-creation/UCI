@@ -97,3 +97,33 @@
 - M1 must be fixed or re-recorded before the T23 evidence is cited.
 - The notes' H6/T23 item "re-run the full process-kill file" is partly answered by this review's run on `b9bd8b2` (17 passed). It still has to be repeated on the final candidate.
 - Durable authority observations across restarts stay deferred to S2, as documented.
+
+## Verification
+
+Reviewer re-check of the fix commit `b03bc74` (range `708f811..b03bc74`) against the findings above. No product code, tests or spec were changed during this check.
+
+### M1: resolved
+
+- I confirmed the corrected diagnosis myself. `grants.validate_grant` rejects `{"age_band": "adult"}` with "learning_policy.age_band must be one of: 13-15, 6-8, 9-12". It accepts the new `LEARNING_POLICY` (`age_band 13-15`, `locked_persona teacher`, `allowed_capabilities ["chat"]`, `default_capability chat`, `allowed_surfaces ["chat"]`); normalisation only fills in `reading` defaults. With a readable grant, `current_account` (`deeptutor/app/container.py:229-234`) raises `access_denied` for a non-null `learning_policy` while entitlements are off. That is a definite denial, not the transient `native_source_unavailable`.
+- `test_study_review_native_crash.py` now seeds `LEARNING_POLICY`, and `restore("learning_policy")` sets the policy back to `None`. `learning_policy` appears in `REVOCATIONS` and in the after-tx1 parametrize list, which also asserts `study_review.revocation_observed`. Case (1) asserts `refused/access_lost` with no event, so a transient read could not make it pass. Case (2) asserts a late `recorded` with the witness before the cause. All three AC-70 cases therefore exercise the real adapter's policy denial across a real process kill. The app starts under the valid policy.
+- The diagnosis is now correct in the module docstring, in the AC-70 row and paragraph of the H1 notes, in the struck-through open item, in the H6/T23 item (four causes on Linux; OD-22 age refusal in-process only), and in `spec/backend/api-responsibilities.md`. The contract now has four causes and says that an invalid policy is a transient `GrantStorageError`.
+
+### Minor findings
+
+- **m1, resolved.** The `finish` docstring, the AC-48 (b) contract paragraph and FIRST_SLICE §8.2 now say that `fenced` means AVEN closed the claim without completing it, and that provider work shows only through reservations. The only product-code diff in the round is this docstring.
+- **m2, resolved.** A reconciler variant was added (`after_version_rollback` pause, `key_wait_seconds = 0`, one conflict). It asserts a single witness, a single Practice transaction and `refused/access_lost` with the first witness. Both AC-69 (a) tests now run `[removed, denied, archived, age_refused]`.
+- **m3, resolved.** I accept the documented scope: the case (3) docstring says it checks only the order after restoration, and that case (1) carries the interval guarantee. The new real assertion that `access_checked_at is None` while the cause holds is correct.
+- **m4, resolved.** The expiry test is parametrized on the product path with nine shapes: unreadable, bogus rating, no outcome, outcome not a dict, string, infinite and NaN `due_at`, string `correct`, and event not a dict.
+
+### New problems
+
+None found. The test changes are limited to the fixture and test files, and the spec edits are limited to the paragraphs the findings named. No web file changed.
+
+### Gates run (fresh `DEEPTUTOR_HOME` each run)
+
+- `pytest tests/responsibility/test_study_review_native_crash.py -rA` (Linux, real process kill): **20 passed** in 266 s, including `[learning_policy]` for after-tx1, live-loop-late and restored-after-restart.
+- `pytest test_study_review_native_check.py test_study_review_execution.py test_study_review_notices.py test_study_review_ledger.py test_study_review_checks.py`: **461 passed**.
+- `python scripts/check_architecture.py`: `Architecture boundaries: OK`. `timeout 300 lint-imports`: `Contracts: 5 kept, 0 broken.`
+- Web `check:fast` was not run, because no web file changed.
+
+**Verdict:** all findings are resolved, and H1 is approved. The H6/T23 re-run of the full process-kill file on the final candidate is still open, as the notes record.
