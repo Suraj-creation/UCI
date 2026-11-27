@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import secrets
@@ -104,32 +105,42 @@ class InvalidVerifyCursor(ValueError):
     """The `after` cursor of a verification page is not one this service issued."""
 
 
-def _encode_verify_cursor(key: list, retained: int, totals: dict) -> str:
+def _encode_verify_cursor(key: list, retained: int, totals: dict, signing_key: bytes) -> str:
     """The opaque cursor of a complete verification: the last key read and the run's totals."""
     document = {
         "key": key,
         "retained": retained,
         **{name: totals[name] for name in ("covered", "checked", "unreadable", "findings")},
     }
-    return base64.urlsafe_b64encode(json.dumps(document, separators=(",", ":")).encode()).decode()
+    payload = base64.urlsafe_b64encode(json.dumps(document, separators=(",", ":")).encode())
+    signature = hmac.digest(signing_key, payload, "sha256").hex()
+    return f"{payload.decode()}.{signature}"
 
 
-def _decode_verify_cursor(cursor: str) -> dict:
+def _decode_verify_cursor(cursor: str, signing_key: bytes) -> dict:
     """Strict inverse of `_encode_verify_cursor`; anything else is an `InvalidVerifyCursor`."""
     try:
-        document = json.loads(base64.urlsafe_b64decode(cursor.encode()))
+        payload, signature = cursor.encode("ascii").split(b".")
+        expected = hmac.digest(signing_key, payload, "sha256").hex().encode("ascii")
+        if not hmac.compare_digest(expected, signature):
+            raise InvalidVerifyCursor("Invalid cursor")
+        document = json.loads(base64.urlsafe_b64decode(payload))
         key = document["key"]
         valid = (
             isinstance(document, dict)
             and set(document) == {"key", "retained", "covered", "checked", "unreadable", "findings"}
             and isinstance(key, list)
             and len(key) == 3
+            and type(key[0]) in {int, float}
+            and math.isfinite(key[0])
+            and isinstance(key[1], str)
+            and type(key[2]) is int
             and all(
                 type(document[name]) is int and document[name] >= 0
                 for name in ("retained", "covered", "checked", "unreadable", "findings")
             )
         )
-    except (ValueError, KeyError, TypeError, UnicodeError):
+    except (ValueError, KeyError, TypeError, OverflowError):
         valid = False
     if not valid:
         raise InvalidVerifyCursor("Invalid cursor")
@@ -297,6 +308,7 @@ class StudyReviewService:
         self._lock = None
         self._locked_out = False
         self._log_key: bytes | None = None
+        self._verify_secret = secrets.token_bytes(32)
         self._profile_digest: str | None = None
         self._availability: str | None = None
         self._incarnation: int | None = None
@@ -313,6 +325,7 @@ class StudyReviewService:
         self._flagged: set[str] = set()
         # Coverage of the bounded operational scans: {"scanned", "retained", "complete"}.
         self.scan_coverage: dict[str, dict] = {}
+        self._revocation_after: tuple[float, str, int] | None = None
         self._next_sweep = 0.0
         self._absent_before: set[str] = set()
         self._native_after: tuple[str, int] | None = None
@@ -706,6 +719,7 @@ class StudyReviewService:
             self._incarnation = await self._step("incarnation", ledger.start_incarnation)
             if self._incarnation is not None:
                 self._incarnation_started = self._clock()
+                self._revocation_after = None
         allowed, denied, unknown = await self._recheck(profile)
         self._observe_members(profile, allowed, denied)
         active = bool(profile and profile.active())
@@ -853,7 +867,8 @@ class StudyReviewService:
         # paging the stable order, not by reading the newest links only. The scan is bounded
         # (`_REVOCATION_PAGES` pages per step) and labels its coverage.
         retained = await asyncio.to_thread(ledger.outcome_link_count, checked_since=since)
-        after = None
+        after = self._revocation_after
+        started_at_beginning = after is None
         for _ in range(_REVOCATION_PAGES):
             page, more = await asyncio.to_thread(
                 ledger.outcome_links_page, _REVOCATION_SCAN, after, checked_since=since
@@ -862,13 +877,15 @@ class StudyReviewService:
             for link in page:
                 flagged += self._flag_write_after_revocation(link)
             if not more:
+                after = None
                 break
             last = page[-1]
             after = (last["created_at"], last["id"], last["revision"])
+        self._revocation_after = after
         self.scan_coverage["revocation_check"] = {
             "scanned": scanned,
             "retained": retained,
-            "complete": scanned >= retained,
+            "complete": started_at_beginning and after is None and scanned >= retained,
         }
         return flagged
 
@@ -1084,18 +1101,21 @@ class StudyReviewService:
         One call reads one page of the stable total order `(created_at, id, revision)`; following
         `next` to the end covers every retained link, an older pending link resolved late
         included. A page that does not reach the end is a bounded observation, never a verdict:
-        `complete` is true only when the pages read cover all `retained` links (counted when the
-        run started), and `clean` only when, over the whole run, the cut is complete, nothing was
+        `complete` requires the covered count to match both the initial and final retained counts.
+        `clean` is true only when, over the whole run, the cut is complete, nothing was
         unreadable, both finding lists stayed empty and at least one link was checked (an empty
-        or all-pending cut proves nothing). The cursor carries the run's totals, so the last page
-        reports the run. A link whose Practice store or event cannot be read counts in
+        or all-pending cut proves nothing). The authenticated cursor carries the totals for this
+        service and store. A link whose Practice store or event cannot be read counts in
         `unreadable`, never as clean.
         """
         ledger = self.ledger()
-        run = _decode_verify_cursor(after) if after is not None else None
+        stat = ledger.path.stat()
+        store_identity = f"{stat.st_dev}:{stat.st_ino}:{ledger.path.resolve()}".encode()
+        signing_key = hmac.digest(self._verify_secret, store_identity, "sha256")
+        run = _decode_verify_cursor(after, signing_key) if after is not None else None
         key = tuple(run["key"]) if run else None
-        links, more = await asyncio.to_thread(ledger.outcome_links_page, limit, key)
         retained = run["retained"] if run else await asyncio.to_thread(ledger.outcome_link_count)
+        links, more = await asyncio.to_thread(ledger.outcome_links_page, limit, key)
         report = {
             "checked": 0,
             "recorded_missing_in_practice": [],
@@ -1141,14 +1161,21 @@ class StudyReviewService:
             "findings": (run["findings"] if run else 0) + findings,
         }
         last = links[-1] if links else None
-        complete = not more and totals["covered"] >= retained
+        complete = (
+            not more
+            and totals["covered"] == retained
+            and await asyncio.to_thread(ledger.outcome_link_count) == retained
+        )
         return {
             **report,
             "retained": retained,
             "covered": totals["covered"],
             "next": (
                 _encode_verify_cursor(
-                    [last["created_at"], last["id"], last["revision"]], retained, totals
+                    [last["created_at"], last["id"], last["revision"]],
+                    retained,
+                    totals,
+                    signing_key,
                 )
                 if more
                 else None
@@ -1196,6 +1223,7 @@ class StudyReviewService:
             "days": days,
             "per_day": per_day,
             "practice_events_by_origin": origin,
+            "revocation_check": self.scan_coverage.get("revocation_check"),
             "next_native_review": await self._next_native_outcomes(ledger, since),
         }
 

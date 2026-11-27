@@ -461,6 +461,8 @@ The command refuses, writing nothing, when it cannot establish the current erasu
 
 The command reapplies erasures itself, so the restored store does not wait for the 24 h two-observation erasure sweep (§8.6) before the loop claims. For a cold backup, the runbook then replaces the live store and the paired `chat_history.db` files from the same cut only after the command has verified every retained file's digest and coldness (all paired files cold before the live set is replaced), deletes the live `-wal` and `-shm`, starts the process and runs `verify` with complete coverage (§6.7, AC-74).
 
+If retirement marks a file for deletion, every other cut that lists that file is retired in the same inventory update. Their other file dispositions stay intact. This covers a shared physical backup even when its other listing names a different owner. A fence resumed from an intent marker reports the re-established copy separately from files whose digests matched the inventory.
+
 ### 5.4 Practice record shape
 
 No table change. `practice_review_events.outcome_json` gains an optional `origin` object, written only by the server-side port. The HTTP review route ignores any client-supplied `origin`: `ReviewRequest` does not declare the field (`api/routers/practice.py:72-77`), and pydantic drops unknown fields.

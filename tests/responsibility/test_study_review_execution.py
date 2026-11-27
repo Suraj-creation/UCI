@@ -1972,6 +1972,7 @@ async def test_a_withdrawn_source_closes_the_claim_blocked_and_is_never_claimed_
     usage, and neither later polls nor the learner's `retry` re-claim the withdrawn source."""
     service, ledger, review, source, *_ = execution
     calls = await _first_timeout(service, ledger, review, monkeypatch)
+    caplog.clear()  # Assertions below concern the claim following the timeout.
     monkeypatch.setattr(
         service, "source", _withdrawn if change == "withdrawn" else _digest_changed(source)
     )

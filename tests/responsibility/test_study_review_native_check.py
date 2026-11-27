@@ -1727,6 +1727,25 @@ async def test_verify_refuses_a_cursor_it_did_not_issue(loop_env):
             await env.service.verify_outcome_links(10, cursor)
 
 
+async def test_verify_refuses_a_cursor_issued_by_another_service(loop_env, monkeypatch):
+    from deeptutor.app.study_review import InvalidVerifyCursor
+
+    env = loop_env
+    check = await _due_check(env)
+    _clone_links(env, check, 2)
+    cursor = (await env.service.verify_outcome_links(1))["next"]
+    assert cursor
+
+    other = env.make_service(lock=False)
+    with pytest.raises(InvalidVerifyCursor):
+        await other.verify_outcome_links(1, cursor)
+
+    other_store = StudyReviewLedger(env.tmp_path / "another.sqlite3")
+    monkeypatch.setattr(env.service, "ledger", lambda: other_store)
+    with pytest.raises(InvalidVerifyCursor):
+        await env.service.verify_outcome_links(1, cursor)
+
+
 async def test_the_revocation_oracle_pages_every_in_scope_link_and_labels_its_coverage(
     loop_env, monkeypatch, caplog
 ):
@@ -1754,6 +1773,17 @@ async def test_the_revocation_oracle_pages_every_in_scope_link_and_labels_its_co
     assert await env.service.revocation_check(env.ledger) == 0
     assert env.service.scan_coverage["revocation_check"] == {
         "scanned": 20,
+        "retained": 26,
+        "complete": False,
+    }
+    assert await env.service.revocation_check(env.ledger) == 0
+    assert env.service.scan_coverage["revocation_check"] == {
+        "scanned": 6,
+        "retained": 26,
+        "complete": False,
+    }
+    assert (await env.service.operator_summary())["revocation_check"] == {
+        "scanned": 6,
         "retained": 26,
         "complete": False,
     }

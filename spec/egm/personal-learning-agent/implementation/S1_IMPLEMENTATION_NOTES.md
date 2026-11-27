@@ -1162,3 +1162,15 @@ Base `d764af7` (H1 verification). Batch T20 of FIRST_SLICE §13.1: the settled O
 
 - `pytest tests/cli/test_study_review_cmd.py`: 75 passed. `tests/responsibility/test_study_review_native_check.py` (with the notices, execution, checks, ledger, live, crash, guidance, source files), `tests/api/test_continue.py` and `tests/logging` in one run: 639 passed, 1 skipped, 2 failed (the inherited H1 order dependence above, identical on `d764af7`).
 - `python scripts/check_architecture.py`: `Architecture boundaries: OK`; `lint-imports`: `Contracts: 5 kept, 0 broken.`; `python scripts/export_frontend_contracts.py --check` and `npm run contracts:check`: clean after regeneration; `git diff --check` clean. No web source changed (only the generated contract files), so `check:fast` was not re-run for H2.
+
+### H2 review round 1 (Codex continuation)
+
+Resumed the approved plan in the handoff checkout at review commit `0dc94535e`. The review requested changes, so H2 stayed open before T21.
+
+- M1/m1. The verification cursor signs its key and cumulative totals, with the key scoped to the issuing service and ledger file. Foreign or malformed cursors are rejected. A complete result requires equal initial, covered and final retained counts. The regression exercises a foreign issuing service and a different ledger in the same service.
+- M2. Retirement marks every other cut that lists a file marked for deletion in the same atomic inventory rewrite. Restore also rejects aliases of a retired file from older inventories. Unrelated clean cuts and the other file dispositions stay intact. The test tries the dependent cut both before and after physical file removal.
+- m2. The bounded revocation scan resumes at its last page key and wraps at the end. The admin summary exposes the last step's counts and whether that step covered the full scope.
+- m3. A fence resumed from an intent marker reports the re-established copy separately from the files with matched digests.
+- H1 combined-suite hygiene. The withdrawn-source test clears the earlier provider-timeout log before checking the subsequent claim. The combined run reproduced the original two test failures before this adjustment.
+
+The four H2 regression cases failed on the previous code and passed with the fixes. The paginated verification regression passed in the same targeted run. Architecture checker, all five import-layer contracts, frontend contract export check and lint on the edited Python paths passed. Host used for these checks was Windows, with Python 3.13.15 and SQLite 3.53.1 and isolated temporary runtime homes. The broader suite and independent verification are recorded separately.

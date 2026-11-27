@@ -1019,7 +1019,12 @@ def test_a_practice_backup_listed_in_another_cut_also_retires_the_cut(deployment
     result = d.purge(affected, "pilot-a", record=d.record("pilot-a"))
     assert result.exit_code == 1 and "Cut: retired" in result.output
     assert "delete_marked_at" in d.inventory()["backups"][1]
-    assert "delete_marked_at" not in d.inventory()["backups"][0]
+    assert "delete_marked_at" in d.inventory()["backups"][0]
+    before = d.snapshot()
+    refused(d.fence(clean), "recovery_set_marked_for_deletion")
+    assert d.snapshot() == before
+    Path(other["path"]).unlink()
+    refused(d.fence(clean, d.record("pilot-a", confirm=0)), "recovery_set_marked_for_deletion")
 
 
 def test_a_cut_that_cannot_be_proved_clean_after_the_removal_is_retired_not_the_others(deployment):
@@ -1245,6 +1250,8 @@ def test_an_interrupted_fence_leaves_a_marker_its_rerun_removes_and_a_purge_cann
     refused(d.purge(cold, "pilot-a", record=d.record("pilot-a")), "inventory_mismatch")
     result = d.fence(cold, d.record())  # the re-run does not gate itself
     assert result.exit_code == 0, result.output
+    assert "2 retained file(s) cold with matching digests" in result.output
+    assert "Study-review copy re-established from its intent marker" in result.output
     entry = entry_of(d)
     assert "pending" not in entry and entry["fenced_at"]
     assert entry["files"][0]["sha256"] == hashlib.sha256(cold.read_bytes()).hexdigest()

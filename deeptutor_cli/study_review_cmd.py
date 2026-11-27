@@ -731,12 +731,17 @@ def _purge_copy(
 def _unsafe(paths, copy, members, owner_hash, named, *, schema) -> PurgeReport:
     """No safe purge could be established, or the Practice backup is shared: the affected cut is
     retired (OD-5). Mark every file of the cut `delete` and the entry retired (`delete_marked_at`,
-    never accepted for a restore again); nothing is written to the copy. Other cuts of the
-    inventory are not touched."""
+    never accepted for a restore again); nothing is written to the copy. Retire other cuts
+    that depend on a file marked for deletion without changing their other dispositions."""
     _dispose(copy, members, set(named), safe=False)
-    _update_inventory(
-        paths, copy, members, delete_marked_at=datetime.now(timezone.utc).date().isoformat()
-    )  # `delete_marked_at` is the retirement marker
+    retired_at = datetime.now(timezone.utc).date().isoformat()
+    retiring_files = {member.path for member in members if member.disposition == "delete"}
+    for entry in (copy.inventory or {}).get("backups", ()):
+        if entry is not copy.entry and any(
+            _listed_path(member) in retiring_files for member in entry["files"]
+        ):
+            entry.setdefault("delete_marked_at", retired_at)
+    _update_inventory(paths, copy, members, delete_marked_at=retired_at)
     report = PurgeReport(
         "delete_required",
         copy.generation,
@@ -825,7 +830,9 @@ def fence_restore_run(home: Path, copy_argument: Path, operator_record: Path | N
             raise Refused("absent_owner_guard")
         erased = named | identity_absent
         verified = 0
+        re_established = False
         if copy.generation == "cold_backup":
+            re_established = "pending" in (copy.entry or {})
             verified = _check_recovery_set(copy, erased | live_absent, record)
             _mark_pending(paths, copy, "fence")
         try:
@@ -857,6 +864,7 @@ def fence_restore_run(home: Path, copy_argument: Path, operator_record: Path | N
             counts = {
                 **counts,
                 "verified_files": verified,
+                "re_established": re_established,
                 "paired_owners": len(practice_owners),
                 "practice_only_owners": len(practice_owners - owners),
             }
@@ -916,6 +924,16 @@ def _check_recovery_set(copy: _Copy, erasure: set[str], record: _OperatorRecord 
     # A retired cut is never accepted again, whatever its files read now.
     if "delete_marked_at" in entry:
         raise Refused("recovery_set_marked_for_deletion")
+    # Earlier versions could retire just one cut while another still listed its removed files.
+    retired_files = {
+        _listed_path(member)
+        for other in (copy.inventory or {}).get("backups", ())
+        if other is not entry and "delete_marked_at" in other
+        for member in other["files"]
+        if member.get("disposition") in ("delete", "deleted")
+    }
+    if any(_listed_path(member) in retired_files for member in files):
+        raise Refused("recovery_set_marked_for_deletion")
     for member in files:
         if os.path.lexists(member["path"]) and member.get("disposition") == "delete":
             raise Refused("recovery_set_marked_for_deletion")
@@ -940,6 +958,8 @@ def _check_recovery_set(copy: _Copy, erasure: set[str], record: _OperatorRecord 
         path = _listed_path(member)
         # The copy's own digest was compared at identification (or is re-derived by the re-run of
         # an interrupted command); every paired Practice backup is compared here.
+        if path == copy.path and "pending" in entry:
+            continue
         if path != copy.path and _sha256(path) != member["sha256"]:
             raise Refused("inventory_mismatch")
         verified += 1
@@ -998,6 +1018,8 @@ def register(app: typer.Typer) -> None:
                 f"matching digests; {counts['paired_owners']} paired Practice owner(s), "
                 f"{counts['practice_only_owners']} without study-review rows."
             )
+            if counts["re_established"]:
+                typer.echo("Study-review copy re-established from its intent marker.")
 
     @app.command("purge-copy")
     def purge_copy(
