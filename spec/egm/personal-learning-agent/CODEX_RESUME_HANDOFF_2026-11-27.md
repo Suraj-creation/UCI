@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-11-27 |
 | Repository and branch | `Suraj-creation/UCI`, branch `claude/affectionate-maxwell-27vh8y` (develop and push only here; no pull request unless the owner asks) |
-| Handoff checkpoint | `__CHECKPOINT_SHA__` (remote HEAD when this file was written; verify with `git ls-remote origin claude/affectionate-maxwell-27vh8y`) |
+| Handoff checkpoint | `a01e3fad83b4d760eccdfb2e6b28f9a2ca217c34` (H2 fix candidate independently verified on the resume; verify with `git ls-remote origin claude/affectionate-maxwell-27vh8y`) |
 | Binding brief being executed | [S1_HARDENING_PROMPT_2026-11-27.md](./S1_HARDENING_PROMPT_2026-11-27.md) (owner-approved, commit `4d816cc`) |
 | Done in this lane | Hardening batches H0 (spec), H1 (native write authority and settlement path) and H2 (restore, backups, complete verification), each implemented, reviewed by a fresh independent reviewer, fixed and verified (details in §2) |
 | Still to do | H3 (T21), H4 (T22), H5 (whole-hardening review), H6 (T23: full T17 on one exact candidate, then an independent audit), then the operator gates before the live canary (§7) |
@@ -70,7 +70,7 @@ $engineering-workflow Resume AVEN S1 release hardening on Suraj-creation/UCI, br
 | Owner hardening brief | `4d816cc` | Binding |
 | **H0** spec reconcile | see `git log --oneline 4d816cc..HEAD` | Approved after review/verify |
 | **H1** authority at every native write, single settlement path, AC-48(b) blocked claim | `b9bd8b2`, review `708f811`, fix `b03bc74`, verified `d764af7` | Approved |
-| **H2** paired-backup restore ownership, OD-5 disposition, complete verification | `a0d5ff5` and its review/fix/verify commits | __H2_STATUS__ |
+| **H2** paired-backup restore ownership, OD-5 disposition, complete verification | `a0d5ff5` and its review/fix/verify commits | __Approved after fresh independent verification on the fixed-cut scope__ |
 
 Run `git log --oneline 4d816cc..origin/claude/affectionate-maxwell-27vh8y` for the exact list. Each batch section in `implementation/S1_IMPLEMENTATION_NOTES.md` lists files, ACs with test names, deviations and open issues; each review is in `implementation/reviews/<id>-review.md` with a "## Verification" section.
 

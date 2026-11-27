@@ -95,3 +95,14 @@ On a `fence-restore` re-run with a `pending` fence marker, `_identify` accepts t
 - The confirmation is bound to the SHA-256 listed now, so a confirmation made before a purge cannot satisfy a cut changed after it.
 - A `deleted` file put back on disk is still caught by the erasure-set check.
 - The inherited H1 order dependence is reproduced at the base. It stays tracked for T17.
+
+## Verification
+
+Candidate `a01e3fad83b4d760eccdfb2e6b28f9a2ca217c34`. Fresh Codex reviewer `/root/h2_verify` (GPT-6.2 Sol extra high), with no implementation history. **Approved for the qualified fixed-cut scope.**
+
+- M1 and m1: authentication covers the entire cursor, scopes it to the issuing service and store file, and validates its types. The foreign-issuer and foreign-store regressions passed, along with the route's malformed cursor and authentic pagination tests. Compared counts must match at both ends of the run. The fixed-cut requirement is explicit in §6.7.
+- M2: retiring the affected cut also retires dependent cuts in the same inventory write. The recheck exercises a dependent cut before and after file deletion, and verifies an unrelated cut stays eligible.
+- m2 and m3: the operational scan rotates and publishes its coverage. A resumed copy is identified separately from the matched digests.
+- Both inherited H1 log assertions passed with the CLI tests collected.
+
+On Windows with an isolated temporary home, `pytest tests/responsibility/test_study_review_native_check.py tests/cli/test_study_review_cmd.py tests/responsibility/test_study_review_execution.py -k 'another_service or labels_its_coverage or listed_in_another_cut or interrupted_fence_leaves or withdrawn_source_closes or verify_pages' -q -p no:cacheprovider` returned 7 passed. A second focused run of route verification, Practice-only owners, shared backups, coldness, interrupted purge and digest refusal returned 16 passed. Architecture boundaries and whitespace check passed. POSIX lock and real process-kill qualification remain Linux checks.
