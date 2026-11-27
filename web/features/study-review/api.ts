@@ -1,7 +1,7 @@
 import { scopedUrl } from '@/lib/workspace-scope'
 import { apiFetch } from '@/shared/api/client'
 import {
-  guidedReviewPhases, studyLearningSourceHref, type CommandLookup, type CommandReceipt, type DueNotice,
+  guidedReviewPhases, studyLearningSourceHref, type CheckOpenCommand, type CommandLookup, type CommandReceipt, type DueNotice,
   type GuidedCommand, type GuidedNotice, type GuidedReview,
   type OfferReviewAdmission, type OfferReviewPreview, type OfferReviewTarget,
   type ReviewAction, type ReviewAdmission, type ReviewCustodyView, type ReviewDetail, type ReviewMetadata, type ReviewedSource,
@@ -161,6 +161,10 @@ function guidedProjection(raw: GuidedReview, target: ReviewTarget): GuidedReview
 
 export async function readGuidedReview(workspace: string, target: ReviewTarget, signal: AbortSignal) {
   return guidedProjection(await json<GuidedReview>(workspace, reviewPath(target, '/guided'), signal), target)
+}
+
+export function openGuidedCheck(workspace: string, reviewId: string, command: CheckOpenCommand, signal: AbortSignal) {
+  return json<{ counted: boolean }>(workspace, '/' + encodeURIComponent(reviewId) + '/guided/open', signal, command)
 }
 
 export async function submitGuidedReviewAction(workspace: string, target: ReviewTarget, command: GuidedCommand, signal: AbortSignal) {

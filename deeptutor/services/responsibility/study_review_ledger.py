@@ -60,6 +60,9 @@ _OUTCOME_RETENTION_SECONDS = 180 * 86_400  # OD-5
 _ERASURE_CONFIRM_SECONDS = 86_400
 _RELEASE_PAGES = 8
 _NOTICE_OPEN = frozenset({"pending", "deferred", "available"})
+_CHECK_OPEN_ENTRIES = ("due_checks", "continue", "direct")
+_CHECK_OPEN = "check_open:"
+_CHECK_OPEN_UNCOUNTED = "check_open_uncounted:"
 _TRANSACTION_SECONDS = 1.0
 _MAX_OPEN = 3
 _MAX_ATTEMPTS = 3
@@ -316,6 +319,16 @@ _GUIDANCE_SCOPE = """
       AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL AND r.result IS NOT NULL
 """
 _GUIDANCE_JOIN = " JOIN study_review_guidance AS g ON g.id=r.id AND g.revision=r.revision"
+_RELEASABLE_NOTICE = """
+    FROM study_review_notices AS n
+    JOIN study_review_items AS i ON i.id=n.id
+    JOIN study_review_revisions AS r ON r.id=n.id AND r.revision=n.revision
+    JOIN study_review_guidance AS g ON g.id=n.id AND g.revision=n.revision
+    LEFT JOIN study_review_shadow_notices AS s ON s.id=n.id AND s.revision=n.revision
+    WHERE n.state IN ('pending','deferred') AND g.phase='scheduled' AND g.remind=1
+      AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL
+      AND (s.state IS NULL OR s.state IN ('waiting','closed'))
+"""
 _RECORD_FIELDS = """
     SELECT i.id, i.owner_id, i.workspace_id, i.latest_revision, i.expires_at,
         i.title, i.source, i.criteria, i.model, r.revision, r.created_at, r.updated_at,
@@ -756,7 +769,7 @@ class StudyReviewLedger:
     @staticmethod
     def _repeat(connection, owner_id, workspace_id, command_id, fingerprint):
         prior = connection.execute(
-            """SELECT id, revision, fingerprint FROM study_review_receipts
+            """SELECT id, revision, fingerprint, action FROM study_review_receipts
                WHERE owner_id=? AND workspace_id=? AND command_id=?""",
             (owner_id, workspace_id, command_id),
         ).fetchone()
@@ -1196,10 +1209,16 @@ class StudyReviewLedger:
             notice = self._notice(connection, review_id, revision)
             if action == "remind" and remind:
                 # A reminder released to the learner is never offered again for this check.
-                if notice is not None and not (
-                    notice["state"] == "suppressed"
-                    and notice["reason"] == "opt_in_off"
-                    and notice["available_day"] is None
+                if (
+                    state.binding == "practice"
+                    and self._has_newer_scheduled_practice(connection, review_id, revision)
+                ) or (
+                    notice is not None
+                    and not (
+                        notice["state"] == "suppressed"
+                        and notice["reason"] == "opt_in_off"
+                        and notice["available_day"] is None
+                    )
                 ):
                     raise StudyReviewConflict("Guided review action is unavailable")
             was_scheduled = state.phase == "scheduled"
@@ -1220,15 +1239,32 @@ class StudyReviewLedger:
             self._write_guidance(connection, review_id, revision, state, fingerprint, now)
             events: list[dict] = []
             if scheduled:
-                if state.binding == "practice":
-                    self._supersede_earlier_revisions(connection, review_id, revision, now, events)
+                superseded = state.binding == "practice" and self._has_newer_scheduled_practice(
+                    connection, review_id, revision
+                )
+                if state.binding == "practice" and not superseded:
+                    self._supersede_earlier_revisions(connection, review_id, revision, events)
                 if state.remind:
                     self._open_notice(
-                        connection, owner_id, workspace_id, review_id, revision, state, now, events
+                        connection,
+                        owner_id,
+                        workspace_id,
+                        review_id,
+                        revision,
+                        state,
+                        now,
+                        events,
+                        superseded=superseded,
                     )
-                elif state.window is not None:
+                if state.window is not None and (superseded or not state.remind):
                     self._open_shadow(
-                        connection, owner_id, workspace_id, review_id, revision, state
+                        connection,
+                        owner_id,
+                        workspace_id,
+                        review_id,
+                        revision,
+                        state,
+                        closed=superseded,
                     )
             elif action == "check":
                 self._settle_notice_on_check(connection, review_id, revision, now, events)
@@ -1287,11 +1323,25 @@ class StudyReviewLedger:
         }
 
     def _open_notice(
-        self, connection, owner_id, workspace_id, review_id, revision, state, now, events
+        self,
+        connection,
+        owner_id,
+        workspace_id,
+        review_id,
+        revision,
+        state,
+        now,
+        events,
+        *,
+        superseded=False,
     ):
         """Create the check's notice, or reopen one the learner stopped before it was released."""
         window = Window.parse(state.window)
-        initial, reason = notice_initial_state(state.due_at, window)
+        initial, reason = (
+            ("suppressed", "superseded_by_revision")
+            if superseded
+            else notice_initial_state(state.due_at, window)
+        )
         existing = self._notice(connection, review_id, revision)
         window_json = _encode(window.as_dict())
         if existing is None:
@@ -1331,11 +1381,13 @@ class StudyReviewLedger:
         )
 
     @staticmethod
-    def _open_shadow(connection, owner_id, workspace_id, review_id, revision, state):
+    def _open_shadow(
+        connection, owner_id, workspace_id, review_id, revision, state, *, closed=False
+    ):
         connection.execute(
-            """INSERT OR REPLACE INTO study_review_shadow_notices
+            """INSERT INTO study_review_shadow_notices
                (id,revision,owner_id,workspace_id,due_at,window_json,state)
-               VALUES (?,?,?,?,?,?, 'waiting')""",
+               VALUES (?,?,?,?,?,?,?)""",
             (
                 review_id,
                 revision,
@@ -1343,17 +1395,25 @@ class StudyReviewLedger:
                 workspace_id,
                 state.due_at,
                 _encode(Window.parse(state.window).as_dict()),
+                "closed" if closed else "waiting",
             ),
         )
 
-    def _supersede_earlier_revisions(self, connection, review_id, revision, now, events):
-        """One entry yields one notice: an earlier practice revision's open notice yields to this one.
+    @staticmethod
+    def _has_newer_scheduled_practice(connection, review_id, revision):
+        return (
+            connection.execute(
+                """SELECT 1 FROM study_review_guidance AS g
+               JOIN study_review_revisions AS r ON r.id=g.id AND r.revision=g.revision
+               WHERE g.id=? AND g.revision>? AND g.binding='practice' AND g.phase='scheduled'
+                 AND r.retired_at IS NULL AND r.result IS NOT NULL LIMIT 1""",
+                (review_id, revision),
+            ).fetchone()
+            is not None
+        )
 
-        Only practice-bound revisions check the same entry (section 7); a private revision checks
-        a generated question, so it never supersedes or yields. Every revision of a review item
-        shares its pin, so no entry lookup is needed. The reverse order (an earlier revision
-        scheduling after a later one) is not covered; the daily cap still bounds releases.
-        """
+    def _supersede_earlier_revisions(self, connection, review_id, revision, events):
+        """All practice-bound revisions of this review share its Practice entry pin."""
         practice = (
             "AND EXISTS (SELECT 1 FROM study_review_guidance AS g WHERE g.id=t.id"
             " AND g.revision=t.revision AND g.binding='practice')"
@@ -1445,6 +1505,59 @@ class StudyReviewLedger:
         if row is None:
             raise StudyReviewNotFound()
         return row
+
+    def record_check_open(
+        self, owner_id, workspace_id, review_id, revision, command_id, entry
+    ) -> bool:
+        """Record the first answer for an authorized check-page open (FIRST_SLICE.md 6.2)."""
+        _check_text(command_id)
+        if entry not in _CHECK_OPEN_ENTRIES:
+            raise ValueError("Invalid check-open entry")
+        if type(revision) is not int or not 1 <= revision <= _MAX_REVISION:
+            raise StudyReviewNotFound()
+        fingerprint = _fingerprint(["check_open", review_id, revision, entry])
+        with self._transaction(write=True) as connection:
+            scope = (owner_id, workspace_id, review_id, revision)
+            now = self._guided_clock()
+            check = connection.execute(
+                "SELECT g.phase, g.due_at, n.available_at"
+                + _JOIN
+                + " LEFT"
+                + _GUIDANCE_JOIN
+                + " LEFT JOIN study_review_notices AS n ON n.id=r.id AND n.revision=r.revision"
+                + " AND n.kind='check_due'"
+                + _GUIDANCE_SCOPE,
+                (*scope, self._clock()),
+            ).fetchone()
+            if check is None:
+                raise StudyReviewNotFound()
+            prior = self._repeat(connection, owner_id, workspace_id, command_id, fingerprint)
+            if prior is not None:
+                return prior["action"].startswith(_CHECK_OPEN)
+            counted = (
+                visible_phase(check["phase"], check["due_at"], now) == "due"
+                and check["available_at"] is not None
+                and now >= check["available_at"]
+                and connection.execute(
+                    """SELECT 1 FROM study_review_receipts
+                       WHERE owner_id=? AND workspace_id=? AND id=? AND revision=?
+                         AND action GLOB ? LIMIT 1""",
+                    (*scope, _CHECK_OPEN + "*"),
+                ).fetchone()
+                is None
+            )
+            self._receipt(
+                connection,
+                owner_id,
+                workspace_id,
+                command_id,
+                fingerprint,
+                review_id,
+                revision,
+                (_CHECK_OPEN if counted else _CHECK_OPEN_UNCOUNTED) + entry,
+                now,
+            )
+            return counted
 
     def acknowledge_notice(self, owner_id, workspace_id, notice_id, command_id, reason):
         """`available` to `acknowledged` ("opened" or "not_now"). Repeats return the notice."""
@@ -1608,8 +1721,8 @@ class StudyReviewLedger:
     def release_due_notices(self, batch=16, *, notices=True) -> list[dict]:
         """Release due notices, one transaction each; also settle shadow rows (section 9.4).
 
-        With `notices=False` (`due_notices: "shadow"`) no learner-visible notice is released and
-        only the shadow rows are settled.
+        With `notices=False` (`due_notices: "shadow"`) eligible release opportunities are
+        recorded on shadow rows and no learner-visible notice is released.
 
         Due notices are paged by `(due_at, notice_id)` so overdue notices outside their window
         never crowd out in-window ones; a poll reads at most `_RELEASE_PAGES` pages. A failure
@@ -1619,28 +1732,34 @@ class StudyReviewLedger:
             raise ValueError("Invalid release batch")
         now = self._guided_clock()
         released: list[dict] = []
+        processed = 0
         cursor = (-math.inf, "")
-        for _ in range(_RELEASE_PAGES if notices else 0):
+        for _ in range(_RELEASE_PAGES):
             with self._transaction(write=False) as connection:
                 due = [
                     (row["due_at"], row["notice_id"])
                     for row in connection.execute(
-                        """SELECT due_at, notice_id FROM study_review_notices
-                           WHERE state IN ('pending','deferred') AND due_at<=?
-                             AND (due_at>? OR (due_at=? AND notice_id>?))
-                           ORDER BY due_at, notice_id LIMIT ?""",
-                        (now, cursor[0], cursor[0], cursor[1], batch * 4),
+                        "SELECT n.due_at, n.notice_id"
+                        + _RELEASABLE_NOTICE
+                        + """ AND n.due_at<=? AND (n.due_at>? OR (n.due_at=? AND n.notice_id>?))
+                            ORDER BY n.due_at, n.notice_id LIMIT ?""",
+                        (self._clock(), now, cursor[0], cursor[0], cursor[1], batch * 4),
                     ).fetchall()
                 ]
             for due_at, notice_id_ in due:
                 cursor = (due_at, notice_id_)
-                if len(released) >= batch:
+                if processed >= batch:
                     break
                 try:
-                    released.extend(self._release_one(notice_id_))
+                    if notices:
+                        events = self._release_one(notice_id_)
+                        released.extend(events)
+                        processed += len(events)
+                    else:
+                        processed += self._observe_notice_in_shadow(notice_id_)
                 except Exception:
                     logger.exception("Study review notice release failed")
-            if len(released) >= batch or len(due) < batch * 4:
+            if processed >= batch or len(due) < batch * 4:
                 break
         settled = 0
         cursor_shadow = (-math.inf, "", 0)
@@ -1675,18 +1794,24 @@ class StudyReviewLedger:
                 break
         return released
 
+    def _release_candidate(self, connection, notice_id_):
+        row = connection.execute(
+            "SELECT n.*, g.binding" + _RELEASABLE_NOTICE + " AND n.notice_id=?",
+            (self._clock(), notice_id_),
+        ).fetchone()
+        if (
+            row is not None
+            and row["binding"] == "practice"
+            and self._has_newer_scheduled_practice(connection, row["id"], row["revision"])
+        ):
+            return None
+        return row
+
     def _release_one(self, notice_id_) -> list[dict]:
         events: list[dict] = []
         with self._transaction(write=True) as connection:
             now = self._guided_clock()
-            row = connection.execute(
-                """SELECT n.* FROM study_review_notices AS n
-                   JOIN study_review_items AS i ON i.id=n.id
-                   JOIN study_review_revisions AS r ON r.id=n.id AND r.revision=n.revision
-                   WHERE n.notice_id=? AND n.state IN ('pending','deferred')
-                     AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL""",
-                (notice_id_, self._clock()),
-            ).fetchone()
+            row = self._release_candidate(connection, notice_id_)
             if row is None:
                 return []
             window = Window.parse(json.loads(row["window_json"]))
@@ -1719,52 +1844,81 @@ class StudyReviewLedger:
                 )
                 lag = max(0.0, now - max(row["due_at"], self._window_opened_at(window, now)))
                 events.append(self._event(row, "available", None, lag))
+            connection.execute(
+                """UPDATE study_review_shadow_notices SET state='closed'
+                   WHERE id=? AND revision=? AND state='waiting'""",
+                (row["id"], row["revision"]),
+            )
         self._log_notice_events(events)
         return events
 
+    def _observe_notice_in_shadow(self, notice_id_) -> bool:
+        with self._transaction(write=True) as connection:
+            row = self._release_candidate(connection, notice_id_)
+            return row is not None and self._record_shadow_opportunity(
+                connection, row, self._guided_clock()
+            )
+
     def _settle_shadow(self, review_id, revision) -> bool:
         with self._transaction(write=True) as connection:
-            now = self._guided_clock()
             row = connection.execute(
-                "SELECT * FROM study_review_shadow_notices WHERE id=? AND revision=?"
-                " AND state='waiting'",
-                (review_id, revision),
+                """SELECT s.* FROM study_review_shadow_notices AS s
+                   JOIN study_review_items AS i ON i.id=s.id
+                   JOIN study_review_revisions AS r ON r.id=s.id AND r.revision=s.revision
+                   JOIN study_review_guidance AS g ON g.id=s.id AND g.revision=s.revision
+                   WHERE s.id=? AND s.revision=? AND s.state='waiting' AND g.phase='scheduled'
+                     AND i.expires_at>? AND i.retired_at IS NULL AND r.retired_at IS NULL""",
+                (review_id, revision, self._clock()),
             ).fetchone()
-            if row is None:
-                return False
-            window = Window.parse(json.loads(row["window_json"]))
-
-            def day_taken(day: str) -> bool:
-                return (
-                    connection.execute(
-                        """SELECT 1 FROM study_review_notices WHERE owner_id=? AND workspace_id=?
-                           AND available_day=?
-                           UNION ALL
-                           SELECT 1 FROM study_review_shadow_notices WHERE owner_id=?
-                           AND workspace_id=? AND state='would_release' AND would_release_day=?""",
-                        (
-                            row["owner_id"],
-                            row["workspace_id"],
-                            day,
-                            row["owner_id"],
-                            row["workspace_id"],
-                            day,
-                        ),
-                    ).fetchone()
-                    is not None
-                )
-
-            release = notice_release(row["due_at"], window, now, day_taken)
-            if release is None:
-                return False
-            day = window.local(now)[1]
-            state = "would_cap" if release.state == "suppressed" else "would_release"
-            connection.execute(
-                """UPDATE study_review_shadow_notices SET state=?, would_release_at=?,
-                   would_release_day=? WHERE id=? AND revision=?""",
-                (state, now, day, review_id, revision),
+            return row is not None and self._record_shadow_opportunity(
+                connection, row, self._guided_clock()
             )
-            return True
+
+    @staticmethod
+    def _record_shadow_opportunity(connection, row, now) -> bool:
+        window = Window.parse(json.loads(row["window_json"]))
+
+        def day_taken(day: str) -> bool:
+            return (
+                connection.execute(
+                    """SELECT 1 FROM study_review_notices WHERE owner_id=?1 AND workspace_id=?2
+                   AND available_day=?3
+                   UNION ALL
+                   SELECT 1 FROM study_review_shadow_notices WHERE owner_id=?1 AND workspace_id=?2
+                   AND state='would_release' AND would_release_day=?3 LIMIT 1""",
+                    (row["owner_id"], row["workspace_id"], day),
+                ).fetchone()
+                is not None
+            )
+
+        release = notice_release(row["due_at"], window, now, day_taken)
+        if release is None:
+            return False
+        day = window.local(now)[1]
+        state = "would_cap" if release.state == "suppressed" else "would_release"
+        connection.execute(
+            """INSERT INTO study_review_shadow_notices
+               (id,revision,owner_id,workspace_id,due_at,window_json,state,
+                would_release_at,would_release_day)
+               VALUES (?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(id,revision) DO UPDATE SET due_at=excluded.due_at,
+                 window_json=excluded.window_json, state=excluded.state,
+                 would_release_at=excluded.would_release_at,
+                 would_release_day=excluded.would_release_day
+               WHERE state IN ('waiting','closed')""",
+            (
+                row["id"],
+                row["revision"],
+                row["owner_id"],
+                row["workspace_id"],
+                row["due_at"],
+                row["window_json"],
+                state,
+                now,
+                day,
+            ),
+        )
+        return True
 
     def open_native_targets(self, batch=16, *, after=None) -> list[dict]:
         """Practice-bound scheduled checks still unsubmitted, for the native-review sweep.
@@ -2311,6 +2465,57 @@ class StudyReviewLedger:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def eligible_check_links(self, since, until) -> list[dict]:
+        """First recorded objective check per scoped Practice item in the accrual window."""
+        with self._transaction(write=False) as connection:
+            rows = connection.execute(
+                """WITH ranked AS (
+                     SELECT o.id, o.revision, o.owner_id, o.workspace_id, o.entry_id,
+                            o.native_request_id, o.created_at, o.recorded_at, o.native_due_at,
+                            o.correct, o.rating, o.preceded_by_native, o.origin_json,
+                            o.created_at-o.delay_seconds AS scheduled_at,
+                            row_number() OVER (
+                                PARTITION BY o.owner_id, o.workspace_id, o.entry_id
+                                ORDER BY o.recorded_at, o.created_at, o.id, o.revision
+                            ) AS item_rank
+                     FROM study_review_check_outcomes AS o
+                     WHERE o.state='recorded' AND o.self_report=0 AND o.correct IS NOT NULL
+                       AND o.recorded_at>=? AND o.recorded_at<?
+                   )
+                   SELECT c.id, c.revision, c.owner_id, c.workspace_id, c.entry_id,
+                          c.native_request_id, c.created_at, c.recorded_at, c.native_due_at,
+                          c.correct, c.rating, c.preceded_by_native, c.origin_json, c.scheduled_at,
+                          EXISTS (
+                              SELECT 1 FROM study_review_check_outcomes AS o
+                              WHERE o.owner_id=c.owner_id AND o.workspace_id=c.workspace_id
+                                AND o.entry_id=c.entry_id AND o.state='recorded'
+                                AND (o.id!=c.id OR o.revision!=c.revision)
+                                AND o.recorded_at>c.scheduled_at AND o.recorded_at<c.created_at
+                          ) AS intervening_check,
+                          EXISTS (
+                              SELECT 1 FROM study_review_items AS i
+                              JOIN study_review_revisions AS r ON r.id=i.id
+                              WHERE i.owner_id=c.owner_id AND i.workspace_id=c.workspace_id
+                                AND json_extract(i.source,'$.kind')='practice'
+                                AND json_extract(i.source,'$.item_id')=CAST(c.entry_id AS TEXT)
+                                AND (r.id!=c.id OR r.revision!=c.revision)
+                                AND r.created_at>c.scheduled_at AND r.created_at<c.created_at
+                          ) AS intervening_admission
+                   FROM ranked AS c WHERE c.item_rank=1
+                   ORDER BY c.recorded_at, c.created_at, c.id, c.revision""",
+                (since, until),
+            ).fetchall()
+        links = []
+        for row in rows:
+            link = dict(row)
+            link["origin"] = json.loads(link.pop("origin_json"))
+            for key in ("correct", "preceded_by_native", "intervening_check"):
+                link[key] = bool(link[key])
+            admitted = link.pop("intervening_admission")
+            link["intervening_review"] = link["intervening_check"] or bool(admitted)
+            links.append(link)
+        return links
+
     def outcome_link_count(self, *, checked_since: float | None = None) -> int:
         """Retained outcome links, or only those whose access check happened at or after
         `checked_since`."""
@@ -2423,6 +2628,54 @@ class StudyReviewLedger:
             ):
                 counts[name] = connection.execute(sql, (owner_id,)).rowcount
         return {**counts, "rows": sum(counts.values())}
+
+    def notice_open_counts(self, since, until) -> dict:
+        """Raw D-6 counts for notices made available in [since, until), through this read."""
+        with self._transaction(write=False) as connection:
+            rows = connection.execute(
+                """WITH evidence AS (
+                     SELECT (
+                       SELECT substr(e.action,length(:prefix)+1)
+                       FROM study_review_receipts AS e
+                       WHERE e.owner_id=n.owner_id AND e.workspace_id=n.workspace_id
+                         AND e.id=n.id AND e.revision=n.revision
+                         AND e.action GLOB :counted AND e.created_at>=n.available_at
+                       ORDER BY e.created_at, e.rowid LIMIT 1
+                     ) AS entry,
+                     g.submitted_at>=n.available_at AND NOT EXISTS (
+                       SELECT 1 FROM study_review_receipts AS e
+                       WHERE e.owner_id=n.owner_id AND e.workspace_id=n.workspace_id
+                         AND e.id=n.id AND e.revision=n.revision
+                         AND (e.action GLOB :counted OR e.action GLOB :uncounted)
+                     ) AS missing_receipt
+                     FROM study_review_notices AS n
+                     LEFT JOIN study_review_guidance AS g ON g.id=n.id AND g.revision=n.revision
+                     WHERE n.available_at>=:since AND n.available_at<:until
+                   )
+                   SELECT entry, count(*) AS available, coalesce(sum(missing_receipt),0) AS missing
+                   FROM evidence GROUP BY entry""",
+                {
+                    "since": since,
+                    "until": until,
+                    "prefix": _CHECK_OPEN,
+                    "counted": _CHECK_OPEN + "*",
+                    "uncounted": _CHECK_OPEN_UNCOUNTED + "*",
+                },
+            ).fetchall()
+            retired = connection.execute(
+                "SELECT count(*) FROM study_review_revisions WHERE retired_at>=?", (since,)
+            ).fetchone()[0]
+        by_entry = dict.fromkeys(_CHECK_OPEN_ENTRIES, 0)
+        for row in rows:
+            if row["entry"] in by_entry:
+                by_entry[row["entry"]] = row["available"]
+        return {
+            "available": sum(row["available"] for row in rows),
+            "opened": sum(by_entry.values()),
+            "missing_receipt": sum(row["missing"] for row in rows),
+            "retired_in_window": retired,
+            "by_entry": by_entry,
+        }
 
     def operator_counts(self, since, until=None) -> dict:
         """Aggregate counts over [since, until) for the operator summary (section 9.3).

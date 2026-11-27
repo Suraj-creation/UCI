@@ -2364,10 +2364,12 @@ async def test_loop_shadow_releases_no_notice_but_still_settles_shadow_rows(loop
     await env.service.poll_once()
     assert notice(env.ledger, deferred)["state"] == "deferred"
     states = table(env.ledger, "SELECT id, state FROM study_review_shadow_notices")
-    assert [row["state"] for row in states if row["id"] == silent] == ["would_release"]
+    by_review = {row["id"]: row["state"] for row in states}
+    assert sorted([by_review[deferred], by_review[silent]]) == ["would_cap", "would_release"]
     env.write_profile(due_notices="visible")
     await env.service.poll_once()
-    assert notice(env.ledger, deferred)["state"] == "available"
+    row = notice(env.ledger, deferred)
+    assert row["available_at"] is None  # its opportunity was observed in shadow
 
 
 async def test_loop_a_member_denied_in_the_poll_has_the_notice_suppressed_never_released(
@@ -2522,6 +2524,102 @@ async def _state(env, review, **who):
     response = await _get(env, review.path, {"revision": 1}, **who)
     assert response.status_code == 200, response.text
     return response.json()
+
+
+@pytest.mark.parametrize("entry", ["due_checks", "continue", "direct"])
+async def test_route_check_open_replays_its_disposition_and_keeps_notice_state(route_env, entry):
+    env = route_env
+    review = await _routed(env, release=False)
+    assert (await _state(env, review))["phase"] == "due"
+    path = f"{review.path}/open"
+    body = {"command_id": str(uuid4()), "revision": 1, "entry": entry}
+    first = await _post(env, path, body)
+    assert first.status_code == 200 and first.json() == {"counted": False}
+
+    env.ledger.release_due_notices()
+    assert (await _post(env, path, body)).json() == {"counted": False}
+    opened = {**body, "command_id": str(uuid4())}
+    assert (await _post(env, path, opened)).json() == {"counted": True}
+    assert (await _post(env, path, opened)).json() == {"counted": True}
+    assert (await _post(env, path, {**opened, "command_id": str(uuid4())})).json() == {
+        "counted": False
+    }
+    receipt = await _get(env, f"{BASE}/commands/{opened['command_id']}")
+    assert receipt.status_code == 200 and receipt.json()["action"] == f"check_open:{entry}"
+    assert notice(env.ledger, review.rid)["state"] == "available"
+    env.access.deny = "access_denied"
+    assert (await _post(env, path, {**body, "command_id": str(uuid4())})).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("available", "opened", "missing", "verdict"),
+    [(22, 3, 0, "tripped"), (22, 3, 2, "incomplete"), (12, 3, 0, "insufficient")],
+)
+async def test_route_d6_window_verdict_survives_privacy_suppression(
+    route_env, monkeypatch, available, opened, missing, verdict
+):
+    env = route_env
+    counts = {
+        "available": available,
+        "opened": opened,
+        "missing_receipt": missing,
+        "retired_in_window": 0,
+        "by_entry": {"due_checks": 1, "continue": 1, "direct": 1},
+    }
+    monkeypatch.setattr(env.ledger, "notice_open_counts", lambda *_: counts, raising=False)
+    monkeypatch.setattr(env.ledger, "eligible_check_links", lambda *_: [], raising=False)
+    path = f"{BASE}/operator/summary"
+    bounds = {"since": env.clock.now - 100, "until": env.clock.now + 100}
+    response = await _get(env, path, bounds, role="admin")
+    assert response.status_code == 200
+    measure = response.json()["due_check_opens"]
+    assert measure["verdict"] == verdict
+    assert measure["available"] == available and measure["opened"] is None
+    assert measure["share"] is None
+    for invalid in ({"since": bounds["since"]}, {"since": 20, "until": 10}):
+        assert (await _get(env, path, invalid, role="admin")).status_code == 422
+
+
+async def test_two_authorized_revisions_record_two_native_events_but_one_d6_observation(route_env):
+    """AC-57/75: the evidence count is about a scoped item, not about receipt volume."""
+    env = route_env
+    entry, pin, _ = await _seed(env)
+    rid = publish(env.ledger, env.scope, entry=entry, source=pin)
+    result = env.ledger.get(*env.scope, rid, 1)["result"]
+    schedule(env.ledger, rid, scope=env.scope)
+    env.ledger.action(*env.scope, rid, 1, "request_changes", note="Explain it again")
+    run = env.ledger.claim({env.scope})
+    assert run is not None and run["revision"] == 2
+    lease = (rid, 2, run["lease_id"])
+    assert env.ledger.checkpoint(*lease, phase="verifying", draft={"recap": "Draft"})
+    assert env.ledger.finish(*lease, state="ready", result=result)
+    schedule(env.ledger, rid, scope=env.scope, revision=2)
+    assert notice(env.ledger, rid)["reason"] == "superseded_by_revision"
+    env.clock.now += DELAY + 3600
+    since = env.clock.now - 1
+    path = f"{BASE}/{rid}/guided"
+
+    for revision in (2, 1):
+        view = await _get(env, path, {"revision": revision})
+        assert view.status_code == 200 and view.json()["phase"] == "due"
+        recorded = await _post(env, path, {**_check(view.json()), "revision": revision})
+        assert recorded.status_code == 200, recorded.text
+        assert recorded.json()["outcome"]["state"] == "recorded"
+        env.clock.now += 1
+
+    events = _events(env, entry)
+    assert len(events) == 2
+    first = env.ledger.outcome(*env.scope, rid, 2)
+    older = env.ledger.outcome(*env.scope, rid, 1)
+    assert first["state"] == older["state"] == "recorded"
+    assert len({row["request_id"] for row in events}) == 2
+    provenance = "SELECT preceded_by_native FROM study_review_check_outcomes WHERE id=? AND revision=?"
+    first_link = table(env.ledger, provenance, rid, 2)
+    second_link = table(env.ledger, provenance, rid, 1)
+    assert first_link == [{"preceded_by_native": 0}]
+    assert second_link == [{"preceded_by_native": 1}]
+    summary = await env.service.operator_summary(since=since, until=env.clock.now)
+    assert summary["eligible_checks"]["observations"] == 1
 
 
 def _check(state, answer="B", **fields):

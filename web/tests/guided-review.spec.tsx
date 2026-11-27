@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import GuidedReviewPage from '@/features/study-review/GuidedReviewPage'
 import StudyReviewResultPage from '@/features/study-review/StudyReviewResultPage'
@@ -25,6 +26,7 @@ vi.mock('react-i18next', async () => {
 
 const scope = { principal: 'user:pilot', workspace: 'biology-lab' }
 const target = { id: '0fd57293-1f5e-478d-ad6c-d217a9315fe4', revision: 2 }
+const openPath = '/api/study-reviews/' + target.id + '/guided/open'
 const source = '/learning/mastery/plant-energy?dt_workspace=biology-lab&objective=objective-2'
 const base = {
   ...target, version: 1, phase: 'question', source_kind: 'mastery', position: 1, total: 1,
@@ -51,6 +53,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   updateRecoveryPrincipal(null)
   vi.unstubAllGlobals()
 })
@@ -124,6 +127,7 @@ it('routes a due check directly to its cue-free guided projection and reveals co
   const submitted: Record<string, unknown>[] = []
   let state: Record<string, unknown> = projectedCheck
   fetch.mockImplementation(async (input, options) => {
+    if (new URL(String(input), window.location.origin).pathname === openPath) return Response.json({ counted: false })
     assertRequest(input)
     if (options?.method === 'POST') {
       submitted.push(JSON.parse(String(options.body)))
@@ -222,12 +226,18 @@ type Handlers = {
   get: () => Response | Promise<Response>
   post?: (command: Record<string, unknown>) => Response | Promise<Response>
   command?: (id: string) => Response | Promise<Response>
+  open?: () => Response
 }
-function route({ get, post, command }: Handlers) {
+function route({ get, post, command, open }: Handlers) {
   const posts: Record<string, unknown>[] = []
   const lookups: string[] = []
+  const opens: { url: URL; method: string | undefined; body: unknown }[] = []
   fetch.mockImplementation(async (input, options) => {
     const url = new URL(String(input), window.location.origin)
+    if (url.pathname === openPath) {
+      opens.push({ url, method: options?.method, body: JSON.parse(String(options?.body)) })
+      return open?.() ?? Response.json({ counted: true })
+    }
     const lookup = /^\/api\/study-reviews\/commands\/([0-9a-f-]+)$/.exec(url.pathname)
     if (lookup) {
       lookups.push(lookup[1])
@@ -239,10 +249,114 @@ function route({ get, post, command }: Handlers) {
     posts.push(body)
     return post!(body)
   })
-  return { posts, lookups }
+  return { posts, lookups, opens }
 }
 const problem = (status: number, code?: string) => Response.json(code ? { detail: { code, message: code } } : { detail: 'x' }, { status })
 const visible = { selector: ':not([aria-live])' }
+
+it.each([
+  { marker: '', entry: 'direct', counted: true },
+  { marker: '&entry=due_checks', entry: 'due_checks', counted: true },
+  { marker: '&entry=continue', entry: 'continue', counted: false },
+  { marker: '&entry=invalid', entry: 'direct', counted: true },
+])('records the initial due navigation as $entry after resolving its scoped projection (AC-76)', async ({ marker, entry, counted }) => {
+  const canonical = '/responsibilities?study_review=' + target.id + '&revision=2&dt_workspace=biology-lab&guided=1&section=practice'
+  window.history.replaceState(null, '', canonical + marker + '#check')
+  let release!: () => void
+  const projection = new Promise<void>(resolve => { release = resolve })
+  const { opens, posts } = route({
+    get: async () => { await projection; return Response.json(practiceDue) },
+    open: () => Response.json({ counted }),
+  })
+
+  render(<StrictMode><ResponsibilitiesPage /></StrictMode>)
+  await waitFor(() => expect(fetch).toHaveBeenCalled())
+  expect(opens).toEqual([])
+  await act(async () => release())
+
+  expect(await screen.findByRole('heading', { name: practiceDue.question })).toBeVisible()
+  expect(opens).toEqual([{
+    url: new URL(openPath + '?dt_workspace=biology-lab', window.location.origin),
+    method: 'POST', body: { command_id: uuid, revision: 2, entry },
+  }])
+  expect(window.location.pathname + window.location.search + window.location.hash).toBe(canonical + '#check')
+  expect(posts).toEqual([])
+})
+
+it('keeps one open per due navigation through polling and focus and gives a fresh visit a new command (AC-76)', async () => {
+  vi.useFakeTimers()
+  const { opens } = route({ get: () => Response.json(practiceDue), open: () => Response.json({ counted: false }) })
+  const mount = () => render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  const first = mount()
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  expect(screen.getByRole('heading', { name: practiceDue.question })).toBeVisible()
+  expect(opens).toHaveLength(1)
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
+  await act(async () => { fireEvent.focus(window); await vi.advanceTimersByTimeAsync(0) })
+  expect(fetch.mock.calls.filter(([, options]) => !options?.method)).toHaveLength(3)
+  expect(opens).toHaveLength(1)
+
+  first.unmount()
+  mount()
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  expect(opens).toHaveLength(2)
+  expect(opens[1].body).toEqual({ command_id: uuid, revision: 2, entry: 'direct' })
+  expect(opens[1].body).not.toEqual(opens[0].body)
+})
+
+it('does not record a late projection once the learner navigates to another revision in the same workspace (AC-76)', async () => {
+  let release!: () => void
+  const projection = new Promise<void>(resolve => { release = resolve })
+  const { opens } = route({ get: async () => { await projection; return Response.json(practiceDue) } })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  await waitFor(() => expect(fetch).toHaveBeenCalled())
+  // The URL can change while the previous revision is still mounted and its read is in flight.
+  window.history.pushState(null, '', guidedReviewHref({ ...target, revision: 3 }, scope.workspace))
+  await act(async () => release())
+  expect(opens).toEqual([])
+})
+
+it('does not record an open when focus replaces the initial guided read (AC-76)', async () => {
+  let reads = 0
+  let release!: () => void
+  const projection = new Promise<void>(resolve => { release = resolve })
+  const { opens } = route({ get: async () => {
+    if (++reads === 1) await projection
+    return Response.json(practiceDue)
+  } })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  await waitFor(() => expect(reads).toBe(1))
+  await act(async () => { fireEvent.focus(window) })
+  expect(await screen.findByRole('heading', { name: practiceDue.question })).toBeVisible()
+  await act(async () => release())
+  expect(reads).toBe(2)
+  expect(opens).toEqual([])
+})
+
+it('does not count a scheduled view becoming due in the background or a submission from that view (AC-76)', async () => {
+  vi.useFakeTimers()
+  let current: Record<string, unknown> = { ...practiceDue, phase: 'scheduled', question: null }
+  const { opens, posts } = route({
+    get: () => Response.json(current),
+    post: () => Response.json(checkedView(recorded())),
+  })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  expect(screen.getByRole('heading', { name: 'Later check scheduled' })).toBeVisible()
+
+  current = practiceDue
+  await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
+  expect(screen.getByRole('heading', { name: practiceDue.question })).toBeVisible()
+  await act(async () => { fireEvent.focus(window); await vi.advanceTimersByTimeAsync(0) })
+  expect(opens).toEqual([])
+
+  fireEvent.click(screen.getByRole('radio', { name: /Oxygen/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Submit check' }))
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  expect(posts).toEqual([{ command_id: uuid, revision: 2, version: 5, action: 'check', answer: 'B' }])
+  expect(opens).toEqual([])
+})
 const livePolite = () => document.querySelector('[aria-live="polite"]') as HTMLElement
 
 it('a Practice objective check shows only the question and options, with verbal confidence anchors and Skip selected', async () => {

@@ -115,7 +115,7 @@ export default function DueChecks({ scope }: { scope: ReviewScope }) {
                 : t('studyReview.due.rowNoSchedule', { due: dueSince })}
             </p>
             <div className="flex min-w-0 flex-wrap items-center gap-1">
-              <Link href={guidedReviewHref({ id: item.review_id, revision: item.revision }, workspace)} prefetch={false} aria-describedby={rowId}
+              <Link href={guidedReviewHref({ id: item.review_id, revision: item.revision }, workspace, 'due_checks')} prefetch={false} aria-describedby={rowId}
                 onClick={() => opened(item)} className={openLink}>
                 {t('studyReview.due.open')}
               </Link>

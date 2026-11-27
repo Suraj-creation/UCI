@@ -385,7 +385,9 @@ it('labels a due check "Check due" with no title or source, and says when Practi
   const first = render(<ContinueCard workspace={scope.workspace} principal={scope.principal} />)
   const list = await screen.findByRole('region', { name: /^Continue$/ })
   expect(within(list).getByText('Check due')).toBeVisible()
-  expect(within(list).getByRole('link', { name: 'Start later check' })).toBeVisible()
+  expect(within(list).getByRole('link', { name: 'Start later check' })).toHaveAttribute('href',
+    '/responsibilities?study_review=' + metadata.id + '&revision=2&dt_workspace=' + scope.workspace + '&guided=1&entry=continue')
+  expect(fetch.mock.calls.every(call => call[1]?.method !== 'POST')).toBe(true)
   expect(list.textContent).not.toMatch(/Light reactions|Biology class|practised/)
   first.unmount()
   fetch.mockResolvedValue(Response.json({ items: [
@@ -410,6 +412,7 @@ it.each([
   const list = await screen.findByRole('region', { name: /^Continue$/ })
   expect(within(list).getByText(label)).toBeVisible()
   expect(within(list).queryByText('Check due')).toBeNull()
+  expect(within(list).getByRole('link').getAttribute('href')).not.toContain('entry=')
   // A pending write is never reported as recorded.
   if (check_outcome === 'pending') expect(list.textContent).not.toMatch(/Recorded in Practice/)
 })

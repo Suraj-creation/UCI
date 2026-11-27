@@ -11,14 +11,17 @@ from fastapi.testclient import TestClient
 import pytest
 
 from deeptutor.api.routers import learning_offers as router
-from deeptutor.api.routers import study_reviews
+from deeptutor.api.routers import practice, study_reviews
 from deeptutor.app import learning_offers
 from deeptutor.app.learning_offer_signals import OfferSignal, OfferSourceUnavailable
 from deeptutor.app.study_review import StudyReviewService
 from deeptutor.app.study_review_source import StudySourceUnavailable
 from deeptutor.services.learning_offer_store import LearningOfferStore
+from deeptutor.services.practice.storage import PracticeStore
 from deeptutor.services.responsibility.access import AccessError
 from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
+from deeptutor.services.session.sqlite_store import SQLiteSessionStore
+from tests.api.test_practice import seed
 
 NOW = datetime(2026, 11, 23, 10, tzinfo=UTC)
 
@@ -338,6 +341,50 @@ def offer_reviews(setup, tmp_path, monkeypatch):
     client.app.include_router(study_reviews.router)
     monkeypatch.setattr(study_reviews, "_capture", router._capture)
     return ledger, profile_path, profile, revision
+
+
+def test_holdout_can_review_in_practice_without_offer_derived_work(
+    setup, offer_reviews, tmp_path, monkeypatch
+):
+    """AC-16: withholding suggestions does not change native Practice."""
+    client, owner, native, write_profile, _ = setup
+    ledger, _, _, _ = offer_reviews
+    store = SQLiteSessionStore(tmp_path / "practice.sqlite3")
+    item = seed(store)
+    practice_store = PracticeStore(store.db_path)
+    monkeypatch.setattr(practice, "get_sqlite_session_store", lambda: store)
+    client.app.include_router(practice.router, prefix="/practice")
+    native["signal"] = replace(
+        native["signal"], kind="practice", resource_id="", item_id=str(item["id"])
+    )
+    write_profile("visible", holdout=True)
+    opt_in(client)
+    owner.evaluate_once()
+    (held,) = owner._store("alice", "biology").entries()
+    offers = client.get("/api/learning-offers").json()
+    assert offers["phase"] == "holdout" and offers["items"] == []
+    assert client.get(
+        f"/api/study-reviews/offers/{held['id']}", params={"version": held["version"]}
+    ).status_code == 404
+
+    before = practice_store.state(item["id"])
+    response = client.post(
+        f"/practice/questions/{item['id']}/review",
+        json={
+            "request_id": "holdout-native-review",
+            "version": before["version"],
+            "rating": "good",
+            "answer": "B",
+        },
+    )
+    assert response.status_code == 200, response.text
+    after = practice_store.state(item["id"])
+    assert after["version"] == before["version"] + 1
+    assert after["review_count"] == before["review_count"] + 1
+    event = practice_store.read_event("holdout-native-review")
+    assert event["outcome"]["correct"] is True and "origin" not in event["outcome"]
+    assert after["due_at"] == event["outcome"]["due_at"] and after["due_at"] > before["due_at"]
+    assert ledger.list("alice", "biology") == []
 
 
 @pytest.mark.parametrize("kind", ["mastery", "practice"])

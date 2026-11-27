@@ -130,6 +130,8 @@ export type GuidedCommand = {
   remind?: boolean
   window?: GuidedWindow
 }
+export type CheckOpenEntry = 'due_checks' | 'continue' | 'direct'
+export type CheckOpenCommand = { command_id: string; revision: number; entry: CheckOpenEntry }
 export type DueNotice = {
   notice_id: string
   review_id: string
@@ -157,8 +159,8 @@ export function reviewHref(target: ReviewTarget, workspace: string, section?: Re
   return scopedUrl('/responsibilities?' + params.toString(), workspace)
 }
 
-export function guidedReviewHref(target: ReviewTarget, workspace: string) {
-  return reviewHref(target, workspace) + '&guided=1'
+export function guidedReviewHref(target: ReviewTarget, workspace: string, entry?: Exclude<CheckOpenEntry, 'direct'>) {
+  return reviewHref(target, workspace) + '&guided=1' + (entry ? '&entry=' + entry : '')
 }
 
 export function reviewTarget(query: Pick<URLSearchParams, 'get'>): ReviewTarget | null {

@@ -22,7 +22,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from deeptutor.app.learning_offers import learning_source_href, recorded_age_refused
-from deeptutor.app.study_review_checks import CheckOp, PracticeCheckPort
+from deeptutor.app.study_review_checks import CheckOp, NativeUnavailable, PracticeCheckPort
 from deeptutor.services.responsibility.access import DEFINITE_DENIALS, AccessError
 from deeptutor.services.responsibility.config import ProfileError
 from deeptutor.services.responsibility.study_review_errors import (
@@ -1188,7 +1188,9 @@ class StudyReviewService:
             "run": {name: totals[name] for name in ("checked", "unreadable", "findings")},
         }
 
-    async def operator_summary(self, days: int = 7) -> dict:
+    async def operator_summary(
+        self, days: int = 7, *, since: float | None = None, until: float | None = None
+    ) -> dict:
         """Counts for the operator (9.3): ledger groups per UTC day plus Practice-side measures.
 
         Identifiers and counts only. Small cells are suppressed by the route.
@@ -1206,26 +1208,89 @@ class StudyReviewService:
                     **ledger.operator_counts(start, end),
                 }
             )
-        since = midnight - (days - 1) * 86400
+        day_since = midnight - (days - 1) * 86400
         profile = self.profile()
         origin = {"guided_check": 0, "none": 0, "other": 0, "unreadable_members": 0}
         for member in profile.members if profile else ():
             try:
                 counts = await asyncio.to_thread(
-                    self.port.count_origins, member.account_id, member.workspace_id, since
+                    self.port.count_origins, member.account_id, member.workspace_id, day_since
                 )
             except Exception:
                 origin["unreadable_members"] += 1
                 continue
             for key, value in counts.items():
                 origin[key] += value
-        return {
+        summary = {
             "days": days,
             "per_day": per_day,
             "practice_events_by_origin": origin,
             "revocation_check": self.scan_coverage.get("revocation_check"),
-            "next_native_review": await self._next_native_outcomes(ledger, since),
+            "next_native_review": await self._next_native_outcomes(ledger, day_since),
         }
+        if since is not None and until is not None:
+            counts = await asyncio.to_thread(ledger.notice_open_counts, since, until)
+            summary["due_check_opens"] = self._due_check_open_measure(counts)
+            summary["eligible_checks"] = await self._eligible_check_summary(ledger, since, until)
+        return summary
+
+    @staticmethod
+    def _due_check_open_measure(counts: dict) -> dict:
+        available = counts["available"]
+        opened = counts["opened"]
+        retired = counts["retired_in_window"]
+        incomplete = counts["missing_receipt"] + retired
+        if available < 20:
+            verdict = "insufficient"
+        elif 5 * (opened + incomplete) < available + retired:
+            verdict = "tripped"
+        elif incomplete:
+            verdict = "incomplete"
+        else:
+            verdict = "clear"
+
+        by_entry: dict[str, int | None] = dict(counts["by_entry"])
+        larger = [(count, entry) for entry, count in counts["by_entry"].items() if count >= 5]
+        if len(larger) == len(by_entry) - 1:
+            # Hide a second cell so the first cannot be derived by subtraction.
+            by_entry[min(larger)[1]] = None
+        return {
+            **counts,
+            "by_entry": by_entry,
+            "share": opened / available if available >= 20 and opened >= 5 else None,
+            "verdict": verdict,
+        }
+
+    async def _eligible_check_summary(self, ledger, since: float, until: float) -> dict:
+        links = await asyncio.to_thread(ledger.eligible_check_links, since, until)
+        summary = {
+            "observations": len(links),
+            "preceded_by_native": 0,
+            "intervening_review": 0,
+            "schedule_changes": 0,
+            "missing_follow_up": 0,
+            "unreadable_follow_up": 0,
+        }
+        for link in links:
+            prior_practice = bool(link["preceded_by_native"])
+            summary["preceded_by_native"] += prior_practice
+            summary["intervening_review"] += link["intervening_review"]
+            summary["schedule_changes"] += prior_practice or link["intervening_check"]
+            try:
+                follow_up = await asyncio.to_thread(
+                    self.port.read_first_native_after,
+                    link["owner_id"],
+                    link["workspace_id"],
+                    link["entry_id"],
+                    link["recorded_at"],
+                )
+            except (AccessError, NativeUnavailable, OSError):
+                summary["unreadable_follow_up"] += 1
+                continue
+            summary["missing_follow_up"] += follow_up is None or (
+                follow_up["reviewed_at"] - link["recorded_at"] > 21 * 86400
+            )
+        return summary
 
     async def _next_native_outcomes(self, ledger, since: float) -> dict:
         buckets = {"1-3d": 0, "3-7d": 0, "7-21d": 0, "other": 0}

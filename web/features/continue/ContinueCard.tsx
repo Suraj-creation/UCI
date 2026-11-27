@@ -107,7 +107,7 @@ export default function ContinueCard({ workspace, principal }: { workspace: stri
                 {isReview && item.status === 'withdrawn' && <p className="text-xs text-muted-foreground">{t('studyReview.withdrawn')}</p>}
                 {item.older_source && <p className="text-xs text-muted-foreground">{t('studyReview.olderSource')}</p>}
               </div>
-              <Link href={item.href} prefetch={false}
+              <Link href={isReview && checkDue ? item.href + '&entry=continue' : item.href} prefetch={false}
                 aria-label={checkDue ? action : `${action} — ${label}`}
                 className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3">
                 {action}<ArrowRight aria-hidden className="shrink-0" size={15} />

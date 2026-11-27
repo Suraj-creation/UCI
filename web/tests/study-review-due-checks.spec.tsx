@@ -52,7 +52,8 @@ it('lists an available notice with a cue-free row and three 44 px controls (AC-4
   expect(section.textContent).toMatch(/^Due checks \(1\)Check from guided review · scheduled .+ · due since .+/)
   expect(section.textContent).not.toMatch(/ln x|Calculus|Study review/i)
   const open = within(section).getByRole('link', { name: 'Open' })
-  expect(open).toHaveAttribute('href', '/responsibilities?study_review=' + review + '&revision=2&dt_workspace=' + scope.workspace + '&guided=1')
+  expect(open).toHaveAttribute('href', '/responsibilities?study_review=' + review + '&revision=2&dt_workspace=' + scope.workspace + '&guided=1&entry=due_checks')
+  expect(posts()).toHaveLength(0)
   for (const control of [open, within(section).getByRole('button', { name: 'Not now' }), within(section).getByRole('button', { name: 'Stop reminders' })]) {
     expect(control.className).toContain('min-h-11')
     expect(control.className).toMatch(/min-w-11|px-/)
@@ -92,7 +93,7 @@ it('shows nothing for no notice, an unavailable section, or a failed read', asyn
   expect(failed.container.textContent).toBe('')
 })
 
-it('Not now acknowledges once with a command id, drops the row and announces only that result', async () => {
+it('Not now acknowledges once without recording an open, drops the row and announces only that result (AC-76)', async () => {
   fetch.mockImplementation(async (_url, init) => init?.method === 'POST'
     ? Response.json({ state: 'acknowledged', reason: 'not_now', available_at: due })
     : fetch.mock.calls.filter(call => call[1]?.method === 'POST').length ? list() : list(notice()))
@@ -142,10 +143,11 @@ it('a failed action keeps the row, says nothing changed and retries with the sam
 it('a timed-out action shows the failure as visible text, keeps the row and clears on the next action (M1)', async () => {
   vi.useFakeTimers()
   let attempt = 0
+  let finishRetry!: (response: Response) => void
   fetch.mockImplementation((_url, init) => {
     if (init?.method !== 'POST') return Promise.resolve(list(notice()))
     attempt += 1
-    if (attempt > 1) return Promise.resolve(Response.json({ state: 'acknowledged', reason: 'not_now', available_at: due }))
+    if (attempt > 1) return new Promise<Response>(resolve => { finishRetry = resolve })
     return new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
   })
   render(<DueChecks scope={scope} />)
@@ -158,6 +160,7 @@ it('a timed-out action shows the failure as visible text, keeps the row and clea
   expect(screen.getByRole('button', { name: 'Not now' })).not.toHaveAttribute('aria-disabled')
   fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
   expect(within(section).queryByText(/Nothing changed/)).toBeNull()
+  await act(async () => finishRetry(Response.json({ state: 'acknowledged', reason: 'not_now', available_at: due })))
 })
 
 it('an unmount during an action reports nothing', async () => {
@@ -254,6 +257,7 @@ it('refreshes every 30 s while visible and never announces a background change',
   expect(gets()).toHaveLength(1)
   await act(async () => { await vi.advanceTimersByTimeAsync(1_500) })
   expect(gets()).toHaveLength(2)
+  expect(posts()).toHaveLength(0)
   expect(screen.getByRole('region', { name: 'Due checks (2)' })).toBeVisible()
   expect(screen.getByRole('status')).toHaveTextContent('')
 })

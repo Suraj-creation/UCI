@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import contextmanager
 import logging
+import math
 import re
 from typing import Annotated, Literal
 from urllib.parse import urlencode
@@ -163,6 +164,16 @@ _ACTION_REQUIRES = {
     "remind": "remind",
 }
 _OPTIONAL_FIELDS = ("answer", "confidence", "rating", "self_assessment", "remind", "window")
+
+
+class StudyReviewCheckOpen(_Request):
+    command_id: UUID
+    revision: Annotated[int, Field(ge=1, le=_MAX_SQLITE_INTEGER, strict=True)]
+    entry: Literal["due_checks", "continue", "direct"]
+
+
+class StudyReviewCheckOpenResult(BaseModel):
+    counted: bool
 
 
 class StudyReviewGuidedCommand(_Request):
@@ -639,7 +650,7 @@ def _review_unavailable() -> HTTPException:
     )
 
 
-_CHECK_RECEIPTS = ("guided:", "notice:")
+_CHECK_RECEIPTS = ("guided:", "notice:", "check_open:", "check_open_uncounted:")
 
 
 @router.get("/commands/{command_id}", dependencies=[Depends(_private)])
@@ -681,7 +692,7 @@ def _source_busy(service, proof) -> HTTPException:
 
 
 async def _check_receipt(service, ledger, proof, receipt: dict, record: dict) -> dict:
-    """A guided or notice receipt: committed, and whether its check is still available."""
+    """A check receipt and whether its exact revision is still available."""
     target = receipt["id"], receipt["revision"]
     try:
         available = await service.projection_source(record) is not None
@@ -811,14 +822,28 @@ def _operator(request: Request, payload):
 
 @router.get("/operator/summary", dependencies=[Depends(_private)])
 async def operator_summary(
-    request: Request, days: Annotated[int, Query()] = 7, payload=Depends(require_admin)
+    request: Request,
+    days: Annotated[int, Query()] = 7,
+    since: Annotated[float | None, Query()] = None,
+    until: Annotated[float | None, Query()] = None,
+    payload=Depends(require_admin),
 ):
     if days not in (7, 30, 90):
         raise HTTPException(422, "Choose 7, 30 or 90 days.", headers=_CACHE_HEADERS)
+    if since is not None or until is not None:
+        if (
+            since is None
+            or until is None
+            or not math.isfinite(since)
+            or not math.isfinite(until)
+            or since < 0
+            or since >= until
+        ):
+            raise HTTPException(422, "Choose a valid reporting window.", headers=_CACHE_HEADERS)
     service = _operator(request, payload)
     try:
         _ledger(service)
-        summary = await service.operator_summary(days)
+        summary = await service.operator_summary(days, since=since, until=until)
     except (ProfileError, OwnerError, StudyReviewUnavailable) as exc:
         raise _store_unavailable() from exc
     counts = {key: value for key, value in summary.items() if key != "days"}
@@ -1228,6 +1253,31 @@ async def guided_action(
     payload=Depends(require_auth),
 ):
     return await _guide(request, payload, review_id, command.revision, command)
+
+
+@router.post(
+    "/{review_id}/guided/open",
+    dependencies=[Depends(_private)],
+    response_model=StudyReviewCheckOpenResult,
+)
+async def guided_open(
+    request: Request,
+    review_id: UUID,
+    command: StudyReviewCheckOpen,
+    payload=Depends(require_auth),
+):
+    with _actor(request, payload, write=True) as (service, proof, _, _):
+        await _guide_projection(service, proof, review_id, command.revision)
+        with _write(service, proof):
+            counted = _ledger(service).record_check_open(
+                proof.principal_id,
+                proof.workspace_id,
+                str(review_id),
+                command.revision,
+                str(command.command_id),
+                command.entry,
+            )
+    return StudyReviewCheckOpenResult(counted=counted)
 
 
 @router.post("/{review_id}/action", dependencies=[Depends(_private)])

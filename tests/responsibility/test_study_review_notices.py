@@ -1480,3 +1480,206 @@ def test_a_receipt_outlives_its_retired_review_and_stays_in_scope(ledger, clock,
     assert ledger.command(*OWNER, command) is None  # a retired review hides its receipt ...
     retired = ledger.receipt(*OWNER, command)  # ... but the lookup can still say it committed
     assert retired["id"] == rid
+
+
+@pytest.mark.parametrize("entry", ["due_checks", "continue", "direct"])
+def test_first_check_open_after_availability_counts_by_entry(ledger, clock, seq, entry):
+    rid = publish(ledger)
+    schedule(ledger, rid)
+    created_at = clock.now
+    notice_id = released_notice(ledger, clock, rid)
+    available_at = clock.now
+    ledger.acknowledge_notice(*OWNER, notice_id, seq(), "not_now")
+    dismissed = notice(ledger, rid)
+    assert ledger.notice_open_counts(created_at, available_at)["available"] == 0
+
+    command = seq()
+    with pytest.raises(StudyReviewNotFound):
+        ledger.record_check_open(*OTHER_SPACE, rid, 1, command, entry)
+    assert ledger.receipt(*OTHER_SPACE, command) is None
+    assert ledger.record_check_open(*OWNER, rid, 1, command, entry) is True
+    assert ledger.record_check_open(*OWNER, rid, 1, seq(), "direct") is False
+    assert ledger.record_check_open(*OWNER, rid, 1, command, entry) is True
+    with pytest.raises(StudyReviewConflict):
+        ledger.record_check_open(
+            *OWNER, rid, 1, command, "continue" if entry == "direct" else "direct"
+        )
+    assert notice(ledger, rid) == dismissed
+    assert ledger.notice_open_counts(available_at, available_at + 1) == {
+        "available": 1,
+        "opened": 1,
+        "missing_receipt": 0,
+        "retired_in_window": 0,
+        "by_entry": dict.fromkeys(["due_checks", "continue", "direct"], 0) | {entry: 1},
+    }
+
+
+def test_pre_release_open_replays_uncounted_and_supplies_submission_evidence(ledger, clock, seq):
+    rid = publish(ledger)
+    without_receipt = publish(ledger, scope=OTHER_SPACE, entry=8)
+    view = schedule(ledger, rid)
+    other_view = schedule(ledger, without_receipt, scope=OTHER_SPACE)
+    clock.now += DELAY
+    command = seq()
+    assert ledger.record_check_open(*OWNER, rid, 1, command, "continue") is False
+    released_notice(ledger, clock, rid)
+    available_at = clock.now
+    assert ledger.record_check_open(*OWNER, rid, 1, command, "continue") is False
+    assert ledger.receipt(*OWNER, command)["action"] == "check_open_uncounted:continue"
+    for scope, current, version, entry in (
+        (OWNER, rid, view["version"], 7),
+        (OTHER_SPACE, without_receipt, other_view["version"], 8),
+    ):
+        ledger.submit_check(
+            *scope,
+            current,
+            1,
+            version,
+            command_id=seq(),
+            answer="B",
+            entry_id=entry,
+            entry_version=0,
+            correct=True,
+        )
+    counts = ledger.notice_open_counts(available_at, available_at + 1)
+    assert (counts["available"], counts["opened"], counts["missing_receipt"]) == (2, 0, 1)
+
+
+def test_notice_counts_expired_revisions_even_if_retired_after_window_end(ledger, clock):
+    rid = publish(ledger, retention=86400)
+    start = clock.now
+    schedule(ledger, rid)
+    released_notice(ledger, clock, rid)
+    clock.now = start + 86401
+    assert ledger.retire_expired() > 0
+    counts = ledger.notice_open_counts(start, start + 86400)
+    assert (counts["available"], counts["retired_in_window"]) == (0, 1)
+
+
+def test_opted_in_shadow_opportunity_is_persistent_and_never_backfilled(ledger, clock, seq):
+    rids = [publish(ledger, entry=entry) for entry in (7, 8)]
+    for rid in rids:
+        schedule(ledger, rid)
+    clock.now += DELAY
+    assert ledger.release_due_notices(notices=False) == []
+    assert table(ledger, "SELECT state FROM study_review_shadow_notices") == []
+    clock.now += 3600
+    assert ledger.release_due_notices(notices=False) == []
+    shadow_query = "SELECT state, would_release_at FROM study_review_shadow_notices ORDER BY id"
+    shadows = table(ledger, shadow_query)
+    assert sorted(row["state"] for row in shadows) == ["would_cap", "would_release"]
+    assert all(row["would_release_at"] == clock.now for row in shadows)
+
+    restarted = StudyReviewLedger(ledger.path, clock=lambda: clock.now)
+    assert restarted.release_due_notices() == []
+    for rid in rids:
+        assert notice(ledger, rid)["state"] == "deferred"
+        assert notice(ledger, rid)["available_day"] is None
+        assert restarted.guided(*OWNER, rid, 1, "practice")["phase"] == "due"
+    assert restarted.notice_open_counts(clock.now, clock.now + 1)["available"] == 0
+    # Checked shadow evidence remains available after submission.
+    view = restarted.guided(*OWNER, rids[0], 1, "practice")
+    restarted.submit_check(
+        *OWNER,
+        rids[0],
+        1,
+        view["version"],
+        command_id=seq(),
+        answer="B",
+        entry_id=7,
+        entry_version=0,
+        correct=True,
+    )
+    assert table(ledger, shadow_query) == shadows
+
+
+def test_revision_scheduled_in_reverse_order_keeps_only_the_newest_notice(ledger, clock, seq):
+    rid = publish(ledger)
+    ledger.action(*OWNER, rid, 1, "request_changes")
+    run = ledger.claim({OWNER})
+    ledger.checkpoint(rid, 2, run["lease_id"], phase="verifying", draft={"recap": "d"})
+    assert ledger.finish(rid, 2, run["lease_id"], state="ready", result=ONE_QUESTION)
+    attempts = []
+    for revision in (2, 1):
+        start = act(ledger, rid, 0, "reveal", revision=revision)
+        command = {"revision": revision, "remind": True, "window": WINDOW, "command_id": seq()}
+        view = act(ledger, rid, start["version"], "advance", **command)
+        attempts.append((start["version"], command, view))
+    older = notice(ledger, rid, 1)
+    assert (older["state"], older["reason"], older["available_day"]) == (
+        "suppressed",
+        "superseded_by_revision",
+        None,
+    )
+    assert table(ledger, "SELECT revision, state FROM study_review_shadow_notices") == [
+        {"revision": 1, "state": "closed"}
+    ]
+    with pytest.raises(StudyReviewConflict):
+        act(ledger, rid, attempts[1][2]["version"], "remind", remind=True, window=WINDOW)
+    for version, command, view in attempts:
+        assert act(ledger, rid, version, "advance", **command) == view
+    clock.now += DELAY + 3600
+    assert len(ledger.release_due_notices()) == 1
+    assert [item["revision"] for item in ledger.list_notices(*OWNER)] == [2]
+    ledger.submit_check(
+        *OWNER,
+        rid,
+        1,
+        attempts[1][2]["version"],
+        command_id=seq(),
+        answer="B",
+        entry_id=7,
+        entry_version=0,
+        correct=True,
+    )
+    assert link(ledger, rid, 1)["state"] == "pending"
+
+
+def test_eligible_check_links_rank_recorded_objective_checks_in_the_window(ledger, clock, seq):
+    first = publish(ledger)
+    first_view = schedule(ledger, first, remind=False)
+    clock.now += 60
+    repeat = publish(ledger)
+    repeat_view = schedule(ledger, repeat, remind=False)
+    other_scope = publish(ledger, scope=OTHER_SPACE)
+    other_view = schedule(ledger, other_scope, scope=OTHER_SPACE, remind=False)
+    clock.now += DELAY
+    start = clock.now
+    for scope, rid, view in (
+        (OWNER, first, first_view),
+        (OWNER, repeat, repeat_view),
+        (OTHER_SPACE, other_scope, other_view),
+    ):
+        ledger.submit_check(
+            *scope,
+            rid,
+            1,
+            view["version"],
+            command_id=seq(),
+            answer="B",
+            entry_id=7,
+            entry_version=0,
+            correct=True,
+            preceded_by_native=True,
+        )
+        ledger.record_outcome(
+            rid,
+            1,
+            link(ledger, rid)["native_request_id"],
+            "good",
+            True,
+            clock.now + 86400,
+            access_checked_at=clock.now,
+        )
+        clock.now += 1
+
+    earlier, separate_workspace = ledger.eligible_check_links(start, clock.now)
+    assert earlier["id"] == first and separate_workspace["id"] == other_scope
+    assert earlier["intervening_review"] is True
+    assert separate_workspace["intervening_review"] is False
+    assert earlier["preceded_by_native"] is True
+    assert earlier["origin"]["kind"] == "guided_check"
+    assert earlier["native_due_at"] == start + 86400
+    (later_window,) = ledger.eligible_check_links(start + 1, start + 2)
+    assert later_window["id"] == repeat
+    assert later_window["intervening_check"] is True

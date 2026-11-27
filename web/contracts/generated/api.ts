@@ -10629,6 +10629,23 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/study-reviews/{review_id}/guided/open": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Guided Open */
+    readonly post: operations["guided_open_api_study_reviews__review_id__guided_open_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/study-reviews/availability": {
     readonly parameters: {
       readonly query?: never;
@@ -20374,6 +20391,26 @@ export interface components {
       /** Permission Id */
       readonly permission_id: string;
     };
+    /** StudyReviewCheckOpen */
+    readonly StudyReviewCheckOpen: {
+      /**
+       * Command Id
+       * Format: uuid
+       */
+      readonly command_id: string;
+      /**
+       * Entry
+       * @enum {string}
+       */
+      readonly entry: "due_checks" | "continue" | "direct";
+      /** Revision */
+      readonly revision: number;
+    };
+    /** StudyReviewCheckOpenResult */
+    readonly StudyReviewCheckOpenResult: {
+      /** Counted */
+      readonly counted: boolean;
+    };
     /** StudyReviewCustody */
     readonly StudyReviewCustody: {
       /**
@@ -23108,6 +23145,10 @@ export type SchemaSoulUpdateBody = components["schemas"]["SoulUpdateBody"];
 export type SchemaStatusColors = components["schemas"]["StatusColors"];
 export type SchemaStopOutcomeChecks =
   components["schemas"]["StopOutcomeChecks"];
+export type SchemaStudyReviewCheckOpen =
+  components["schemas"]["StudyReviewCheckOpen"];
+export type SchemaStudyReviewCheckOpenResult =
+  components["schemas"]["StudyReviewCheckOpenResult"];
 export type SchemaStudyReviewCustody =
   components["schemas"]["StudyReviewCustody"];
 export type SchemaStudyReviewCustodyDetail =
@@ -48433,6 +48474,45 @@ export interface operations {
       };
     };
   };
+  readonly guided_open_api_study_reviews__review_id__guided_open_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly review_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["StudyReviewCheckOpen"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["StudyReviewCheckOpenResult"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   readonly availability_api_study_reviews_availability_get: {
     readonly parameters: {
       readonly query?: never;
@@ -48761,6 +48841,8 @@ export interface operations {
     readonly parameters: {
       readonly query?: {
         readonly days?: number;
+        readonly since?: number | null;
+        readonly until?: number | null;
       };
       readonly header?: {
         readonly Authorization?: string | null;

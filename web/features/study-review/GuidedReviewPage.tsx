@@ -9,12 +9,13 @@ import { PracticeAnswerField } from '@/components/learning/practice/PracticeAnsw
 import { randomUuid } from '@/lib/random-uuid'
 import { recoveryPrincipalSnapshot } from '@/lib/recovery-principal'
 import { Button, Field, InlineAlert, StatusChip } from '@/shared/ui'
-import { readCommand, readGuidedReview, StudyReviewHttpError, submitGuidedReviewAction } from './api'
+import { openGuidedCheck, readCommand, readGuidedReview, StudyReviewHttpError, submitGuidedReviewAction } from './api'
 import { ConfidenceChips, OutcomeLine, RatingGroup, SelfAssessment, confidenceLevels } from './GuidedCheck'
 import { ScheduledView, ScheduleStep } from './GuidedSchedule'
 import { formatDue, formatMoment, formatTime } from './guidedFormat'
 import {
-  guidedSourceHref, reviewHref, reviewInboxHref, type GuidedCommand, type GuidedReview, type ReviewScope, type ReviewTarget,
+  guidedSourceHref, reviewHref, reviewInboxHref, reviewTarget,
+  type CheckOpenEntry, type GuidedCommand, type GuidedReview, type ReviewScope, type ReviewTarget,
 } from './model'
 import { forgetPendingCheck, readPendingCheck, rememberPendingCheck, type PendingGuidedCommand } from './pending'
 import { ReviewLoadState } from './ReviewCards'
@@ -61,10 +62,17 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
   const { t, i18n } = useTranslation()
   const id = target?.id
   const revision = target?.revision
-  const read = useCallback((signal: AbortSignal) =>
-    readGuidedReview(workspace, { id: id!, revision: revision! }, signal), [id, revision, workspace])
-  const { view, refresh } = useStudyReviewRead(scope, target ? 'guided:' + id + ':' + revision : null, read, 5_000)
   const targetKey = scope && target ? JSON.stringify([scope.principal, workspace, id, revision]) : null
+  const initialRead = useRef<{ signal: AbortSignal; projection?: GuidedReview } | null>(null)
+  // Reset before the shared reader starts its first request for this destination.
+  useEffect(() => { initialRead.current = null }, [targetKey])
+  const read = useCallback(async (signal: AbortSignal) => {
+    if (!initialRead.current) initialRead.current = { signal }
+    const projection = await readGuidedReview(workspace, { id: id!, revision: revision! }, signal)
+    if (initialRead.current?.signal === signal && !signal.aborted) initialRead.current.projection = projection
+    return projection
+  }, [id, revision, workspace])
+  const { view, refresh } = useStudyReviewRead(scope, target ? 'guided:' + id + ':' + revision : null, read, 5_000)
   const [draft, setDraft] = useState<{ key: string; value: string } | null>(null)
   const [confidenceChoice, setConfidenceChoice] = useState<{ key: string; value: Confidence | null } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -84,6 +92,7 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
   const ratingFocused = useRef(false)
   const acted = useRef<string | null>(null)
   const seenOutcome = useRef<string | null>(null)
+  const navigation = useRef<{ key: string; entry: CheckOpenEntry; settled: boolean } | null>(null)
   useEffect(() => () => {
     const request = active.current
     active.current = null
@@ -114,6 +123,34 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
   const recoveryShown = recovery?.kind === 'missing' && state && !accepts(state, recovery.command) ? null : recovery
   const formLocked = recoveryShown !== null && !(state && state.version !== recoveredVersion(recoveryShown))
   const staleMessage = staleVisible ? t(prefix + 'stale', { time: formatTime(i18n.language, state?.submitted_at) }) : null
+  const readKind = view.kind
+
+  useEffect(() => {
+    if (checking || !targetKey || !scope || !id || revision === undefined || !isReviewScopeCurrent(scope)) return
+    if (navigation.current?.key === targetKey && navigation.current.settled) return
+    const url = new URL(window.location.href)
+    const destination = reviewTarget(url.searchParams)
+    if (url.searchParams.get('guided') !== '1' || destination?.id !== id || destination.revision !== revision) return
+    if (navigation.current?.key !== targetKey) {
+      const entries = url.searchParams.getAll('entry')
+      const [marker] = entries
+      const entry = entries.length === 1 && (marker === 'due_checks' || marker === 'continue') ? marker : 'direct'
+      navigation.current = { key: targetKey, entry, settled: false }
+      if (entries.length > 0) {
+        url.searchParams.delete('entry')
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+      }
+    }
+
+    const visit = navigation.current
+    if (readKind === 'loading') return
+    // Only the projection for the arrival can record an open. A check becoming due in the background cannot.
+    visit.settled = true
+    if (state?.phase === 'due' && state.can_write && state === initialRead.current?.projection) {
+      void openGuidedCheck(workspace, id, { command_id: randomUuid(), revision, entry: visit.entry }, AbortSignal.timeout(10_000))
+        .catch(() => undefined)
+    }
+  }, [checking, id, readKind, revision, scope, state, targetKey, workspace])
 
   useEffect(() => {
     if (focusKey === null) {
