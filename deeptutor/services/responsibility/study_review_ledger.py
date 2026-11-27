@@ -2748,9 +2748,8 @@ class StudyReviewLedger:
                     window,
                 ).fetchall()
             }
-            # D-6 notice-open rule: released notices are the denominator, acknowledged ones the
-            # numerator (opened from Due checks, "not now", or settled by the submitted check).
-            # The acknowledgement reason is not persisted; `notice_transition` logs it.
+            # Legacy interaction totals by notice creation time. D-6 uses the separate
+            # availability window and first authorized open receipts.
             released, acknowledged = connection.execute(
                 """SELECT count(*) FILTER (WHERE available_at IS NOT NULL),
                           count(*) FILTER (WHERE state='acknowledged')

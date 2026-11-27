@@ -226,8 +226,8 @@ class PracticeCheckPort:
         self._keys_mutex = threading.Lock()
         self._inflight = 0
         self._idle = threading.Condition()
-        self._inflight = 0
-        self._idle = threading.Condition()
+        self._resolver_epoch: object | None = object()
+        self._release_owner: Callable[[], None] | None = None
         self._admission_mark = admission_mark or (lambda _owner, _workspace: (self._clock(), None))
         self._admission_confirm = admission_confirm or (lambda _owner, _workspace, _token: True)
         self.before_final_admission: Callable[[str], None] = _noop
@@ -500,19 +500,43 @@ class PracticeCheckPort:
         with self._idle:
             return self._idle.wait_for(lambda: self._inflight == 0, timeout)
 
-    def _counted(self, *args) -> NativeResult:
+    def resume_resolving(self) -> None:
+        with self._idle:
+            if self._resolver_epoch is None:
+                self._resolver_epoch = object()
+
+    def stop_resolving(self, release_owner: Callable[[], None]) -> None:
+        """Close admission and release the store owner after the actual threads finish."""
+        with self._idle:
+            self._resolver_epoch = None
+            if self._inflight:
+                self._release_owner = release_owner
+            else:
+                release_owner()
+
+    def _counted(self, epoch: object | None, *args) -> NativeResult:
+        with self._idle:
+            if epoch is None or epoch is not self._resolver_epoch:
+                return NativeResult("transient", reason="service_stopping")
+            self._inflight += 1
         try:
             return self.resolve_sync(*args)
         finally:
             with self._idle:
                 self._inflight -= 1
-                self._idle.notify_all()
+                if self._inflight == 0:
+                    release_owner, self._release_owner = self._release_owner, None
+                    try:
+                        if release_owner is not None:
+                            release_owner()
+                    finally:
+                        self._idle.notify_all()
 
     async def _resolve(self, workspace_id, pin, op: CheckOp, ledger, settle_as) -> NativeResult:
         started = time.monotonic()
-        with self._idle:  # counted before the thread is submitted, so a cancelled request is too
-            self._inflight += 1
-        result = await asyncio.to_thread(self._counted, workspace_id, pin, op, ledger, settle_as)
+        with self._idle:
+            epoch = self._resolver_epoch
+        result = await asyncio.to_thread(self._counted, epoch, workspace_id, pin, op, ledger, settle_as)
         logger.info(
             "study_review.native_write",
             extra={

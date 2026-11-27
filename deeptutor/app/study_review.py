@@ -306,6 +306,7 @@ class StudyReviewService:
         self._worker: asyncio.Task | None = None
         self._running: asyncio.Task | None = None
         self._lock = None
+        self._lock_closing = False
         self._locked_out = False
         self._log_key: bytes | None = None
         self._verify_secret = secrets.token_bytes(32)
@@ -424,6 +425,10 @@ class StudyReviewService:
         """Only the process holding `study-reviews.lock` resolves native links (8.1 item 5)."""
         return self._lock is not None
 
+    def native_write_owner(self) -> object | None:
+        """Identify the current open ownership period across an awaited Practice read."""
+        return None if self._lock_closing else self._lock
+
     def ledger(self):
         return self.owner.study_review_ledger()
 
@@ -533,26 +538,30 @@ class StudyReviewService:
             self._worker = asyncio.create_task(self._run(), name="aven-private-study-review")
 
     async def close(self) -> None:
-        if self._worker is not None:
-            worker, self._worker = self._worker, None
-            worker.cancel()
-            with suppress(asyncio.CancelledError):
-                await worker
-        # A cancelled coroutine leaves its resolver thread running: keep the store lock until it
-        # is done (bounded), so no other service resolves a key this one still commits (8.1 item 5).
+        worker = self._worker
+        self._lock_closing = True
+        try:
+            if worker is not None:
+                worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await worker
+        finally:
+            if self._worker is worker:
+                self._worker = None
+                self._release_lock()
+        # The grace period bounds the wait. The last admitted thread owns the lock's release.
         await asyncio.to_thread(self.port.drain, _CLOSE_DRAIN_SECONDS)
-        self._release_lock()
 
     # -- store lock (FIRST_SLICE.md 8.2, F16) --
 
     def _take_lock(self) -> bool:
         """Take the non-blocking exclusive lock `study-reviews.lock` beside the store.
 
-        Held until `close`. When another process holds it this one runs no loop, so it can
-        never steal a live lease.
+        Released after shutdown and the last admitted resolver. A process without the lock
+        cannot run the loop or take a live lease.
         """
         if self._lock is not None:
-            return True
+            return not self._lock_closing
         handle = None
         try:
             if self._lock_path.is_symlink():
@@ -579,19 +588,28 @@ class StudyReviewService:
             self._locked_out = True
             return False
         self._lock, self._locked_out = handle, False
+        self._lock_closing = False
+        self.port.resume_resolving()
         return True
 
     def _release_lock(self) -> None:
-        handle, self._lock = self._lock, None
+        self._lock_closing = True
+        self.port.stop_resolving(self._close_lock_handle)
+
+    def _close_lock_handle(self) -> None:
+        handle = self._lock
         if handle is None:
             return
-        with suppress(OSError):
-            if os.name == "nt":
-                import msvcrt
+        try:
+            with suppress(OSError):
+                if os.name == "nt":
+                    import msvcrt
 
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-        handle.close()
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            handle.close()
+        finally:
+            self._lock = None
 
     # -- availability (FIRST_SLICE.md 6.6) --
 
@@ -942,7 +960,7 @@ class StudyReviewService:
         self, ledger=None, *, limit: int = _RECONCILE_BATCH
     ) -> int:
         """Settle links left `pending` after tx1 (8.1). Returns how many reached a terminal state."""
-        if not self.holds_store_lock():
+        if self.native_write_owner() is None:
             return 0  # only the process holding the store lock resolves links (8.1 item 5)
         ledger = ledger or self.ledger()
         profile = self.profile()

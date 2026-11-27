@@ -1074,7 +1074,8 @@ async def _apply(service, ledger, proof, profile, record: dict, args, command, b
     wanted = "due" if action == "check" else "submitted"
     if current["version"] != command.version or current["phase"] != wanted:
         raise StudyReviewConflict("Guided review version changed")
-    if not service.holds_store_lock():
+    native_owner = service.native_write_owner()
+    if native_owner is None:
         raise _store_unavailable()  # only the process holding the store lock writes Practice
     try:
         item = await service.port.check_item(workspace, pin)
@@ -1086,6 +1087,8 @@ async def _apply(service, ledger, proof, profile, record: dict, args, command, b
         )
     except NativeUnavailable as exc:
         raise _native_unavailable() from exc
+    if service.native_write_owner() is not native_owner:
+        raise _store_unavailable()
     if action == "check" and item.kind == "prose":
         if command.confidence is not None:  # the rating step, not this one, makes the link
             raise StudyReviewConflict("Guided review action is unavailable")

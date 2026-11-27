@@ -1223,3 +1223,9 @@ Windows test-first evidence: 18 missing caption and Markdown assertions and two 
 - A purge identifies a listed file by its one-based position in the private cut inventory. The output retains disposition and keyed owner reference without exposing a basename.
 
 On Windows the four new CLI cases failed before implementation. Seven focused CLI cases passed after the fix, including the confirmed disposition workflow. Ruff lint and whitespace checks passed.
+
+### Review round 2
+
+Graceful shutdown keeps the store lock until an admitted resolver's thread finishes its keyed settlement. The wait is still bounded. Threads start under the ownership period captured when the request queued and are counted only after admission. Shutdown closes that period, so a request waiting for a thread cannot start under it or inherit a later period. Cancellation before startup leaves the port idle. The foreground route rechecks the same ownership period after its awaited Practice reads, before creating a pending link or receipt. The legacy notice interaction comment now identifies the receipt-based D-6 measure.
+
+The short-grace, cancelled queue, delayed thread and interrupted Practice-read cases reproduced the gaps before the fix. Thirteen focused cases passed afterward, including the queued request after reopening, the completed settlement during close, no new receipt after an interrupted native read, and the open receipt regressions.

@@ -2301,7 +2301,10 @@ async def test_loop_a_restored_member_waits_for_the_restoration_to_be_observed(l
 # -- B4 review round 1: close keeps the store lock for in-flight resolvers (m1), clock (m3) --
 
 
-async def test_close_keeps_the_store_lock_until_an_in_flight_resolver_is_done(loop_env):
+@pytest.mark.parametrize("grace_expired", [False, True])
+async def test_close_keeps_the_store_lock_until_an_in_flight_resolver_is_done(
+    loop_env, monkeypatch, grace_expired
+):
     env = loop_env
     check = await _due_check(env)
     pause = _Pause()
@@ -2321,16 +2324,62 @@ async def test_close_keeps_the_store_lock_until_an_in_flight_resolver_is_done(lo
         return real_drain(timeout)
 
     env.service.port.drain = drain
+    if grace_expired:
+        monkeypatch.setattr("deeptutor.app.study_review._CLOSE_DRAIN_SECONDS", 0)
     closing = asyncio.create_task(env.service.close())
-    await _wait(draining)
-    assert not closing.done() and env.service.holds_store_lock()
     other = env.make_service(lock=False)
-    assert other._take_lock() is False  # no other service resolves the key meanwhile
-    pause.release.set()
+    try:
+        await _wait(draining)
+        if grace_expired:
+            await closing
+        else:
+            assert not closing.done()
+        assert env.service.holds_store_lock()
+        assert env.service._take_lock() is False
+        assert other._take_lock() is False
+    finally:
+        pause.release.set()
     await closing
+    assert await asyncio.to_thread(real_drain, WAIT)
     assert not env.service.holds_store_lock()
     assert _link(env, check)["state"] == "recorded" and len(_events(env, check.entry_id)) == 1
-    assert env.service.port.drain(0) is True
+    assert other._take_lock() is True
+    await other.close()
+
+
+@pytest.mark.parametrize("queued_state", ["cancelled", "stopped", "reopened"])
+async def test_close_with_a_resolver_queued_for_its_thread(loop_env, monkeypatch, queued_state):
+    env = loop_env
+    check = await _due_check(env)
+    queued, release = asyncio.Event(), asyncio.Event()
+    real_to_thread = asyncio.to_thread
+
+    async def defer_resolution(function, *args, **kwargs):
+        if function == env.service.port._counted:
+            queued.set()
+            await release.wait()
+        return await real_to_thread(function, *args, **kwargs)
+
+    monkeypatch.setattr(asyncio, "to_thread", defer_resolution)
+    monkeypatch.setattr("deeptutor.app.study_review._CLOSE_DRAIN_SECONDS", 0)
+    writer = asyncio.create_task(
+        env.service.port.record(env.workspace, check.pin, check.op, env.ledger)
+    )
+    await asyncio.wait_for(queued.wait(), WAIT)
+    if queued_state == "cancelled":
+        writer.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await writer
+    await env.service.close()
+    if queued_state == "reopened":
+        assert env.service._take_lock()
+    release.set()
+    if queued_state != "cancelled":
+        assert (await writer).kind == "transient"
+    assert env.service.port.drain(0)
+    await env.service.close()
+    assert not env.service.holds_store_lock()
+    assert _link(env, check)["state"] == "pending" and _events(env, check.entry_id) == []
 
 
 async def _due_notice(env, *, remind=True, question_id="q1", advance=True):
@@ -3116,6 +3165,36 @@ async def test_route_a_process_without_the_store_lock_refuses_check_and_rate_bef
     assert (await _get(env, review.path, {"revision": 1})).status_code == 200  # reads still work
     assert env.service._take_lock()
     assert (await _post(env, review.path, _check(due, "B"))).status_code == 200
+
+
+@pytest.mark.parametrize("reopen", [False, True])
+async def test_route_close_during_a_practice_read_refuses_before_tx1(route_env, monkeypatch, reopen):
+    env = route_env
+    review = await _routed(env)
+    command = _check(await _state(env, review))
+    reading, release = asyncio.Event(), asyncio.Event()
+    read = env.service.port.check_item
+
+    async def pause(*args):
+        item = await read(*args)
+        reading.set()
+        await release.wait()
+        return item
+
+    monkeypatch.setattr(env.service.port, "check_item", pause)
+    request = asyncio.create_task(_post(env, review.path, command))
+    try:
+        await asyncio.wait_for(reading.wait(), WAIT)
+        await env.service.close()
+        if reopen:
+            assert env.service._take_lock()
+    finally:
+        release.set()
+    refused = await request
+    assert refused.status_code == 503
+    assert link(env.ledger, review.rid) is None and _events(env, review.entry_id) == []
+    assert _guided_receipts(env) == []
+    await env.service.close()
 
 
 async def test_route_a_replay_writes_nothing_even_when_practice_is_down(route_env, monkeypatch):
