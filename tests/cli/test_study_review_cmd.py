@@ -144,19 +144,52 @@ class Deployment:
         self.inventory_path.write_text(json.dumps(document))
         self.inventory_path.chmod(0o600)
 
-    def record(self, *names, date="2026-11-26", file="operator-record.json"):
+    def record(self, *names, date="2026-11-26", file="operator-record.json", confirm=None):
+        """The operator record; `confirm=<cut index>` makes it version 2, confirming that cut's
+        disposition as the inventory lists it now (its `cut_at` and study-review SHA-256)."""
+        document = {
+            "erased": [
+                {"owner_id": self.ids[n], "erased_on": date, "verified_by": "ops-admin"}
+                for n in names
+            ]
+        }
+        if confirm is not None:
+            entry = self.inventory()["backups"][confirm]
+            sha = next(f["sha256"] for f in entry["files"] if f["role"] == "study_review")
+            document = {
+                "version": 2,
+                **document,
+                "disposition_confirmed": [
+                    {
+                        "cut_at": entry["cut_at"],
+                        "sha256": sha,
+                        "confirmed_by": "ops-admin",
+                        "confirmed_on": date,
+                    }
+                ],
+            }
         path = self.home / file
-        path.write_text(
-            json.dumps(
-                {
-                    "erased": [
-                        {"owner_id": self.ids[n], "erased_on": date, "verified_by": "ops-admin"}
-                        for n in names
-                    ]
-                }
-            )
-        )
+        path.write_text(json.dumps(document))
         return path
+
+    def snapshot(self):
+        """Every file of the cuts and of the store directory (inventory included) with its bytes,
+        the lock file aside."""
+        return {
+            str(p.relative_to(self.home)): p.read_bytes()
+            for root in (self.home / "cold", self.directory)
+            if root.exists()
+            for p in root.rglob("*")
+            if p.is_file() and p.name != "study-reviews.lock"
+        }
+
+    def practice_file(self, name, cut=0):
+        entry = self.inventory()["backups"][cut]
+        return next(
+            Path(f["path"])
+            for f in entry["files"]
+            if f["role"] == "practice" and f["owner_id"] == self.ids[name]
+        )
 
     # -- running --------------------------------------------------------------------------
 
@@ -688,14 +721,15 @@ def test_fence_restore_of_a_purged_v3_cold_backup_with_the_live_store_removed(de
     for suffix in ("", "-wal", "-shm"):
         Path(str(d.live) + suffix).unlink(missing_ok=True)
 
-    result = d.fence(cold, d.record("pilot-a", file="restore-record.json"))
+    result = d.fence(cold, d.record("pilot-a", file="restore-record.json", confirm=0))
 
     assert result.exit_code == 0, result.output
     entry = d.inventory()["backups"][0]
     assert entry["fenced_at"]
     study = [f for f in entry["files"] if f["role"] == "study_review"][0]
     assert study["sha256"] == hashlib.sha256(cold.read_bytes()).hexdigest()  # re-runnable
-    assert d.fence(cold, d.record("pilot-a", file="restore-record.json")).exit_code == 0
+    # A re-run names the cut as the inventory lists it now (the fence changed its SHA-256).
+    assert d.fence(cold, d.record("pilot-a", file="restore-record.json", confirm=0)).exit_code == 0
     # The fence keeps the purge's audit record: only the SHA-256 and `fenced_at` changed.
     kept = {Path(f["path"]).name: f["disposition"] for f in d.inventory()["backups"][0]["files"]}
     assert kept[cold.name] == "purged"
@@ -810,3 +844,550 @@ def test_a_refused_purge_is_logged_as_a_warning_with_its_code_and_counts_only(
     assert (event.accounts, event.named, event.rows) == (0, 1, 0)
     assert d.ids["pilot-a"] not in caplog.text and TITLE not in caplog.text
     assert not hasattr(event, "owner_hashes")  # nothing was purged, so nothing is named
+
+
+# -- H2 (T20): ownership from the paired Practice inventory, OD-5 disposition, digests, coldness ------
+
+
+def paired_cut(d, name="cut-1", *, practice=("pilot-a", "bystander")):
+    """A live store of pilot-a and pilot-b; a cold cut with Practice backups of pilot-a (study rows
+    too) and of bystander (a Practice-only owner: a paired backup, zero study-review rows)."""
+    d.v3_live("pilot-a", "pilot-b")
+    return d.cold(name, practice=practice)
+
+
+def cold_after_loss(d):
+    """The live store is gone (data loss): only the operator record can say who was erased."""
+    for suffix in ("", "-wal", "-shm"):
+        Path(str(d.live) + suffix).unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("live_store", ["present", "removed"])
+def test_a_current_practice_only_owner_stays_eligible_for_restore(deployment, live_store):
+    """AC-72 (a): an owner with a paired Practice backup and zero study-review rows is current;
+    live-store absence says nothing about them, and the restore is accepted."""
+    d = deployment
+    cold = paired_cut(d)
+    assert d.ids["bystander"] not in StudyReviewLedger.inspect_copy(cold)[1]  # zero study rows
+    if live_store == "removed":
+        cold_after_loss(d)
+        result = d.fence(cold, d.record())
+    else:
+        result = d.fence(cold)  # the live store holds reviews, but none of the bystander's
+    assert result.exit_code == 0, result.output
+    assert "erased 0 owner(s)" in result.output
+    assert "2 paired Practice owner(s), 1 without study-review rows" in result.output
+    assert "2 retained file(s) cold with matching digests" not in result.output  # copy + 2 Practice
+    assert "3 retained file(s) cold with matching digests" in result.output
+    assert d.practice_file("bystander").exists()
+    assert d.ids["bystander"] not in result.output
+
+
+@pytest.mark.parametrize("source", ["identity_absent", "operator_record"])
+def test_an_erased_practice_only_owner_blocks_restore_and_changes_no_file(deployment, source):
+    """AC-72 (b): identity absence, and separately a name in the operator record, block."""
+    d = deployment
+    cold = paired_cut(d)
+    if source == "identity_absent":
+        d.keep_only("pilot-a", "pilot-b")
+        record = None
+    else:
+        record = d.record("bystander")
+    before = d.snapshot()
+    refused(d.fence(cold, record), "practice_backup_of_erased_owner")
+    assert d.snapshot() == before  # the cut, its Practice files and the inventory: byte-identical
+    cold_after_loss(d)
+    before = d.snapshot()
+    refused(d.fence(cold, d.record("bystander")), "practice_backup_of_erased_owner")
+    assert d.snapshot() == before
+
+
+@pytest.mark.parametrize("route", ["classified_by_purge_copy", "deleted_directly"])
+def test_the_operator_finishes_after_deleting_the_erased_practice_only_owners_backup(
+    deployment, route
+):
+    """AC-72 (c): purge-copy classifies the file `delete`; the operator deletes it and confirms
+    the disposition; the restore then completes and the inventory reads `deleted`."""
+    d = deployment
+    cold = paired_cut(d)
+    d.keep_only("pilot-a", "pilot-b")
+    victim = d.practice_file("bystander")
+    kept = d.practice_file("pilot-a")
+    if route == "classified_by_purge_copy":
+        result = d.purge(cold, "bystander")
+        assert result.exit_code == 0, result.output
+        assert "Cut: kept" in result.output
+        by_name = {Path(f["path"]).name: f["disposition"] for f in d.inventory()["backups"][0]["files"]}
+        assert by_name[victim.name] == "delete" and by_name[kept.name] == "kept"
+        refused(d.fence(cold), "recovery_set_marked_for_deletion")  # still on disk
+    victim.unlink()
+    if route == "classified_by_purge_copy":
+        assert d.purge(cold, "bystander").exit_code == 0  # the next run reads `deleted`
+        assert {Path(f["path"]).name: f["disposition"] for f in d.inventory()["backups"][0]["files"]}[
+            victim.name
+        ] == "deleted"
+    before = d.snapshot()
+    refused(d.fence(cold), "disposition_unconfirmed")  # no confirmation, no restore
+    refused(d.fence(cold, d.record()), "disposition_unconfirmed")  # a v1 record cannot confirm
+    assert d.snapshot() == before
+    result = d.fence(cold, d.record(confirm=0))
+    assert result.exit_code == 0, result.output
+    names = {Path(f["path"]).name: f["disposition"] for f in d.inventory()["backups"][0]["files"]}
+    assert names[victim.name] == "deleted" and names[kept.name] == "kept"
+    assert kept.exists()
+
+
+def test_a_confirmation_for_another_cut_or_digest_does_not_confirm_this_one(deployment):
+    d = deployment
+    cold = paired_cut(d)
+    d.keep_only("pilot-a", "pilot-b")
+    d.practice_file("bystander").unlink()
+    good = json.loads(d.record(confirm=0).read_text())
+    for field, value in (("sha256", "0" * 64), ("cut_at", "2020-01-01T00:00:00Z")):
+        bad = json.loads(json.dumps(good))
+        bad["disposition_confirmed"][0][field] = value
+        path = d.home / "wrong-confirmation.json"
+        path.write_text(json.dumps(bad))
+        refused(d.fence(cold, path), "disposition_unconfirmed")
+    assert d.fence(cold, d.record(confirm=0)).exit_code == 0
+
+
+def two_cuts(d):
+    """A clean unrelated cut (made before pilot-a existed) and a cut that holds pilot-a."""
+    d.v3_live("pilot-b")
+    clean = d.cold("cut-clean", practice=("pilot-b",))
+    d.v3_live("pilot-a")
+    affected = d.cold("cut-affected", practice=("pilot-a", "pilot-b"))
+    d.keep_only("pilot-b", "bystander")
+    return clean, affected
+
+
+def test_a_shared_practice_backup_retires_the_whole_cut_and_keeps_the_unrelated_clean_cut(deployment):
+    """AC-72 (d), (e): OD-5. The file is listed for two owners: every file of the affected cut
+    gets `delete` and the cut is never restorable again; the clean cut is untouched."""
+    d = deployment
+    clean, affected = two_cuts(d)
+    document = d.inventory()
+    shared_path = next(
+        f["path"]
+        for f in document["backups"][1]["files"]
+        if f["role"] == "practice" and f["owner_id"] == d.ids["pilot-a"]
+    )
+    for f in document["backups"][1]["files"]:
+        if f["role"] == "practice" and f["owner_id"] == d.ids["pilot-b"]:
+            f["path"] = shared_path  # one file, two owners
+    d.inventory_path.write_text(json.dumps(document))
+    d.inventory_path.chmod(0o600)
+    clean_entry = d.inventory()["backups"][0]
+    clean_bytes = {p: Path(p).read_bytes() for p in (f["path"] for f in clean_entry["files"])}
+    cut_bytes = affected.read_bytes()
+
+    result = d.purge(affected, "pilot-a", record=d.record("pilot-a"))
+
+    assert result.exit_code == 1 and "delete the recovery set" in result.stderr
+    assert "Cut: retired" in result.output
+    assert affected.read_bytes() == cut_bytes  # classify only: nothing written to the copy
+    entry = d.inventory()["backups"][1]
+    assert entry["delete_marked_at"]
+    assert {f["disposition"] for f in entry["files"] if f["role"] != "sidecar"} == {"delete"}
+    assert Path(shared_path).exists()  # the command never deletes a file
+    assert d.inventory()["backups"][0] == clean_entry  # the unrelated cut is unchanged
+    assert {p: Path(p).read_bytes() for p in clean_bytes} == clean_bytes
+    assert d.fence(clean).exit_code == 0  # and stays restorable
+
+    # The retired cut is refused for good, even once the operator removed every file.
+    refused(d.fence(affected, d.record("pilot-a", confirm=1)), "recovery_set_marked_for_deletion")
+    for f in entry["files"]:
+        Path(f["path"]).unlink(missing_ok=True) if f["role"] != "study_review" else None
+    refused(d.fence(affected, d.record("pilot-a", confirm=1)), "recovery_set_marked_for_deletion")
+
+
+def test_a_practice_backup_listed_in_another_cut_also_retires_the_cut(deployment):
+    d = deployment
+    clean, affected = two_cuts(d)
+    document = d.inventory()
+    other = next(f for f in document["backups"][0]["files"] if f["role"] == "practice")
+    mine = next(
+        f
+        for f in document["backups"][1]["files"]
+        if f["role"] == "practice" and f["owner_id"] == d.ids["pilot-a"]
+    )
+    mine["path"] = other["path"]
+    mine["sha256"] = other["sha256"]
+    d.inventory_path.write_text(json.dumps(document))
+    d.inventory_path.chmod(0o600)
+    result = d.purge(affected, "pilot-a", record=d.record("pilot-a"))
+    assert result.exit_code == 1 and "Cut: retired" in result.output
+    assert "delete_marked_at" in d.inventory()["backups"][1]
+    assert "delete_marked_at" not in d.inventory()["backups"][0]
+
+
+def test_a_cut_that_cannot_be_proved_clean_after_the_removal_is_retired_not_the_others(deployment):
+    """OD-5: the copy cannot be read; only this cut is retired."""
+    d = deployment
+    clean, affected = two_cuts(d)
+    affected.write_bytes(b"not a database" * 64)
+    d.relist(affected)
+    clean_entry = d.inventory()["backups"][0]
+    result = d.purge(affected, "pilot-a", record=d.record("pilot-a"))
+    assert result.exit_code == 1 and "Cut: retired" in result.output
+    assert d.inventory()["backups"][0] == clean_entry
+    assert d.fence(clean).exit_code == 0
+
+
+def test_a_retained_paired_file_whose_bytes_differ_from_the_inventory_blocks_restore(deployment):
+    """AC-73 (a)."""
+    d = deployment
+    cold = paired_cut(d)
+    d.practice_file("pilot-a").write_bytes(b"changed after the cut")
+    before = d.snapshot()
+    refused(d.fence(cold), "inventory_mismatch")
+    assert d.snapshot() == before
+    # An unrelated retained file may not stand in: the study-review backup itself is compared too.
+    d.practice_file("pilot-a").write_bytes(b"practice of pilot-a")
+    with closing(sqlite3.connect(cold)) as raw:
+        raw.execute("CREATE TABLE touched (x)")
+    before = d.snapshot()
+    refused(d.fence(cold), "inventory_mismatch")
+    assert d.snapshot() == before
+
+
+@pytest.mark.parametrize("sidecar", ["-wal", "-journal"])
+def test_a_paired_practice_file_that_is_not_cold_blocks_restore(deployment, sidecar):
+    """AC-73 (b): every retained paired file is cold before the live set is replaced."""
+    d = deployment
+    cold = paired_cut(d)
+    practice = d.practice_file("bystander")
+    warm = Path(str(practice) + sidecar)
+    warm.write_bytes(b"uncommitted frames")
+    before = d.snapshot()
+    refused(d.fence(cold), "copy_not_cold")
+    assert d.snapshot() == before
+    # An empty -wal is cold (a checkpointed database leaves one behind).
+    if sidecar == "-wal":
+        warm.write_bytes(b"")
+        assert d.fence(cold).exit_code == 0
+
+
+@pytest.mark.parametrize("hold", ["reader", "writer"])
+def test_a_paired_practice_file_that_is_locked_blocks_restore(deployment, hold):
+    """AC-73 (b): a SQLite lock held by another process (a reader, or a writer) is not cold."""
+    import subprocess
+    import sys
+
+    d = deployment
+    cold = paired_cut(d)
+    practice = d.practice_file("pilot-a")
+    practice.unlink()
+    with closing(sqlite3.connect(practice)) as raw:
+        raw.execute("CREATE TABLE t (x)")
+        raw.commit()
+    document = d.inventory()
+    for f in document["backups"][0]["files"]:
+        if Path(f["path"]) == practice:
+            f["sha256"] = hashlib.sha256(practice.read_bytes()).hexdigest()
+    d.inventory_path.write_text(json.dumps(document))
+    d.inventory_path.chmod(0o600)
+    statements = {
+        "reader": "BEGIN; SELECT * FROM t",
+        "writer": "BEGIN IMMEDIATE",
+    }[hold]
+    code = (
+        "import sqlite3, sys\n"
+        "c = sqlite3.connect(sys.argv[1], isolation_level=None)\n"
+        f"[c.execute(s) for s in {statements.split('; ')!r}]\n"
+        "print('ready', flush=True)\n"
+        "sys.stdin.readline()\n"
+    )
+    holder = subprocess.Popen(
+        [sys.executable, "-I", "-c", code, str(practice)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert holder.stdout.readline().strip() == "ready"  # the lock is held: no sleep needed
+        before = d.snapshot()
+        refused(d.fence(cold), "copy_not_cold")
+        assert d.snapshot() == before
+    finally:
+        holder.stdin.write("\n")
+        holder.stdin.close()
+        holder.wait(timeout=30)
+    assert d.fence(cold).exit_code == 0  # released: the file is cold again
+
+
+# -- the intent marker: an interrupted copy and inventory update (AC-73 (c)) --------------------------
+
+
+class Killed(RuntimeError):
+    """The process dies here (test hook `_crash`)."""
+
+
+def die_after_copy_commit(monkeypatch):
+    def hook(label):
+        if label == "after_copy_commit":
+            raise Killed(label)
+
+    monkeypatch.setattr("deeptutor_cli.study_review_cmd._crash", hook)
+
+
+def live_hook(monkeypatch):
+    monkeypatch.setattr("deeptutor_cli.study_review_cmd._crash", lambda label: None)
+
+
+def entry_of(d):
+    return d.inventory()["backups"][0]
+
+
+def test_an_interrupted_purge_leaves_a_marker_and_only_a_full_purge_rerun_re_establishes_it(
+    deployment, monkeypatch
+):
+    """AC-73 (c): kill between the copy's commit and the inventory rewrite."""
+    d = deployment
+    cold = paired_cut(d)
+    d.keep_only("pilot-b", "bystander")
+    prior = entry_of(d)["files"][0]["sha256"]
+    seen = {}
+    real = StudyReviewLedger.purge_copy
+
+    def observe(path, accounts):  # before the copy's commit the entry carries the marker
+        seen["pending"] = entry_of(d).get("pending")
+        return real(path, accounts)
+
+    monkeypatch.setattr(StudyReviewLedger, "purge_copy", staticmethod(observe))
+    die_after_copy_commit(monkeypatch)
+    record = d.record("pilot-a", "pilot-c", file="purge-record.json")
+    killed = d.purge(cold, "pilot-a", "pilot-c", record=record)
+    assert isinstance(killed.exception, Killed)
+    expected = {
+        "action": "purge",
+        "prior_sha256": prior,
+        "owner_ids": sorted([d.ids["pilot-a"], d.ids["pilot-c"]]),
+    }
+    assert {k: v for k, v in seen["pending"].items() if k != "started_at"} == expected
+    entry = entry_of(d)
+    assert entry["pending"]["action"] == "purge" and entry["files"][0]["sha256"] == prior
+    assert hashlib.sha256(cold.read_bytes()).hexdigest() != prior  # the copy committed
+    assert not list(d.directory.glob(".study-review-backups.json.*"))
+    live_hook(monkeypatch)
+
+    # fence-restore and a short purge re-run are refused, and write nothing.
+    before = d.snapshot()
+    refused(d.fence(cold, d.record()), "inventory_mismatch")
+    refused(d.purge(cold, "pilot-c", record=d.record("pilot-c")), "inventory_mismatch")
+    assert d.snapshot() == before
+
+    result = d.purge(cold, "pilot-a", "pilot-c", record=record)
+    assert result.exit_code == 0, result.output
+    entry = entry_of(d)
+    assert "pending" not in entry
+    study = entry["files"][0]
+    assert study["sha256"] == hashlib.sha256(cold.read_bytes()).hexdigest() != prior
+    assert study["disposition"] == "purged"
+    assert d.ids["pilot-a"] not in StudyReviewLedger.inspect_copy(cold)[1]
+    by_name = {Path(f["path"]).name: f["disposition"] for f in entry["files"]}
+    assert by_name[d.practice_file("pilot-a").name] == "delete"  # re-derived from the files
+    # fence-restore now reaches its other checks.
+    refused(d.fence(cold, d.record()), "recovery_set_marked_for_deletion")
+    d.practice_file("pilot-a").unlink()
+    refused(d.fence(cold, d.record()), "disposition_unconfirmed")
+    assert d.fence(cold, d.record(confirm=0)).exit_code == 0
+
+
+def test_a_purge_killed_before_the_copy_commit_is_re_established_by_the_same_rerun(
+    deployment, monkeypatch
+):
+    d = deployment
+    cold = paired_cut(d)
+    d.keep_only("pilot-b", "bystander")
+    prior = entry_of(d)["files"][0]["sha256"]
+
+    real = StudyReviewLedger.purge_copy
+
+    def dies(path, accounts):
+        raise Killed("before the commit")
+
+    monkeypatch.setattr(StudyReviewLedger, "purge_copy", staticmethod(dies))
+    assert isinstance(d.purge(cold, "pilot-a", record=d.record("pilot-a")).exception, Killed)
+    assert entry_of(d)["pending"]["prior_sha256"] == prior
+    assert hashlib.sha256(cold.read_bytes()).hexdigest() == prior  # nothing committed
+    monkeypatch.setattr(StudyReviewLedger, "purge_copy", staticmethod(real))
+    result = d.purge(cold, "pilot-a", record=d.record("pilot-a"))
+    assert result.exit_code == 0 and "pending" not in entry_of(d)
+
+
+def test_an_interrupted_fence_leaves_a_marker_its_rerun_removes_and_a_purge_cannot(
+    deployment, monkeypatch
+):
+    d = deployment
+    cold = paired_cut(d, practice=("pilot-a", "pilot-b"))
+    cold_after_loss(d)
+    prior = entry_of(d)["files"][0]["sha256"]
+    seen = {}
+    real = StudyReviewLedger.fence_copy
+
+    def observe(*args, **kwargs):
+        seen["pending"] = entry_of(d).get("pending")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(StudyReviewLedger, "fence_copy", staticmethod(observe))
+    die_after_copy_commit(monkeypatch)
+    killed = d.fence(cold, d.record())
+    assert isinstance(killed.exception, Killed)
+    assert seen["pending"]["action"] == "fence" and seen["pending"]["prior_sha256"] == prior
+    assert "owner_ids" not in seen["pending"]
+    entry = entry_of(d)
+    assert entry["pending"]["action"] == "fence" and entry["files"][0]["sha256"] == prior
+    assert "fenced_at" not in entry
+    live_hook(monkeypatch)
+
+    refused(d.purge(cold, "pilot-a", record=d.record("pilot-a")), "inventory_mismatch")
+    result = d.fence(cold, d.record())  # the re-run does not gate itself
+    assert result.exit_code == 0, result.output
+    entry = entry_of(d)
+    assert "pending" not in entry and entry["fenced_at"]
+    assert entry["files"][0]["sha256"] == hashlib.sha256(cold.read_bytes()).hexdigest()
+
+
+def test_an_entry_whose_digest_differs_from_its_file_without_a_marker_stays_refused(deployment):
+    """AC-73 (c): no digest is repaired by hand or by any command."""
+    d = deployment
+    cold = paired_cut(d)
+    with closing(sqlite3.connect(cold)) as raw:
+        raw.execute("CREATE TABLE touched (x)")
+    for _ in range(2):
+        before = d.snapshot()
+        refused(d.fence(cold), "inventory_mismatch")
+        refused(d.purge(cold, "pilot-a", record=d.record("pilot-a")), "inventory_mismatch")
+        assert d.snapshot() == before
+    assert "pending" not in entry_of(d)
+
+
+@pytest.mark.parametrize(
+    "pending",
+    [
+        {"action": "purge", "prior_sha256": "0" * 64, "started_at": "2026-11-27"},  # no owner_ids
+        {"action": "fence", "prior_sha256": "0" * 64, "started_at": "2026-11-27", "owner_ids": []},
+        {"action": "delete", "prior_sha256": "0" * 64, "started_at": "2026-11-27"},
+        {"action": "fence", "prior_sha256": "zz", "started_at": "2026-11-27"},
+        {"action": "fence", "prior_sha256": "0" * 64},
+        "fence",
+    ],
+)
+def test_a_malformed_intent_marker_makes_the_inventory_invalid(deployment, pending):
+    d = deployment
+    cold = paired_cut(d)
+    document = d.inventory()
+    document["backups"][0]["pending"] = pending
+    d.inventory_path.write_text(json.dumps(document))
+    d.inventory_path.chmod(0o600)
+    refused(d.fence(cold), "inventory_invalid")
+
+
+# -- the operator record, version 2, and the blocked-restore conditions (AC-73 (d), (e)) ----------------
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        '{"version": 1, "erased": [], "disposition_confirmed": []}',
+        '{"erased": [], "disposition_confirmed": []}',
+        '{"version": 3, "erased": []}',
+        '{"version": 2, "erased": [], "disposition_confirmed": "x"}',
+        '{"version": 2, "erased": [], "disposition_confirmed": [{"cut_at": "c"}]}',
+        '{"version": 2, "erased": [], "disposition_confirmed": [{"cut_at": "c", "sha256": "zz",'
+        ' "confirmed_by": "x", "confirmed_on": "2026-11-26"}]}',
+        '{"version": 2, "erased": [], "disposition_confirmed": [{"cut_at": "c", "sha256": "%s",'
+        ' "confirmed_by": "", "confirmed_on": "2026-11-26"}]}' % ("a" * 64),
+        '{"version": 2, "erased": [], "disposition_confirmed": [{"cut_at": "c", "sha256": "%s",'
+        ' "confirmed_by": "x", "confirmed_on": "2999-01-01"}]}' % ("a" * 64),
+        '{"version": 2, "erased": [], "disposition_confirmed": [{"cut_at": "c", "sha256": "%s",'
+        ' "confirmed_by": "x", "confirmed_on": "soon"}]}' % ("a" * 64),
+        '{"version": 2, "erased": [], "disposition_confirmed": [{"cut_at": "c", "sha256": "%s",'
+        ' "confirmed_by": "x", "confirmed_on": "2026-11-26", "extra": 1}]}' % ("a" * 64),
+        '{"version": 2, "erased": [], "disposition_confirmed": ['
+        '{"cut_at": "c", "sha256": "%s", "confirmed_by": "x", "confirmed_on": "2026-11-26"},'
+        '{"cut_at": "c", "sha256": "%s", "confirmed_by": "y", "confirmed_on": "2026-11-26"}]}'
+        % ("a" * 64, "a" * 64),
+    ],
+)
+def test_an_operator_record_that_does_not_verify_blocks_restore_and_purge(deployment, document):
+    """AC-73 (e): `operator_record_invalid`; version 1 stays valid for every other use."""
+    d = deployment
+    cold = paired_cut(d)
+    path = d.home / "bad-record.json"
+    path.write_text(document)
+    before = d.snapshot()
+    refused(d.fence(cold, path), "operator_record_invalid")
+    refused(d.purge(cold, "pilot-a", record=path), "operator_record_invalid")
+    assert d.snapshot() == before
+
+
+def test_a_version_1_record_stays_valid_and_a_version_2_record_may_confirm_nothing(deployment):
+    d = deployment
+    cold = paired_cut(d, practice=("pilot-a", "pilot-b"))
+    cold_after_loss(d)
+    path = d.home / "v2-empty.json"
+    path.write_text('{"version": 2, "erased": []}')
+    assert d.fence(cold, d.record()).exit_code == 0  # version 1
+    assert d.fence(cold, path).exit_code == 0  # version 2, nothing confirmed, nothing deleted
+
+
+def test_a_restore_from_the_wrong_home_or_with_an_invalid_identity_source_is_blocked(deployment):
+    """AC-73 (e): identity_wrong_home, identity_unverified, erasure_set_unavailable."""
+    d = deployment
+    cold = paired_cut(d)
+    before = d.snapshot()
+    other = d.home.parent / (d.home.name + "-other")
+    (other / "data" / "system" / "aven").mkdir(parents=True)
+    d.monkeypatch.setenv("DEEPTUTOR_HOME", str(other))
+    refused(d.fence(cold, d.record()), "generation_unknown")  # the cut is not this home's
+    d.monkeypatch.setenv("DEEPTUTOR_HOME", str(d.home))
+    elsewhere = d.home / "elsewhere" / "users.json"
+    elsewhere.parent.mkdir()
+    elsewhere.write_text("{}")
+    d.monkeypatch.setattr("deeptutor.multi_user.identity.USERS_FILE", elsewhere)
+    refused(d.fence(cold, d.record()), "identity_wrong_home")
+    d.monkeypatch.setattr("deeptutor.multi_user.identity.USERS_FILE", d.users_file)
+    good = d.users_file.read_text()
+    d.write_users("{ not json")
+    refused(d.fence(cold, d.record()), "identity_unverified")
+    d.write_users(good)
+    d.keep_only()  # an empty identity file proves nothing about who was erased
+    refused(d.fence(cold), "erasure_set_unavailable")
+    d.write_users(good)
+    assert {k: v for k, v in d.snapshot().items() if "elsewhere" not in k} == {
+        k: v for k, v in before.items() if "elsewhere" not in k
+    }
+
+
+def test_a_cut_with_no_deleted_file_needs_no_confirmation_and_sidecars_are_exempt(deployment):
+    """No `delete`/`deleted` disposition on a paired file: restore without a confirmation. A
+    sidecar that SQLite removed does not need one."""
+    d = deployment
+    cold = paired_cut(d)
+    d.keep_only("pilot-a", "pilot-b", "bystander")
+    Path(str(cold) + "-shm").unlink(missing_ok=True)
+    result = d.fence(cold)
+    assert result.exit_code == 0, result.output
+
+
+def test_a_fence_of_a_pre_upgrade_copy_needs_no_inventory_and_prints_no_recovery_set_line(deployment):
+    d = deployment
+    copy = d.v2_copy("pilot-a", "pilot-b")
+    result = d.fence(copy)
+    assert result.exit_code == 0, result.output
+    assert "Recovery set verified" not in result.output
+    assert not d.inventory_path.exists()
+
+
+def test_the_purge_cross_check_covers_owners_named_only_on_paired_practice_files(deployment):
+    """A wrong identity source cannot hide behind a copy whose owners are all named: a Practice-only
+    owner that is not named must still be current."""
+    d = deployment
+    cold = paired_cut(d)
+    d.keep_only("pilot-b")  # pilot-a erased, bystander (Practice-only) wrongly missing too
+    before = d.snapshot()
+    refused(d.purge(cold, "pilot-a", record=d.record("pilot-a")), "identity_mismatch")
+    assert d.snapshot() == before

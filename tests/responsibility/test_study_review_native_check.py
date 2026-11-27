@@ -1574,6 +1574,191 @@ async def test_verify_reports_a_recorded_link_without_its_event_and_a_refused_li
     assert len(_events(env, first.entry_id)) + len(_events(env, second.entry_id)) == before
 
 
+# -- AC-74: complete verification coverage and the clean-verdict rule (T20) --
+
+
+def _clone_links(env, check, count, *, state="refused", created_after=None, checked_at=None):
+    """`count` synthetic links after `check` in the stable order, copied from its row.
+
+    A refused clone has no Practice event, so it is a clean link; `checked_at` stamps its
+    persisted access check. The insert bypasses the ledger on purpose: it builds a cut larger
+    than the old 200/1000 bound without running a thousand reviews.
+    """
+    with sqlite3.connect(env.ledger.path) as raw:
+        raw.row_factory = sqlite3.Row
+        template = dict(
+            raw.execute(
+                "SELECT * FROM study_review_check_outcomes WHERE id=?", (check.rid,)
+            ).fetchone()
+        )
+        base = created_after if created_after is not None else template["created_at"]
+        for index in range(count):
+            row = {
+                **template,
+                "id": f"synthetic-{index:05d}",
+                "revision": 1,
+                "native_request_id": f"{index:032x}",
+                "state": state,
+                "refusal": "native_conflict",
+                "pending_answer": None,
+                "recorded_at": None,
+                "correct": None,
+                "native_due_at": None,
+                "access_checked_at": checked_at,
+                "created_at": base + 1 + index,
+                "retain_until": base + 10**7,
+            }
+            raw.execute(
+                f"INSERT INTO study_review_check_outcomes ({','.join(row)}) "
+                f"VALUES ({','.join('?' * len(row))})",
+                tuple(row.values()),
+            )
+
+
+async def _verify_run(service, limit):
+    """Follow `next` to the end; return the pages."""
+    pages, after = [], None
+    while True:
+        page = await service.verify_outcome_links(limit, after)
+        pages.append(page)
+        after = page["next"]
+        if after is None:
+            return pages
+
+
+async def test_verify_pages_a_cut_larger_than_the_old_bound_and_reaches_an_older_pending_link(
+    loop_env,
+):
+    """AC-74 (a), (d): the newest-1000 observation misses an older link that stayed pending and
+    resolved late; the complete run reaches it, reports it, and is clean only once it is not
+    a finding."""
+    env = loop_env
+    old = await _due_check(env)  # pending: its link is the oldest of the cut
+    _clone_links(env, old, 1205)
+    # The old link resolves late, after more links than the old bound were created.
+    result = await env.service.port.record(env.workspace, old.pin, old.op, env.ledger)
+    assert result.kind == "recorded"
+    assert old.rid not in {link["id"] for link in env.ledger.outcome_links(1000)}  # the old bound
+    assert env.ledger.outcome_link_count() == 1206
+
+    # Findings run: the recorded link's event is missing in Practice.
+    store = _store(env)
+    with store.connect() as conn:
+        conn.execute(
+            "DELETE FROM practice_review_events WHERE request_id=?", (old.frozen["native_request_id"],)
+        )
+    pages = await _verify_run(env.service, 1000)
+    assert [page["covered"] for page in pages] == [1000, 1206]
+    assert [page["complete"] for page in pages] == [False, True]
+    assert pages[0]["next"] is not None and pages[1]["next"] is None
+    assert all(page["retained"] == 1206 for page in pages)
+    finding = {
+        "review_id": old.rid,
+        "revision": 1,
+        "native_request_id": old.frozen["native_request_id"],
+    }
+    assert pages[0]["recorded_missing_in_practice"] == [finding]  # the oldest key comes first
+    last = pages[-1]
+    assert last["run"] == {"checked": 1206, "unreadable": 0, "findings": 1}
+    assert [page["clean"] for page in pages] == [False, False]
+
+    # Clean run: the event is back (a restored Practice cut that matches the ledger).
+    with sqlite3.connect(env.ledger.path) as raw:
+        raw.execute("DELETE FROM study_review_check_outcomes WHERE id=?", (old.rid,))
+    clean = await _verify_run(env.service, 1000)
+    assert [page["clean"] for page in clean] == [False, True]  # clean only at the end of the run
+    assert clean[-1]["run"] == {"checked": 1205, "unreadable": 0, "findings": 0}
+    assert clean[-1]["complete"] and clean[-1]["retained"] == 1205
+
+
+async def test_verify_a_single_page_that_does_not_reach_the_end_is_never_clean(loop_env):
+    env = loop_env
+    check = await _due_check(env)
+    _clone_links(env, check, 5)
+    await env.service.port.record(env.workspace, check.pin, check.op, env.ledger)
+    page = await env.service.verify_outcome_links(3)
+    assert (page["retained"], page["covered"], page["checked"]) == (6, 3, 3)
+    assert page["complete"] is False and page["clean"] is False and page["next"]
+    whole = await env.service.verify_outcome_links(1000)
+    assert whole["complete"] is True and whole["clean"] is True and whole["next"] is None
+    assert (whole["checked"], whole["retained"], whole["covered"]) == (6, 6, 6)
+
+
+async def test_verify_an_empty_or_all_pending_cut_is_never_clean(loop_env):
+    """AC-74: a clean verdict needs checked links greater than zero."""
+    env = loop_env
+    empty = await env.service.verify_outcome_links()
+    assert (empty["retained"], empty["checked"], empty["complete"]) == (0, 0, True)
+    assert empty["clean"] is False and empty["run"] == {"checked": 0, "unreadable": 0, "findings": 0}
+    await _due_check(env)  # a pending link: skipped, nothing is checked
+    pending = await env.service.verify_outcome_links()
+    assert (pending["retained"], pending["pending"], pending["checked"]) == (1, 1, 0)
+    assert pending["complete"] is True and pending["clean"] is False
+
+
+async def test_verify_an_unreadable_practice_store_counts_unreadable_and_is_never_clean(
+    loop_env, monkeypatch
+):
+    """AC-74 (c)."""
+    env = loop_env
+    check = await _due_check(env)
+    _clone_links(env, check, 2)
+    await env.service.port.record(env.workspace, check.pin, check.op, env.ledger)
+    real = env.service.port.read_event
+
+    def unreadable(owner, workspace, request_id):
+        if request_id == f"{1:032x}":
+            raise sqlite3.OperationalError("database is locked")
+        return real(owner, workspace, request_id)
+
+    monkeypatch.setattr(env.service.port, "read_event", unreadable)
+    report = await env.service.verify_outcome_links()
+    assert (report["unreadable"], report["checked"]) == (1, 2)
+    assert report["complete"] is True and report["clean"] is False
+    assert report["run"] == {"checked": 2, "unreadable": 1, "findings": 0}
+
+
+async def test_verify_refuses_a_cursor_it_did_not_issue(loop_env):
+    from deeptutor.app.study_review import InvalidVerifyCursor
+
+    env = loop_env
+    for cursor in ("", "not-base64!", "e30=", "WzEsMiwzXQ=="):
+        with pytest.raises(InvalidVerifyCursor):
+            await env.service.verify_outcome_links(10, cursor)
+
+
+async def test_the_revocation_oracle_pages_every_in_scope_link_and_labels_its_coverage(
+    loop_env, monkeypatch, caplog
+):
+    """AC-74: an older pending link resolved late, behind more newer links than one page, is
+    still compared against the observed interval; the bounded scan labels scanned of retained."""
+    env = loop_env
+    await env.service.poll_once()
+    check = await _due_check(env)  # the oldest link; its write is forced into the interval below
+    env.clock.now += 1
+    env.write_profile(members=[])
+    await env.service.poll_once()
+    (interval,) = env.service.revoked_intervals(*env.scope)
+    _clone_links(env, check, 25, checked_at=interval["observed_at"] - 5)
+    _force_write_at(env, check, interval["observed_at"] + 0.5)
+    monkeypatch.setattr("deeptutor.app.study_review._REVOCATION_SCAN", 10)
+    with caplog.at_level(logging.ERROR):
+        assert await env.service.revocation_check(env.ledger) == 1  # beyond the newest 10 links
+    assert env.service.scan_coverage["revocation_check"] == {
+        "scanned": 26,
+        "retained": 26,
+        "complete": True,
+    }
+    # A scan bound smaller than the scope is reported as incomplete, never as covered.
+    monkeypatch.setattr("deeptutor.app.study_review._REVOCATION_PAGES", 2)
+    assert await env.service.revocation_check(env.ledger) == 0
+    assert env.service.scan_coverage["revocation_check"] == {
+        "scanned": 20,
+        "retained": 26,
+        "complete": False,
+    }
+
+
 async def test_operator_summary_separates_check_events_by_origin_and_reports_next_native_review(
     loop_env,
 ):
@@ -1596,6 +1781,7 @@ async def test_operator_summary_separates_check_events_by_origin_and_reports_nex
         "unreadable_members": 0,
     }
     later = summary["next_native_review"]
+    assert later["coverage"] == {"scanned": 1, "retained": 1, "complete": True}  # a bounded scan
     assert (later["links"], later["with_native_review"], later["correct"]) == (1, 1, 1)
     assert later["delay_buckets"]["1-3d"] == 1
     flat = json.dumps(summary)
@@ -3072,6 +3258,27 @@ async def test_route_verify_lists_a_recorded_link_without_its_event_and_a_refuse
     assert (
         await _get(env, f"{BASE}/operator/outcome-links/verify", {"limit": 0}, role="admin")
     ).status_code == 422
+    # Complete coverage over the route: one link per page, following `next` (AC-74).
+    assert (report["retained"], report["covered"], report["complete"]) == (2, 2, True)
+    assert report["clean"] is False and report["next"] is None  # both findings stand
+    first = (
+        await _get(env, f"{BASE}/operator/outcome-links/verify", {"limit": 1}, role="admin")
+    ).json()
+    assert (first["covered"], first["complete"], first["clean"]) == (1, False, False)
+    second = (
+        await _get(
+            env,
+            f"{BASE}/operator/outcome-links/verify",
+            {"limit": 1, "after": first["next"]},
+            role="admin",
+        )
+    ).json()
+    assert (second["covered"], second["complete"], second["next"]) == (2, True, None)
+    assert second["run"] == {"checked": 2, "unreadable": 0, "findings": 2}
+    forged = await _get(
+        env, f"{BASE}/operator/outcome-links/verify", {"after": "forged"}, role="admin"
+    )
+    assert forged.status_code == 422
     for learner_text in ("Which gas", "Oxygen"):
         assert learner_text not in response.text
 

@@ -2311,6 +2311,52 @@ class StudyReviewLedger:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def outcome_link_count(self, *, checked_since: float | None = None) -> int:
+        """Retained outcome links, or only those whose access check happened at or after
+        `checked_since`."""
+        with self._transaction(write=False) as connection:
+            return connection.execute(
+                "SELECT count(*) FROM study_review_check_outcomes"
+                " WHERE ?1 IS NULL OR access_checked_at>=?1",
+                (checked_since,),
+            ).fetchone()[0]
+
+    def outcome_links_page(
+        self,
+        limit=200,
+        after: tuple[float, str, int] | None = None,
+        *,
+        checked_since: float | None = None,
+    ) -> tuple[list[dict], bool]:
+        """One page of every retained link in the stable total order `(created_at, id, revision)`,
+        oldest first, after the key `after`. Identifiers only. Complete verification follows the
+        keys page by page, so a link that stayed pending and resolved late is reached however many
+        newer links exist. `checked_since` keeps only links whose access check is that recent (the
+        revocation oracle's scope). Returns the page and whether more links follow it."""
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("Invalid limit")
+        page, cursor = "", ()
+        if after is not None:
+            created, link_id, revision = after
+            if (
+                type(created) not in (int, float)
+                or type(link_id) is not str
+                or type(revision) is not int
+            ):
+                raise ValueError("Invalid cursor")
+            page = " AND (created_at>? OR (created_at=? AND (id>? OR (id=? AND revision>?))))"
+            cursor = (created, created, link_id, link_id, revision)
+        with self._transaction(write=False) as connection:
+            rows = connection.execute(
+                f"""SELECT id, revision, owner_id, workspace_id, native_request_id, entry_id, state,
+                          refusal, late, self_report, created_at, access_checked_at, recorded_at
+                   FROM study_review_check_outcomes
+                   WHERE (?1 IS NULL OR access_checked_at>=?1){page}
+                   ORDER BY created_at, id, revision LIMIT ?""",
+                (checked_since, *cursor, limit + 1),
+            ).fetchall()
+            return [dict(row) for row in rows[:limit]], len(rows) > limit
+
     # -- erasure and operator counts --
 
     def known_owners(self, *, limit=32, after=None) -> list[str]:

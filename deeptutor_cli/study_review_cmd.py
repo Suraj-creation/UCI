@@ -157,20 +157,36 @@ def _text(value: Any) -> bool:
     return type(value) is str and bool(value.strip()) and len(value) <= 255 and "\0" not in value
 
 
-def _read_operator_record(path: Path | None) -> dict[str, dict] | None:
+class _OperatorRecord(dict):
+    """The verified operator record: erased accounts by owner id (the dict itself) plus, from
+    version 2, the disposition confirmations of recovery-set cuts (``confirmed``)."""
+
+    confirmed: list[dict]
+
+
+def _read_operator_record(path: Path | None) -> _OperatorRecord | None:
     """The verified operator record: owners the operator erased in the deployment's account
-    administration. It may list nobody, which attests that nobody was erased since the cut."""
+    administration. It may list nobody, which attests that nobody was erased since the cut.
+
+    Version 1 carries ``erased`` only. Version 2 adds ``disposition_confirmed`` (FIRST_SLICE.md
+    5.3, "Disposition confirmed"): the cut (``cut_at`` and the study-review backup's SHA-256), the
+    operator and the date on which every file marked ``delete`` was removed.
+    """
     if path is None:
         return None
     document = _strict_json(path, "operator_record_invalid")
     entries = document.get("erased") if isinstance(document, dict) else None
+    version = document.get("version", 1) if isinstance(document, dict) else None
+    allowed = {"version", "erased"} | ({"disposition_confirmed"} if version == 2 else set())
     if (
         not isinstance(entries, list)
-        or set(document) - {"version", "erased"}
-        or document.get("version", 1) != 1
+        or set(document) - allowed
+        or type(version) is not int
+        or version not in (1, 2)
     ):
         raise Refused("operator_record_invalid")
-    record: dict[str, dict] = {}
+    record = _OperatorRecord()
+    record.confirmed = []
     today = datetime.now(timezone.utc).date()
     for entry in entries:
         if (
@@ -188,7 +204,46 @@ def _read_operator_record(path: Path | None) -> dict[str, dict] | None:
         if erased_on > today:
             raise Refused("operator_record_invalid")
         record[entry["owner_id"]] = entry
+    confirmations = document.get("disposition_confirmed", [])
+    if not isinstance(confirmations, list):
+        raise Refused("operator_record_invalid")
+    seen: set[tuple[str, str]] = set()
+    for confirmation in confirmations:
+        if (
+            not isinstance(confirmation, dict)
+            or set(confirmation) != {"cut_at", "sha256", "confirmed_by", "confirmed_on"}
+            or not _text(confirmation["cut_at"])
+            or not _text(confirmation["confirmed_by"])
+            or not _HEX64.match(str(confirmation["sha256"]))
+            or (confirmation["cut_at"], confirmation["sha256"]) in seen
+        ):
+            raise Refused("operator_record_invalid")
+        try:
+            confirmed_on = date.fromisoformat(confirmation["confirmed_on"])
+        except (TypeError, ValueError):
+            raise Refused("operator_record_invalid") from None
+        if confirmed_on > today:
+            raise Refused("operator_record_invalid")
+        seen.add((confirmation["cut_at"], confirmation["sha256"]))
+        record.confirmed.append(confirmation)
     return record
+
+
+def _valid_pending(marker: Any) -> bool:
+    """The intent marker of an interrupted purge or fence (FIRST_SLICE.md 5.3 step 5)."""
+    if not isinstance(marker, dict) or marker.get("action") not in ("purge", "fence"):
+        return False
+    expected = {"action", "prior_sha256", "started_at"} | (
+        {"owner_ids"} if marker["action"] == "purge" else set()
+    )
+    owners = marker.get("owner_ids", [])
+    return (
+        set(marker) == expected
+        and bool(_HEX64.match(str(marker["prior_sha256"])))
+        and _text(marker["started_at"])
+        and isinstance(owners, list)
+        and all(_text(owner) for owner in owners)
+    )
 
 
 def _check_inventory(document: Any) -> list[dict]:
@@ -201,7 +256,16 @@ def _check_inventory(document: Any) -> list[dict]:
             not isinstance(files, list)
             or not _text(backup.get("cut_at"))
             or set(backup)
-            - {"cut_at", "files", "purged_at", "purged_accounts", "fenced_at", "delete_marked_at"}
+            - {
+                "cut_at",
+                "files",
+                "purged_at",
+                "purged_accounts",
+                "fenced_at",
+                "delete_marked_at",
+                "pending",
+            }
+            or ("pending" in backup and not _valid_pending(backup["pending"]))
         ):
             raise Refused("inventory_invalid")
         for member in files:
@@ -280,12 +344,21 @@ def _real(path: Path) -> Path:
     return Path(os.path.realpath(path))
 
 
-def _identify(paths: _Home, argument: Path) -> _Copy:
+def _identify(
+    paths: _Home, argument: Path, *, action: str, named: frozenset[str] = frozenset()
+) -> _Copy:
     """Identify the stopped copy and its backup generation; this is also the wrong-home guard.
 
     A ``<store>.pre-v3-<UTC stamp>`` copy must sit beside this home's live store. A cold backup
     may live anywhere (a real path, no symlink) but must be listed, with the same path and
     SHA-256, in this home's ``study-review-backups.json``. Anything else is refused.
+
+    An entry that carries an intent marker (``pending``) was left by a run that died between the
+    copy's commit and the inventory rewrite. Only a re-run of that same command re-establishes
+    it, so the copy's SHA-256 is accepted whether or not it still equals ``prior_sha256``: a
+    marker of a purge needs ``purge-copy`` naming at least its accounts, a marker of a fence
+    needs ``fence-restore`` (``action`` is the running command). Without a marker a SHA-256 that
+    differs from the file is never repaired (``inventory_mismatch``).
     """
     try:
         usable = argument.is_file() and not argument.is_symlink()
@@ -313,7 +386,13 @@ def _identify(paths: _Home, argument: Path) -> _Copy:
         for entry in inventory["backups"]:
             for member in entry["files"]:
                 if member["role"] == "study_review" and _real(Path(member["path"])) == path:
-                    if _sha256(path) != member["sha256"]:
+                    pending = entry.get("pending")
+                    if pending is not None:
+                        if pending["action"] != action or (
+                            action == "purge" and not set(pending["owner_ids"]) <= named
+                        ):
+                            raise Refused("inventory_mismatch")
+                    elif _sha256(path) != member["sha256"]:
                         raise Refused("inventory_mismatch")
                     return _Copy(path, "cold_backup", inventory, entry, sidecars)
     raise Refused("generation_unknown")
@@ -427,7 +506,42 @@ def _update_inventory(paths: _Home, copy: _Copy, members: list[_Member], **field
         if listed["role"] == "study_review" and path == copy.path:
             listed["sha256"] = _sha256(copy.path)
     copy.entry.update(fields)
+    copy.entry.pop("pending", None)  # the run's final rewrite re-establishes the entry
     _write_inventory(paths, copy.inventory)
+
+
+def _crash(label: str) -> None:
+    """Test hook: a no-op in production. A test replaces it to simulate the process dying at
+    `after_copy_commit` (the copy has been changed, the inventory entry is not yet rewritten)."""
+
+
+def _mark_pending(
+    paths: _Home, copy: _Copy, action: str, owner_ids: list[str] | None = None
+) -> None:
+    """Before a listed cold backup changes, record the intent in its inventory entry (atomic).
+
+    An existing marker (a re-run of an interrupted command) is kept as it is: it names the
+    original prior SHA-256. A pre-upgrade copy has no entry and no marker.
+    """
+    if copy.inventory is None or copy.entry is None or "pending" in copy.entry:
+        return
+    prior = next(
+        member["sha256"] for member in copy.entry["files"] if member["role"] == "study_review"
+        and _real(Path(member["path"])) == copy.path
+    )
+    marker: dict[str, Any] = {
+        "action": action,
+        "prior_sha256": prior,
+        "started_at": datetime.now(timezone.utc).date().isoformat(),
+    }
+    if action == "purge":
+        marker["owner_ids"] = sorted(owner_ids or ())
+    copy.entry["pending"] = marker
+    try:
+        _write_inventory(paths, copy.inventory)
+    except OSError:
+        copy.entry.pop("pending", None)
+        raise Refused("inventory_invalid") from None
 
 
 def _print_inventory(members: list[_Member], owner_hash) -> None:
@@ -440,6 +554,42 @@ def _print_inventory(members: list[_Member], owner_hash) -> None:
         }[member.role]
         who = f"  owner {owner_hash(member.owner_id)}" if member.owner_id else ""
         typer.echo(f"  {label}  {member.path.name}{who}  {member.disposition}")
+
+
+def _practice_owners(copy: _Copy) -> set[str]:
+    """The owners named on a cold backup's paired Practice inventory files (`role: "practice"`),
+    including owners with zero study-review rows. A pre-upgrade copy has none."""
+    return {
+        member["owner_id"]
+        for member in (copy.entry or {}).get("files", ())
+        if member["role"] == "practice"
+    }
+
+
+def _listed_path(member: dict) -> Path:
+    path = Path(member["path"])
+    return _real(path) if os.path.lexists(path) else path
+
+
+def _shared_practice_backup(copy: _Copy, named: set[str]) -> bool:
+    """A Practice backup of an erased owner is shared when the same file is listed for an owner
+    who is not erased, or in another cut of the inventory (or is the copy itself)."""
+    entry = copy.entry
+    if entry is None or copy.inventory is None:
+        return False
+    owners_of: dict[Path, set[str]] = {}
+    for member in entry["files"]:
+        if member["role"] == "practice":
+            owners_of.setdefault(_listed_path(member), set()).add(member["owner_id"])
+    erased_files = {path for path, owners in owners_of.items() if owners & named}
+    if any(owners_of[path] - named for path in erased_files) or copy.path in erased_files:
+        return True
+    return any(
+        member["role"] == "practice" and _listed_path(member) in erased_files
+        for other in copy.inventory["backups"]
+        if other is not entry
+        for member in other["files"]
+    )
 
 
 # -- purge-copy ---------------------------------------------------------------------------------
@@ -501,7 +651,7 @@ def _purge_copy(
     paths = _home_paths(home)
     with _store_lock(paths):
         record = _read_operator_record(operator_record)
-        copy = _identify(paths, copy_argument)
+        copy = _identify(paths, copy_argument, action="purge", named=frozenset(named))
         seen["generation"] = copy.generation
         source = _verify_identity(paths)
         owner_hash = _owner_hash(paths)
@@ -523,7 +673,8 @@ def _purge_copy(
             raise Refused("generation_unknown")  # as fence-restore: refused, never deleted
         # Verify before any write. Every owner that is not named for purge must still have a
         # current native record, so a wrong or empty identity source is caught.
-        others = owners - set(named)
+        # The owners of a cold backup include those named on its paired Practice inventory files.
+        others = (owners | _practice_owners(copy)) - set(named)
         if any(owner not in source.ids for owner in others):
             raise Refused("identity_mismatch")
         # An empty file or an empty cross-check proves nothing on its own: every named account
@@ -538,9 +689,21 @@ def _purge_copy(
                 continue
             if vacuous or holders is None or account in holders:
                 raise Refused("no_evidence")  # a missing review row is never evidence
+        if _shared_practice_backup(copy, set(named)):
+            # AVEN cannot purge a shared Practice backup, and deleting it would damage the
+            # cut of the other owner: the whole affected cut is retired (OD-5).
+            return _unsafe(paths, copy, members, owner_hash, named, schema=schema)
+        _mark_pending(paths, copy, "purge", named)
         try:
             result = StudyReviewLedger.purge_copy(copy.path, named)
         except (StudyReviewConflict, sqlite3.Error, OSError):
+            return _unsafe(paths, copy, members, owner_hash, named, schema=schema)
+        _crash("after_copy_commit")
+        try:
+            _, remaining = StudyReviewLedger.inspect_copy(copy.path)
+        except (StudyReviewConflict, sqlite3.Error, OSError):
+            return _unsafe(paths, copy, members, owner_hash, named, schema=schema)
+        if remaining & set(named):
             return _unsafe(paths, copy, members, owner_hash, named, schema=schema)
         _dispose(copy, members, set(named), safe=True)
         _update_inventory(
@@ -566,12 +729,14 @@ def _purge_copy(
 
 
 def _unsafe(paths, copy, members, owner_hash, named, *, schema) -> PurgeReport:
-    """No safe purge could be established: the copy or its coordinated recovery set is deleted
-    by the runbook (OD-5). Mark every file `delete`; nothing is written to the copy."""
+    """No safe purge could be established, or the Practice backup is shared: the affected cut is
+    retired (OD-5). Mark every file of the cut `delete` and the entry retired (`delete_marked_at`,
+    never accepted for a restore again); nothing is written to the copy. Other cuts of the
+    inventory are not touched."""
     _dispose(copy, members, set(named), safe=False)
     _update_inventory(
         paths, copy, members, delete_marked_at=datetime.now(timezone.utc).date().isoformat()
-    )
+    )  # `delete_marked_at` is the retirement marker
     report = PurgeReport(
         "delete_required",
         copy.generation,
@@ -617,7 +782,11 @@ def fence_restore_run(home: Path, copy_argument: Path, operator_record: Path | N
 
     The current erasure set is the union of owners erased from the live store, owners without a
     current native record in the verified identity source, and owners named in the operator
-    record. When it cannot be established, nothing is written.
+    record. For a cold backup the owners are those of the study-review copy and those named on
+    its paired Practice inventory files, so a Practice-only owner is checked against the
+    identity source and the operator record (the live-store absence source applies only to
+    owners that held study-review records). When the erasure set or the cut cannot be
+    established, nothing is written.
     """
     from deeptutor.services.responsibility.study_review_errors import StudyReviewConflict
     from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
@@ -625,7 +794,7 @@ def fence_restore_run(home: Path, copy_argument: Path, operator_record: Path | N
     paths = _home_paths(home)
     with _store_lock(paths):
         record = _read_operator_record(operator_record)
-        copy = _identify(paths, copy_argument)
+        copy = _identify(paths, copy_argument, action="fence")
         source = _verify_identity(paths)
         try:
             schema, owners = StudyReviewLedger.inspect_copy(copy.path)
@@ -635,24 +804,30 @@ def fence_restore_run(home: Path, copy_argument: Path, operator_record: Path | N
             raise Refused("generation_unknown")
         now = time.time()
         live = StudyReviewLedger.read_live_holdings(paths.store, now)
+        practice_owners = _practice_owners(copy)
+        every_owner = owners | practice_owners
         # An empty file, or one that holds none of the copy's owners, cannot say who was erased
         # (it may belong to another home): the operator record is then the only source.
-        trusted = bool(source.records) and (not owners or bool(owners & source.ids))
+        trusted = bool(source.records) and (not every_owner or bool(every_owner & source.ids))
         if (not trusted or live is None) and record is None:
             raise Refused("erasure_set_unavailable")
         named = set(record or ())
-        identity_absent = (owners - source.ids) if trusted else set()
+        identity_absent = (every_owner - source.ids) if trusted else set()
+        # Absence from the live store only says something about an owner that held study-review
+        # records: it is scoped to the study-review copy's owners.
         live_absent = (
             (owners - {owner for owner, _ in live.values()}) if live is not None else set()
         )
         # The absent-owner guard (more than max(2, 10 %) of the copy's owners absent and not
         # named by the operator record) also covers the identity source, so a wrong source that
         # happens to hold one of the copy's owners cannot erase the rest.
-        if len((identity_absent | live_absent) - named) > max(2, len(owners) // 10):
+        if len((identity_absent | live_absent) - named) > max(2, len(every_owner) // 10):
             raise Refused("absent_owner_guard")
         erased = named | identity_absent
+        verified = 0
         if copy.generation == "cold_backup":
-            _check_recovery_set(copy, erased | live_absent)
+            verified = _check_recovery_set(copy, erased | live_absent, record)
+            _mark_pending(paths, copy, "fence")
         try:
             counts = StudyReviewLedger.fence_copy(
                 copy.path, live=live, erased_owners=erased, now=now, live_path=paths.store
@@ -664,6 +839,13 @@ def fence_restore_run(home: Path, copy_argument: Path, operator_record: Path | N
         except (sqlite3.Error, OSError):
             raise Refused("copy_unsafe") from None
         if copy.generation == "cold_backup":
+            _crash("after_copy_commit")
+            try:
+                _, remaining = StudyReviewLedger.inspect_copy(copy.path)
+            except (StudyReviewConflict, sqlite3.Error, OSError):
+                raise Refused("copy_unsafe") from None
+            if remaining & (erased | live_absent):
+                raise Refused("copy_unsafe")
             members = _members(copy)
             _carry_dispositions(copy, members)
             _update_inventory(
@@ -672,17 +854,113 @@ def fence_restore_run(home: Path, copy_argument: Path, operator_record: Path | N
                 members,
                 fenced_at=datetime.now(timezone.utc).date().isoformat(),
             )
+            counts = {
+                **counts,
+                "verified_files": verified,
+                "paired_owners": len(practice_owners),
+                "practice_only_owners": len(practice_owners - owners),
+            }
         return counts
 
 
-def _check_recovery_set(copy: _Copy, erasure: set[str]) -> None:
-    """A cold restore is blocked while its recovery set still holds something that must go."""
-    for member in (copy.entry or {}).get("files", ()):
-        exists = os.path.lexists(member["path"])
-        if exists and member.get("disposition") == "delete":
+def _file_is_locked(path: Path) -> bool:
+    """Whether another process holds a SQLite lock on the file (a probe that never writes).
+
+    SQLite's byte-range locks sit at 0x40000000: PENDING, RESERVED, then the SHARED range. An
+    exclusive probe of the whole range fails while any reader or writer holds one; a file we
+    cannot open for writing is probed for the writer's PENDING and RESERVED bytes only. An
+    unexpected error counts as locked.
+    """
+    if os.name == "nt":
+        try:
+            path.open("r+b").close()
+            return False
+        except OSError:
+            return True
+    import fcntl
+
+    base = 0x40000000
+    try:
+        try:
+            handle, mode, length = path.open("r+b"), fcntl.LOCK_EX, 512
+        except PermissionError:
+            handle, mode, length = path.open("rb"), fcntl.LOCK_SH, 2
+        with handle:
+            try:
+                fcntl.lockf(handle, mode | fcntl.LOCK_NB, length, base, os.SEEK_SET)
+            except OSError:
+                return True
+            fcntl.lockf(handle, fcntl.LOCK_UN, length, base, os.SEEK_SET)
+            return False
+    except OSError:
+        return True
+
+
+def _require_cold(path: Path) -> None:
+    """A paired file is cold: no hot journal, no `-wal` content, no lock held on it."""
+    for suffix in ("-journal", "-wal"):
+        sidecar = path.with_name(path.name + suffix)
+        if os.path.lexists(sidecar) and (suffix == "-journal" or sidecar.stat().st_size):
+            raise Refused("copy_not_cold")
+    if _file_is_locked(path):
+        raise Refused("copy_not_cold")
+
+
+def _check_recovery_set(copy: _Copy, erasure: set[str], record: _OperatorRecord | None) -> int:
+    """A cold restore is blocked while its recovery set still holds something that must go, or
+    cannot be proved to be the approved cut. Nothing is written. Returns the number of retained
+    files whose digest and coldness were verified (the copy and each paired Practice backup).
+    """
+    entry = copy.entry or {}
+    files = entry.get("files", ())
+    # A retired cut is never accepted again, whatever its files read now.
+    if "delete_marked_at" in entry:
+        raise Refused("recovery_set_marked_for_deletion")
+    for member in files:
+        if os.path.lexists(member["path"]) and member.get("disposition") == "delete":
             raise Refused("recovery_set_marked_for_deletion")
-        if exists and member["role"] == "practice" and member.get("owner_id") in erasure:
+    for member in files:
+        if (
+            os.path.lexists(member["path"])
+            and member["role"] == "practice"
+            and member.get("owner_id") in erasure
+        ):
             raise Refused("practice_backup_of_erased_owner")
+    # Every paired file is cold before the live set is replaced, then compared with the
+    # approved inventory. Sidecars are volatile: their coldness is what matters, not their bytes.
+    retained = [
+        member
+        for member in files
+        if member["role"] != "sidecar" and os.path.lexists(member["path"])
+    ]
+    for member in retained:
+        _require_cold(_listed_path(member))
+    verified = 0
+    for member in retained:
+        path = _listed_path(member)
+        # The copy's own digest was compared at identification (or is re-derived by the re-run of
+        # an interrupted command); every paired Practice backup is compared here.
+        if path != copy.path and _sha256(path) != member["sha256"]:
+            raise Refused("inventory_mismatch")
+        verified += 1
+    # A deleted file (or a retired cut) needs the operator's confirmation of the disposition.
+    deleted = any(
+        member["role"] != "sidecar"
+        and (member.get("disposition") in ("delete", "deleted") or not os.path.lexists(member["path"]))
+        for member in files
+    )
+    if deleted:
+        listed = next(
+            member["sha256"]
+            for member in files
+            if member["role"] == "study_review" and _listed_path(member) == copy.path
+        )
+        confirmed = {
+            (item["cut_at"], item["sha256"]) for item in getattr(record, "confirmed", ())
+        }
+        if (entry["cut_at"], listed) not in confirmed:
+            raise Refused("disposition_unconfirmed")
+    return verified
 
 
 # -- commands -------------------------------------------------------------------------------------
@@ -714,6 +992,12 @@ def register(app: typer.Typer) -> None:
             f"Fenced copy: cancelled {counts['cancelled']}, retired {counts['retired']}, "
             f"erased {counts['erased_owners']} owner(s) with {counts['erased_reviews']} review(s)."
         )
+        if "verified_files" in counts:
+            typer.echo(
+                f"Recovery set verified: {counts['verified_files']} retained file(s) cold with "
+                f"matching digests; {counts['paired_owners']} paired Practice owner(s), "
+                f"{counts['practice_only_owners']} without study-review rows."
+            )
 
     @app.command("purge-copy")
     def purge_copy(
@@ -745,6 +1029,8 @@ def register(app: typer.Typer) -> None:
                 err=True,
             )
         _print_inventory(report.members, report.hash_of)
+        if report.generation == "cold_backup":
+            typer.echo("Cut: retired" if report.outcome != "purged" else "Cut: kept")
         if report.outcome != "purged":
             raise typer.Exit(1)
 

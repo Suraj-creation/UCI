@@ -48724,6 +48724,7 @@ export interface operations {
   readonly verify_outcome_links_api_study_reviews_operator_outcome_links_verify_get: {
     readonly parameters: {
       readonly query?: {
+        readonly after?: string | null;
         readonly limit?: number;
       };
       readonly header?: {

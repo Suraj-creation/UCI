@@ -24,7 +24,12 @@ from deeptutor.api.routers.auth import require_admin, require_auth
 from deeptutor.api.routers.responsibilities import _capture, _container
 from deeptutor.app.learning_offer_signals import OfferSourceUnavailable
 from deeptutor.app.learning_offers import LearningOffersUnavailable, learning_source_href
-from deeptutor.app.study_review import DEFAULT_CRITERIA, LEARNING_SOURCE_CRITERIA, PilotUnavailable
+from deeptutor.app.study_review import (
+    DEFAULT_CRITERIA,
+    LEARNING_SOURCE_CRITERIA,
+    InvalidVerifyCursor,
+    PilotUnavailable,
+)
 from deeptutor.app.study_review_checks import CheckItem, CheckOp, NativeUnavailable
 from deeptutor.app.study_review_source import StudySourceUnavailable
 from deeptutor.services.learning_offer_store import LearningOfferConflict
@@ -825,12 +830,15 @@ async def operator_summary(
 async def verify_outcome_links(
     request: Request,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+    after: Annotated[str | None, Query(max_length=1024)] = None,
     payload=Depends(require_admin),
 ):
     service = _operator(request, payload)
     try:
         _ledger(service)
-        return await service.verify_outcome_links(limit)
+        return await service.verify_outcome_links(limit, after)
+    except InvalidVerifyCursor as exc:
+        raise HTTPException(422, "Invalid cursor.", headers=_CACHE_HEADERS) from exc
     except (ProfileError, OwnerError, StudyReviewUnavailable) as exc:
         raise _store_unavailable() from exc
 
