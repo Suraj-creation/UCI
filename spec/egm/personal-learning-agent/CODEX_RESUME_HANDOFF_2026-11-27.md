@@ -4,10 +4,10 @@
 | --- | --- |
 | Date | 2026-11-27 |
 | Repository and branch | `Suraj-creation/UCI`, branch `claude/affectionate-maxwell-27vh8y` (develop and push only here; no pull request unless the owner asks) |
-| Handoff checkpoint | `0b12f62340ac96e1a619717e429214ab61f23016` (verified H3 product candidate; verify with `git ls-remote origin claude/affectionate-maxwell-27vh8y`) |
+| Handoff checkpoint | `799befb786fd38d5cf17d75e8315de2913bfa735` (H4 product fixes independently verified; verify with `git ls-remote origin claude/affectionate-maxwell-27vh8y`) |
 | Binding brief being executed | [S1_HARDENING_PROMPT_2026-11-27.md](./S1_HARDENING_PROMPT_2026-11-27.md) (owner-approved, commit `4d816cc`) |
-| Done in this lane | Hardening H0 (spec), H1 (native write authority and settlement path), H2 (restore, backups, complete verification) and H3 (reminder opens and D-6 evidence), each independently reviewed and verified for its batch (§2) |
-| Still to do | H4 (T22), H5 (whole-hardening review), H6 (T23: full T17 on one exact candidate, then an independent audit), then the operator gates before the live canary (§7) |
+| Done in this lane | Hardening H0 (spec), H1 (native write authority and settlement path), H2 (restore, backups, complete verification), H3 (reminder opens and D-6 evidence) and H4 product changes (captions, guided Markdown, copy and audit coverage), each independently reviewed (§2) |
+| Still to do | H4 packaged verification on the fixed revision, H5 (whole-hardening review), H6 (T23: full T17 on one exact candidate, then an independent audit), then the operator gates before the live canary (§7) |
 
 This file is the single entry point for whoever resumes the work (Codex or another agent). It gives the context, the references, the exact resume procedure, the remaining batch briefs and the later-slice direction for backend and frontend. Everything it says is grounded in files on this branch; when this file and a binding file disagree, the binding file wins (order of authority in §3.1).
 
@@ -72,15 +72,17 @@ $engineering-workflow Resume AVEN S1 release hardening on Suraj-creation/UCI, br
 | **H1** authority at every native write, single settlement path, AC-48(b) blocked claim | `b9bd8b2`, review `708f811`, fix `b03bc74`, verified `d764af7` | Approved |
 | **H2** paired-backup restore ownership, OD-5 disposition, complete verification | `a0d5ff5` and its review/fix/verify commits | __Approved after fresh independent verification on the fixed-cut scope__ |
 | **H3** true due opens, D-6 windows, shadow boundary, native Practice controls | `0f9acd9`, review `09203c8`, fixes `5292805` and `0b12f62` | Independently verified on Windows. Linux and packaged browser in H6 |
+| **H4** elapsed captions, safe guided Markdown, locale copy and phone audits | `b30d7ed`, review `312370c`, fix `799befb` | Product independently verified. Original packaged native journey passed; exact fixed-revision browser runs pending |
 
 Run `git log --oneline 4d816cc..origin/claude/affectionate-maxwell-27vh8y` for the exact list. Each batch section in `implementation/S1_IMPLEMENTATION_NOTES.md` lists files, ACs with test names, deviations and open issues; each review is in `implementation/reviews/<id>-review.md` with a "## Verification" section.
 
-### 2.2 What the hardening already changed (H0–H3)
+### 2.2 What the hardening already changed (H0–H4)
 
 - **Spec (H0).** OWNER_DECISIONS gained "Hardening clarifications (2026-11-27)". FIRST_SLICE.md: OD-5 disposition settled (delete the erased account's Practice backup when it cannot be purged safely; retire a shared or unprovable cut; keep unrelated clean cuts); §8.2/AC-48(b) "zero new provider dispatches or reservations; a local claim closes blocked with its honest reason"; AC-45 amended to the real elapsed delay; shadow is observation (§8.4/§8.6, suppress before release); §8.7/§6.2/§9.1 alignment; new acceptance cases **AC-68 to AC-81**; tasks **T19–T23** in §13 mapped to H1–H4 and H6. ARCHITECTURE.md §17.8 "Durable invariants carried from S1 hardening" (planning only).
 - **H1 (T19).** `PracticeCheckPort` makes a final current account, workspace, pilot and source authority decision before **every** new Practice transaction, version-conflict retries included, ordered against observed revocation with a persisted access witness and a narrow gate. Replays never replace the admission evidence of the committed event. The test-only expiry callback is gone; ledger expiry only scrubs content and settlement stays with the keyed port (AC-15 on the product path). AC-48(b): withdrawal detected -> zero provider dispatches and zero reservations; the local claim closes blocked, reported separately from provider attempts and usage, and is not re-claimed. Process-kill harness extended with revocation causes (see the H1 notes for the exact causes covered on Linux).
 - **H2 (T20).** `fence-restore` checks verified identity against the owners of paired Practice inventory files, including owners with zero study-review rows; an erased Practice-only owner blocks restore with files unchanged, and the operator can finish after deleting the file or retiring the cut; digest comparison with the approved inventory; all paired files must be cold; interrupted copy/inventory generations are re-established. `verify` / revocation checks cover all retained links by pagination and refuse a clean verdict on an empty or unreadable cut. See the H2 notes and review for details and any residual items.
 - **H3 (T21).** An authorized due navigation writes an open receipt independently of reminder acknowledgement. Bounded D-6 windows use actual releases, counted opens and missing-receipt evidence. Shadow opportunities cannot release retroactively. Ordinary holdout Practice remains available. Two reviewed revisions preserve their native events and the operator report deduplicates the eligible learner–item observation while reporting the later check separately. See [H3 verification](./implementation/reviews/H3-review.md#verification).
+- **H4 (T22).** Practice captions use the persisted delay in localized units and distinguish objective and self-rated checks. Guided stems, choices and comparisons render stored Markdown and math with a focusable question heading and no loaded images or external links. The phone audit covers the longer earlier question and comparison and the review-only Ready fallback. See [H4 verification](./implementation/reviews/H4-review.md#verification).
 
 ### 2.3 Open items carried into the remaining batches
 
