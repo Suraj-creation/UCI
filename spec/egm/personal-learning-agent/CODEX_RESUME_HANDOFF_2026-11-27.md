@@ -6,8 +6,8 @@
 | Repository and branch | `Suraj-creation/UCI`, branch `claude/affectionate-maxwell-27vh8y` (develop and push only here; no pull request unless the owner asks) |
 | Handoff checkpoint | `2293b0d1e4e8e032c729747e747c162b8a5ccf53` (H5 product candidate independently verified for its fix scope; verify with `git ls-remote origin claude/affectionate-maxwell-27vh8y`) |
 | Binding brief being executed | [S1_HARDENING_PROMPT_2026-11-27.md](./S1_HARDENING_PROMPT_2026-11-27.md) (owner-approved, commit `4d816cc`) |
-| Done in this lane | Hardening implementation and independent product review through H5 (§2). The widened native browser journey passed on the preceding backend revision `2e8a5b73f` with the same frontend. |
-| Still to do | H6 (T23: full T17 on the exact candidate and its independent audit), including the packaged runs on that revision, then the operator gates before the live canary (§7) |
+| Done in this lane | Hardening and independent product review through H5. The H6 Windows fixture checks, both S1 packaged browser journeys, paired-restore variants and independent audit are published for the exact product candidate. |
+| Still to do | Finish the broader E8 baseline evidence, run the qualified Linux T17 matrix on the exact candidate, resolve X6, and satisfy the operator gates before the live canary (§7). |
 
 This file is the single entry point for whoever resumes the work (Codex or another agent). It gives the context, the references, the exact resume procedure, the remaining batch briefs and the later-slice direction for backend and frontend. Everything it says is grounded in files on this branch; when this file and a binding file disagree, the binding file wins (order of authority in §3.1).
 
@@ -42,7 +42,7 @@ $engineering-workflow Resume AVEN S1 release hardening on Suraj-creation/UCI, br
 
 **S1 "Verified later check".** After a guided study review, an adult schedules a later check (minimum 12 h). When due, an optional in-app reminder (Due checks in Inbox, Continue) brings the learner back; the check is answered without hints, and for Practice-bound objective items the answer is written as an **original native Practice event** with provenance (`origin`, `aid`, `reference_access`, delay). Prose items are self-rated and labelled self-reported. It is adult-only, workspace-scoped, behind flags that default off (`native_check: false`, `due_notices: "shadow"`, entitlements off). It claims delayed recall after review, never independent mastery or transfer.
 
-**Why hardening.** The whole-slice review (`implementation/reviews/FINAL-slice-review.md`) and T17 (`implementation/S1_VERIFICATION_RECORD.md`, run on `a80342c`) left integrity gaps the owner wanted closed before a live canary: authority before every native write (including version retries), one settlement path, Practice-only owners on restore, complete link verification, a trustworthy D-6 reminder-open measure, end-to-end AC-16/AC-57, the caption and Markdown question, and a full T17 on one exact candidate.
+**Why hardening.** The whole-slice review (`implementation/reviews/FINAL-slice-review.md`) and the earlier T17 on `a80342c` left integrity gaps the owner wanted closed before a live canary. These covered authority at every native write, keyed settlement, Practice-only owners on restore, complete verification, the D-6 open measure, the two end-to-end Practice controls, and how the check is presented. The current T17 record is for `2293b0d1e`.
 
 **Four milestones, always reported separately.**
 1. Implementation pushed (code and contracts on a commit).
@@ -74,6 +74,7 @@ $engineering-workflow Resume AVEN S1 release hardening on Suraj-creation/UCI, br
 | **H3** true due opens, D-6 windows, shadow boundary, native Practice controls | `0f9acd9`, review `09203c8`, fixes `5292805` and `0b12f62` | Independently verified on Windows. Linux and packaged browser in H6 |
 | **H4** elapsed captions, safe guided Markdown, locale copy and phone audits | `b30d7ed`, review `312370c`, fix `799befb` | Product independently verified. Original packaged native journey passed; exact fixed-revision browser runs pending |
 | **H5** whole-hardening review, safer backup custody and one writer through shutdown | `5547534`, `2538d25`, `2e8a5b7`, `2293b0d` | Product fixes independently verified. Exact fixture qualification belongs to H6 |
+| **H6** exact Windows fixtures and independent audit | product `2293b0d`; audit record `7004b1d` | Both S1 package audits and independent native replay passed. Linux, X6, E8 and deployment gates are tracked in the record |
 
 Run `git log --oneline 4d816cc..origin/claude/affectionate-maxwell-27vh8y` for the exact list. Each batch section in `implementation/S1_IMPLEMENTATION_NOTES.md` lists files, ACs with test names, deviations and open issues; each review is in `implementation/reviews/<id>-review.md` with a "## Verification" section.
 
@@ -122,7 +123,7 @@ Run `git log --oneline 4d816cc..origin/claude/affectionate-maxwell-27vh8y` for t
 | `research/R1`–`R8` | Study analyses, runtime reconstruction (R3), learning evidence path (R4), Coworker work path (R5), prior programme decisions (R6), completeness critic (R7), gap fill (R8) |
 | `reviews/` | Design-phase goldfish reviews |
 | `implementation/S1_IMPLEMENTATION_NOTES.md` | Per-batch record (B1–B9, BC, FINAL, H0–H2…): files, ACs and tests, deviations, open issues, review rounds |
-| `implementation/S1_VERIFICATION_RECORD.md` | T17 record (currently for `a80342c`; H6 rewrites it for the new candidate) |
+| `implementation/S1_VERIFICATION_RECORD.md` | Exact-candidate T17 fixture evidence, independent audit and remaining qualification gates for `2293b0d1e` |
 | `implementation/reviews/` | B1–B9, B3R, BC, SPEC-RECONCILE, FINAL-slice, H0, H1, H2 reviews with verification sections |
 
 ### 3.3 Repository-level guidance
