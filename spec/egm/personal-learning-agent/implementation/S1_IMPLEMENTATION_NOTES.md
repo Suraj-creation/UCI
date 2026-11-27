@@ -264,7 +264,7 @@ Owing follows the task; the batch names are the current plan (B3R: OD-17 ledger 
 
 ### Paired Practice backups (FYI, no decision needed)
 
-- Paired Practice backups of an erased account's workspace get disposition `delete` (S1 has no safe purge for a Practice backup). The brief already authorizes this: "Delete the affected copy or coordinated recovery set when a safe purge cannot be established" (OD-5). The earlier "owner confirmation requested" marker was withdrawn in review round 1 (m5).
+- Paired Practice backups of an erased account's workspace get disposition `delete` (S1 has no safe purge for a Practice backup). The brief already authorizes this: "Delete the affected copy or coordinated recovery set when a safe purge cannot be established" (OD-5). The earlier "owner confirmation requested" marker was withdrawn in review round 1 (m5). **Settled by the owner on 2026-11-27** (hardening brief; see "H0" below): delete the Practice backup; a shared backup or an unprovable cut retires the cut; unrelated clean cuts are kept; the operator confirms the disposition before restore.
 
 Note (no decision needed): the AC-64 mechanism relies on a single writer process (T1a, `study-reviews.lock`); the Practice-store tombstone was rejected for S1 because it changes the Practice schema.
 
@@ -681,7 +681,7 @@ Base `0685296`. Scope: FIRST_SLICE.md §13 T7 carry-overs (B4 N1, B4 m4, the tes
 ### BC review round 1
 
 - **m1 (withdrawal test lacked the attempt-row assertions): fixed.** `test_a_withdrawn_source_after_a_timeout_starts_no_provider_attempt` now asserts `saved["attempts"] == 2` and the close bases `['fenced_no_effect', 'finished']`, so deviation 1 (the claim's attempt row closes `finished`) is pinned. If the owner chooses the lease-less ledger transition, flip these assertions.
-- **m2 (FIRST_SLICE.md §8.2 and AC-48 (b) disagree with the code): not edited, left as the owner or architect decision already open in BC deviation 1.** The wording needs the owner's decision between "no new provider attempt; the claim's attempt row closes `finished`" (a one-line spec edit) and the lease-less ledger transition, and a unilateral spec edit would pre-empt it. The code behaviour is now pinned by the m1 assertions. T16 and T17 must not close until the decision is recorded.
+- **m2 (FIRST_SLICE.md §8.2 and AC-48 (b) disagree with the code): not edited, left as the owner or architect decision already open in BC deviation 1.** The wording needs the owner's decision between "no new provider attempt; the claim's attempt row closes `finished`" (a one-line spec edit) and the lease-less ledger transition, and a unilateral spec edit would pre-empt it. The code behaviour is now pinned by the m1 assertions. T16 and T17 must not close until the decision is recorded. **Decided 2026-11-27** (hardening brief, H0): zero new provider dispatches or reservations after detection; the local claim closes `fenced` with the revision `blocked/access_changed` (FIRST_SLICE.md §8.2, AC-48 (b)); T19 flips the pinned close basis.
 - **m3 (sentinel cursor dropped links with `created_at < -1.0`): fixed, test-first.** `pending_outcomes` adds the cursor predicate only when `after` is given, so the uncursored queue has no lower bound. New test `test_pending_outcomes_without_a_cursor_includes_links_created_before_time_zero` (a link stamped `-5000.0`) failed before the change and passes after.
 - **n1 (duplicate `second._worker is None`): fixed.** The second, commented assertion was removed; the first, right after the `start()` calls, stays.
 - **n2 (rotation undocumented): carried to T16, no code change.** T16 must document that after the first page the reconciler rotates with an in-memory, per-process cursor (`StudyReviewService._pending_after`), that every pending link is attempted within `ceil(queue / limit) + 1` polls, and that the cursor resets on restart (the next poll starts from the oldest link).
@@ -880,8 +880,9 @@ Mutation check: making the refuser skip its `read_event` lookup (a refusal besid
 ### Open issues for later tasks
 
 - **T17:** run every §10.3 file, the AC-47 regression set, `npm run check:fast` (still blocked by the known `chat-idle-recovery`, `explainer-workspace-delivery` and `handoff-effect-replay` failures recorded in B7 and B8), the §11.2 rollback rehearsal and the results record. The full process-kill file takes about 100 s.
-- **FIRST_SLICE.md 8.7** says "the check view calls acknowledge"; the Due checks row does (B8 deviation 3). The plan was not edited here (contract files only). Likewise FIRST_SLICE.md §8.2 and AC-48 (b) still say "no new attempt" (BC deviation 1; owner or architect decision open; the contract states the attempt row).
+- **FIRST_SLICE.md 8.7** says "the check view calls acknowledge"; the Due checks row does (B8 deviation 3). The plan was not edited here (contract files only). Likewise FIRST_SLICE.md §8.2 and AC-48 (b) still say "no new attempt" (BC deviation 1; owner or architect decision open; the contract states the attempt row). **Both reconciled in H0 (2026-11-27):** the acknowledgement text is in FIRST_SLICE.md §6.2, §7 and §8.7; AC-48 (b) is amended.
 - **Owner decisions still open:** G-B7-1 (reminder availability field in the guided view), the Practice caption's "12 h" wording, `companion.scheduleLocation`, Markdown in the guided heading, the German formal `studyReview.notice.*` strings, B3 m3 reverse-order supersession, B5 m2 exposure flag, and the usage-table index at the next schema step.
+  - **Update 2026-11-27 (H0):** every item above is now settled or dispositioned by the owner's hardening brief and recorded in OWNER_DECISIONS "Hardening clarifications (2026-11-27)" and FIRST_SLICE.md: G-B7-1 closed by FINAL F3; caption (AC-45 amended); `companion.scheduleLocation` and the German register (AC-79); Markdown in the guided question (AC-81); B3 m3 (AC-78); B5 m2 a documented limit; the usage index deferred to the next relevant schema change.
 - **Process-kill coverage not in the matrix:** `contend` with the account-disabled, learning-policy and archived-workspace causes, and a refusal cause at `after_tx2` (nothing to refuse there).
 - **Operator gates:** E8 to E10, the qualified Linux host, the canary (X3) and the pilot opening record (X9) are unchanged and not met by fixtures.
 
@@ -927,3 +928,80 @@ Base `5fda35f`. Review: `implementation/reviews/FINAL-slice-review.md`. Ten find
 - **F10: partly fixed.** `revocation_check` now scans the newest 1000 links (`_REVOCATION_SCAN`, the ledger maximum) instead of 200. `verify` keeps its default of 200, with `limit` up to 1000 on the route; the runbook should call `GET /operator/outcome-links/verify?limit=1000`. The next-native-review summary still reads 200 links (each costs a Practice read).
 
 Verification: see the verification record sections 4 and 9 for the numbers after this round.
+
+## H0 — reconcile the hardening brief with the spec and acceptance tests
+
+Base `4d816cc` (the owner's hardening brief, [S1_HARDENING_PROMPT_2026-11-27.md](../S1_HARDENING_PROMPT_2026-11-27.md), on top of `08572e7`). Spec only: no product code or test changed. The brief is binding and wins over older text; code at `4d816cc` was read for facts (refusal codes in `deeptutor_cli/study_review_cmd.py`, `EVENT_FIELDS` in `deeptutor/logging/events.py`, the release gate and loop order in `deeptutor/app/study_review.py`, the port's conflict retry in `deeptutor/app/study_review_checks.py`, the receipt table and notice CHECKs in `study_review_ledger.py`, the locale strings).
+
+### Files changed
+
+- `spec/egm/personal-learning-agent/FIRST_SLICE.md`
+- `spec/egm/personal-learning-agent/OWNER_DECISIONS_2026-11-26.md` (new section "Hardening clarifications (2026-11-27)"; two pointer lines)
+- `spec/egm/personal-learning-agent/ARCHITECTURE.md`
+- `spec/egm/personal-learning-agent/implementation/S1_IMPLEMENTATION_NOTES.md` (this section; closure markers on the B3 reconciliation FYI, BC review m2, B9 open issues)
+
+### Changed sections
+
+**FIRST_SLICE.md**
+
+- Header status row and §1.2: reconciled with the 2026-11-27 brief; the four milestones.
+- §2.2 step 7 (Due checks Open acknowledges, the check page records the open action, Markdown question) and step 9 (caption with elapsed time from scheduling); §2.3 V2 (prose caption) and V6 (shadow is observation); §2.5 (320 px question and comparison coverage, Ready-filter path; new "Question rendering" row).
+- §3.2 X6 (baseline rule: compare on the pre-S1 base and the candidate, no blanket waiver, X6 red until cleared, exception needs an owner decision with paths, risk, scope, expiry and owner; German 200 % finding separate); X4 (complete `verify`); "Order of qualification" (one complete T17 on one exact revision, requalify after product changes).
+- §5.3 purge step 5 (OD-5 copy disposition settled: Practice backup `delete`; shared or unprovable cut retired; unrelated clean cuts kept; classify only; operator deletes and confirms; `delete_required`; interrupted inventory update re-established before a repaired inventory is accepted); "Restore and blocked restore" (ownership from paired Practice inventory files incl. Practice-only owners; full refusal list with codes; digest and coldness of every retained paired file; "Disposition confirmed" with `disposition_unconfirmed`); §5.7 cold-backup row.
+- §6.1.2 (`can_remind`, safe Markdown/math rendering); §6.1.3 (receipt lookup answers `check_open:<entry>`); §6.2 (acknowledge is called only by the Due checks row; new `POST /api/study-reviews/{review_id}/guided/open`; `entry` provenance links); §6.7 (summary `since`/`until` D-6 window; `verify` pagination with `retained`, `unreadable`, `next`, `complete` and the clean-verdict rule); §6.9 step 7 (final admission before every new Practice transaction, version retries included, ordered against observed revocation, narrow gate, witness never replaced on replay); §6.10 (`CheckOpenEntry`, `CheckOpenCommand`); §6.3 (B5 m2 recorded as a documented limit; usage index deferred to the next relevant schema change; F6 polling kept per T13).
+- §7 (Open rows for Due checks and for Continue/direct; newest eligible revision owns the reminder regardless of scheduling order).
+- §8.1 (version-race row needs a new admission; writer item 2; item 6 one settlement path with the callback removed); §8.2 (new "Source withdrawn" row: AC-48 (b)); §8.4 (stop row; new shadow row); §8.5 (withdrawal while queued or drafting); §8.6 (suppress before release, gated on `enabled`, shadow releases nothing and records passed opportunities); §8.7 (late wake-up; open and acknowledgement times — the text D4 (3) called "8.7" was in §7, both now aligned).
+- §9.1 (`copy_purged` with the real outcomes `purged`/`delete_required`/`refused`, every refusal code and every allow-listed field; new `study_review.availability` row; managed sinks and the allow-list; dispositions `purged`/`kept`/`delete`/`deleted`; `fence-restore` codes incl. `disposition_unconfirmed`; durable authority observations deferred to S2); §9.3 (executor separates blocked claims, provider attempts and settled vs held tokens; notices note; new D-6 "due check opened after availability" row; new "Eligible learner–item observations" row; the newest-200 summary and first-later-event lookup labelled descriptive, not G3 evidence); §9.4 (opportunities of opted-in checks under shadow); §9.6 (open-measure alert row).
+- §10.1 (T19 hooks `before_final_admission`, `after_version_rollback`, the one-shot version fault; fixtures "Paired Practice inventory", "Verification cut", "Phase switch", "Open receipts").
+- §10.3 amended AC-15, AC-16, AC-45, AC-48 (b), AC-57; new AC-68 to AC-81.
+- §11.1 `due_notices` row; §11.2 step 1; §11.3 step 5 (open measure, observation qualifier, descriptive aids).
+- §13 T7 note, T14 caption note, T16 AC-48 (b) contract text, T17 note; new §13.1 with T19 (H1), T20 (H2), T21 (H3), T22 (H4), T23 (H6), each with its Done list.
+- §14 new Q20 to Q24 (the architect's mechanism choices below).
+
+**OWNER_DECISIONS_2026-11-26.md:** "Hardening clarifications (2026-11-27)" (OD-5 copy disposition, AC-48 (b), AC-45, shadow, D-6 open measure and observations, runtime integrity, carried items B5 m2 / usage index / F6, X6 baseline, milestones, later slices); pointer under the OD-5 note; X6 line under "Still required".
+
+**ARCHITECTURE.md:** §11 Practice row and §17.3 step 8 caption; §12 alert row (open measure); §12.7 backup paragraph and §16 OD-5 row (copy disposition settled); new §17.8 "Durable invariants carried from S1 hardening" (planning only, no S1 scope change, owner decisions before widening).
+
+### Acceptance cases defined (tests to be written by the named batch)
+
+| AC | Subject | Batch | Test file(s) |
+| --- | --- | --- | --- |
+| AC-15 (amended) | Expiry evidence on the product loop path | H1 / T19 | loop tests in `test_study_review_execution.py` or `test_study_review_native_check.py` |
+| AC-16 (amended) | Holdout: no offer-derived work; ordinary Practice result, schedule update, origin-free event | H3 / T21 | `tests/api/test_learning_offers.py`, `tests/api/test_practice.py` |
+| AC-45 (amended) | Caption with elapsed time from `origin.delay_s`, localized, legacy fallback | H4 / T22 | `web/tests/practice-workflow.spec.tsx`, `tests/api/test_practice.py` |
+| AC-48 (b) (amended) | Withdrawal: zero dispatches and reservations; claim closes `fenced`, revision `blocked/access_changed`; reported apart; no re-claim | H1 / T19 | `test_study_review_execution.py` |
+| AC-57 (amended) | Two revisions end to end; one eligible learner–item observation; older check answerable; replays free | H3 / T21 | `test_study_review_native_check.py` |
+| AC-68 | Revocation observed before the final admission | H1 / T19 | `test_study_review_native_check.py` |
+| AC-69 | Revocation after the first version-conflict rollback; positive retry; AC-67 (a) | H1 / T19 | `test_study_review_native_check.py` |
+| AC-70 | Revocation and recovery across process kill, causes labelled | H1 / T19 | `test_study_review_native_crash.py` |
+| AC-71 | One settlement path; lock wait transient | H1 / T19 | `test_study_review_notices.py`, `test_study_review_native_check.py` |
+| AC-72 | Restore ownership from paired Practice inventory; shared backup retires the cut; clean cuts kept | H2 / T20 | `tests/cli/test_study_review_cmd.py`, `test_study_review_ledger.py` |
+| AC-73 | Digests, coldness, interrupted update, disposition confirmation, blocked-restore conditions | H2 / T20 | `tests/cli/test_study_review_cmd.py` |
+| AC-74 | Complete verification coverage; clean verdict rule on both databases | H2 / T20, H6 / T23 | `test_study_review_native_check.py`; T23 rehearsal |
+| AC-75 | Eligible learner–item observation report | H3 / T21 | `test_study_review_native_check.py` |
+| AC-76 | D-6 "due check opened after availability" measure | H3 / T21 | `test_study_review_notices.py`, `test_study_review_native_check.py`, `web/tests/study-review-due-checks.spec.tsx`, `web/tests/guided-review.spec.tsx` |
+| AC-77 | Shadow to visible: before, during, after, restart, late wake-up, stop distinct | H3 / T21 | `test_study_review_notices.py`, `test_study_review_execution.py` |
+| AC-78 | Newest eligible revision owns the reminder regardless of order | H3 / T21 | `test_study_review_notices.py`, `test_study_review_native_check.py` |
+| AC-79 | German informal register; "scheduled chat job" in Coworker copy | H4 / T22 | `web/tests/companion-conversation.spec.tsx` or a locale test; `npm run i18n:check` |
+| AC-80 | 320 px browser coverage of the question and comparison paths; Ready-filter path | H4 / T22 | `web/tests/e2e/native-check.audit.ts` |
+| AC-81 | Guided question through safe Markdown and math, semantic heading, cue-free | H4 / T22 | `web/tests/guided-review.spec.tsx` |
+
+### Deviations and conservative choices (architect, recorded in FIRST_SLICE.md §14 Q20 to Q24)
+
+1. **Shadow observation without a schema change (Q20).** The brief requires that a passed shadow opportunity is never replayed, across restart and late wake-up. The ledger has no phase history, and the notice `reason` CHECK admits no new value. Chosen: under `shadow` the release step records an arriving opportunity of an opted-in check on that check's existing shadow row (`would_release`/`would_cap`, inserted when absent); a settled row blocks a later release. The phase at an opportunity is the phase the release step observes (the revocation-point convention), so a file flipped while the process is down counts as the phase first observed after restart; the runbook switches phases while the service runs. The unreleased notice keeps its `pending`/`deferred` state until expiry; it never enters the D-6 denominator.
+2. **The D-6 open as a receipt (Q21).** The acknowledgement reason is not stored (FINAL F7) and an opened-only column would need a schema change. Chosen: a new idempotent open action writing one `check_open:<entry>` receipt per revision after release, under the write actor (a stop or revocation records nothing). Receipts outlive review expiry, notices do not, so the operator reads the measure before the window's reviews expire and a retired review in the window marks the measure incomplete (conservative: no evidence inflation). Missing receipts are detected as a submission after availability with no open receipt.
+3. **AC-48 (b) close basis (Q22).** "Close as blocked with its honest reason": the claim's attempt closes `fenced` (existing value) instead of `finished`, and the revision keeps `blocked/access_changed`. A more specific revision reason was not introduced, because the web status copy and contract key on the existing reasons.
+4. **Caption wording (Q23).** "{elapsed} after scheduling", rounded down (hours below 48 h, days from 48 h) so it never overstates; the legacy fallback omits the elapsed part. The literal "after review" was dropped because `delay_s` is measured from scheduling.
+5. **Disposition confirmation (Q24).** The brief says the operator confirms the disposition before restore; it does not say how. Chosen: in the operator record passed to `fence-restore` (cut `cut_at`, study-review backup SHA-256, operator, date), refused `disposition_unconfirmed` otherwise, and required only for an entry carrying `delete`/`deleted` dispositions.
+6. **Final admission ordering.** The spec states the invariant (no revocation observation between the admission and its witness without stopping the write) and one acceptable mechanism (decision time under the interval mutex, witness persisted with it, a confirm under the mutex before `PracticeStore.review`), so the mutex never covers I/O. H1 may choose an equivalent mechanism.
+7. **No new log event for `fence-restore`.** §9.1 documents the actual behaviour (stdout counts, `Refused: <code>` on stderr, exit 2); adding a structured event was not required by the brief.
+8. **Newest revision scope.** "Newest eligible Practice-bound revision of an item" is read as the highest-numbered practice-bound revision of the same review item (all revisions share the pin and entry), matching the existing supersession scope.
+
+### Open issues for later batches
+
+- **H1 / T19:** flip the BC m1 assertions (`close_basis` `finished` → `fenced`) in `test_a_withdrawn_source_after_a_timeout_starts_no_provider_attempt`; remove `retire_expired(native_event=)` and rewrite the six ledger tests that use it onto the reconciler path (FINAL F5); add the operator-summary split of blocked claims, provider attempts and settled vs held tokens; update `spec/backend/api-responsibilities.md`.
+- **H2 / T20:** the `verify` response shape changes (`retained`, `unreadable`, `next`, `complete`, `after` cursor): regenerate contracts; the `revocation_check` and next-review scans must report `scanned` of `retained`; implement `disposition_unconfirmed`, Practice-only owners, shared-backup retirement and digest/coldness checks of every retained paired file; document the runbook steps in the verification record at T23.
+- **H3 / T21:** the open action route, receipt and web callers (Due checks link `entry=due_checks`, Continue `entry=continue`, page reads and drops `entry`); the summary `since`/`until` window; the shadow-row record of passed opportunities; the guided view should not present an opportunity passed in shadow as a pending reminder (copy choice for H3/H4); reverse-order supersession (B3 m3); AC-16 and AC-57 end-to-end tests; contracts.
+- **H4 / T22:** caption implementation (six locales; the contract `spec/web/features-responsibilities.md` still quotes "12 h after review"); German du-form for `studyReview.notice.failed` and any other formal strings; `companion.scheduleLocation` to "scheduled chat job" in every locale; Markdown/math question rendering; the 320 px audit extension and the Ready-filter decision.
+- **H6 / T23:** the verification record is T17's to update: its §9.4 notice-open "Measurement definition (FINAL F7)" and its §9.5 "Owner decisions and questions still open" (paired Practice backup disposition, D4 (1), the carried copy items) are superseded by OWNER_DECISIONS "Hardening clarifications (2026-11-27)" and must be rewritten on the final candidate; D2 (AC-57), D3 (AC-16), D4, D5 (Ready-filter), D6 (process-kill causes) close through AC-57, AC-16, §6.2/§7/§9.1, AC-80 and AC-70. The X6 baseline comparison and the German 200 % finding (D9) stay separate.
+- **Contracts (T16 files)** were not edited in H0 (spec only by scope); each later batch updates `spec/backend/api-responsibilities.md`, `spec/backend/api-practice.md` and `spec/web/features-responsibilities.md` for its behaviour.
