@@ -15,6 +15,16 @@ and when a member was removed while the process was dead the recorded link's per
 `access_checked_at` precedes the removal (the section 9.1 revocation oracle across the restart:
 the loop holds intervals in memory only, so this comparison is the cross-restart half).
 
+Revocation and recovery across a real process kill (AC-70, T19). The causes this harness
+expresses on Linux, each by editing the stopped or running home's own files: **profile removal**
+(the member leaves `study-review-pilot.json`), **account disabled** (`disabled` in the native
+`users.json`) and **archived workspace** (`archived` in the account's workspace catalog). Each runs (1) applied while
+the process is dead after a cut at `after_tx1` and observed by the restarted loop, (2) applied and
+observed by the live loop while the writer is parked after its Practice commit, then SIGKILL, and
+(3) applied before a restart and restored after it, the restoration observed before the original
+write. Not expressed here (in-process only, in `test_study_review_native_check.py`): the
+learning policy (see `REVOCATIONS`) and the OD-22 age refusal.
+
 Linux only (real process kill); the harness reports other hosts NOT RUN.
 """
 
@@ -128,7 +138,7 @@ class Run:
             )
         )
 
-    def start(self):
+    def start(self, login=True):
         self.generation += 1
         log = (self.home / f"backend-{self.generation}.log").open("wb")
         self.proc = subprocess.Popen(
@@ -150,6 +160,10 @@ class Run:
 
         wait_until(up, 90, "the evaluation app to serve")
         self.client = httpx.Client(base_url=self.base, timeout=30, params=self.params)
+        if login:
+            self.login()
+
+    def login(self):
         alice = self.fixture["alice"]
         login = self.client.post(
             "/api/auth/login", json=dict(username=alice["username"], password=alice["password"])
@@ -392,11 +406,78 @@ class Run:
     def remove_member(self):
         path = self.home / "data/system/aven/study-review-pilot.json"
         profile = json.loads(path.read_text())
+        self.listed = profile["members"]
         profile["members"] = []
         path.write_text(json.dumps(profile))
         (self.home / "study-review-member-removed").write_text("")
         # The process is dead: every check it persisted precedes this removal.
         self.removed_at = time.time()
+
+    def relist_member(self):
+        path = self.home / "data/system/aven/study-review-pilot.json"
+        profile = json.loads(path.read_text())
+        profile["members"] = self.listed
+        replace_json(path, profile)
+        self.removed_at = None
+
+    # The account and workspace causes edit the native files themselves (atomically, as the
+    # native writers do), so the running or restarted app reads them through its real adapter.
+
+    def disable_account(self, disabled=True):
+        path = self.home / "data/system/auth/users.json"
+        users = json.loads(path.read_text())
+        name = next(n for n, row in users.items() if row["id"] == self.owner)
+        users[name]["disabled"] = disabled
+        replace_json(path, users)
+
+    def set_learning_policy(self, policy=None):
+        path = self.home / f"data/system/grants/{self.owner}.json"
+        grant = json.loads(path.read_text())
+        grant["learning_policy"] = policy
+        replace_json(path, grant)
+
+    def archive_workspace(self, archived=True):
+        path = self.home / f"data/users/{self.owner}/user/.runtime/workspaces.sqlite3"
+        connection = sqlite3.connect(path, timeout=10)
+        try:
+            with connection:
+                (payload,) = connection.execute(
+                    "SELECT payload FROM workspaces WHERE id=?", (self.workspace,)
+                ).fetchone()
+                row = json.loads(payload)
+                row["archived"] = archived
+                connection.execute(
+                    "UPDATE workspaces SET payload=? WHERE id=?", (json.dumps(row), self.workspace)
+                )
+        finally:
+            connection.close()
+
+    def revoke(self, cause):
+        """Apply one revocation cause; the account causes also mark the home for the app's setup."""
+        if cause == "member_removed":
+            self.remove_member()
+            return
+        (self.home / "study-review-access-revoked").write_text(cause)
+        if cause == "account_disabled":
+            self.disable_account()
+        elif cause == "learning_policy":
+            self.set_learning_policy({"age_band": "adult"})
+        else:
+            self.archive_workspace()
+
+    def restore(self, cause):
+        """The operator reverses the cause."""
+        if cause == "member_removed":
+            self.relist_member()
+        elif cause == "account_disabled":
+            self.disable_account(False)
+        elif cause == "learning_policy":
+            self.set_learning_policy(None)
+        else:
+            self.archive_workspace(False)
+
+    def log(self, generation=None):
+        return (self.home / f"backend-{generation or self.generation}.log").read_bytes()
 
     def edit_entry(self):
         connection = sqlite3.connect(self.practice_path, timeout=10)
@@ -407,6 +488,20 @@ class Run:
                 )
         finally:
             connection.close()
+
+
+def replace_json(path, value):
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(value))
+    os.chmod(temporary, path.stat().st_mode & 0o777)  # the native readers check a private mode
+    os.replace(temporary, path)
+
+
+# The learning-policy cause is not expressed across a process kill yet: with a policy written
+# to the grant file this fixture's app exits at startup (code 3) and its live loop observes no
+# denial, so the cause stays in-process only (`test_study_review_native_check.py`) until the
+# fixture can seed a policy the native adapter reads (open issue, H1 notes).
+REVOCATIONS = ["member_removed", "account_disabled", "workspace_archived"]
 
 
 @pytest.fixture
@@ -421,12 +516,12 @@ def run():
 
 def restart(run, cause):
     """Apply a refusal cause to the stopped home, start a new process and let the loop reconcile."""
-    if cause == "member_removed":
-        run.remove_member()
+    if cause in REVOCATIONS:
+        run.revoke(cause)
     elif cause == "entry_changed":
         run.edit_entry()
     (run.home / "study-review-crash-cut").unlink()
-    run.start()
+    run.start(login=cause != "account_disabled")  # a disabled account cannot sign in
     # The link must be older than the reconciler's minimum; age it on the synthetic clock.
     (run.home / "guided-review-clock-advanced").write_text("30")
     wait_until(lambda: run.link()["state"] != "pending", 60, "the loop to settle the link")
@@ -503,7 +598,16 @@ def assert_replay(run, body):
     assert len(run.checks()) == 1  # a replay writes nothing
 
 
-@pytest.mark.parametrize("cause", [None, "member_removed", "entry_changed"])
+@pytest.mark.parametrize(
+    "cause",
+    [
+        None,
+        "member_removed",
+        "entry_changed",
+        "account_disabled",
+        "workspace_archived",
+    ],
+)
 def test_a_process_killed_after_tx1_recovers_the_original_request(run, cause):
     """AC-3P and AC-64 (5): the process dies after tx1 and before the writer takes the key."""
     due = run.prepare()
@@ -524,8 +628,11 @@ def test_a_process_killed_after_tx1_recovers_the_original_request(run, cause):
         let_loop_poll(run, 2)
         assert run.proc.poll() is None
         assert_refused_without_event(
-            run, frozen, "access_lost" if cause == "member_removed" else "native_conflict"
+            run, frozen, "native_conflict" if cause == "entry_changed" else "access_lost"
         )
+        if cause in {"account_disabled", "workspace_archived"}:
+            # AC-70: the restarted loop observed the revocation before it refused the link.
+            assert b"study_review.revocation_observed" in run.log()
 
 
 @pytest.mark.parametrize(
@@ -599,3 +706,82 @@ def test_a_process_killed_after_tx2_leaves_one_recorded_link_and_one_event(run):
 def restart_without_wait(run):
     (run.home / "study-review-crash-cut").unlink()
     run.start()
+
+
+# -- AC-70 (T19): revocation and recovery across a real process kill, each cause labelled --
+
+
+@pytest.mark.parametrize("cause", REVOCATIONS)
+def test_a_revocation_observed_by_the_live_loop_before_a_kill_after_the_commit_records_late(
+    run, cause
+):
+    """The writer parks after its Practice commit; the cause is applied and the live loop observes
+    it; SIGKILL. The restarted loop records the committed event late under the original key: the
+    admitted transaction finished, and its persisted witness precedes the observation."""
+    due = run.prepare()
+    body = run.check_body(due["version"])
+    (run.home / "study-review-crash-cut").write_text("after_practice hold")
+    poster = threading.Thread(target=run.post_check, args=(body,), daemon=True)
+    poster.start()
+    wait_until(lambda: (run.home / "study-review-crash-reached").exists(), 60, "the writer to park")
+    persisted = run.link()["access_checked_at"]
+    assert persisted is not None and len(run.checks()) == 1  # admitted, then committed
+    applied = time.time()
+    run.revoke(cause)
+    wait_until(
+        lambda: b"study_review.revocation_observed" in run.log(),
+        60,
+        "the live loop to observe the revocation",
+    )
+    run.proc.send_signal(signal.SIGKILL)
+    run.proc.wait(60)
+    poster.join(30)
+    run.client.close()
+    assert persisted < applied  # the witness precedes the revocation and its observation
+    frozen, receipts = run.frozen(), run.receipts()
+    run.removed_at = None  # compared against `applied` above
+    (run.home / "study-review-crash-cut").unlink()
+    run.start(login=cause != "account_disabled")
+    (run.home / "guided-review-clock-advanced").write_text("30")
+    wait_until(lambda: run.link()["state"] != "pending", 60, "the loop to settle the link")
+    link = run.link()
+    assert link["access_checked_at"] == persisted  # kept, never replaced by the reconciliation
+    assert_one_event_one_link(run, frozen, receipts, late=1)
+
+
+@pytest.mark.parametrize("cause", REVOCATIONS)
+def test_access_restored_after_a_restart_lets_the_original_write_follow_the_restoration(run, cause):
+    """A cut after tx1; the cause is applied while the process is dead; the restarted loop
+    observes it (account causes; a profile removal is not an interval after a restart, because
+    intervals are in memory and the new process never listed the member), the operator restores
+    access and the loop observes the restoration, and only then does the link age past the
+    reconciler's minimum. The original request records once, after the restoration."""
+    due = run.prepare()
+    body = run.check_body(due["version"])
+    assert run.cut("after_tx1", body) == EXIT
+    frozen, receipts = run.frozen(), run.receipts()
+    run.revoke(cause)
+    # Keep the pending link younger than the reconciler's minimum until access is restored.
+    (run.home / "guided-review-clock-advanced").write_text("-3600")
+    (run.home / "study-review-crash-cut").unlink()
+    run.start(login=cause != "account_disabled")
+    let_loop_poll(run, 2)
+    assert run.link()["state"] == "pending" and run.checks() == []
+    if cause != "member_removed":
+        assert b"study_review.revocation_observed" in run.log()
+    run.restore(cause)
+    if cause != "member_removed":
+        wait_until(
+            lambda: b"study_review.access_restored_observed" in run.log(),
+            60,
+            "the loop to observe the restoration",
+        )
+    restored = time.time()
+    (run.home / "guided-review-clock-advanced").write_text("30")
+    wait_until(lambda: run.link()["state"] != "pending", 60, "the loop to settle the link")
+    link = run.link()
+    assert link["access_checked_at"] > restored  # the admission follows the restoration
+    assert_one_event_one_link(run, frozen, receipts, late=0)
+    if cause == "account_disabled":
+        run.login()
+    assert_replay(run, body)

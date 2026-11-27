@@ -3775,3 +3775,464 @@ async def test_route_a_cut_after_the_write_is_recorded_late_never_refused_when_t
     else:
         assert receipt.status_code == 404
         assert receipt.json()["detail"]["code"] == "review_unavailable"
+
+
+# -- T19 (H1): a final admission before every new Practice transaction (AC-68, AC-69) --
+
+
+def _undo(env, cause):
+    """Readmission: the operator reverses the cause."""
+    if cause is _remove_member:
+        env.write_profile()
+    elif cause is _deny_account:
+        env.access.deny = None
+    elif cause is _archive:
+        env.access.archived = False
+    else:
+        env.service._age_refused = lambda account: False
+
+
+_CAUSES = pytest.mark.parametrize(
+    "cause",
+    [_remove_member, _deny_account, _archive, _age_refuse],
+    ids=["removed_from_pilot", "account_disabled_or_learning_policy", "archived", "age_refused"],
+)
+
+
+def _spy_writes(env, monkeypatch):
+    """Every persisted witness and every Practice transaction the port starts."""
+    seen = SimpleNamespace(witnesses=[], reviews=[])
+    real_note = env.ledger.note_access_check
+
+    def note(*args):
+        seen.witnesses.append(args[3])
+        return real_note(*args)
+
+    monkeypatch.setattr(env.ledger, "note_access_check", note)
+    real_review = PracticeStore.review
+
+    def review(self, *args, **kwargs):
+        seen.reviews.append(args[1])
+        return real_review(self, *args, **kwargs)
+
+    monkeypatch.setattr(PracticeStore, "review", review)
+    return seen
+
+
+def _one_conflict(monkeypatch):
+    """The test-only Practice fault: exactly one version-race `ReviewConflict`, no event.
+
+    Install it before `_spy_writes`, so the spy also counts the transaction that conflicts.
+    """
+    real_review = PracticeStore.review
+    calls = []
+
+    def review(self, *args, **kwargs):
+        calls.append(args[1])
+        if len(calls) == 1:
+            raise ReviewConflict("changed in another tab")
+        return real_review(self, *args, **kwargs)
+
+    monkeypatch.setattr(PracticeStore, "review", review)
+
+
+def _usage_rows(env):
+    return table(env.ledger, "SELECT count(*) AS n FROM study_review_usage")[0]["n"]
+
+
+async def _assert_no_guided_write(env, review, body, before, usage, caplog):
+    """AC-68 / AC-69 oracle once the resumed writer stopped: nothing new reached Practice."""
+    assert _events(env, review.entry_id) == []  # no event under the key
+    assert _practice_row(env, review.entry_id) == before  # no hidden scheduled mutation
+    assert body["command_id"] in {r["command_id"] for r in _guided_receipts(env)}  # receipt kept
+    lookup = await _get(env, f"{BASE}/commands/{body['command_id']}")
+    assert lookup.status_code == 404 or lookup.json()["available"] is False
+    command = body["command_id"]
+    for name, response in (await _every_route(env, review, command)).items():
+        assert response.status_code == 404, name  # protected projections unavailable
+    assert _usage_rows(env) == usage  # no provider reservation for an operation never admitted
+    assert await env.service.revocation_check() == 0
+    assert _events_logged(caplog, "study_review.write_after_revocation") == []
+
+
+@_CAUSES
+async def test_route_a_revocation_observed_before_the_final_admission_starts_no_guided_write(
+    route_env, monkeypatch, caplog, cause
+):
+    """AC-68: the writer pauses after the link read and the source check, before its admission."""
+    env = route_env
+    caplog.set_level(logging.INFO)
+    review = await _routed(env)
+    await env.service.poll_once()  # baseline: the member is listed and allowed
+    body = _check(await _state(env, review), "B")
+    before, usage = _practice_row(env, review.entry_id), _usage_rows(env)
+    seen = _spy_writes(env, monkeypatch)
+    pause = _Pause()
+    env.service.port.before_final_admission = pause.hook
+    foreground = asyncio.create_task(_post(env, review.path, body))
+    await _wait(pause.reached)
+    row = link(env.ledger, review.rid)
+    assert (row["state"], row["access_checked_at"]) == ("pending", None)  # tx1 only
+    cause(env)
+    env.clock.now += 1
+    await env.service.poll_once()  # one poll observes the revocation
+    (observed,) = _events_logged(caplog, "study_review.revocation_observed")
+    pause.release.set()  # the original code path resumes
+    done = await foreground
+    assert done.status_code == 404
+    assert seen.witnesses == [] and seen.reviews == []  # no admission, no Practice transaction
+    row = link(env.ledger, review.rid)
+    assert (row["state"], row["refusal"], row["pending_answer"], row["access_checked_at"]) == (
+        "refused",
+        "access_lost",
+        None,
+        None,
+    )  # one terminal disposition, through the keyed refusal path
+    await _assert_no_guided_write(env, review, body, before, usage, caplog)
+    assert observed.observed_at <= env.clock.now
+    # Readmission: the receipt lookup and the replay answer the link's true state.
+    _undo(env, cause)
+    env.clock.now += 1
+    await env.service.poll_once()
+    assert len(_events_logged(caplog, "study_review.access_restored_observed")) == 1
+    assert (await _get(env, f"{BASE}/commands/{body['command_id']}")).status_code == 200
+    replay = await _post(env, review.path, body)
+    assert replay.status_code == 200 and replay.json()["outcome"]["state"] == "refused"
+    assert seen.reviews == [] and _events(env, review.entry_id) == []
+
+
+@pytest.mark.parametrize(
+    "cause", [_remove_member, _deny_account, _archive], ids=["removed", "denied", "archived"]
+)
+async def test_loop_a_revocation_observed_before_the_reconcilers_admission_starts_no_write(
+    loop_env, monkeypatch, caplog, cause
+):
+    """AC-68, the reconciler: the same final admission before its write."""
+    env = loop_env
+    caplog.set_level(logging.INFO)
+    check = await _due_check(env)
+    await env.service.poll_once()  # baseline; the link is too young to reconcile
+    before = _practice_row(env, check.entry_id)
+    seen = _spy_writes(env, monkeypatch)
+    env.clock.now += 11
+    env.service.port.key_wait_seconds = 0  # the observing poll's own resolver gives up at once
+    pause = _Pause()
+    env.service.port.before_final_admission = pause.hook
+    reconciler = asyncio.create_task(env.service.reconcile_pending_outcomes())
+    await _wait(pause.reached)
+    cause(env)
+    env.clock.now += 1
+    await env.service.poll_once()
+    assert len(_events_logged(caplog, "study_review.revocation_observed")) == 1
+    pause.release.set()
+    assert await reconciler == 1
+    row = _link(env, check)
+    assert (row["state"], row["refusal"], row["pending_answer"], row["access_checked_at"]) == (
+        "refused",
+        "access_lost",
+        None,
+        None,
+    )
+    assert seen.witnesses == [] and seen.reviews == []
+    assert _events(env, check.entry_id) == [] and _practice_row(env, check.entry_id) == before
+    assert await env.service.revocation_check(env.ledger) == 0
+
+
+async def test_port_a_transient_result_at_the_final_admission_leaves_the_link_pending(
+    port_env, monkeypatch
+):
+    """AC-68: transient uncertainty at the admission is pending, never a refusal or a write."""
+    env = port_env
+    check = await _due_check(env)
+    seen = _spy_writes(env, monkeypatch)
+    pause = _Pause()
+    env.port.before_final_admission = pause.hook
+    writer = asyncio.create_task(_record(env, check))
+    await _wait(pause.reached)
+    env.access.deny = "workspace_unavailable"  # unknown, not a denial
+    pause.release.set()
+    result = await writer
+    assert (result.kind, result.reason) == ("transient", "workspace_unavailable")
+    assert seen.witnesses == [] and seen.reviews == [] and _events(env, check.entry_id) == []
+    assert (_link(env, check)["state"], _link(env, check)["access_checked_at"]) == ("pending", None)
+    env.access.deny = None
+    env.port.before_final_admission = lambda key: None
+    assert (await _record(env, check)).kind == "recorded"
+    assert len(_events(env, check.entry_id)) == 1
+
+
+@pytest.mark.parametrize(
+    "cause", [_remove_member, _deny_account, _archive], ids=["removed", "denied", "archived"]
+)
+async def test_route_a_revocation_after_the_first_version_rollback_stops_the_retry(
+    route_env, monkeypatch, caplog, cause
+):
+    """AC-69 (a): the retry needs a new admission, which the observed revocation denies."""
+    env = route_env
+    caplog.set_level(logging.INFO)
+    review = await _routed(env)
+    await env.service.poll_once()
+    body = _check(await _state(env, review), "B")
+    before, usage = _practice_row(env, review.entry_id), _usage_rows(env)
+    _one_conflict(monkeypatch)
+    seen = _spy_writes(env, monkeypatch)
+    pause = _Pause()
+    env.service.port.after_version_rollback = pause.hook
+    foreground = asyncio.create_task(_post(env, review.path, body))
+    await _wait(pause.reached)
+    (first,) = seen.witnesses  # the first transaction was admitted, then rolled back
+    assert link(env.ledger, review.rid)["access_checked_at"] == first
+    cause(env)
+    env.clock.now += 1
+    await env.service.poll_once()
+    (observed,) = _events_logged(caplog, "study_review.revocation_observed")
+    assert first < observed.observed_at
+    pause.release.set()
+    done = await foreground
+    assert done.status_code == 404
+    assert seen.witnesses == [first]  # no second witness: the retry was never admitted
+    assert len(seen.reviews) == 1  # no further guided Practice transaction started
+    row = link(env.ledger, review.rid)
+    assert (row["state"], row["refusal"], row["pending_answer"]) == (
+        "refused",
+        "access_lost",
+        None,
+    )
+    assert row["access_checked_at"] == first  # the rolled-back transaction's witness, unreplaced
+    await _assert_no_guided_write(env, review, body, before, usage, caplog)
+
+
+async def test_port_a_version_retry_earns_a_new_admission_and_keeps_the_committed_witness(
+    port_env, monkeypatch
+):
+    """AC-69 (b): with no revocation the retry is admitted again and records once."""
+    env = port_env
+    check = await _due_check(env)
+    ticks = itertools.count(1)
+    env.port._clock = lambda: 1000.0 + next(ticks)
+    _one_conflict(monkeypatch)
+    seen = _spy_writes(env, monkeypatch)
+    marks = []
+    env.port.before_final_admission = lambda key: marks.append(key)
+    result = await _record(env, check)
+    assert (result.kind, result.attempts, result.late) == ("recorded", 2, False)
+    assert len(marks) == 2 and len(seen.reviews) == 2  # one admission per transaction
+    first, second = seen.witnesses
+    assert first < second
+    row = _link(env, check)
+    assert (row["state"], row["access_checked_at"]) == ("recorded", second)
+    assert row["access_checked_at"] < _store(env).read_event(check.key)["reviewed_at"]
+    assert len(_events(env, check.entry_id)) == 1
+
+
+async def test_port_a_replay_of_a_committed_event_writes_no_witness_and_replaces_none(
+    port_env, monkeypatch
+):
+    """AC-69 (c): reconciliation under the original key keeps the commit's admission evidence."""
+    env = port_env
+    check = await _due_check(env)
+    _crash_at(env.port, "after_practice")
+    with pytest.raises(SimulatedCrash):
+        await _record(env, check)
+    _unlink_crash(env.port)
+    committed = _link(env, check)["access_checked_at"]
+    assert committed == 1000.0 and _link(env, check)["state"] == "pending"
+    env.port._clock = lambda: 5000.0  # a later admission would persist a different time
+    seen = _spy_writes(env, monkeypatch)
+    admissions = []
+    env.port.before_final_admission = lambda key: admissions.append(key)
+    for _ in range(2):  # the reconciliation, then a replay of the recorded link
+        result = await _record(env, check)
+        assert (result.kind, result.late, result.replayed) == ("recorded", False, True)
+    assert seen.witnesses == [] and seen.reviews == [] and admissions == []
+    assert _link(env, check)["access_checked_at"] == committed
+    assert len(_events(env, check.entry_id)) == 1
+
+
+async def test_loop_a_revocation_observed_between_the_mark_and_the_confirm_stops_the_write(
+    loop_env, monkeypatch, caplog
+):
+    """6.9 step 7: no observation may fall between the decision and its witness unnoticed."""
+    env = loop_env
+    caplog.set_level(logging.INFO)
+    check = await _due_check(env)
+    await env.service.poll_once()
+    seen = _spy_writes(env, monkeypatch)
+    noted = env.ledger.note_access_check
+
+    def witness_then_observe(*args):
+        result = noted(*args)
+        env.clock.now += 1
+        env.write_profile(members=[])  # a poll observes the removal while the witness is written
+        env.service._observe_members(env.service.profile(), set(), {})
+        return result
+
+    monkeypatch.setattr(env.ledger, "note_access_check", witness_then_observe)
+    result = await env.service.port.record(env.workspace, check.pin, check.op, env.ledger)
+    assert (result.kind, result.refusal) == ("refused", "access_lost")
+    assert seen.reviews == [] and _events(env, check.entry_id) == []
+    (interval,) = env.service.revoked_intervals(*env.scope)
+    witness = _link(env, check)["access_checked_at"]
+    assert witness <= interval["observed_at"]  # taken under the mutex before the observation
+    assert await env.service.revocation_check(env.ledger) == 0
+
+
+async def test_loop_the_admission_gate_holds_no_mutex_across_reads_or_writes(loop_env, monkeypatch):
+    """6.9 step 7: the revoked-interval mutex covers in-memory decisions only."""
+    env = loop_env
+    check = await _due_check(env)
+    await env.service.poll_once()
+    mutex = env.service._intervals_mutex
+    held = []
+
+    def watch(name, real):
+        def call(*args, **kwargs):
+            held.append((name, mutex.locked()))
+            return real(*args, **kwargs)
+
+        return call
+
+    monkeypatch.setattr(env.access, "current_account", watch("account", env.access.current_account))
+    monkeypatch.setattr(env.service, "profile", watch("profile", env.service.profile))
+    monkeypatch.setattr(
+        env.ledger, "note_access_check", watch("witness", env.ledger.note_access_check)
+    )
+    monkeypatch.setattr(PracticeStore, "review", watch("practice", PracticeStore.review))
+    monkeypatch.setattr(PracticeStore, "read_event", watch("event", PracticeStore.read_event))
+    result = await env.service.port.record(env.workspace, check.pin, check.op, env.ledger)
+    assert result.kind == "recorded"
+    names = {name for name, _ in held}
+    assert {"account", "profile", "witness", "practice", "event"} <= names
+    assert [name for name, locked in held if locked] == []
+
+
+# -- T19 (H1): one settlement path; AC-15 on the product loop (AC-71) --
+
+
+async def test_loop_expiry_scrubs_content_and_the_reconciler_settles_every_link_ac15(
+    loop_env, monkeypatch
+):
+    """AC-15 on the product path: expiry deletes content and settles nothing; the reconciler
+    settles each pending link through the keyed resolver; retention later deletes links."""
+    env = loop_env
+    recorded = await _due_check(env)
+    assert (
+        await env.service.port.record(env.workspace, recorded.pin, recorded.op, env.ledger)
+    ).kind == "recorded"
+    unsent = await _due_check(env, question_id="q-unsent")  # tx1 only: no event
+    committed = await _due_check(env, question_id="q-committed")
+    await _write_then_cut(env, committed)  # event committed, tx2 never ran
+    witness = _link(env, committed)["access_checked_at"]
+    shadow_only = publish(env.ledger, env.scope, entry=99)
+    schedule(env.ledger, shadow_only, remind=False, scope=env.scope)  # a notice-free shadow row
+    assert table(env.ledger, "SELECT count(*) AS n FROM study_review_notices")[0]["n"] >= 1
+    assert table(env.ledger, "SELECT count(*) AS n FROM study_review_shadow_notices")[0]["n"] >= 1
+    events = {c.key: len(_events(env, c.entry_id)) for c in (recorded, unsent, committed)}
+    lookups = []
+    real_read = PracticeStore.read_event
+    monkeypatch.setattr(
+        PracticeStore, "read_event", lambda self, key: lookups.append(key) or real_read(self, key)
+    )
+    expires = max(
+        r["expires_at"] for r in table(env.ledger, "SELECT expires_at FROM study_review_items")
+    )
+    env.clock.now = expires + 1
+    await env.service.poll_once()
+    assert table(env.ledger, "SELECT * FROM study_review_guidance") == []
+    assert table(env.ledger, "SELECT * FROM study_review_notices") == []
+    assert table(env.ledger, "SELECT * FROM study_review_shadow_notices") == []
+    assert {unsent.key, committed.key} <= set(lookups)  # the resolver read the event first
+    gone = _link(env, unsent)
+    assert (gone["state"], gone["refusal"], gone["pending_answer"]) == (
+        "refused",
+        "native_source_unavailable",
+        None,
+    )
+    late = _link(env, committed)
+    assert (late["state"], late["late"], late["access_checked_at"], late["pending_answer"]) == (
+        "recorded",
+        1,
+        witness,
+        None,
+    )
+    kept = _link(env, recorded)
+    assert (kept["state"], kept["entry_id"], kept["native_request_id"]) == (
+        "recorded",
+        recorded.entry_id,
+        recorded.key,
+    )
+    assert {c.key: len(_events(env, c.entry_id)) for c in (recorded, unsent, committed)} == events
+    retain = max(
+        r["retain_until"]
+        for r in table(env.ledger, "SELECT retain_until FROM study_review_check_outcomes")
+    )
+    env.clock.now = retain + 1
+    for _ in range(3):
+        await env.service.poll_once()
+    assert table(env.ledger, "SELECT * FROM study_review_check_outcomes") == []
+    assert {c.key: len(_events(env, c.entry_id)) for c in (recorded, unsent, committed)} == events
+
+
+@pytest.mark.parametrize("fault", ["unreadable", "malformed"])
+async def test_loop_an_expired_link_stays_pending_while_its_event_cannot_be_read(
+    loop_env, monkeypatch, fault
+):
+    """AC-15 / AC-71: an unreadable or malformed event read never settles the link."""
+    env = loop_env
+    check = await _due_check(env)
+    real_read = PracticeStore.read_event
+
+    def failing(self, key):
+        if fault == "unreadable":
+            raise sqlite3.OperationalError("database is locked")
+        return {"rating": "bogus", "outcome": {}}
+
+    monkeypatch.setattr(PracticeStore, "read_event", failing)
+    expires = table(env.ledger, "SELECT expires_at FROM study_review_items")[0]["expires_at"]
+    env.clock.now = expires + 1
+    await env.service.poll_once()
+    assert table(env.ledger, "SELECT * FROM study_review_guidance") == []  # content still expires
+    assert _link(env, check)["state"] == "pending"
+    monkeypatch.setattr(PracticeStore, "read_event", real_read)
+    env.clock.now += 1
+    await env.service.poll_once()
+    row = _link(env, check)
+    assert (row["state"], row["refusal"], row["pending_answer"]) == (
+        "refused",
+        "native_source_unavailable",
+        None,
+    )
+
+
+async def test_no_code_outside_the_port_settles_an_outcome_link():
+    """AC-71 (a): one settlement path; the test-only expiry callback is gone."""
+    import ast
+    import inspect
+    from pathlib import Path
+
+    assert list(inspect.signature(StudyReviewLedger.retire_expired).parameters) == ["self"]
+    root = Path(__file__).resolve().parents[2]
+    callers = set()
+    for package in ("deeptutor", "deeptutor_cli"):
+        for path in (root / package).rglob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            assert "native_event=" not in text, path
+            for node in ast.walk(ast.parse(text)):
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                for call in ast.walk(node):
+                    if (
+                        isinstance(call, ast.Call)
+                        and isinstance(call.func, ast.Attribute)
+                        and call.func.attr in {"record_outcome", "refuse_outcome", "_settle_link"}
+                    ):
+                        callers.add((path.relative_to(root).as_posix(), node.name, call.func.attr))
+    ledger = "deeptutor/services/responsibility/study_review_ledger.py"
+    port = "deeptutor/app/study_review_checks.py"
+    # Only the ledger's own tx2 methods move a link to a terminal state ...
+    assert {(path, name) for path, name, attr in callers if attr == "_settle_link"} == {
+        (ledger, "record_outcome"),
+        (ledger, "refuse_outcome"),
+    }
+    # ... and only the port's keyed resolver calls them.
+    assert {path for path, _, attr in callers if attr != "_settle_link"} == {port}

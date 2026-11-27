@@ -937,10 +937,15 @@ def test_outcome_reads_are_scoped_to_the_member(ledger, clock, seq):
     assert verifiable["id"] == rid and "pending_answer" not in verifiable
 
 
-# -- AC-15: expiry and retention --
+# -- AC-15 / AC-71: expiry deletes content and settles no link --
+#
+# The settlement of a pending link of an expired review is the product loop's: the reconciler
+# goes through `PracticeCheckPort`'s keyed resolver (`test_study_review_native_check.py`, AC-15
+# and AC-71). The ledger tests here call `record_outcome` / `refuse_outcome` as that resolver
+# would, so they cover only what the ledger itself does.
 
 
-def test_expiry_deletes_review_state_resolves_pending_links_and_keeps_recorded_ones(
+def test_expiry_deletes_review_content_settles_no_link_and_retention_deletes_settled_ones(
     ledger, clock, seq
 ):
     recorded_review = due_check(ledger, clock, entry=1)
@@ -968,12 +973,20 @@ def test_expiry_deletes_review_state_resolves_pending_links_and_keeps_recorded_o
     schedule(ledger, schedule_with_notice)
     assert table(ledger, "SELECT count(*) AS n FROM study_review_shadow_notices")[0]["n"] >= 1
     clock.now += 6 * 86400
-    assert ledger.retire_expired(native_event=lambda _: None) >= 1  # Practice holds no event
+    assert ledger.retire_expired() >= 1
     assert table(ledger, "SELECT * FROM study_review_guidance") == []
     assert table(ledger, "SELECT * FROM study_review_notices") == []
     assert table(ledger, "SELECT * FROM study_review_shadow_notices") == []
     kept = link(ledger, recorded_review)
     assert kept["state"] == "recorded" and kept["entry_id"] == 1 and kept["pending_answer"] is None
+    waiting = link(ledger, pending_review)
+    assert (waiting["state"], waiting["refusal"]) == ("pending", None)  # expiry settled nothing
+    (queued,) = ledger.pending_outcomes(0, 8)
+    assert queued["review_live"] is False  # the reconciler's keyed resolver settles it
+    # The resolver found no event under the key and refuses it, as the port does.
+    ledger.refuse_outcome(
+        pending_review, 1, waiting["native_request_id"], "native_source_unavailable"
+    )
     gone = link(ledger, pending_review)
     assert (gone["state"], gone["refusal"], gone["pending_answer"]) == (
         "refused",
@@ -987,7 +1000,7 @@ def test_expiry_deletes_review_state_resolves_pending_links_and_keeps_recorded_o
     assert table(ledger, "SELECT * FROM study_review_check_outcomes") == []
 
 
-def test_an_expired_pending_link_becomes_late_when_practice_holds_the_event(ledger, clock, seq):
+def test_an_expired_pending_link_can_be_recorded_late_by_the_resolver(ledger, clock, seq):
     rid = due_check(ledger, clock)
     version = ledger.guided(*OWNER, rid, 1, "practice")["version"]
     frozen = ledger.submit_check(
@@ -1002,14 +1015,12 @@ def test_an_expired_pending_link_becomes_late_when_practice_holds_the_event(ledg
         correct=True,
     )
     clock.now += 6 * 86400
-    seen = []
-
-    def native_event(pending):
-        seen.append(pending["native_request_id"])
-        return {"rating": "good", "correct": True, "native_due_at": clock.now + 86400}
-
-    ledger.retire_expired(native_event=native_event)
-    assert seen == [frozen["native_request_id"]]
+    ledger.retire_expired()
+    assert link(ledger, rid)["state"] == "pending"
+    # The resolver found the event under the key: tx2 records it late from the event.
+    ledger.record_outcome(
+        rid, 1, frozen["native_request_id"], "good", True, clock.now + 86400, late=True
+    )
     row = link(ledger, rid)
     assert (row["state"], row["late"], row["correct"], row["pending_answer"]) == (
         "recorded",
@@ -1017,33 +1028,6 @@ def test_an_expired_pending_link_becomes_late_when_practice_holds_the_event(ledg
         1,
         None,
     )
-
-
-def test_an_expired_pending_link_stays_pending_when_the_native_read_fails(ledger, clock, seq):
-    rid = due_check(ledger, clock)
-    version = ledger.guided(*OWNER, rid, 1, "practice")["version"]
-    ledger.submit_check(
-        *OWNER,
-        rid,
-        1,
-        version,
-        command_id=seq(),
-        answer="B",
-        entry_id=7,
-        entry_version=0,
-        correct=True,
-    )
-    clock.now += 6 * 86400
-
-    def unreadable(_):
-        raise sqlite3.OperationalError("database is locked")
-
-    ledger.retire_expired(native_event=unreadable)
-    assert link(ledger, rid)["state"] == "pending"
-    (still,) = ledger.pending_outcomes(0, 8)
-    assert still["review_live"] is False  # the reconciler resolves it without writing
-    ledger.retire_expired(native_event=lambda pending: None)
-    assert link(ledger, rid)["refusal"] == "native_source_unavailable"
 
 
 # -- notice reads and sweeps --
@@ -1265,7 +1249,10 @@ def test_an_event_without_a_grade_cannot_make_an_objective_link_recorded(ledger,
         correct=True,
     )
     clock.now += 6 * 86400
-    ledger.retire_expired(native_event=lambda _: {"rating": "good", "correct": None})
+    ledger.retire_expired()
+    key = link(ledger, rid)["native_request_id"]
+    with pytest.raises(ValueError):
+        ledger.record_outcome(rid, 1, key, "good", None, None, late=True)
     assert link(ledger, rid)["state"] == "pending"  # left for the reconciler, never inflated
 
 
@@ -1289,7 +1276,7 @@ def submitted_link(ledger, clock, seq, *, entry=7, correct=True):
     return rid, frozen
 
 
-def test_expiry_without_a_native_callback_never_refuses_a_pending_link(ledger, clock, seq):
+def test_expiry_never_settles_a_pending_link(ledger, clock, seq):
     rid, _ = submitted_link(ledger, clock, seq)
     clock.now += 6 * 86400
     assert ledger.retire_expired() >= 1  # content still expires
@@ -1300,25 +1287,12 @@ def test_expiry_without_a_native_callback_never_refuses_a_pending_link(ledger, c
     assert still["review_live"] is False  # the reconciler reads Practice, then settles it
 
 
-@pytest.mark.parametrize(
-    "event",
-    [
-        {"correct": True},
-        {"rating": "bogus", "correct": True},
-        {"rating": "good", "correct": True, "native_due_at": "tomorrow"},
-        {"rating": "good", "correct": True, "native_due_at": float("inf")},
-        "good",
-    ],
-)
-def test_a_malformed_native_event_leaves_its_link_pending_and_review_content_still_expires(
-    ledger, clock, seq, event
-):
-    rid, _ = submitted_link(ledger, clock, seq)
-    clock.now += 6 * 86400
-    assert ledger.retire_expired(native_event=lambda _: event) >= 1
-    assert link(ledger, rid)["state"] == "pending"
-    assert table(ledger, "SELECT * FROM study_review_guidance") == []
-    assert table(ledger, "SELECT retired_at FROM study_review_items")[0]["retired_at"] is not None
+def test_retire_expired_takes_no_native_event_callback():
+    """AC-71 (a): the test-only settlement callback is gone; expiry has no way to settle a link."""
+    import inspect
+
+    assert list(inspect.signature(StudyReviewLedger.retire_expired).parameters) == ["self"]
+    assert not hasattr(StudyReviewLedger, "_expired_pending_links")
 
 
 def test_a_second_device_with_a_new_command_id_at_a_stale_version_conflicts(ledger, clock, seq):

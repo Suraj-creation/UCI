@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import sqlite3
+import time
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -1941,12 +1942,100 @@ async def test_a_withdrawn_source_after_a_timeout_starts_no_provider_attempt(
     saved = ledger.get("adult", "", review["id"], 1)
     assert (saved["status"], saved["reason"]) == ("blocked", "access_changed")
     assert len(calls) == 1 and len(_usage(ledger)) == 1  # no call, no new reservation
-    # BC deviation 1: the claim wrote a second attempt row, which closes `finished` unused
+    # H1: the already-created local claim closes `fenced`, never `finished` (completed work)
     assert saved["attempts"] == 2
+    assert [a["close_basis"] for a in _attempts(ledger, review["id"])] == [
+        "fenced_no_effect",
+        "fenced",
+    ]
+
+
+def _digest_changed(source):
+    async def read_source(workspace, session_id, **options):
+        return {**source, "digest": "d" * 64}
+
+    return read_source
+
+
+def _unreadable(*_args, **_kwargs):
+    from deeptutor.app.study_review_source import StudySourceUnavailable
+
+    raise StudySourceUnavailable("unavailable")
+
+
+@pytest.mark.parametrize("change", ["withdrawn", "digest_changed"])
+async def test_a_withdrawn_source_closes_the_claim_blocked_and_is_never_claimed_again(
+    execution, monkeypatch, caplog, change
+):
+    """AC-48 (b), H1: zero new dispatches and reservations once a withdrawal is detected; the
+    claim closes `fenced`, publishes nothing, is reported apart from provider attempts and
+    usage, and neither later polls nor the learner's `retry` re-claim the withdrawn source."""
+    service, ledger, review, source, *_ = execution
+    calls = await _first_timeout(service, ledger, review, monkeypatch)
+    monkeypatch.setattr(
+        service, "source", _withdrawn if change == "withdrawn" else _digest_changed(source)
+    )
+    reservations = []
+    real_reserve = ledger.reserve_usage_result
+    monkeypatch.setattr(
+        ledger,
+        "reserve_usage_result",
+        lambda *args, **kwargs: reservations.append(args) or real_reserve(*args, **kwargs),
+    )
+    with caplog.at_level(logging.INFO):
+        await _poll_and_finish(service)
+        for _ in range(3):  # later polls do not re-claim the withdrawn source
+            await _poll_and_finish(service)
+    saved = ledger.get("adult", "", review["id"], 1)
+    assert (saved["status"], saved["reason"], saved["attempts"]) == ("blocked", "access_changed", 2)
+    assert saved.get("result") is None  # no result published
+    assert reservations == [] and len(calls) == 1 and len(_usage(ledger)) == 1
+    assert [a["close_basis"] for a in _attempts(ledger, review["id"])] == [
+        "fenced_no_effect",
+        "fenced",
+    ]
+    closed = [r for r in caplog.records if getattr(r, "event", "") == "study_review.attempt_closed"]
+    assert [(r.close_basis, r.reserved_tokens) for r in closed] == [("fenced", 0)]
+    # The learner's retry is refused while the withdrawal stands, and nothing is claimed.
+    async with _custody_client(service, monkeypatch) as client:
+        retry = await client.post(
+            f"/api/study-reviews/{review['id']}/action", json={"revision": 1, "action": "retry"}
+        )
+    assert retry.status_code == 404
+    await _poll_and_finish(service)
+    assert len(_attempts(ledger, review["id"])) == 2 and len(calls) == 1
+    # Reported apart: the claim made no provider dispatch; the timed-out attempt holds usage.
+    executor = ledger.operator_counts(0, time.time() + 60)["executor"]
+    assert executor["claims_closed_without_provider_dispatch"] == 1
+    assert executor["provider_attempts"] == 1
+    assert (
+        executor["reserved_output_tokens_settled"],
+        executor["reserved_output_tokens_held"],
+    ) == (
+        0,
+        3072,
+    )
+    assert executor["attempts_by_close_basis"] == {"fenced_no_effect": 1, "fenced": 1}
+
+
+async def test_an_unreadable_source_is_no_withdrawal_and_keeps_its_disposition(
+    execution, monkeypatch
+):
+    """AC-48 (b): a source read that fails without a definitive withdrawal dispatches nothing
+    and keeps its S1 disposition; it is not closed or reported as a withdrawal."""
+    service, ledger, review, *_ = execution
+    calls = await _first_timeout(service, ledger, review, monkeypatch)
+    monkeypatch.setattr(service, "source", _unreadable)
+    await _poll_and_finish(service)
+    saved = ledger.get("adult", "", review["id"], 1)
+    assert (saved["status"], saved["reason"]) == ("blocked", "access_changed")
+    assert len(calls) == 1 and len(_usage(ledger)) == 1
     assert [a["close_basis"] for a in _attempts(ledger, review["id"])] == [
         "fenced_no_effect",
         "finished",
     ]
+    executor = ledger.operator_counts(0, time.time() + 60)["executor"]
+    assert executor["claims_closed_without_provider_dispatch"] == 1  # keyed on no reservation
 
 
 async def test_an_exhausted_allowance_after_a_timeout_fails_budget_exhausted_without_a_call(

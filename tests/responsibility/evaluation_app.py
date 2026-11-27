@@ -245,7 +245,18 @@ def study_review_crash(home, reviews):
     `key_wait_seconds = 0`: the resolver gives up at once and its `transient` result is written to
     `study-review-contend-result` before the cut.
     """
+    import logging
+    import sys
+
     from deeptutor.app.study_review_checks import CheckOp
+
+    # AC-70: the loop's revocation and restoration observations (INFO) reach the process log
+    # beside the write_after_revocation oracle (ERROR), so the harness can read both.
+    observations = logging.StreamHandler(sys.stdout)
+    observations.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    study_review_logger = logging.getLogger("deeptutor.app.study_review")
+    study_review_logger.setLevel(logging.INFO)
+    study_review_logger.addHandler(observations)
 
     cut = home / STUDY_REVIEW_CRASH_CUT
     port = reviews.port
@@ -1617,7 +1628,16 @@ def make_app(
                     raise RuntimeError(
                         "The review evaluation pilot profile was not seeded correctly"
                     )
-                with access.current_account(review_account, review_workspace, write=True):
+                # A crash-cut run may also restart after the account was disabled, given a
+                # learning policy or had its workspace archived (AC-70): the setup below then
+                # opens the owner's content-free bookkeeping scope instead of a write scope.
+                revoked = native_check and (home / "study-review-access-revoked").is_file()
+                scope = (
+                    access.bookkeeping_account(review_account, review_workspace)
+                    if revoked
+                    else access.current_account(review_account, review_workspace, write=True)
+                )
+                with scope:
                     reviews.assert_model(COMPANION_PAIR)
                     ledger = reviews.ledger()
                     if offer_review:

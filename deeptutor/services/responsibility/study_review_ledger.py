@@ -363,14 +363,6 @@ def _fingerprint(value) -> str:
 _RETIRED_FINGERPRINT = "retired"
 
 
-def _valid_native_event(event) -> bool:
-    """A Practice event the ledger may record: a known rating and a numeric or absent due time."""
-    if type(event) is not dict or event.get("rating") not in {"again", "hard", "good", "easy"}:
-        return False
-    due = event.get("native_due_at")
-    return due is None or (type(due) in (int, float) and math.isfinite(due))
-
-
 def _deadline(now: float, duration: float) -> float:
     if (
         type(duration) not in (int, float)
@@ -2413,6 +2405,21 @@ class StudyReviewLedger:
                    USING(lease_id) WHERE a.ended_at>=? AND a.ended_at<? AND u.settled_at IS NULL""",
                 window,
             ).fetchone()[0]
+            # AC-48 (b): a claim closed without any reservation made no provider dispatch,
+            # whatever its close basis; it is reported apart from provider attempts and usage.
+            dispatch = connection.execute(
+                """SELECT count(*) FILTER (WHERE n=0), count(*) FILTER (WHERE n>0),
+                          coalesce(sum(settled),0), coalesce(sum(unsettled),0)
+                   FROM (SELECT count(u.lease_id) AS n,
+                                sum(CASE WHEN u.settled_at IS NOT NULL
+                                    THEN u.reserved_output_tokens END) AS settled,
+                                sum(CASE WHEN u.lease_id IS NOT NULL AND u.settled_at IS NULL
+                                    THEN u.reserved_output_tokens END) AS unsettled
+                         FROM study_review_attempts AS a
+                         LEFT JOIN study_review_usage AS u USING(lease_id)
+                         WHERE a.ended_at>=? AND a.ended_at<? GROUP BY a.lease_id)""",
+                window,
+            ).fetchone()
             unconfirmed = connection.execute(
                 "SELECT count(*) FROM study_review_revisions WHERE status='stop_not_confirmed'"
             ).fetchone()[0]
@@ -2505,6 +2512,10 @@ class StudyReviewLedger:
                 "attempts_by_close_basis": attempts,
                 "reservations_held": held,
                 "stop_not_confirmed": unconfirmed,
+                "claims_closed_without_provider_dispatch": dispatch[0],
+                "provider_attempts": dispatch[1],
+                "reserved_output_tokens_settled": dispatch[2],
+                "reserved_output_tokens_held": dispatch[3],
             },
             "guidance": {
                 "by_binding": guidance_by_binding,
@@ -2963,81 +2974,18 @@ class StudyReviewLedger:
                 self._fence(connection, row, now, "blocked")
             return len(rows)
 
-    def _expired_pending_links(self, limit=_RETIRE_BATCH) -> list[dict]:
-        with self._transaction(write=False) as connection:
-            rows = connection.execute(
-                """SELECT o.* FROM study_review_check_outcomes AS o
-                   JOIN study_review_items AS i ON i.id=o.id
-                   WHERE o.state='pending' AND i.expires_at<=? ORDER BY o.created_at, o.id LIMIT ?""",
-                (self._clock(), limit),
-            ).fetchall()
-            return [
-                {
-                    **self._frozen(row),
-                    "review_id": row["id"],
-                    "revision": row["revision"],
-                    "owner_id": row["owner_id"],
-                    "workspace_id": row["workspace_id"],
-                    "self_report": bool(row["self_report"]),
-                }
-                for row in rows
-            ]
-
-    def retire_expired(self, *, native_event=None) -> int:
+    def retire_expired(self) -> int:
         """Drop expired review content in bounded batches, retaining proof metadata.
 
-        `native_event` is for ledger tests only: no product code passes it (a guard test fails
-        if one does), because a settlement outside the port's per-key path would bypass AC-64.
-        The product settles every pending link through `PracticeCheckPort`.
-
-        A link still pending at review expiry is resolved here (section 5.7). `native_event`
-        maps such a link to the Practice event under its key (`{rating, correct, native_due_at}`)
-        or `None`; an event makes the link `recorded` with `late`, no event makes it
-        `refused/native_source_unavailable`. Without a callback no link is resolved: Practice
-        is never asked, so nothing may be refused (section 8.1), and the reconciler settles it
-        later. A callback that raises, or returns a malformed event, leaves its link pending. It
-        runs before the transaction so a slow Practice read never holds the ledger.
+        Expiry scrubs content only (guidance, notices, shadow rows, review text, receipt
+        fingerprints) and settles no outcome link (FIRST_SLICE.md 8.1 item 6, AC-71): a link
+        still pending at review expiry keeps its frozen payload until the reconciler settles it
+        through `PracticeCheckPort`'s keyed resolver (the event read first, then `recorded/late`
+        or `refused/native_source_unavailable`, which scrubs `pending_answer`). Settled links
+        are deleted once `retain_until` passes.
         """
-        resolutions: dict[str, dict | None] = {}
-        for link in self._expired_pending_links() if native_event is not None else ():
-            try:
-                event = native_event(link)
-            except Exception:
-                logger.exception("Study review expiry could not read the native event")
-                continue
-            if event is not None and not _valid_native_event(event):
-                logger.error("Study review expiry ignored a malformed native event")
-                continue
-            resolutions[link["native_request_id"]] = event
         with self._transaction(write=True) as connection:
             now = self._clock()
-            for key, event in resolutions.items():
-                row = connection.execute(
-                    "SELECT * FROM study_review_check_outcomes WHERE native_request_id=?", (key,)
-                ).fetchone()
-                if row is None or row["state"] != "pending":
-                    continue
-                if event is None:
-                    self._settle_link(
-                        connection, row, now, recorded=None, refusal="native_source_unavailable"
-                    )
-                else:
-                    correct = None if row["self_report"] else event.get("correct")
-                    if not row["self_report"] and type(correct) is not bool:
-                        continue
-                    self._settle_link(
-                        connection,
-                        row,
-                        now,
-                        recorded={
-                            "correct": None if correct is None else int(correct),
-                            "native_due_at": event.get("native_due_at"),
-                            "access_checked_at": None,
-                            "late": True,
-                            "rating": event["rating"],
-                        },
-                        refusal=None,
-                    )
             items = connection.execute(
                 """SELECT id FROM study_review_items WHERE expires_at<=? AND retired_at IS NULL
                    ORDER BY expires_at, rowid LIMIT ?""",
@@ -3357,11 +3305,17 @@ class StudyReviewLedger:
         reason="",
         retry=False,
         stop_confirmed=True,
-        stop_basis: Literal["fenced_no_effect"] | None = None,
+        stop_basis: Literal["fenced_no_effect", "fenced"] | None = None,
     ):
+        """Close the attempt and settle its revision.
+
+        `stop_basis` names a closure that is not ordinary completion: `fenced_no_effect` for a
+        call that may still be outstanding, `fenced` for a claim closed before any provider
+        work because the source was withdrawn (AC-48 (b)).
+        """
         if state not in _FINISH_STATES or (state in _RESULT_STATES) != (result is not None):
             raise ValueError("Invalid study review outcome")
-        if stop_basis not in (None, "fenced_no_effect") or (
+        if stop_basis not in (None, "fenced_no_effect", "fenced") or (
             stop_basis is not None and (not stop_confirmed or state == "stop_not_confirmed")
         ):
             # A no-effect closure confirms the stop; it cannot also leave it unconfirmed.

@@ -248,6 +248,8 @@ class StudyReviewService:
             clock=clock,
             key_wait_seconds=key_wait_seconds,
             crash=lambda label: self._crash(label),
+            admission_mark=self._admission_mark,
+            admission_confirm=self._admission_confirm,
         )
         self._wake = asyncio.Event()
         self._worker: asyncio.Task | None = None
@@ -264,6 +266,9 @@ class StudyReviewService:
         # request handlers under one mutex. Kept in memory only.
         self._intervals: dict[tuple[str, str], list[dict]] = {}
         self._intervals_mutex = threading.Lock()
+        # How many intervals each member has opened in this process: a native write's final
+        # admission confirms that none opened since its mark (6.9 step 7).
+        self._opened: dict[tuple[str, str], int] = {}
         self._incarnation_started: float | None = None
         self._flagged: set[str] = set()
         self._next_sweep = 0.0
@@ -324,6 +329,26 @@ class StudyReviewService:
             if self._open_interval_of((owner_id, workspace_id)) is not None:
                 return None  # no new write until the restoration is observed (6.9)
         return True
+
+    def _admission_mark(self, owner_id: str, workspace_id: str) -> tuple[float, int] | None:
+        """The decision time of a native write's final admission, taken under the mutex.
+
+        `None` while the member has an open observed revoked interval. Otherwise the decision
+        time (persisted as the write's `access_checked_at`) and the member's count of opened
+        intervals. An observation that follows takes the mutex later, so its `observed_at` is
+        not earlier than this time and the oracle never flags a witness persisted before it.
+        """
+        pair = (owner_id, workspace_id)
+        with self._intervals_mutex:
+            if self._open_interval_of(pair) is not None:
+                return None
+            return self._clock(), self._opened.get(pair, 0)
+
+    def _admission_confirm(self, owner_id: str, workspace_id: str, opened: int) -> bool:
+        """Whether no revocation of the member was observed since its admission mark."""
+        pair = (owner_id, workspace_id)
+        with self._intervals_mutex:
+            return self._opened.get(pair, 0) == opened and self._open_interval_of(pair) is None
 
     @contextmanager
     def actor(self, proof, *, write: bool = False):
@@ -696,6 +721,7 @@ class StudyReviewService:
         self._intervals.setdefault(pair, []).append(
             {"observed_at": now, "cause": cause, "restored_at": None}
         )
+        self._opened[pair] = self._opened.get(pair, 0) + 1
         closed = [i for i in self._intervals[pair] if i["restored_at"] is not None]
         for stale in closed[:-_CLOSED_INTERVALS]:
             self._intervals[pair].remove(stale)
@@ -735,13 +761,14 @@ class StudyReviewService:
         """
         if profile is None or not profile.enabled:
             return
-        now = self._clock()
         listed = {(member.account_id, member.workspace_id) for member in profile.members}
         revoked = dict(denied)
         for pair in self._members_seen - listed:
             revoked.setdefault(pair, "profile_removed")
         self._members_seen |= listed
         with self._intervals_mutex:
+            # Read under the mutex, so `observed_at` is ordered with admission marks (6.9 step 7).
+            now = self._clock()
             for pair, cause in revoked.items():
                 if self._open_interval_of(pair) is None:
                     self._open_interval(pair, cause, now)
@@ -1171,13 +1198,24 @@ class StudyReviewService:
                 stage.cancel()
                 return
 
-    def _finish(self, ledger, lease, trace: dict, *, known_ended: bool = True, **fields) -> bool:
+    def _finish(
+        self,
+        ledger,
+        lease,
+        trace: dict,
+        *,
+        known_ended: bool = True,
+        withdrawn: bool = False,
+        **fields,
+    ) -> bool:
         """`ledger.finish` for this attempt, then the `attempt_closed` log (9.1).
 
         A call that may still be outstanding closes as `fenced_no_effect`: every write of the
         attempt is fenced, so the only possible effect is spend, which stays reserved (OD-2).
+        A definitive source withdrawal closes the claim `fenced`, never `finished`, which would
+        read as completed work (AC-48 (b)).
         """
-        basis = None if known_ended else "fenced_no_effect"
+        basis = "fenced_no_effect" if not known_ended else "fenced" if withdrawn else None
         done = ledger.finish(*lease, stop_confirmed=True, stop_basis=basis, **fields)
         logger.info(
             "study_review.attempt_closed",
@@ -1308,12 +1346,19 @@ class StudyReviewService:
             PilotUnavailable,
             StudySourceUnavailable,
             ReviewSourceChanged,
-        ):
+        ) as error:
+            # AC-48 (b): a definitive withdrawal (the pin resolves `withdrawn`, or its digest
+            # changed) was detected before any further reservation or dispatch. The local claim
+            # closes `fenced` and the revision `blocked`, which no poll claims again.
+            withdrawn = isinstance(error, ReviewSourceChanged) or (
+                isinstance(error, StudySourceUnavailable) and error.code == "withdrawn"
+            )
             self._finish(
                 ledger,
                 lease,
                 trace,
                 known_ended=known_ended,
+                withdrawn=withdrawn,
                 state="blocked",
                 reason="access_changed",
             )

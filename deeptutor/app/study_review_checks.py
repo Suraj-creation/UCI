@@ -188,10 +188,22 @@ class PracticeCheckPort:
     the pilot, recorded age below 18), `None` unknown or paused (the write waits).
     `key_wait_seconds` bounds how long a resolver waits for a key held by another resolver; a
     wait that expires is transient and never a refusal. `crash(label)` is the owner's test hook,
-    called under the key at `after_practice` and `after_tx2`. `before_practice_commit(key)` and
-    `key_waiting(key)` are test hooks (no-ops by default): the first runs after the writer's
-    recheck and its persisted `access_checked_at`, immediately before the Practice transaction;
-    the second runs in a resolver that found the key held, just before it waits for it.
+    called under the key at `after_practice` and `after_tx2`.
+
+    Every new Practice transaction, a version-conflict retry included, needs its own final
+    admission (6.9 step 7, 8.1 item 2): current account and workspace, pilot membership and the
+    source just re-resolved. `admission_mark(owner_id, workspace_id)` and
+    `admission_confirm(owner_id, workspace_id, token)` order that decision against observed
+    revocation: the mark answers `(checked_at, token)`, or `None` while the member has an open
+    observed revoked interval; the confirm answers whether no revocation of the member was
+    observed since the mark. The owner takes both under its revoked-interval mutex, which covers
+    in-memory state only. Without them (a port built alone) every mark passes.
+
+    Test hooks (no-ops by default): `before_final_admission(key)` runs after the link read or
+    replay and the source validation, before each final admission; `after_version_rollback(key)`
+    after a version-conflict rollback, before the retry's admission; `before_practice_commit(key)`
+    after the admission and its persisted `access_checked_at`, immediately before the Practice
+    transaction; `key_waiting(key)` in a resolver that found the key held, just before it waits.
     """
 
     def __init__(
@@ -202,6 +214,8 @@ class PracticeCheckPort:
         clock: Callable[[], float] = time.time,
         key_wait_seconds: float = 5.0,
         crash: Callable[[str], None] = _noop,
+        admission_mark: Callable[[str, str], tuple[float, object] | None] | None = None,
+        admission_confirm: Callable[[str, str, object], bool] | None = None,
     ) -> None:
         self.access = access
         self._member_check = member_check
@@ -214,6 +228,10 @@ class PracticeCheckPort:
         self._idle = threading.Condition()
         self._inflight = 0
         self._idle = threading.Condition()
+        self._admission_mark = admission_mark or (lambda _owner, _workspace: (self._clock(), None))
+        self._admission_confirm = admission_confirm or (lambda _owner, _workspace, _token: True)
+        self.before_final_admission: Callable[[str], None] = _noop
+        self.after_version_rollback: Callable[[str], None] = _noop
         self.before_practice_commit: Callable[[str], None] = _noop
         self.key_waiting: Callable[[str], None] = _noop
 
@@ -616,7 +634,8 @@ class PracticeCheckPort:
     def _write_in_scope(
         self, workspace_id: str, pin, op: CheckOp, link: dict, ledger
     ) -> NativeResult | _Refuse:
-        """Recheck authority, then the one new write; a replay of a committed event is no write."""
+        """Preflight, the source check, then the one new write; a replay of a committed event is
+        content-free reconciliation under the original key and no write."""
         try:
             store = self._store(workspace_id)
             allowed = self._member_check(op.owner_id, workspace_id)
@@ -629,26 +648,76 @@ class PracticeCheckPort:
                 return item
             event = store.read_event(op.native_request_id)
             if event is not None:
-                # Committed earlier (a cut between the Practice commit and tx2): no new write.
+                # Committed earlier (a cut between the Practice commit and tx2): no new write,
+                # and the witness persisted for that commit is kept, never replaced.
                 return self._record_from_event(
                     ledger, op, link, event, late=link["access_checked_at"] is None
                 )
-            checked_at = self._clock()
-            try:
-                ledger.note_access_check(
-                    op.review_id, op.revision, op.native_request_id, checked_at
-                )
-            except Exception as exc:
-                return self._ledger_down("note the access check of", exc)
-            self.before_practice_commit(op.native_request_id)
             return self._practice_review(store, workspace_id, pin, op, link, ledger, item)
         except NativeUnavailable:
             return NativeResult("transient", reason="practice")
         except (sqlite3.Error, OSError):
             return NativeResult("transient", reason="practice")
 
+    def _authority(self, owner_id: str, workspace_id: str) -> NativeResult | _Refuse | None:
+        """Current account, workspace and pilot membership from fresh reads; `None` allows."""
+        try:
+            with self.access.current_account(owner_id, workspace_id, write=True):
+                pass
+        except AccessError as exc:
+            if exc.code in DEFINITE_DENIALS:
+                return _Refuse("access_lost")
+            return NativeResult("transient", reason=exc.code)
+        except (WorkspaceError, OSError):
+            return NativeResult("transient", reason="workspace_unavailable")
+        allowed = self._member_check(owner_id, workspace_id)
+        if allowed is None:
+            return NativeResult("transient", reason="pilot_unavailable")
+        if allowed is False:
+            return _Refuse("access_lost")
+        return None
+
+    def _admit(self, workspace_id: str, op: CheckOp, ledger) -> NativeResult | _Refuse | None:
+        """The final admission of one new Practice transaction (6.9 step 7); `None` admits.
+
+        It runs after the source was re-resolved for this transaction. The account, workspace and
+        membership reads happen outside the owner's mutex; the mark and the confirm take it for
+        in-memory state only. A revocation observed before the mark denies; one observed between
+        the mark and the confirm (the persisted witness lies between them) stops the write; one
+        observed after the confirm meets an admitted transaction, which may finish. A stopped
+        admission is decided again from current state: a definite denial takes the keyed refusal
+        path (the event read first), anything else leaves the link pending.
+        """
+        key = op.native_request_id
+        self.before_final_admission(key)
+        denied = self._authority(op.owner_id, workspace_id)
+        if denied is not None:
+            return denied
+        mark = self._admission_mark(op.owner_id, workspace_id)
+        if mark is None:
+            return self._authority(op.owner_id, workspace_id) or NativeResult(
+                "transient", reason="revocation_observed"
+            )
+        checked_at, token = mark
+        try:
+            noted = ledger.note_access_check(op.review_id, op.revision, key, checked_at)
+        except Exception as exc:
+            return self._ledger_down("note the access check of", exc)
+        if not noted:
+            return NativeResult("transient", reason="no_link")
+        if not self._admission_confirm(op.owner_id, workspace_id, token):
+            return self._authority(op.owner_id, workspace_id) or NativeResult(
+                "transient", reason="revocation_observed"
+            )
+        return None
+
     def _practice_review(self, store, workspace_id, pin, op: CheckOp, link, ledger, item):
         for attempt in range(1, _VERSION_RETRIES + 2):
+            # An admission belongs to one Practice transaction: each retry earns its own.
+            refused = self._admit(workspace_id, op, ledger)
+            if refused is not None:
+                return refused
+            self.before_practice_commit(op.native_request_id)
             try:
                 outcome = store.review(
                     op.entry_id,
@@ -660,11 +729,12 @@ class PracticeCheckPort:
                     origin=op.origin,
                 )
             except ReviewConflict:
+                self.after_version_rollback(op.native_request_id)
                 event = store.read_event(op.native_request_id)
                 if event is not None:
                     return self._record_from_event(ledger, op, link, event, late=True)
                 # Another tab reviewed natively, or the entry was edited: re-read the version and
-                # recheck the digest against it before the retry.
+                # recheck the digest against it before the retry's admission.
                 item = self._fresh_item(store, workspace_id, pin, op)
                 if not isinstance(item, dict):
                     return item
