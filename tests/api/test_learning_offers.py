@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import sqlite3
 from types import SimpleNamespace
+from typing import get_args
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -17,7 +18,7 @@ from deeptutor.app import learning_offers
 from deeptutor.app.learning_offer_signals import OfferSignal, OfferSourceUnavailable
 from deeptutor.app.study_review import StudyReviewService
 from deeptutor.app.study_review_source import StudySourceUnavailable
-from deeptutor.services.learning_offer_store import LearningOfferStore
+from deeptutor.services.learning_offer_store import LearningOfferStore, OfferAction
 from deeptutor.services.practice.scheduler import schedule
 from deeptutor.services.practice.storage import PracticeStore
 from deeptutor.services.responsibility.access import AccessError
@@ -362,13 +363,14 @@ def test_holdout_can_review_in_practice_without_offer_derived_work(
     write_profile("visible", holdout=True)
     opt_in(client)
     owner.evaluate_once()
-    (held,) = owner._store("alice", "biology").entries()
+    offer_store = owner._store("alice", "biology")
+    (held,) = offer_store.entries()
     offers = client.get("/api/learning-offers").json()
     assert offers["phase"] == "holdout" and offers["items"] == []
     assert client.get(
         f"/api/study-reviews/offers/{held['id']}", params={"version": held["version"]}
     ).status_code == 404
-    for action in ("open", "dismiss"):
+    for action in get_args(OfferAction):
         assert client.post(
             f"/api/learning-offers/{held['id']}/action",
             json={"action": action, "version": held["version"]},
@@ -407,6 +409,9 @@ def test_holdout_can_review_in_practice_without_offer_derived_work(
     with sqlite3.connect(ledger.path) as connection:
         assert connection.execute("SELECT COUNT(*) FROM study_review_guidance").fetchone() == (0,)
         assert connection.execute("SELECT COUNT(*) FROM study_review_notices").fetchone() == (0,)
+        assert connection.execute("SELECT COUNT(*) FROM study_review_usage").fetchone() == (0,)
+    with sqlite3.connect(offer_store.path) as connection:
+        assert connection.execute("SELECT phase FROM daily_reservations").fetchall() == [("holdout",)]
 
 
 @pytest.mark.parametrize("kind", ["mastery", "practice"])

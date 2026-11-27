@@ -116,7 +116,6 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
   const recoveryShown = recovery?.kind === 'missing' && state && !accepts(state, recovery.command) ? null : recovery
   const formLocked = recoveryShown !== null && !(state && state.version !== recoveredVersion(recoveryShown))
   const staleMessage = staleVisible ? t(prefix + 'stale', { time: formatTime(i18n.language, state?.submitted_at) }) : null
-  const readKind = view.kind
 
   useEffect(() => {
     if (checking || !targetKey || !scope || !id || revision === undefined || !isReviewScopeCurrent(scope)) return
@@ -136,14 +135,14 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
     }
 
     const visit = navigation.current
-    if (readKind === 'loading') return
-    // A replacement read can supply the first view when focus interrupts loading.
+    if (!state) return
+    // A retry or replacement read can supply the first authorized view.
     visit.settled = true
-    if (state?.phase === 'due' && state.can_write) {
+    if (state.phase === 'due' && state.can_write) {
       void openGuidedCheck(workspace, id, { command_id: randomUuid(), revision, entry: visit.entry }, AbortSignal.timeout(10_000))
         .catch(() => undefined)
     }
-  }, [checking, id, readKind, revision, scope, state, targetKey, workspace])
+  }, [checking, id, revision, scope, state, targetKey, workspace])
 
   useEffect(() => {
     if (focusKey === null) {

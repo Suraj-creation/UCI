@@ -340,6 +340,18 @@ it('records one open when focus replaces the initial read before any projection 
   expect(opens).toHaveLength(1)
 })
 
+it('records the first due view after a transient arrival error (AC-76)', async () => {
+  let reads = 0
+  const { opens } = route({ get: () => ++reads === 1
+    ? Response.json({}, { status: 503 })
+    : Response.json(practiceDue) })
+  render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Check status' }))
+  expect(await screen.findByRole('heading', { name: practiceDue.question })).toBeVisible()
+  await waitFor(() => expect(opens).toHaveLength(1))
+  expect(opens[0].body).toMatchObject({ revision: 2, entry: 'direct' })
+})
+
 it('does not count a scheduled view becoming due in the background or a submission from that view (AC-76)', async () => {
   vi.useFakeTimers()
   let current: Record<string, unknown> = { ...practiceDue, phase: 'scheduled', question: null }

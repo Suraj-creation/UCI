@@ -1193,3 +1193,8 @@ Verification on Windows in temporary homes: the application/route RED had seven 
 - AC-76 threshold fixtures now include 22 actual releases, three open receipts and both the complete and missing-receipt samples. The route tests retain separate privacy assertions. The backend contract now describes reverse-order supersession.
 
 Windows evidence: 9 targeted route and Practice cases, 63 notice cases and 57 focused guided and inbox web tests passed. The preceding broader H3 backend run returned 391 passed with one POSIX mode assertion excluded on Windows. H3 `check:fast` reached the node tests and returned nonzero; the named existing stale-turn test reproduced in isolation (7 passed, 1 failed). Typecheck, web dependency boundaries and contract checks passed. The Linux matrix and exact T17 gate remain separate.
+
+### H3 review round 2
+
+- AC-76 waits for the first authorized state. A transient initial HTTP failure leaves the navigation pending. Retry can record its first due view, and a first accepted non-due view still consumes that navigation. The new regression reproduced zero opens before the fix. It passed with the three focused navigation and refresh cases afterward.
+- AC-16 distinguishes the holdout's phase-scoped opportunity tally from a study-review model or token reservation. The route test verifies generic denial for every supported offer action, zero review, guidance, notice and usage rows, one holdout tally, and the unchanged native schedule. The case passed in a fresh Windows test home.
