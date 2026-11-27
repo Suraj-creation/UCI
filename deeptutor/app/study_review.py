@@ -550,7 +550,10 @@ class StudyReviewService:
                 self._worker = None
                 self._release_lock()
         # The grace period bounds the wait. The last admitted thread owns the lock's release.
-        await asyncio.to_thread(self.port.drain, _CLOSE_DRAIN_SECONDS)
+        with suppress(TimeoutError):
+            await asyncio.wait_for(
+                asyncio.to_thread(self.port.drain, _CLOSE_DRAIN_SECONDS), _CLOSE_DRAIN_SECONDS
+            )
 
     # -- store lock (FIRST_SLICE.md 8.2, F16) --
 

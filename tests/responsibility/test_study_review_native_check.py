@@ -2329,10 +2329,10 @@ async def test_close_keeps_the_store_lock_until_an_in_flight_resolver_is_done(
     closing = asyncio.create_task(env.service.close())
     other = env.make_service(lock=False)
     try:
-        await _wait(draining)
         if grace_expired:
             await closing
         else:
+            await _wait(draining)
             assert not closing.done()
         assert env.service.holds_store_lock()
         assert env.service._take_lock() is False
@@ -2380,6 +2380,22 @@ async def test_close_with_a_resolver_queued_for_its_thread(loop_env, monkeypatch
     await env.service.close()
     assert not env.service.holds_store_lock()
     assert _link(env, check)["state"] == "pending" and _events(env, check.entry_id) == []
+
+
+async def test_close_grace_includes_waiting_to_start_the_drain(loop_env, monkeypatch):
+    service = loop_env.service
+    executor_ready = asyncio.Event()
+    real_to_thread = asyncio.to_thread
+
+    async def wait_for_executor(function, *args, **kwargs):
+        if function == service.port.drain:
+            await executor_ready.wait()
+        return await real_to_thread(function, *args, **kwargs)
+
+    monkeypatch.setattr(asyncio, "to_thread", wait_for_executor)
+    monkeypatch.setattr("deeptutor.app.study_review._CLOSE_DRAIN_SECONDS", 0.01)
+    await asyncio.wait_for(service.close(), timeout=1)
+    assert not service.holds_store_lock()
 
 
 async def _due_notice(env, *, remind=True, question_id="q1", advance=True):

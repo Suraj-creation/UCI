@@ -15,3 +15,9 @@ The first independent pass reported the custody findings and ended before return
 A second reviewer checked `2538d256a79e94af58e5bf6a74d34dab22c6f942`, verified all three custody fixes and ran 16 focused cases. The combined logging and study-review suite returned 550 passed, five failed and 22 skipped on Windows. The failures assert POSIX file modes or create symlinks on this host. The combined notice and schedule logging case passed.
 
 The reviewer found one remaining material lifecycle issue. A graceful close could release the store lock after its grace wait even while an admitted resolver continued. Two ordinary queue cases also lacked a clear distinction between work that had started and work still waiting for a thread. The legacy acknowledgement comment needed to identify the separate counting receipt used for D-6.
+
+## Verification
+
+Fresh verification of `2e8a5b73fd263c8380119f9c4d35f88b78615461` approved the ownership fix with no remaining blocker or major. The last admitted resolver keeps the store lock through settlement. A waiting request cannot enter a later owner period, and the foreground route checks the same owner after awaiting Practice reads. Thirteen focused tests passed. The combined logging and study-review run returned 556 passed, five failed and 22 skipped on Windows. The five failures are the existing POSIX mode and symlink cases. Combined notice and schedule logging passed.
+
+One minor remained in the timing contract. The condition wait began only after the default executor started it. The follow-up applies the deadline at the coroutine boundary and leaves actual lock release with the last admitted thread. The scheduling regression failed before the deadline fix. The final focused run passed all 14 cases and Ruff and whitespace checks passed.
