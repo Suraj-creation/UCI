@@ -1185,3 +1185,11 @@ Base `822a3c933779bf10fe1383d1cc09ea0d627588e6`. Same-chat continuation of the a
 - No schema change. The authenticated open and bounded operator windows are in the regenerated web contracts. The legacy offer, guided, notice and summary entry points remain available.
 
 Verification on Windows in temporary homes: the application/route RED had seven expected failures and the holdout case passed; the final focused route, holdout and shadow group passed all 9 cases. All 61 notice tests passed. The ledger helper reran four failing POSIX-mode or symlink assertions on the unchanged base and reproduced them. Four focused web files passed 95 tests and targeted ESLint passed. Generated contract parity, architecture boundaries, all five import layering contracts and whitespace passed. The broader Windows and full web gates are tracked separately from Linux qualification.
+
+### H3 review round 1
+
+- AC-76 now settles the navigation on the first accepted projection. A canceled fetch does not consume it, while a later poll after an accepted non-due view stays ineligible. The corrected focus regression failed with zero opens before the fix, then passed with one open and the original Continue provenance.
+- AC-57/75 now counts later qualifying checks separately from the first scoped item observation. The router fixture covers both submission orders, original native receipts, origin and elapsed evidence, and replay without a second schedule mutation. AC-16 covers offer actions, review prepare denial, the exact native schedule and zero derived review, guidance or notice records.
+- AC-76 threshold fixtures now include 22 actual releases, three open receipts and both the complete and missing-receipt samples. The route tests retain separate privacy assertions. The backend contract now describes reverse-order supersession.
+
+Windows evidence: 9 targeted route and Practice cases, 63 notice cases and 57 focused guided and inbox web tests passed. The preceding broader H3 backend run returned 391 passed with one POSIX mode assertion excluded on Windows. H3 `check:fast` reached the node tests and returned nonzero; the named existing stale-turn test reproduced in isolation (7 passed, 1 failed). Typecheck, web dependency boundaries and contract checks passed. The Linux matrix and exact T17 gate remain separate.

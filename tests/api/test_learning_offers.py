@@ -3,6 +3,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import json
+import sqlite3
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -17,6 +18,7 @@ from deeptutor.app.learning_offer_signals import OfferSignal, OfferSourceUnavail
 from deeptutor.app.study_review import StudyReviewService
 from deeptutor.app.study_review_source import StudySourceUnavailable
 from deeptutor.services.learning_offer_store import LearningOfferStore
+from deeptutor.services.practice.scheduler import schedule
 from deeptutor.services.practice.storage import PracticeStore
 from deeptutor.services.responsibility.access import AccessError
 from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
@@ -366,6 +368,21 @@ def test_holdout_can_review_in_practice_without_offer_derived_work(
     assert client.get(
         f"/api/study-reviews/offers/{held['id']}", params={"version": held["version"]}
     ).status_code == 404
+    for action in ("open", "dismiss"):
+        assert client.post(
+            f"/api/learning-offers/{held['id']}/action",
+            json={"action": action, "version": held["version"]},
+        ).status_code == 404
+    assert client.post(
+        f"/api/study-reviews/offers/{held['id']}",
+        json={
+            "command_id": str(uuid4()),
+            "offer_version": held["version"],
+            "source_revision": "a" * 64,
+            "title": "A withheld review",
+            "criteria": ["Use the selected question"],
+        },
+    ).status_code == 404
 
     before = practice_store.state(item["id"])
     response = client.post(
@@ -383,8 +400,13 @@ def test_holdout_can_review_in_practice_without_offer_derived_work(
     assert after["review_count"] == before["review_count"] + 1
     event = practice_store.read_event("holdout-native-review")
     assert event["outcome"]["correct"] is True and "origin" not in event["outcome"]
-    assert after["due_at"] == event["outcome"]["due_at"] and after["due_at"] > before["due_at"]
+    expected = schedule(before, "good", event["reviewed_at"])
+    assert {key: after[key] for key in expected} == expected
+    assert event["outcome"]["due_at"] == expected["due_at"]
     assert ledger.list("alice", "biology") == []
+    with sqlite3.connect(ledger.path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM study_review_guidance").fetchone() == (0,)
+        assert connection.execute("SELECT COUNT(*) FROM study_review_notices").fetchone() == (0,)
 
 
 @pytest.mark.parametrize("kind", ["mastery", "practice"])

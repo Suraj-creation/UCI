@@ -1265,6 +1265,7 @@ class StudyReviewService:
         links = await asyncio.to_thread(ledger.eligible_check_links, since, until)
         summary = {
             "observations": len(links),
+            "later_checks": sum(link["later_checks"] for link in links),
             "preceded_by_native": 0,
             "intervening_review": 0,
             "schedule_changes": 0,

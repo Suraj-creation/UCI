@@ -2580,7 +2580,10 @@ async def test_route_d6_window_verdict_survives_privacy_suppression(
         assert (await _get(env, path, invalid, role="admin")).status_code == 422
 
 
-async def test_two_authorized_revisions_record_two_native_events_but_one_d6_observation(route_env):
+@pytest.mark.parametrize("order", [(2, 1), (1, 2)])
+async def test_two_authorized_revisions_record_two_native_events_but_one_d6_observation(
+    route_env, order
+):
     """AC-57/75: the evidence count is about a scoped item, not about receipt volume."""
     env = route_env
     entry, pin, _ = await _seed(env)
@@ -2599,12 +2602,29 @@ async def test_two_authorized_revisions_record_two_native_events_but_one_d6_obse
     since = env.clock.now - 1
     path = f"{BASE}/{rid}/guided"
 
-    for revision in (2, 1):
+    for index, revision in enumerate(order):
         view = await _get(env, path, {"revision": revision})
         assert view.status_code == 200 and view.json()["phase"] == "due"
-        recorded = await _post(env, path, {**_check(view.json()), "revision": revision})
+        command = {**_check(view.json()), "revision": revision}
+        recorded = await _post(env, path, command)
         assert recorded.status_code == 200, recorded.text
         assert recorded.json()["outcome"]["state"] == "recorded"
+        snapshot = _store(env).state(entry)
+        replay = await _post(env, path, command)
+        assert replay.status_code == 200 and replay.json()["outcome"] == recorded.json()["outcome"]
+        assert _store(env).state(entry) == snapshot
+        assert len(_events(env, entry)) == index + 1
+        (link_row,) = table(
+            env.ledger,
+            "SELECT native_request_id FROM study_review_check_outcomes WHERE id=? AND revision=?",
+            rid,
+            revision,
+        )
+        event = _store(env).read_event(link_row["native_request_id"])
+        provenance = event["outcome"]["origin"]
+        assert provenance["revision"] == revision and provenance["delay_s"] >= DELAY
+        assert provenance["reference_access"] == "retrievable"
+        assert bool(provenance["preceded_by_native"]) is (index > 0)
         env.clock.now += 1
 
     events = _events(env, entry)
@@ -2614,12 +2634,13 @@ async def test_two_authorized_revisions_record_two_native_events_but_one_d6_obse
     assert first["state"] == older["state"] == "recorded"
     assert len({row["request_id"] for row in events}) == 2
     provenance = "SELECT preceded_by_native FROM study_review_check_outcomes WHERE id=? AND revision=?"
-    first_link = table(env.ledger, provenance, rid, 2)
-    second_link = table(env.ledger, provenance, rid, 1)
+    first_link = table(env.ledger, provenance, rid, order[0])
+    second_link = table(env.ledger, provenance, rid, order[1])
     assert first_link == [{"preceded_by_native": 0}]
     assert second_link == [{"preceded_by_native": 1}]
     summary = await env.service.operator_summary(since=since, until=env.clock.now)
     assert summary["eligible_checks"]["observations"] == 1
+    assert summary["eligible_checks"]["later_checks"] == 1
 
 
 def _check(state, answer="B", **fields):

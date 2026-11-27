@@ -2466,7 +2466,7 @@ class StudyReviewLedger:
             return [dict(row) for row in rows]
 
     def eligible_check_links(self, since, until) -> list[dict]:
-        """First recorded objective check per scoped Practice item in the accrual window."""
+        """First recorded objective check per scoped Practice item and count of later checks."""
         with self._transaction(write=False) as connection:
             rows = connection.execute(
                 """WITH ranked AS (
@@ -2475,16 +2475,19 @@ class StudyReviewLedger:
                             o.correct, o.rating, o.preceded_by_native, o.origin_json,
                             o.created_at-o.delay_seconds AS scheduled_at,
                             row_number() OVER (
-                                PARTITION BY o.owner_id, o.workspace_id, o.entry_id
+                                scoped_item
                                 ORDER BY o.recorded_at, o.created_at, o.id, o.revision
-                            ) AS item_rank
+                            ) AS item_rank,
+                            count(*) OVER scoped_item - 1 AS later_checks
                      FROM study_review_check_outcomes AS o
                      WHERE o.state='recorded' AND o.self_report=0 AND o.correct IS NOT NULL
                        AND o.recorded_at>=? AND o.recorded_at<?
+                     WINDOW scoped_item AS (PARTITION BY o.owner_id, o.workspace_id, o.entry_id)
                    )
                    SELECT c.id, c.revision, c.owner_id, c.workspace_id, c.entry_id,
                           c.native_request_id, c.created_at, c.recorded_at, c.native_due_at,
                           c.correct, c.rating, c.preceded_by_native, c.origin_json, c.scheduled_at,
+                          c.later_checks,
                           EXISTS (
                               SELECT 1 FROM study_review_check_outcomes AS o
                               WHERE o.owner_id=c.owner_id AND o.workspace_id=c.workspace_id

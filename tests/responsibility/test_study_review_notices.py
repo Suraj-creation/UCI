@@ -1556,6 +1556,45 @@ def test_notice_counts_expired_revisions_even_if_retired_after_window_end(ledger
     assert (counts["available"], counts["retired_in_window"]) == (0, 1)
 
 
+@pytest.mark.parametrize("missing", [0, 2])
+def test_notice_open_totals_cover_both_release_days(ledger, clock, seq, missing):
+    start = clock.now
+    first_release = start + DELAY + 6000
+    for day in range(2):
+        clock.now = start + day * 86400
+        plans = []
+        for number in range(11):
+            scope = (f"adult-{day}-{number}", "biology")
+            rid = publish(ledger, scope)
+            plans.append((scope, rid, schedule(ledger, rid, scope=scope)["version"]))
+        clock.now = first_release + day * 86400
+        assert len(ledger.release_due_notices()) == 11
+        entries = ("due_checks", "continue") if day == 0 else ("direct",)
+        for (scope, rid, _), entry in zip(plans, entries):
+            assert ledger.record_check_open(*scope, rid, 1, seq(), entry) is True
+        if day == 1:
+            for scope, rid, version in plans[1 : 1 + missing]:
+                ledger.submit_check(
+                    *scope,
+                    rid,
+                    1,
+                    version,
+                    command_id=seq(),
+                    answer="B",
+                    entry_id=7,
+                    entry_version=0,
+                    correct=True,
+                )
+
+    assert ledger.notice_open_counts(first_release, clock.now + 1) == {
+        "available": 22,
+        "opened": 3,
+        "missing_receipt": missing,
+        "retired_in_window": 0,
+        "by_entry": {"due_checks": 1, "continue": 1, "direct": 1},
+    }
+
+
 def test_opted_in_shadow_opportunity_is_persistent_and_never_backfilled(ledger, clock, seq):
     rids = [publish(ledger, entry=entry) for entry in (7, 8)]
     for rid in rids:
@@ -1675,6 +1714,8 @@ def test_eligible_check_links_rank_recorded_objective_checks_in_the_window(ledge
 
     earlier, separate_workspace = ledger.eligible_check_links(start, clock.now)
     assert earlier["id"] == first and separate_workspace["id"] == other_scope
+    assert earlier["later_checks"] == 1
+    assert separate_workspace["later_checks"] == 0
     assert earlier["intervening_review"] is True
     assert separate_workspace["intervening_review"] is False
     assert earlier["preceded_by_native"] is True
@@ -1682,4 +1723,5 @@ def test_eligible_check_links_rank_recorded_objective_checks_in_the_window(ledge
     assert earlier["native_due_at"] == start + 86400
     (later_window,) = ledger.eligible_check_links(start + 1, start + 2)
     assert later_window["id"] == repeat
+    assert later_window["later_checks"] == 0
     assert later_window["intervening_check"] is True

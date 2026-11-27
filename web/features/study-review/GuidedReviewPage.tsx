@@ -63,15 +63,8 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
   const id = target?.id
   const revision = target?.revision
   const targetKey = scope && target ? JSON.stringify([scope.principal, workspace, id, revision]) : null
-  const initialRead = useRef<{ signal: AbortSignal; projection?: GuidedReview } | null>(null)
-  // Reset before the shared reader starts its first request for this destination.
-  useEffect(() => { initialRead.current = null }, [targetKey])
-  const read = useCallback(async (signal: AbortSignal) => {
-    if (!initialRead.current) initialRead.current = { signal }
-    const projection = await readGuidedReview(workspace, { id: id!, revision: revision! }, signal)
-    if (initialRead.current?.signal === signal && !signal.aborted) initialRead.current.projection = projection
-    return projection
-  }, [id, revision, workspace])
+  const read = useCallback((signal: AbortSignal) =>
+    readGuidedReview(workspace, { id: id!, revision: revision! }, signal), [id, revision, workspace])
   const { view, refresh } = useStudyReviewRead(scope, target ? 'guided:' + id + ':' + revision : null, read, 5_000)
   const [draft, setDraft] = useState<{ key: string; value: string } | null>(null)
   const [confidenceChoice, setConfidenceChoice] = useState<{ key: string; value: Confidence | null } | null>(null)
@@ -144,9 +137,9 @@ export default function GuidedReviewPage({ scope, target, workspace, checking = 
 
     const visit = navigation.current
     if (readKind === 'loading') return
-    // Only the projection for the arrival can record an open. A check becoming due in the background cannot.
+    // A replacement read can supply the first view when focus interrupts loading.
     visit.settled = true
-    if (state?.phase === 'due' && state.can_write && state === initialRead.current?.projection) {
+    if (state?.phase === 'due' && state.can_write) {
       void openGuidedCheck(workspace, id, { command_id: randomUuid(), revision, entry: visit.entry }, AbortSignal.timeout(10_000))
         .catch(() => undefined)
     }

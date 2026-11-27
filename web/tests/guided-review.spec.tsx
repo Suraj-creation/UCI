@@ -317,7 +317,8 @@ it('does not record a late projection once the learner navigates to another revi
   expect(opens).toEqual([])
 })
 
-it('does not record an open when focus replaces the initial guided read (AC-76)', async () => {
+it('records one open when focus replaces the initial read before any projection (AC-76)', async () => {
+  window.history.replaceState(null, '', guidedReviewHref(target, scope.workspace, 'continue'))
   let reads = 0
   let release!: () => void
   const projection = new Promise<void>(resolve => { release = resolve })
@@ -327,11 +328,16 @@ it('does not record an open when focus replaces the initial guided read (AC-76)'
   } })
   render(<GuidedReviewPage scope={scope} target={target} workspace={scope.workspace} />)
   await waitFor(() => expect(reads).toBe(1))
+  expect(opens).toEqual([])
   await act(async () => { fireEvent.focus(window) })
   expect(await screen.findByRole('heading', { name: practiceDue.question })).toBeVisible()
+  expect(opens).toEqual([{
+    url: new URL(openPath + '?dt_workspace=biology-lab', window.location.origin),
+    method: 'POST', body: { command_id: uuid, revision: 2, entry: 'continue' },
+  }])
   await act(async () => release())
   expect(reads).toBe(2)
-  expect(opens).toEqual([])
+  expect(opens).toHaveLength(1)
 })
 
 it('does not count a scheduled view becoming due in the background or a submission from that view (AC-76)', async () => {
