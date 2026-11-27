@@ -139,3 +139,36 @@ H0 reflects every brief item faithfully, with exact refusal codes and log fields
 - M3: the inventory-repair marker and the command that re-establishes the entry must be defined.
 
 The minor items can be folded into the owning batches.
+
+## Verification
+
+Reviewer: the H0 independent reviewer. Fix range `a3e8332..bcf8a3f` (one commit, `fix(s1): H0 review round 1`). Fixer notes: `S1_IMPLEMENTATION_NOTES.md`, "### H0 review round 1". The change is spec only: `FIRST_SLICE.md`, one row of `ARCHITECTURE.md` §12 and the notes. No product code, test or contract file changed.
+
+### Commands
+
+| Command | Result |
+|---|---|
+| `git diff --name-only a3e8332 bcf8a3f` | The 3 spec/notes files above, nothing else |
+| `git diff --check a3e8332 bcf8a3f` | Clean |
+| `python scripts/check_architecture.py` | `Architecture boundaries: OK` |
+| `timeout 300 lint-imports` | `Contracts: 5 kept, 0 broken.` |
+| `DEEPTUTOR_HOME=$(mktemp -d) timeout 600 python -m pytest tests/cli/test_study_review_cmd.py -q -p no:cacheprovider` | 34 passed (sanity only; no code changed) |
+
+Web was not changed, so `check:fast` was not run.
+
+### Major findings
+
+- **H0-M1: resolved.** §9.3 and §9.6 (`FIRST_SLICE.md:982`, `:1017-1018`), §11.3 step 5 (`:1188`) and `ARCHITECTURE.md` §12 now trip `due_notices: "shadow"` only on verdict `tripped`. `incomplete` and `insufficient` are reported before G3 and block a clear verdict and G3, with no phase change. This matches the brief (lines 40 and 59) and OWNER_DECISIONS D-6 (open measure). The "stays in shadow if it cannot be observed reliably before the visible phase" clause is kept. The detector is narrowed. `missing_receipt` needs no receipt of either kind. The new `check_open_uncounted:<entry>` receipt (§6.2, `:677`) covers the straddle case, which AC-76 (h) tests. `retired_in_window` is limited to the window. The rebuttal on "reviews the learner retired" holds: live retirement only sets `retired_at` in `retire_expired` (`study_review_ledger.py:3041-3080`), and `erase_account` deletes rows (`:2363`). `tripped` adds every incomplete item as an open (`O + M + R < 20 % of A + R`). It is therefore a conservative reading of the owner's rule on a measure that may be incomplete. That choice is recorded as Q26.
+- **H0-M2: resolved.** The summary returns a server-computed `verdict` (`clear`, `tripped`, `incomplete`, `insufficient`) from raw rows, and it is never suppressed (§6.7 `:735`, §9.3). The share `O / A` is withheld while `O` is suppressed, and entry-point counts get complementary suppression. I checked the arithmetic of AC-76 (g). With 22 available and 3 opened, 3 < 4.4, so the verdict is `tripped`. With 3 opened and 2 missing, 5 >= 4.4 and `M > 0`, so the verdict is `incomplete`. With 12 available, the verdict is `insufficient`. Across 20 to 24 notices the verdict reveals only whether `O < 5`, and the `null` already says that.
+- **H0-M3: resolved.** §5.3 step 5 (`:443`) defines the `pending {action, prior_sha256, owner_ids, started_at}` intent marker and its lifecycle. The marker is written atomically before the copy changes and removed by the run's final rewrite, including `delete_required`. It names the re-establishing command: a `purge-copy` re-run naming at least `owner_ids`, or a `fence-restore` re-run. The re-run re-identifies the generation and re-derives dispositions before it writes the repaired entry, which satisfies brief line 32. Hand repair of a digest is removed, so the self-gating problem is gone. A `fence-restore` re-run is ordered before the runbook's replacement of the live set. The restore refusal list (`:458`) and AC-73 (c) (`:1140`) assert each marker transition, including the kill during `fence-restore` and the no-marker entry. The H2 dependency (adding `pending` to `_check_inventory`, `study_review_cmd.py:193-220`, which today rejects it) is recorded.
+
+The minor items m1 to m7 were spot-checked: the version-2 `disposition_confirmed` record, the uncounted open, the F6 polling note, T23 Done, the executor label, AC-77 (h)/(i) and the AC-68 split are all present.
+
+### New findings (minor; fold into H2/H3)
+
+- **H0-V1 (minor):** §5.3 step 5 says what `fence-restore` does with a `pending` purge. It does not say what `purge-copy` does with an entry carrying `pending: {"action": "fence"}` and a stale SHA-256. An implementation could accept the stale digest or rewrite it, which would bypass "only a re-run of the interrupted command re-establishes it". Fix: state that `purge-copy` refuses such an entry (`inventory_mismatch`) until a `fence-restore` re-run has succeeded, and add the case to AC-73 (c).
+- **H0-V2 (minor):** `retired_in_window` is defined as "revisions retired by review expiry", but S1 storage cannot see the cause. The copy fence (`study_review_ledger.py:3250-3266`) also sets `retired_at` on unexpired, unheld items in a restored store. A restore during the visible window would inflate `R` and turn a clear window `incomplete`. This only makes the result more conservative. Fix: state the predicate, for example `retired_at` in `[since, read)` and `expires_at <= retired_at`, or note the over-count after a restore.
+
+### Verdict
+
+All three major findings are resolved. There are no blockers. Two new minor items can be folded into H2 (V1) and H3 (V2).
