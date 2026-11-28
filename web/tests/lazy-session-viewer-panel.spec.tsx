@@ -161,3 +161,88 @@ it("stays mounted after closing so the slide-out can play", () => {
   view.rerender(<LazySessionViewerPanel {...props} open={false} />);
   expect(fixture.unmounts).toBe(0);
 });
+
+// The first reply's /chat -> /chat/<id> hop remounts the page (and this
+// wrapper) with the same scope. A live goto queued just before it, while the
+// panel chunk was still loading, must reach the remounted panel.
+it("carries calls still queued at unmount to the next same-scope mount", () => {
+  const props = {
+    open: false,
+    sessionId: "session-hop",
+    activity: {} as SessionViewerPanelProps["activity"],
+    onClose: () => {},
+    onAutoOpen: () => {},
+  };
+  const ref = createRef<SessionViewerPanelHandle>();
+  const before = render(<LazySessionViewerPanel {...props} ref={ref} />);
+  act(() => ref.current?.documentAction({ reader_action: "goto" }));
+  before.unmount();
+  expect(fixture.calls).toEqual([]);
+
+  fixture.ready = true;
+  render(<LazySessionViewerPanel {...props} />);
+  expect(fixture.calls).toEqual(["document-action"]);
+});
+
+it("does not carry queued calls to another scope or after the hop's moment", () => {
+  const now = vi.spyOn(Date, "now");
+  const props = {
+    open: false,
+    sessionId: "session-old",
+    activity: {} as SessionViewerPanelProps["activity"],
+    onClose: () => {},
+    onAutoOpen: () => {},
+  };
+  const ref = createRef<SessionViewerPanelHandle>();
+  now.mockReturnValue(1_000);
+  const a = render(<LazySessionViewerPanel {...props} ref={ref} />);
+  act(() => ref.current?.documentAction({ reader_action: "goto" }));
+  a.unmount();
+  fixture.ready = true;
+  // Another conversation mounts next: nothing replays, and the carry is spent.
+  const b = render(<LazySessionViewerPanel {...props} sessionId="session-other" open />);
+  b.unmount();
+  render(<LazySessionViewerPanel {...props} open />).unmount();
+  expect(fixture.calls).toEqual([]);
+
+  // Same scope, but long after the unmount (returning to a chat later).
+  fixture.ready = false;
+  const c = render(<LazySessionViewerPanel {...props} ref={ref} />);
+  act(() => ref.current?.documentAction({ reader_action: "goto" }));
+  c.unmount();
+  now.mockReturnValue(10_000);
+  fixture.ready = true;
+  render(<LazySessionViewerPanel {...props} open />);
+  expect(fixture.calls).toEqual([]);
+  now.mockRestore();
+});
+
+it("answers a pending request on unmount instead of carrying it", async () => {
+  const props = {
+    open: false,
+    sessionId: "session-answer",
+    activity: {} as SessionViewerPanelProps["activity"],
+    onClose: () => {},
+    onAutoOpen: () => {},
+  };
+  const ref = createRef<SessionViewerPanelHandle>();
+  const view = render(<LazySessionViewerPanel {...props} ref={ref} />);
+  let prepared: Promise<TutorPreparation> | undefined;
+  act(() => {
+    prepared = ref.current?.prepareSelectionTutorTab(
+      {
+        selectedText: "x",
+        parentSessionId: "session-answer",
+        sourceMessageId: 1,
+        sourceMessageText: "x",
+        sourceMessageRole: "assistant",
+      },
+      "en",
+    );
+  });
+  view.unmount();
+  await expect(prepared).resolves.toEqual({ status: "failed" });
+  fixture.ready = true;
+  render(<LazySessionViewerPanel {...props} />);
+  expect(fixture.calls).toEqual([]);
+});

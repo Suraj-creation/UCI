@@ -45,7 +45,7 @@ Test document: the 3-page fixture from `scripts/make_living_document_fixture.py`
 | `held` | Panel only: the user is not following, so the target was kept as a suggestion and not moved to |
 | `hidden` | Panel only: the stage is minimised, closed, or behind another tab |
 | `failed` | The page render reported an error, or the canvas never painted before the fallback |
-| `off_page` | The locator was clamped (outside the document) |
+| `off_page` | The locator was clamped (outside the document). The tool rejects out-of-range locators, so this is covered by unit test only; dropped if unreachable |
 
 A receipt is the latest state per (turn, target, surface), an idempotent upsert. **No receipt means "unconfirmed"**, never "failed" and never "shown". Clients without a DOM (eval, SDK, CLI, replays) produce none.
 
@@ -83,11 +83,11 @@ A receipt is the latest state per (turn, target, surface), an idempotent upsert.
 
 ## Acceptance criteria (fixed before feature code)
 
-0. **First-visit drop:** 0 lost first-turn panel targets over at least 12 first visits in the harness (baseline: up to 3 of 4 in a probe).
+0. **First-visit drop:** the mechanism is made deterministic first (a `page.route` delay on the capability flag or the lazy panel chunk that makes the drop happen every time), and that case then passes N of N with N ≥ 10. 12 clean random first visits alone would pass an unfixed build about 11% of the time.
 1. **Receipts recorded** for 100% of targets in the harness's explicit cases, on every surface the target reached.
-2. **Agreement:** receipts equal the harness's own DOM measurement for 100% of (target, surface) pairs.
+2. **Agreement:** receipts equal the harness's own DOM measurement for 100% of (target, surface) pairs, including `hidden` (minimise), `held` (S1) and `failed` (PDF request aborted by the harness), not only `visible`.
 3. **Drawn: N of N** targets on the peek and on the panel, with N ≥ 8 per surface (the scripted cases repeated). The harness is deterministic, so any miss is a defect to explain, not a rate to average.
-4. **Visible: N of N** on the panel after each presentation change (side → wide → side, reopen after minimise), with N ≥ 8.
+4. **Visible: N of N** on the panel after each presentation change (side → wide → side, reopen after minimise), with N ≥ 8. Already met at baseline on the fixture, so it is a regression guard; a long synthetic PDF with the target deep in it is tried once to look for the audit's wide-view defect.
 5. **0 control violations** across the four scenarios, each run in the harness.
 6. **Unconfirmed is not failure:** a turn run over the WebSocket eval path (no DOM) produces no next-turn line (U plus one L check).
 7. **Next-turn line:** a target with a stored `hidden`/`held`/`failed` receipt and never seen produces exactly one line in the next turn's system block; a seen target produces none (U).
@@ -97,6 +97,7 @@ A receipt is the latest state per (turn, target, surface), an idempotent upsert.
 11. **Resolver:** `GET` on a full anchor id returns material, revision, unit, range and rects; on a revision mismatch it says so (U).
 12. **`/chat` eager budget held** (≤ 1,020 KB on `.next-deeptutor`).
 13. **No regression:** retrieval bench (book 11/15, held-out 11/12/13), navigation 84/91 with contents-first 0, grounding bench 100%, backend suite at its baseline, web `check:fast` exit 0.
+15. **Decision 1 (heading redirect), live:** "explain … while showing me the relevant passage" marks the definition in ≥ 3 of 4 runs on the small document; "take me to the section on episodic memory" still ends on the heading in 2 of 2, with its extra model rounds counted and reported.
 14. **Scans refused:** an image-only PDF raises a clear ingest error; chat turns on a session holding one stay unbound and do not error (U).
 
 ## What the baseline changed
@@ -114,18 +115,20 @@ Measured on the 3-page fixture with the deterministic harness (`web/tests/e2e/li
 
 Decision 1 is a rendering question ("are heading cards drawn and seen?"), so it is settled in the harness with a scripted goto that quotes the fixture's heading: zero live turns. A WebSocket eval run has no DOM and could not produce receipts anyway.
 
-10 live turns, on the isolated home with the owner's model settings copied in (by a copy command, contents never printed):
+14 live turns, on the isolated home with the owner's model settings copied in (by a copy command, contents never printed):
 - explicit "show me" × 4 (small document), to confirm the truthful wording does not change behaviour (verified on the right page and passage);
-- criterion 6 × 2: two consecutive turns over the WebSocket eval path (no DOM); the second turn's system block must carry no receipt line (read from the ledger or a debug trace);
+- decision 1: explain-and-show × 4 and "take me to the section" × 2 (criterion 15);
 - "Ask about this" × 2, to check the answer starts from the selected passage;
 - 2 spare for one rerun after a fix. Any raise is written here first, with the reason.
+
+Criteria 6 and 7 (the next-turn line present or absent) are checked through the scripted model, not live turns: a fixture script reports in its answer whether the system context carried a receipt line, as the exploration-summary script already does.
 
 ## Plan: three slices, each verified, committed and pushed on its own
 
 - **A. Truth.** `target_id`; truthful wording (tool and playbook); receipts (client measurement in lazy chunks, a REST route storing them per session in the reading domain, idempotent); the card's self-description from the same measurement; the next-turn line. Then decision 1 from data.
 - **B. Control.** F2 rules 2–5 (header chip, held-target count, restore prior state, no reopen of a user minimise); "Ask about this" in chat; reader state sent with chat turns.
 - **C. Continuity.** Anchor resolver; reader header (contents, page box); document session restored as a chip; Evidence list in the Activity panel.
-- **Separate small commit.** Scan refusal.
+- **Separate commits.** Scan refusal; the heading redirect (decision 1), so the deterministic part of slice A can be pushed before its live turns.
 
 ## Slice A contract (shared by the implementers)
 
@@ -134,9 +137,9 @@ From the web map (2026-11-28): no evidence identity reaches the DOM today. The e
 **Backend.**
 - `reader_action` metadata from `reader_goto` and `reader_annotate` gains `target_id`: the anchor id when verified, `material_id@revision#locator` otherwise.
 - `POST /api/reading/receipts`, body `{session_id, turn_id?, target_id, surface: "peek"|"panel", state}`.
-  - The write path checks only that the session belongs to the caller, the enum, and size bounds (`target_id` up to 300 characters, at most 2,000 rows per session). It returns 204, or 404/422.
+  - The write path checks only that the session belongs to the caller, the enum, and size bounds (`target_id` up to 300 characters; at most 500 distinct (turn-or-blank, target, surface) keys per session, the file compacted on fold). The server stamps each row with its write time. It returns 204, or 404/422. The client posts only on a state change per (target, surface) within a page life, so reloads that re-derive peek cards do not grow the file.
   - **Validation happens on read.** Turn events are buffered and persisted after the stream (`turns/lifecycle.py` `_flush_buffered_events_once`), so a receipt posted mid-turn may arrive before its `tool_result` is stored. A write-time check would 404 at random.
-- `GET /api/reading/receipts?session_id=…` folds the stored rows per (turn, target, surface), last write wins, with `ever_visible` = any visible. It drops rows whose `target_id` no `tool_result` of the session carries. It fills a missing `turn_id` with the latest turn that emitted the target. It returns `{turn_id, target_id, surface, state, ever_visible, updated_at}`.
+- `GET /api/reading/receipts?session_id=…` folds the stored rows per (turn, target, surface), last write wins, with `ever_visible` = any visible. It drops rows whose `target_id` no `tool_result` of the session carries. It fills a missing `turn_id` with the latest turn that emitted the target and started before the row's write stamp, so a stale panel row is never credited to a later turn that re-emitted the same passage. It returns `{turn_id, target_id, surface, state, ever_visible, updated_at}`.
 - Storage lives in the reading domain (`deeptutor/reading/receipts.py`). Rows are appended to one JSON-lines file per session under a process lock, and folded on read. The peek and the panel may post at the same moment, and read-modify-write would lose one of them.
   - Not a turn event: appending after DONE breaks "DONE is last" for replay clients.
   - Not a session-store method: two store implementations (SQLite, PocketBase) would need it.
@@ -152,4 +155,24 @@ From the web map (2026-11-28): no evidence identity reaches the DOM today. The e
 
 ## Results
 
-_To be filled as slices land._
+### A0. First-visit drop (criterion 0): met
+
+**Mechanism.** It was confirmed with temporary console probes, since removed. The cause is the first reply's `/chat` → `/chat/<id>` hop: it remounts the page with the **same** session id, and the turn's goto lands within about 10 ms of it. Neither of the brief's theories held: the panel's session-change reset never fired, and the flag is reset per mount, not cached per context. The goto is lost in one of three ways:
+1. **Listener.** It lands after the remount, while the new page re-reads its capabilities with `livingDocument=false`, so no listener exists (probe: action at 2,956 ms, flag true at 5,492 ms).
+2. **Queue.** It lands before the remount while the panel chunk is loading. The lazy wrapper's queue is cancelled on unmount.
+3. **State.** It is applied (panel open, spans drawn), then the page unmounts with the panel's reducer, and the new panel starts empty.
+
+**Fix.** It carries each across that one remount: same scope, within 2 s, adopted once.
+- The last-read flag is module state in `ChatWorkspace` (eager). The kill switch still applies on the next capabilities answer.
+- Queued calls the unmount had not answered are carried in `LazySessionViewerPanel` (eager).
+- The document session is carried by `document-session.ts`/`SessionViewerPanel` (lazy). It is resumed only into an untouched session, without a second reveal; follow and held targets are kept.
+
+Not taken: avoiding the remount with `history.replaceState` (as Quiet mode does), which would change routing for every new chat.
+
+**Evidence.**
+- **Forced case `1c`.** It holds one request until the WebSocket frame carrying the goto has arrived, so the order is fixed rather than timed. Unfixed: 0/6 (listener, queue and state 0/2 each). Fixed: 30/30 (`LD_REPEAT=10`).
+- **Natural first visit:** 6/6 (baseline 1/6, 0/6, 2/6 misses).
+- **Full harness on the fixed code:** peek 32/32, panel 24/24, size changes 8/8, heading 3/3, S1 0, S2 2 (fixed in slice B), S3 0, S4 0.
+- **Unit tests:** 12 new, and reverting each part of the fix fails exactly its test.
+- **`check:fast`:** exit 0 (230 files, 1,275 unit tests, 0 lint errors).
+- **`/chat` eager:** 1,044,469 B, i.e. 1,019.99 KB of 1,020. That is +127 B, leaving **11 B of eager headroom**: nothing further may be added to eager code.

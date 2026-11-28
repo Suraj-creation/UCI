@@ -31,6 +31,13 @@ type QueuedCall = {
   cancel?(): void;
 };
 
+// Calls still queued when the page unmounts: [scope, calls, expiry]. The
+// first reply's /chat -> /chat/<id> hop remounts the page with the same scope,
+// and a live goto lands about then; a mount within 2 s adopts them. Every
+// unmount overwrites it, so nothing is adopted twice. (A tuple: /chat's eager
+// bundle is at its budget.)
+let carried: [string, QueuedCall[], number] | undefined;
+
 const LazySessionViewerPanel = forwardRef<
   SessionViewerPanelHandle,
   SessionViewerPanelProps
@@ -84,11 +91,18 @@ const LazySessionViewerPanel = forwardRef<
     },
     [scope],
   );
-  useEffect(() => () => {
-    const calls = queuedCalls.current.filter(call => call.scope === scope);
-    queuedCalls.current = queuedCalls.current.filter(call => call.scope !== scope);
-    for (const call of calls) call.cancel?.();
-  }, [scope]);
+  useEffect(() => {
+    if (carried?.[0] === scope && Date.now() < carried[2]) {
+      for (const call of carried[1]) callPanel(call.run);
+    }
+    return () => {
+      const calls = queuedCalls.current.filter(call => call.scope === scope);
+      queuedCalls.current = queuedCalls.current.filter(call => call.scope !== scope);
+      for (const call of calls) call.cancel?.();
+      // A call that can be cancelled (it owes an answer) has just been answered.
+      carried = [scope, calls.filter(call => !call.cancel), Date.now() + 2e3];
+    };
+  }, [scope, callPanel]);
 
   useImperativeHandle(
     ref,

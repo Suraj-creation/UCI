@@ -280,6 +280,11 @@ const InteractiveLessonControls = dynamic(
   { ssr: false },
 );
 
+// The last living_document flag read. The first reply's /chat -> /chat/<id> hop
+// remounts this page; starting from it keeps the reader-action listener up
+// while the remounted page re-reads its capabilities.
+let livingDocumentFlag = false;
+
 export default function ChatWorkspace() {
   const [explanationCoordinator] = useState(() => createExplanationCoordinator());
   const [quietAllowed, setQuietAllowed] = useState(false);
@@ -390,7 +395,7 @@ export default function ChatWorkspace() {
   // Typed lesson figures: a server flag (off by default), honoured only with the reader.
   const [lessonFiguresFlag, setLessonFiguresFlag] = useState(false);
   // Living document kill switch: peeks, the document tab, attachment open.
-  const [livingDocument, setLivingDocument] = useState(false);
+  const [livingDocument, setLivingDocument] = useState(livingDocumentFlag);
   useEffect(() => {
     let live = true;
     let pending = false;
@@ -407,7 +412,7 @@ export default function ChatWorkspace() {
         if (!live) return;
         setLessonReaderFlag(caps.reader);
         setLessonFiguresFlag(caps.figures === true);
-        setLivingDocument(caps.living_document === true);
+        setLivingDocument((livingDocumentFlag = caps.living_document === true));
         setLessonGenerationFlag(caps.generation);
         setQuietAllowed(quietPolicyEnabled(caps) && caps.reader && caps.grounded_exploration_anchors);
         setInteractiveAllowed(audioPolicyEnabled(caps, "interactive") && caps.reader && caps.grounded_exploration_anchors);

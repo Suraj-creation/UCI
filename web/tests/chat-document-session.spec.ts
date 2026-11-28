@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   INITIAL_DOCUMENT_SESSION,
+  carryDocumentSession,
   documentSessionReducer,
+  dropCarriedDocumentSession,
+  resumableDocumentSession,
   hasDocumentTab,
   workspaceLayout,
   MIN_CHAT_COLUMN,
@@ -405,5 +408,60 @@ describe("evidence anchors on a target", () => {
     expect(state.pending).toMatchObject({ locator: 7, rects });
     state = documentSessionReducer(state, { type: "resume_follow" });
     expect(state.target).toMatchObject({ locator: 7, rects });
+  });
+});
+
+describe("carried across the first-session remount", () => {
+  const scope = JSON.stringify(["session-1", "single-user", ""]);
+
+  it("a panel mounted again with the same scope within a moment resumes the session", () => {
+    const session = run(goto({ presentation: "focused" }));
+    carryDocumentSession({ scope, session, shown: true }, 1_000);
+    const carried = resumableDocumentSession(scope, 1_050);
+    expect(carried).toMatchObject({ scope, shown: true });
+    const resumed = documentSessionReducer(INITIAL_DOCUMENT_SESSION, {
+      type: "resume_carried",
+      session: carried!.session,
+    });
+    // Resumed as it was, except that it is not brought forward a second time.
+    expect(resumed).toEqual({ ...session, reveal: 0 });
+    expect(session.reveal).toBe(1);
+    expect(resumed.target).toBe(session.target);
+    dropCarriedDocumentSession();
+    expect(resumableDocumentSession(scope, 1_050)).toBeUndefined();
+  });
+
+  it("is not resumed for another scope or after the moment has passed", () => {
+    const session = run(goto({ presentation: "focused" }));
+    carryDocumentSession({ scope, session, shown: true }, 1_000);
+    expect(resumableDocumentSession(JSON.stringify(["session-2", "single-user", ""]), 1_050)).toBeUndefined();
+    expect(resumableDocumentSession(scope, 3_000)).toBeUndefined();
+    dropCarriedDocumentSession();
+  });
+
+  it("a target held for a user in control stays held: follow is carried, not re-applied", () => {
+    const held = run(
+      goto({ presentation: "focused" }),
+      { type: "user_navigated" },
+      goto({ locator: 9, presentation: "workspace" }),
+    );
+    expect(held.follow).toBe(false);
+    carryDocumentSession({ scope, session: held, shown: true }, 1_000);
+    const resumed = documentSessionReducer(INITIAL_DOCUMENT_SESSION, {
+      type: "resume_carried",
+      session: resumableDocumentSession(scope, 1_010)!.session,
+    });
+    dropCarriedDocumentSession();
+    expect(resumed.follow).toBe(false);
+    expect(resumed.target).toMatchObject({ locator: 3 });
+    expect(resumed.pending).toMatchObject({ locator: 9 });
+    expect(resumed.presentation).toBe("focused");
+    expect(resumed.pendingPresentation).toBe("workspace");
+  });
+
+  it("never overwrites a session that has already been acted on", () => {
+    const live = run(goto({ locator: 5, presentation: "focused" }));
+    const older = run(goto({ locator: 2, presentation: "focused" }));
+    expect(documentSessionReducer(live, { type: "resume_carried", session: older })).toBe(live);
   });
 });

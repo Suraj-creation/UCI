@@ -587,6 +587,101 @@ test.describe("living document receipts harness (fixture)", () => {
     mergeReport("first_turn", result);
   });
 
+  test("1c. first visit: a goto around the first-session remount still reaches the panel (criterion 0)", async ({ browser }, testInfo) => {
+    // A new chat's first turn hops /chat -> /chat/<id>, which remounts the
+    // whole chat page. 1b races that remount; here each way a goto can be lost
+    // across it is forced by holding one request until the goto has arrived
+    // (a WebSocket frame carrying a reader_action), so the order is fixed, not
+    // timed:
+    // - listener: the goto lands after the remount, while the remounted page
+    //   still waits for its capabilities (the living_document flag);
+    // - queue: it lands before the remount while the panel chunk is still
+    //   loading, so it waits in the lazy panel's queue when the page unmounts;
+    // - state: it lands before the remount and is applied (panel open, drawn),
+    //   then the page unmounts with the panel's document session.
+    // LD_FIRST_VISIT=listener;queue;state (default all), LD_REPEAT per variant.
+    const variants = (process.env.LD_FIRST_VISIT || "listener;queue;state").split(";").map((v) => v.trim()).filter(Boolean);
+    const repeat = Number(process.env.LD_REPEAT || 4);
+    const chunkRe = new RegExp(process.env.LD_CHUNK_RE || "SessionViewerPanel|ChatDocumentStage");
+    test.setTimeout(120_000 + variants.length * repeat * 60_000);
+    const isHop = (url: string) => /^\/chat\/[^/?#]+/.test(new URL(url).pathname) && /[?&]_rsc=/.test(url);
+    const isCaps = (url: string) => /\/api\/sessions\/capabilities/.test(url);
+    const records: Array<Record<string, unknown>> = [];
+    for (const variant of variants) {
+      for (let i = 0; i < repeat; i += 1) {
+        const context = await browser.newContext({
+          viewport: { width: 1600, height: 1000 },
+          baseURL: testInfo.project.use.baseURL,
+        });
+        context.setDefaultTimeout(15_000);
+        const page = await context.newPage();
+        const held: string[] = [];
+        let sent = false;
+        let releaseGoto!: () => void;
+        const gotoSeen = new Promise<void>((resolve) => (releaseGoto = resolve));
+        let releaseHop!: () => void;
+        const hopDone = new Promise<void>((resolve) => (releaseHop = resolve));
+        page.on("websocket", (ws) =>
+          ws.on("framereceived", (frame) => {
+            if (typeof frame.payload === "string" && frame.payload.includes('"reader_action"')) releaseGoto();
+          }),
+        );
+        page.on("requestfinished", (req) => {
+          if (isHop(req.url())) releaseHop();
+        });
+        const hold = async (label: string, until: Promise<unknown>, url: string) => {
+          held.push(`${label} ${url.replace(/^https?:\/\/[^/]+/, "").slice(0, 120)}`);
+          // Bounded: a hold that never releases is a harness error, reported by the assertions.
+          await Promise.race([until, new Promise((r) => setTimeout(r, 20_000))]);
+        };
+        await page.route("**/*", async (route) => {
+          const url = route.request().url();
+          if (variant === "listener" && sent && isCaps(url)) {
+            await hold("caps", gotoSeen.then(() => new Promise((r) => setTimeout(r, 300))), url);
+          } else if (variant === "queue" && chunkRe.test(url)) {
+            await hold("chunk", hopDone, url);
+          } else if ((variant === "queue" || variant === "state") && isHop(url)) {
+            await hold(
+              "hop",
+              gotoSeen.then(() =>
+                variant === "state"
+                  ? page
+                      .waitForFunction(
+                        () => document.querySelector(".dt-viewer-panel [data-reader-unit] :is(.dt-reader-flash, .dt-reader-flash-underline, .dt-reader-flash-outline)") !== null,
+                        undefined,
+                        { timeout: 8_000 },
+                      )
+                      .catch(() => undefined)
+                  : new Promise((r) => setTimeout(r, 300)),
+              ),
+              url,
+            );
+          }
+          await route.fallback().catch(() => undefined);
+        });
+        try {
+          await page.goto("/chat");
+          await expect(page.getByRole("textbox").last()).toBeVisible({ timeout: 120_000 });
+          sent = true;
+          const marker = variant === "listener" ? "reader-panel-slow" : "reader-panel";
+          const turn = await runTurn(page, marker, { attach: PDF_A, turn: 1 });
+          const recs = await measureTurn(page, turn, `first-visit-${variant}`, { firstTurn: true, counts: false, panel: true });
+          const panel = recs[0]?.panel ?? null;
+          records.push({ variant, run: i, marker, held, timings_ms: turn.timings_ms, targets: recs.length, panel });
+          mergeReport("first_visit_forced", { records, partial: true });
+          console.log(`[1c ${variant} ${i}] drawn=${panel?.drawn} visible=${panel?.visible} held=${JSON.stringify(held)}`);
+          expect.soft(recs.length, `${variant} run ${i}: the turn emitted one panel target`).toBe(1);
+          expect.soft(held.length, `${variant} run ${i}: the forcing request was held`).toBeGreaterThan(0);
+          expect.soft(panel?.drawn, `${variant} run ${i}: panel target drawn (${panel?.evidence})`).toBe(true);
+          expect.soft(panel?.visible, `${variant} run ${i}: panel target visible (${panel?.evidence})`).toBe(true);
+        } finally {
+          await context.close();
+        }
+      }
+    }
+    mergeReport("first_visit_forced", { records });
+  });
+
   test("2. presentation changes on panel targets", async ({ page }) => {
     test.setTimeout(900_000);
     const steps: Array<Record<string, unknown>> = [];
@@ -853,6 +948,7 @@ test.describe("living document receipts harness (fixture)", () => {
     const firstTurnCase = (report.first_turn ?? {}) as { immediate?: TargetRecord[]; delayed_4s?: TargetRecord[] };
     const presentation = (report.presentation ?? {}) as { records?: TargetRecord[]; steps?: Array<Record<string, SurfaceRecord | unknown>> };
     const heading = (report.heading ?? {}) as { records?: TargetRecord[] };
+    const forced = ((report.first_visit_forced ?? {}) as { records?: Array<{ variant: string; panel: SurfaceRecord | null }> }).records ?? [];
     const all = [...(explicit.records ?? []), ...(presentation.records ?? [])];
     const counted = all.filter((r) => r.counts);
     const rate = (rows: Array<SurfaceRecord | null>) => {
@@ -883,6 +979,10 @@ test.describe("living document receipts harness (fixture)", () => {
       first_turn_panel_warm_page: rate(firstTurn.map((r) => r.panel)),
       first_visit_panel_immediate: rate((firstTurnCase.immediate ?? []).map((r) => r.panel)),
       first_visit_panel_delayed_4s: rate((firstTurnCase.delayed_4s ?? []).map((r) => r.panel)),
+      // Criterion 0: the remount orderings forced (deterministic; must be N of N).
+      first_visit_forced: Object.fromEntries(
+        ["listener", "queue", "state"].map((v) => [v, rate(forced.filter((r) => r.variant === v).map((r) => r.panel))]),
+      ),
       presentation_changes: {
         base: step("base"),
         to_wide: step("to_wide"),
@@ -925,6 +1025,7 @@ test.describe("living document receipts harness (fixture)", () => {
     for (const key of ["to_wide", "back_to_side", "reopened"] as const) {
       expect.soft(full(aggregate.presentation_changes[key], "visible"), `criterion 4: visible after ${key}`).toBe(true);
     }
+    expect.soft(forced.length >= 10 && forced.every((r) => r.panel?.visible), "criterion 0: forced first-visit orderings N of N, N >= 10").toBe(true);
     for (const [key, v] of Object.entries(aggregate.violations)) {
       expect.soft(v, `criterion 5: no control violation in ${key}`).toBe(0);
     }

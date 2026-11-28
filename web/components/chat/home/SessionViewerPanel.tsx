@@ -22,6 +22,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useImperativeHandle,
   useMemo,
   useReducer,
@@ -109,6 +110,9 @@ import {
   hasDocumentTab,
   isPanelPresentation,
   workspaceLayout,
+  carryDocumentSession,
+  dropCarriedDocumentSession,
+  resumableDocumentSession,
   type DocumentSessionAction,
 } from "@/features/chat/model/document-session";
 
@@ -1195,6 +1199,32 @@ ${question}` : key;
     setActiveTabId(documentTabId);
     onAutoOpen();
   }, [documentSession.reveal, leaveTutor, onAutoOpen]);
+  // Across the first-session remount (see `carryDocumentSession`). Resumed
+  // once per panel, before anything acts on the session: in a layout effect
+  // declared ahead of the imperative handle (the lazy wrapper replays its
+  // queued calls as that handle attaches), and again in the passive effect in
+  // case the unmounted panel carried it only then. Not revealed again: it was
+  // brought forward before the remount (`resume_carried` zeroes `reveal`).
+  const carryRef = useRef({ scope: panelScope, session: documentSession, shown: false });
+  useEffect(() => {
+    carryRef.current = { scope: panelScope, session: documentSession, shown: activeTabId === documentTabId };
+  }, [panelScope, documentSession, activeTabId]);
+  const resumeTried = useRef(false);
+  const resumeCarried = useCallback(() => {
+    const carried = resumeTried.current ? undefined : resumableDocumentSession(scopeRef.current);
+    if (!carried) return;
+    resumeTried.current = true;
+    dropCarriedDocumentSession();
+    dispatchDocument({ type: "resume_carried", session: carried.session });
+    if (carried.shown) setActiveTabId(documentTabId);
+  }, []);
+  useLayoutEffect(resumeCarried, [resumeCarried]);
+  useEffect(() => {
+    resumeCarried();
+    resumeTried.current = true;
+    dropCarriedDocumentSession();
+    return () => carryDocumentSession(carryRef.current);
+  }, [resumeCarried]);
 
   // Minimised: the panel steps aside but keeps the reader mounted. Closed:
   // the tab goes; the panel closes too if the document was what it showed.

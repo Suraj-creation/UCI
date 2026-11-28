@@ -97,6 +97,8 @@ export type DocumentSessionAction =
   | { type: "user_navigated" }
   /** The user asked to follow the agent again. */
   | { type: "resume_follow" }
+  /** The session carried across the first-session remount (`carryDocumentSession`). */
+  | { type: "resume_carried"; session: DocumentSessionState }
   | { type: "reset" };
 
 export const INITIAL_DOCUMENT_SESSION: DocumentSessionState = {
@@ -334,11 +336,49 @@ export function documentSessionReducer(
         ? present(resumed, state.pendingPresentation)
         : resumed;
     }
+    case "resume_carried":
+      // Only into an untouched session: anything already applied is newer.
+      // `reveal` restarts: the session was brought forward before the remount.
+      return state === INITIAL_DOCUMENT_SESSION ? { ...action.session, reveal: 0 } : state;
     case "reset":
       return INITIAL_DOCUMENT_SESSION;
     default:
       return state;
   }
+}
+
+/**
+ * The session as the last panel unmounted. The first reply's /chat ->
+ * /chat/<id> hop remounts the page and its panel; a panel mounted again with
+ * the same scope within `CARRY_MS` resumes it as it was (target, follow, held
+ * target), so a goto that landed just before the hop is not lost and one held
+ * for the user stays held. A later mount starts empty: reopening a chat moves
+ * nothing. The only module state here; the reducer stays pure.
+ */
+export interface CarriedDocumentSession {
+  scope: string;
+  session: DocumentSessionState;
+  /** The document tab was the panel's active tab. */
+  shown: boolean;
+}
+const CARRY_MS = 2000;
+let carried: (CarriedDocumentSession & { at: number }) | undefined;
+
+export function carryDocumentSession(value: CarriedDocumentSession, now = Date.now()): void {
+  carried = { ...value, at: now };
+}
+
+/** The carried session for *scope* if it is fresh; consumes nothing. */
+export function resumableDocumentSession(
+  scope: string,
+  now = Date.now(),
+): CarriedDocumentSession | undefined {
+  return carried?.scope === scope && now - carried.at < CARRY_MS ? carried : undefined;
+}
+
+/** A panel mounted: whatever was carried has had its one chance. */
+export function dropCarriedDocumentSession(): void {
+  carried = undefined;
 }
 
 /** Below this, a chat column beside the document is not usable. */
