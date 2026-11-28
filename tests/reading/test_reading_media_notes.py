@@ -53,7 +53,8 @@ def _row(locator: int, name: str, caption: str = "") -> dict:
 def _legacy_note(unit: str, rows: list[tuple[int, list[str]]]) -> str:
     lines = [f"- {unit} {locator}: " + ", ".join(names) for locator, names in rows]
     return (
-        "\n\nEmbedded images in the units above (shown in the reader pane; "
+        "\n\nEmbedded images in the units above (part of those pages in the "
+        "document; "
         "image parts attached to this conversation's messages are these "
         "figures):\n" + "\n".join(lines)
     )

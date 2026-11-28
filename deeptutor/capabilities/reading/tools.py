@@ -98,6 +98,9 @@ _CHAT_UNASKED = (
 # What a verified mark is in chat: the server sends a card with the answer; it
 # cannot know whether the user looked at it.
 _CHAT_CARD = " A card with the marked passage is attached to your answer."
+# What a verified mark is in the reader: the server located and marked it; only
+# the browser knows whether the user has the document open to see it.
+_READER_MARK = " The reader shows it when the user has the document open."
 
 # A book's own contents, and its reader, speak in the numbers printed on the
 # pages; this lets the model pass one through without guessing the PDF page.
@@ -342,7 +345,7 @@ class SearchMaterialTool(_ReadingToolBase):
             + (
                 f". If the user asked to see the passage, call reader_goto; {_CHAT_UNASKED}."
                 if kwargs.get(CHAT_ATTACHED_KWARG)
-                else ", then call reader_goto to show the user the passage."
+                else ", then call reader_goto to mark the passage for the user."
             )
         )
 
@@ -454,7 +457,7 @@ class ReadMaterialTool(_ReadingToolBase):
             f"call reader_goto with the verbatim sentence now; {_CHAT_UNASKED}."
             if kwargs.get(CHAT_ATTACHED_KWARG)
             else "\n\n→ Now call reader_goto with the verbatim sentence you are "
-            "about to cite, so the user sees it highlighted, and cite it in "
+            "about to cite, so the reader marks it, and cite it in "
             + (
                 "prose with the exact [MM:SS] or [H:MM:SS] timestamp above."
                 if stamps
@@ -497,12 +500,12 @@ class ReaderGotoTool(_ReadingToolBase):
         return ToolDefinition(
             name="reader_goto",
             description=(
-                "Show the user a passage of their document: the reader scrolls to "
-                "the locator and marks the quote. When to show a passage is set "
-                "by the reading guidance in the system prompt. Pass the exact "
+                "Point the user's reader at a passage of their document: it moves "
+                "to the locator and marks the quote. When to point at a passage is "
+                "set by the reading guidance in the system prompt. Pass the exact "
                 "quote — if it does not appear in the document nothing is "
                 "marked, so quote verbatim rather than paraphrasing. Reading "
-                "text with read_material does not show it to the user; only "
+                "text with read_material marks nothing for the user; only "
                 "this tool does. For a document attached in chat, when the user "
                 "did not ask to see a passage: answer and cite it as [p.N], at "
                 "most one card, on the sentence your answer rests on, never a "
@@ -854,6 +857,7 @@ class ReaderAnnotateTool(_ReadingToolBase):
                 "emphasis": emphasis,
                 "material": _material_summary(manifest),
                 **_grounding(material_id, manifest, anchor),
+                "target_id": _target_id(material_id, manifest, target, anchor),
                 **_label_metadata(labels, target),
                 **_identity_metadata(kind, section),
                 **({"partial": True} if partial else {}),
@@ -889,9 +893,11 @@ def _goto_result(
 ) -> ToolResult:
     """The goto result, worded by what the server knows.
 
-    In the reader the panel is open and moves; in chat nothing moves, and the
-    server only knows that a card goes out with the answer, so it says that and
-    not that the user sees it. Failure wording is the same in both.
+    The server locates and marks the passage; whether it was drawn on a screen
+    the user is looking at only the browser knows (its receipts arrive later).
+    So a verified mark says "marked": in chat, that a card goes out with the
+    answer; in the reader, that the reader shows it when the document is open.
+    Failure wording is the same in both.
     """
     from deeptutor.reading import locator_phrase
 
@@ -916,7 +922,7 @@ def _goto_result(
     verified = bool(quote)
     identity = _identity_phrase(kind, section, head) if verified else ""
     if verified:
-        outcome = " The quote was verified" + ("" if chat else f" and is shown with {emphasis}")
+        outcome = " The quote was verified"
         outcome += f": {identity}." if identity else "."
         if as_asked:
             outcome += AS_ASKED_NOTE
@@ -924,8 +930,7 @@ def _goto_result(
             outcome += _partial_note(anchor, kind)
         outcome += _ambiguity_note(anchor, also_on, manifest.unit)
         outcome += KIND_GUIDANCE.get(kind, "")
-        if chat:
-            outcome += _CHAT_CARD
+        outcome += _CHAT_CARD if chat else _READER_MARK
     elif unverified_quote:
         outcome = " The quote was NOT verified: nothing is highlighted."
         if near is not None:
@@ -952,6 +957,8 @@ def _goto_result(
         "emphasis": emphasis,
         "material": _material_summary(manifest),
         **_grounding(material_id, manifest, anchor if verified else None),
+        # The one key receipts and the next turn use for this action.
+        "target_id": _target_id(material_id, manifest, locator, anchor if verified else None),
         **(_label_metadata(labels, locator) if labels else {}),
         **(_identity_metadata(kind, section) if verified else {}),
         **({"partial": True} if verified and partial else {}),
@@ -960,12 +967,12 @@ def _goto_result(
         metadata["zoom"] = zoom
     if presentation:
         metadata["presentation"] = presentation
-    if not chat:
-        lead = f"Reader moved to {where}{note}."
-    elif verified:
+    if verified:
         lead = f"Marked {where} with {emphasis}{note}."
-    else:
+    elif chat:
         lead = f"Pointed to {where}{note}."
+    else:
+        lead = f"Pointed the reader to {where}{note}."
     # The heading's section, stated: on its own line, the last thing read.
     content = f"{lead}{outcome}" + (f"\n{pointer}" if verified and pointer else "")
     return ToolResult(
@@ -988,8 +995,25 @@ def _grounding(material_id: str, manifest: Any, anchor: Any) -> dict[str, Any]:
     if anchor is None:
         return {"grounding": "none"}
     row = anchor.to_metadata()
-    row["id"] = f"{material_id}@{manifest.revision}#{anchor.locator}:{anchor.start}-{anchor.end}"
+    row["id"] = _anchor_id(material_id, manifest, anchor)
     return {"grounding": "located" if anchor.located else "text", "anchor": row}
+
+
+def _anchor_id(material_id: str, manifest: Any, anchor: Any) -> str:
+    """``material_id@revision#locator:start-end``: the evidence itself."""
+    return f"{material_id}@{manifest.revision}#{anchor.locator}:{anchor.start}-{anchor.end}"
+
+
+def _target_id(material_id: str, manifest: Any, locator: int, anchor: Any) -> str:
+    """The reader action's ``target_id``: the anchor id, or ``material_id@revision#locator``.
+
+    One key for one reader action, so the browser's receipts and the next turn
+    name the same target. A verified passage is its anchor (the same string as
+    ``anchor.id``); a bare jump, or a mark without an anchor, is its page.
+    """
+    if anchor is not None:
+        return _anchor_id(material_id, manifest, anchor)
+    return f"{material_id}@{manifest.revision}#{locator}"
 
 
 def _ambiguity_note(anchor: Any, also_on: tuple[int, ...], unit: str) -> str:

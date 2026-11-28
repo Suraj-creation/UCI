@@ -116,9 +116,9 @@ REDIRECT_TEMPLATE = (
 )
 # What the redirect says about the turn so far. "retry" is the case where an
 # earlier mark verified and the model's own later attempt did not: a card is
-# already attached, so "nothing has been shown" would be false.
+# already attached, so "nothing has been marked" would be false.
 REDIRECT_STATUS = {
-    "none": "nothing has been shown yet",
+    "none": "nothing has been marked yet",
     "retry": (
         "your last attempt to mark the passage did not verify, so the passage marked "
         "before it may not be the one they asked for"

@@ -246,7 +246,7 @@ async def test_goto_by_locator_carries_the_label(store: ReadingStore, book: str)
     md = result.metadata
     assert md["verified"] is True and md["locator"] == 3
     assert md["page_label"] == "546" and md["page_label_also"] == [7]
-    assert result.content.startswith("Reader moved to page 3 (printed page 546).")
+    assert result.content.startswith("Marked page 3 (printed page 546) with highlight.")
 
 
 @pytest.mark.asyncio
@@ -277,7 +277,7 @@ async def test_a_document_without_printed_numbers_reads_exactly_as_before(
     goto = await ReaderGotoTool().execute(
         **{MATERIAL_KWARG: mid, "locator": 2, "quote": "Transformers use attention"}
     )
-    assert goto.content.startswith("Reader moved to page 2. The quote was verified")
+    assert goto.content.startswith("Marked page 2 with highlight. The quote was verified")
     assert "page_label" not in goto.metadata and "page_label_also" not in goto.metadata
     assert goto.metadata["quote_given"] is True
     bare = await ReaderGotoTool().execute(**{MATERIAL_KWARG: mid, "locator": 1})

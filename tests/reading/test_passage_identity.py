@@ -184,7 +184,7 @@ def test_untyped_hits_read_byte_for_byte_as_before(mid, monkeypatch) -> None:
         "- page 2: snippet a\n"
         "- page 1: snippet b\n"
         "→ These are windowed snippets, not the source. Read the page(s) with "
-        "read_material before quoting, then call reader_goto to show the user the passage."
+        "read_material before quoting, then call reader_goto to mark the passage for the user."
     )
 
 
@@ -287,8 +287,8 @@ def test_goto_in_the_reader_names_the_kind_and_section(mid, monkeypatch) -> None
         ReaderGotoTool().execute(**{MATERIAL_KWARG: mid, "locator": 2, "quote": QUOTE})
     )
     assert res.content == (
-        "Reader moved to page 2. The quote was verified and is shown with highlight: "
-        "a statement in 2.1 Attention."
+        "Marked page 2 with highlight. The quote was verified: a statement in 2.1 Attention. "
+        "The reader shows it when the user has the document open."
     )
     md = res.metadata
     assert md["passage_kind"] == "statement" and md["section"] == "2.1 Attention"
@@ -339,9 +339,9 @@ def test_goto_reads_as_before_when_structure_is_unknown(mid, monkeypatch) -> Non
         res = asyncio.run(
             ReaderGotoTool().execute(**{MATERIAL_KWARG: mid, "locator": 2, "quote": QUOTE})
         )
-        assert (
-            res.content
-            == "Reader moved to page 2. The quote was verified and is shown with highlight."
+        assert res.content == (
+            "Marked page 2 with highlight. The quote was verified. "
+            "The reader shows it when the user has the document open."
         )
         assert "passage_kind" not in res.metadata and "section" not in res.metadata
 
@@ -351,12 +351,12 @@ def test_body_text_and_section_only_phrases(mid, monkeypatch) -> None:
     body = asyncio.run(
         ReaderGotoTool().execute(**{MATERIAL_KWARG: mid, "locator": 2, "quote": QUOTE})
     )
-    assert body.content.endswith(": body text in 2.1 Attention.")
+    assert ": body text in 2.1 Attention. The reader shows it" in body.content
     _use(monkeypatch, _structure(kind=""))
     unknown = asyncio.run(
         ReaderGotoTool().execute(**{MATERIAL_KWARG: mid, "locator": 2, "quote": QUOTE})
     )
-    assert unknown.content.endswith(": a passage in 2.1 Attention.")
+    assert ": a passage in 2.1 Attention. The reader shows it" in unknown.content
     assert unknown.metadata["section"] == "2.1 Attention" and "passage_kind" not in unknown.metadata
 
 

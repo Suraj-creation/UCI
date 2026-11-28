@@ -149,7 +149,7 @@ def test_the_finish_guard_redirects_after_the_later_attempt_failed(book, monkeyp
     redirect = cap.finish_instruction(ctx, "It is on page 3.")
     assert redirect.startswith("Your reply above was withdrawn") and "reader_goto" in redirect
     # A card from the earlier mark is attached: the redirect does not deny it.
-    assert "nothing has been shown" not in redirect
+    assert "nothing has been marked" not in redirect
     assert "your last attempt to mark the passage did not verify" in redirect
     assert cap.finish_instruction(ctx, "It is on page 3.") == ""  # once per turn
 
@@ -195,7 +195,7 @@ def test_the_redirect_says_nothing_was_shown_when_nothing_was(book, monkeypatch)
     _intent(ctx, {"request_words": "Show me", "action": "highlight"})
     _call(cap, ctx, ReaderGotoTool(), locator=5, quote="Vectors add tip to tail P(E|F)")
     redirect = cap.finish_instruction(ctx, "It is on page 3.")
-    assert "nothing has been shown yet" in redirect and "last attempt" not in redirect
+    assert "nothing has been marked yet" in redirect and "last attempt" not in redirect
 
 
 # -- the default emphasis follows the turn's own finished intent ---------------
