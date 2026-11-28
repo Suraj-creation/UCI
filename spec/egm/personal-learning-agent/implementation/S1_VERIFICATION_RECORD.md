@@ -41,7 +41,7 @@ The exact product lineage was checked before fixture runs. The packaged build ca
 | `python -m pytest` with `tests/app/test_waiting_turn_recovery.py`, `test_blocked_session_reclaims_itself.py`, `tests/runtime/coordination/test_journal_recovery.py`, contract export, handoff compatibility and integration | 34 passed, two skipped. |
 | `python -m pytest` with `tests/api/test_practice.py`, `test_learning_offers.py`, `test_continue.py`, `tests/services/cron`, `tests/agents/chat/test_agent_loop.py`, `tests/agents/question` and `tests/app/test_turn_owner_policy_metadata.py` | 293 passed. |
 | `python -m pytest` with `tests/cli/test_study_review_cmd.py`, entitlements, handoff access, and the auth context and cookie suites | 129 passed, six failed. See the platform breakdown below. |
-| `python -m pytest -q -p no:cacheprovider --tb=no tests` in a fresh home (E8) | Full Windows run started on the exact candidate and had reached 37% at this checkpoint. Final counts and failure classification are pending. Qualified Linux E8 remains open. |
+| `python -m pytest -q -p no:cacheprovider --tb=no tests` in a fresh home (E8) | Windows collected 12,847 tests and the run exited without a terminal summary at 93%. Visible progress and supplemental runs are classified below. Qualified Linux E8 remains open. |
 | `python scripts/check_architecture.py`, `lint-imports`, `python scripts/export_frontend_contracts.py --check` | Architecture OK, five kept and zero broken, contracts match. |
 | `npm run check:fast` | Contracts, dependency boundaries and typecheck passed. Node stopped the command at the named stale-turn test. Its full Node component reported 1,625 passed and one failed. |
 | `npm run lint` and `npm run i18n:check` | ESLint exited zero with 52 warnings. Locale checks passed across all six catalogs. |
@@ -51,6 +51,23 @@ The exact product lineage was checked before fixture runs. The packaged build ca
 The combined suite's two POSIX-mode assertions were `test_owner_hash_is_a_keyed_stable_pseudonym_and_the_key_is_private` and `test_v2_store_upgrades_in_place_with_a_private_pre_upgrade_copy`. Its three symlink cases were `test_the_upgrade_refuses_a_copy_path_that_is_a_symlink`, `test_fence_restored_copy_refuses_anything_but_a_stopped_study_review_copy`, and `test_purge_copy_refuses_what_is_not_a_stopped_recognised_copy_and_changes_nothing`. Twenty of the 22 skips were Linux-only process cuts. A POSIX log-mode fixture and the opt-in live-provider fixture accounted for the other two. Each failure or skip stays visible for qualification.
 
 The access and restore group hit one missing `fcntl` check, one symlink privilege failure, and two POSIX inventory-permission expectations. Its other two failures were the held reader and writer checks. On Windows, the paired-file preflight allowed the fence even though another process still held the database open. This is a gap in Windows cold-restore qualification. The Linux host checks are required before the pilot.
+
+### E8 Windows baseline follow-up
+
+The exact-candidate full run emitted 12,062 progress markers across the 12,847 collected tests. The visible markers were 11,788 passes, 206 skips and 68 failures. The process exited before a pytest summary. The host stopped reporting progress during several long pauses. Its temporary execution-state request ended when the process exited.
+
+Matching the visible markers to the collected test order produced this breakdown.
+
+| Marks | Areas and confirmed examples |
+| --- | --- |
+| 11 | S1 CLI, study-review execution and ledger. These match the six and five cases from the focused groups above, including the Windows paired-file lock gap. |
+| 23 | AppContainer, handoff registration, MCP and MinerU. Representative reruns confirmed missing `pywintypes` or `win32api` and the Windows symlink privilege failure. |
+| 30 | Plugin install, planner and subagent worker tests. Sample reruns returned isolated dependency-install exit 2 and planner listener `hello_unavailable`. The remaining worker failures require separate triage. |
+| 4 | Effects and research MCP. The sampled effects capacity case passed in isolation. The broader failures remain open. |
+
+The combined tail retry exited again near the workspace suite. A narrower workspace run paused with `KeyboardInterrupt` after 20 passes. A fresh process-group retry of the same workspace subset reached 83 markers (79 passes and four failures) before losing its terminal summary. The adjacent bound-execution case passed individually. The separate content workspace module returned 17 passed, one failed and seven skipped. Its failing assertion expected slash-separated relative paths and got a relative path with Windows separators. No product or fixture code changed in these diagnostics.
+
+Separate runs recovered the web-source group (48 passed) and the suites after workspace (649 passed, four skipped). These runs overlap the interrupted baseline and have separate totals. A full E8 summary on the qualified Linux host remains required.
 
 ### Packaged audits
 
