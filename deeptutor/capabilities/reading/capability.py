@@ -50,6 +50,7 @@ from deeptutor.capabilities.reading._tool_base import (
     _remember_candidates,
 )
 from deeptutor.capabilities.reading.media_notes import CAPTION_CHAR_LIMIT
+from deeptutor.capabilities.reading.receipt_lines import RECEIPT_LINES_KEY, previous_turn_lines
 from deeptutor.capabilities.reading.tools import (
     BINDING_KWARG,
     CHAT_ATTACHED_KWARG,
@@ -256,6 +257,11 @@ class ReadingCapability:
             contents = self._contents_map(material_id)
             if contents:
                 content += f"\n\n{contents}"
+            # Built by pre_loop from stored receipts; empty for a client
+            # without a DOM, whose marks are unconfirmed, not failed.
+            receipt_lines = context.extension("reading").get(RECEIPT_LINES_KEY) or []
+            if receipt_lines:
+                content += "\n\n" + "\n".join(str(line) for line in receipt_lines)
         if workspace_facts:
             content += f"\n\n{workspace_facts}"
         return PromptBlock(name="immersive_reading", content=content)
@@ -805,6 +811,12 @@ class ReadingCapability:
                 await asyncio.to_thread(self._contents_map, material_id)
             except Exception:
                 logger.info("reading structure warm-up failed", exc_info=True)
+            # What the browser could not show from the last answer, if it
+            # said so: one line per such mark, read by the system block.
+            try:
+                context.extension("reading")[RECEIPT_LINES_KEY] = await previous_turn_lines(context)
+            except Exception:
+                logger.info("reading receipt lines unavailable", exc_info=True)
         question = (context.user_message or "").strip()
         if len(question) < 3:
             return None
