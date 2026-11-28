@@ -5,7 +5,7 @@ The independent Windows T17/T23 fixture audit is bound to `2293b0d1e4e8e032c7297
 | Evidence | State |
 | --- | --- |
 | Implementation | S1 hardening through H5 is pushed and independently reviewed, including custody checks and exclusive ownership through shutdown. |
-| Exact-candidate fixtures | §4–§6 record the Windows audit for `2293b0d1e`. The full Windows web gate passed on `545566f96`. Linux T17 and E8 on that candidate are open. |
+| Exact-candidate fixtures | §4–§6 record the Windows audit for `2293b0d1e`. Windows and Linux portable web gates passed on `545566f96`. Full Linux T17 and E8 on that candidate are open. |
 | Live canary | Pending X3 and X9. One consenting, attested adult and one workspace on the approved Linux deployment. |
 | Measured pilot | Pending the live canary, owner approval and actual D-6 observation. |
 
@@ -23,11 +23,21 @@ Windows 11 x64 with Node 24.14.1 passed the complete `cd web && npm run check:fa
 
 ### Linux runner access and qualification
 
-The Codex app lists the saved UCI Cloud configuration as runnable. The current CLI login returned `no cloud environments are available for this workspace` for both forms of that configuration ID. Desktop launch controls did not start a task and the Cloud web launcher showed sign-in. GitHub Codespaces discovery requires the `codespace` scope. The Windows host has WSL and the optional hypervisor platform disabled. This leaves actual access to UCI Cloud or an approved Linux machine as an open dependency.
+After workspace sign-in, the saved UCI Cloud environment ran a shell for `Suraj-creation/UCI`. The first fetch in Cloud resolved the named branch to `1f4c8c7f133c385feed9c8fc2ff45011b401349a`, the common ancestor with the candidate. A direct GitHub query from the Windows worktree resolved the ref to `6b1897429731be0c7ac6d661a65780ae55c275bd`. The Cloud retry resolved that same tip and verified candidate ancestry before checking the exact detached candidate.
 
-On that runner, verify the exact revision from the named branch, Linux, 64-bit CPython with linked SQLite 3.51.3 or newer, supported local storage, WAL and an exclusive process lock, real process-kill behavior, and Node and Chromium. Run the existing storage preflight on the proposed fixture home. Linux overlay mounts are outside the supported storage types. Use the project-pinned interpreter setup if an installed Python is below the floor. [Storage preflight](../../../../deeptutor/services/responsibility/config.py) · [SQLite runtime](../../../../deeptutor/services/responsibility/ledger.py) · [Existing Linux interpreter setup](../../../../.github/workflows/tests.yml)
+UCI Cloud ran Linux `6.18.57` x86_64. `inspect_sqlite_runtime()` admitted 64-bit CPython `3.12.14` with linked SQLite `3.53.1` against the `3.51.3` minimum. Node `22.23.4` and system Chromium `154.0.8037.57` were available. The `/workspace` and `/workspace/scratch` paths resolve to overlayfs and `/tmp` to tmpfs. The mount check found no supported writable filesystem. The exact-candidate `qualify_storage()` rejected the disposable overlayfs home with `unsupported_storage_path`. UCI Cloud failed runner qualification. [Cloud preflight and command results](https://chatgpt.com/local/6b0aeaf2-bdd0-83ee-84ba-a284bf786051) · [Storage preflight](../../../../deeptutor/services/responsibility/config.py) · [SQLite runtime](../../../../deeptutor/services/responsibility/ledger.py)
 
-Run H6 T17/T23, the Linux `npm run check:fast` and the named full `python -m pytest -q -p no:cacheprovider --tb=no tests` E8 on the exact candidate in fresh synthetic homes. Keep the harness results, real-process kills, coordinated restore audit, and complete terminal summaries attached to that SHA. The live operator host and pilot require X9 and X3 after the fixture gates. [Exact-revision procedure](../CODEX_RESUME_HANDOFF_2026-11-27.md#h6--first_slice-t23-full-t17-on-one-exact-candidate-then-an-independent-audit)
+Portable checks that do not need a qualified fixture home ran on the clean detached candidate in UCI Cloud.
+
+| Linux command | Exit | Result |
+| --- | ---: | --- |
+| `python scripts/check_architecture.py` | 0 | Architecture boundaries passed. |
+| `python scripts/export_frontend_contracts.py --check` | 0 | Generated contracts current. The retry used the provisioned virtual environment after the system Python import failed. |
+| `cd web && npm run check:fast` | 0 | Contracts, dependency boundaries, typechecking and locale checks passed. Node passed 1,626 tests. Vitest passed 2,066 tests in 245 files. ESLint reported zero errors and 52 warnings. |
+
+The Cloud run used the existing web dependencies after confirming the worktree lockfiles matched. Its offline npm install lacked cached packages and the registry mirror returned HTTP 403 on the online attempt. The portable checks left the product and tests unchanged. [Cloud command results](https://chatgpt.com/local/6b0aeaf2-bdd0-83ee-84ba-a284bf786051)
+
+The repository lists zero self-hosted Actions runners. Full T17/T23 and E8 require an approved Linux runner with a writable, supported local mount, such as ext4 or XFS. Verify storage, WAL and exclusive process locking there. Run the full matrix including Linux process-kill and browser tests, the coordinated restore audit and `python -m pytest -q -p no:cacheprovider --tb=no tests` on the exact candidate in fresh synthetic homes. Attach the complete terminal summaries to that SHA. The pilot stays off through fixture qualification and the operator gates. [Exact-revision procedure](../CODEX_RESUME_HANDOFF_2026-11-27.md#h6--first_slice-t23-full-t17-on-one-exact-candidate-then-an-independent-audit) · [Linux interpreter setup](../../../../.github/workflows/tests.yml)
 
 ## 1. Candidate and environment
 
@@ -44,7 +54,7 @@ The standard [GitHub Actions attempt](https://github.com/Suraj-creation/UCI/acti
 | X3 | Live canary pending. |
 | X4 | Temporary-copy CLI and paired-restore rehearsals passed. Real-host rehearsal remains open. |
 | X5 | Architecture boundaries, import contracts, generated web contracts and locale checks passed. The S1 contracts describe the actual lifecycle, labels and receipts. |
-| X6 | The full Windows web gate passed on `545566f96` as recorded in the November 28 follow-up. The exact Linux rerun is part of T17. §7 retains the inherited failures and separate D9 result. |
+| X6 | `npm run check:fast` passed on Windows and in the portable UCI Cloud Linux run on `545566f96`. The qualified T17 matrix is pending. §7 retains the inherited failures and separate D9 result. |
 | X7 | Turn-recovery and contract group returned 34 passed and two skipped. |
 | X8 | WAL verified on the upgraded synthetic store and the restored v3 store in §6. Verify the deployment store on the approved host. |
 | X9 | Requires the operator, exact deployment revision and dates, host evidence, and stop and restore runbook. |
@@ -248,7 +258,7 @@ Collect the adult attestation for every member before listing them. The first ca
 
 ### 9.3 X6 resolution
 
-The X6 repair and full Windows pass are recorded above. Repeat the full deterministic frontend gate during exact-candidate Linux T17. Retain the pre-S1 comparison in §7. Any future waiver needs explicit owner approval, named paths, scope, risk, expiry and an owner.
+The X6 repair and Windows and portable Linux passes are recorded above. Repeat the full deterministic frontend gate during the qualified exact-candidate Linux T17 run. Retain the pre-S1 comparison in §7. Any future waiver needs explicit owner approval, named paths, scope, risk, expiry and an owner.
 
 ### 9.4 D-6 pilot thresholds
 
@@ -271,4 +281,4 @@ An independent reviewer confirmed Windows fixture evidence for `2293b0d1e4e8e032
 - An independent `native-check-browser` replay passed with one expected and zero unexpected, skipped or flaky results in 243.5 seconds. The harness used the verified packaged frontend with the exact backend on fresh loopback ports. It recorded zero outbound attempts and no remaining owned processes after shutdown.
 - The audit corrected the AC-15 references and identified the second AC-74 paired restore variant now recorded in §6.
 
-The November 28 follow-up records the X6 repair and Windows gate result after this audit. Linux qualification, the real-host rehearsal, the live canary and the measured pilot remain open.
+The November 28 follow-up records the X6 repair and Windows and portable Linux results after this audit. Linux runner qualification, full T17/E8, the real-host rehearsal, the live canary and the measured pilot remain open.

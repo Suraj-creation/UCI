@@ -6,8 +6,8 @@
 | Repository and branch | `Suraj-creation/UCI`, branch `claude/affectionate-maxwell-27vh8y` (develop and push only here; no pull request unless the owner asks) |
 | Handoff checkpoint | `545566f9659ce1f1033f8844297a6dc329eeaa22` (X6 fixture repair, with a full Windows web pass. Verify with `git ls-remote origin claude/affectionate-maxwell-27vh8y`) |
 | Binding brief being executed | [S1_HARDENING_PROMPT_2026-11-27.md](./S1_HARDENING_PROMPT_2026-11-27.md) (owner-approved, commit `4d816cc`) |
-| Done in this lane | Hardening and independent product review through H5. The H6 Windows fixture audit is published for `2293b0d1e`. The nine inherited test failures were repaired and Windows `check:fast` passed on `545566f96`. The standalone Plan session produced the cross-device scope for later slices. |
-| Still to do | Obtain access to UCI Cloud or another approved Linux runner, run exact-candidate T17/T23 including Linux X6 and E8, and satisfy the operator gates before the live canary (§7). The pilot stays off through qualification. |
+| Done in this lane | Hardening and independent product review through H5. The H6 Windows fixture audit is published for `2293b0d1e`. The nine inherited test failures were repaired and `check:fast` passed on Windows and in the portable Linux run on `545566f96`. The standalone Plan session produced the cross-device scope for later slices. |
+| Still to do | Obtain an approved Linux runner with a supported writable local mount. UCI Cloud runs Linux, and its available storage failed the project preflight. Run exact-candidate T17/T23 including Linux X6 and E8, and satisfy the operator gates before the live canary (§7). The pilot stays off through qualification. [Runner evidence](./implementation/S1_VERIFICATION_RECORD.md#linux-runner-access-and-qualification) |
 
 This file is the single entry point for whoever resumes the work (Codex or another agent). It gives the context, the references, the exact resume procedure, the remaining batch briefs and the later-slice direction for backend and frontend. Everything it says is grounded in files on this branch; when this file and a binding file disagree, the binding file wins (order of authority in §3.1).
 
@@ -299,7 +299,7 @@ Scope `git diff 4d816cc HEAD` in the context of the whole slice since `1e6881c`.
 
 | Gate | What is needed |
 | --- | --- |
-| X6 | Windows passed `npm run check:fast` on `545566f96`. The qualified Linux T17 run repeats the complete gate and keeps the baseline comparison. Any exception requires explicit owner approval with named paths, risk, scope, expiry and owner. |
+| X6 | Windows and the portable UCI Cloud Linux run passed `npm run check:fast` on `545566f96`. The qualified Linux T17 run repeats the complete gate and keeps the baseline comparison. Any exception requires explicit owner approval with named paths, risk, scope, expiry and owner. |
 | X9 pilot opening record | Named pilot operator; approved Linux T1a deployment; exact revision = the H6 candidate; enrollment dates; stop and restore runbook |
 | E9 runbook | Stop control and hard integrity stops; cold-cut procedure for `study-reviews-v1.sqlite3` and each member's `chat_history.db`; manual `study-review-backups.json` inventory at each cold cut (mode 0600, path and SHA-256 per file, owner and workspace for paired Practice backups); purge-copy schedule; fence-restore after every restore before `enabled: true`; disposition of retired cuts confirmed before restore |
 | X4 on the real host | Coordinated inventory, purge, fenced restore and a nonempty integrity audit on appropriate copies |
