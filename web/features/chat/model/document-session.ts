@@ -12,7 +12,9 @@
  * Manual control: once the user scrolls or zooms (`user_navigated`), an agent
  * `goto` is remembered as `pending` but does not touch `target`, so the
  * viewport stays where the user put it. `resume_follow` applies the latest
- * pending target and hands navigation back to the agent.
+ * pending target and hands navigation back to the agent. A goto to another
+ * document is held the same way (with its source in `pendingSource`):
+ * switching sources never turns follow back on by itself.
  */
 
 import { anchorFrom } from "@/lib/reading-anchor";
@@ -58,6 +60,14 @@ export interface DocumentSessionState {
   /** The latest agent target held back while the user is in control. */
   pending: DocumentTarget | null;
   /**
+   * Set when `pending` belongs to another document than the open one: the
+   * document Follow switches to. Null when it is on the open document.
+   */
+  pendingSource: {
+    materialId: string;
+    material: ReaderMaterialInfo | null;
+  } | null;
+  /**
    * An agent size request (focused, workspace, minimised) held back while the
    * user is in control: a size the user is reading at is not changed under
    * them. Applied on Follow. `present` closed/minimised is never held.
@@ -96,6 +106,7 @@ export const INITIAL_DOCUMENT_SESSION: DocumentSessionState = {
   follow: true,
   target: null,
   pending: null,
+  pendingSource: null,
   pendingPresentation: null,
   reveal: 0,
   seq: 0,
@@ -200,30 +211,50 @@ function agent(
       : hasDocumentTab(state)
         ? base
         : { ...base, presentation: "peek" as const };
+  const heldPresentation =
+    requested && requested !== "peek" && requested !== "closed"
+      ? requested
+      : state.pendingPresentation;
+  if (switching && !state.follow && hasDocumentTab(state)) {
+    // The user is reading another document: switching sources never forces
+    // follow back on. The goto is held like one on the open document, with
+    // its source, and the Follow pill applies it.
+    return {
+      ...state,
+      seq,
+      pending: target,
+      pendingSource: {
+        materialId,
+        material: payload.material ?? null,
+      },
+      pendingPresentation: heldPresentation,
+    };
+  }
   if (switching) {
-    // A new document starts under the agent's guidance.
+    // Nothing is open yet (or the user is following): the new document
+    // starts under the agent's guidance.
     return {
       ...withPresentation,
       follow: true,
       target,
       pending: null,
+      pendingSource: null,
       pendingPresentation: null,
     };
   }
   if (!state.follow) {
-    // Neither the viewport nor the size moves under the user.
+    // Neither the viewport nor the size moves under the user. The latest
+    // target supersedes one held for another document.
     return {
       ...base,
       presentation: state.presentation,
       reveal: state.reveal,
       pending: target,
-      pendingPresentation:
-        requested && requested !== "peek" && requested !== "closed"
-          ? requested
-          : state.pendingPresentation,
+      pendingSource: null,
+      pendingPresentation: heldPresentation,
     };
   }
-  return { ...withPresentation, target, pending: null };
+  return { ...withPresentation, target, pending: null, pendingSource: null };
 }
 
 export function documentSessionReducer(
@@ -261,6 +292,7 @@ export function documentSessionReducer(
           follow: true,
           target,
           pending: null,
+          pendingSource: null,
           pendingPresentation: null,
         },
         action.presentation,
@@ -284,11 +316,17 @@ export function documentSessionReducer(
       if (!state.materialId) return state;
       const seq = state.seq + 1;
       const next = state.pending ?? state.target;
+      const source = state.pending ? state.pendingSource : null;
       const resumed: DocumentSessionState = {
         ...state,
         seq,
+        // A target held for another document switches to it now.
+        ...(source
+          ? { materialId: source.materialId, material: source.material }
+          : {}),
         follow: true,
         pending: null,
+        pendingSource: null,
         pendingPresentation: null,
         target: next ? { ...next, nonce: seq } : null,
       };

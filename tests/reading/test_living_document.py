@@ -112,6 +112,75 @@ def test_route_returns_material_detail(home) -> None:
         assert missing.status_code == 404
 
 
+def test_material_detail_is_built_off_the_event_loop(home, monkeypatch) -> None:
+    """The first detail after a restart derives a book's outline: never on the loop."""
+    _put("s1", "a1", "paper.pdf", _pdf())
+    monkeypatch.setattr(reading_router, "captions_enabled", lambda: False)
+    real = reading_router._detail
+    on_loop: list[bool] = []
+
+    def spy(store, manifest):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:  # a worker thread has no running loop
+            on_loop.append(False)
+        return real(store, manifest)
+
+    monkeypatch.setattr(reading_router, "_detail", spy)
+    app = FastAPI()
+    app.include_router(reading_router.router, prefix="/api/reading")
+    with TestClient(app) as client:
+        made = client.post(
+            "/api/reading/materials/from-attachment",
+            json={"session_id": "s1", "attachment_id": "a1"},
+        )
+        assert made.status_code == 200, made.text
+        got = client.get(f"/api/reading/materials/{made.json()['material_id']}")
+        assert got.status_code == 200 and got.json()["material_id"] == made.json()["material_id"]
+        upload = client.post(
+            "/api/reading/materials",
+            files={"file": ("other.pdf", _pdf(["Another document."]), "application/pdf")},
+        )
+        assert upload.status_code == 200, upload.text
+        copy = client.post(
+            "/api/reading/materials?reuse=false",
+            files={"file": ("other.pdf", _pdf(["Another document."]), "application/pdf")},
+        )
+        assert copy.status_code == 200, copy.text
+    assert on_loop == [False, False, False, False]
+
+
+def test_binding_warms_the_structure_in_the_worker_thread(home, monkeypatch) -> None:
+    import sys
+    from types import SimpleNamespace
+
+    import deeptutor.reading as reading
+
+    _set_flag(monkeypatch, True)
+    _put("s1", "a1", "paper.pdf", _pdf())
+    warmed: list[tuple[str, bool]] = []
+
+    def warm(store, material_id):
+        try:
+            asyncio.get_running_loop()
+            warmed.append((material_id, True))
+        except RuntimeError:
+            warmed.append((material_id, False))
+
+    fake = SimpleNamespace(warm=warm)
+    monkeypatch.setitem(sys.modules, "deeptutor.reading.structure", fake)
+    monkeypatch.setattr(reading, "structure", fake, raising=False)
+    bound = asyncio.run(att.bind_session_pdf("s1"))
+    assert bound and warmed == [(bound, False)]
+
+    def broken(store, material_id):
+        raise RuntimeError("outline down")
+
+    fake.warm = broken
+    assert asyncio.run(att.bind_session_pdf("s1")) == bound  # binding never fails over it
+
+
 # -- turn binding ---------------------------------------------------------
 
 
@@ -347,7 +416,9 @@ async def test_read_material_followup_only_suggests_opening_on_request_in_chat(m
     )
     assert "Now call reader_goto" in reader.content
     assert "Now call reader_goto" not in chat.content
-    assert "without opening the document" in chat.content
+    # The owner's tier-2 rule: answer and cite; a card is the exception.
+    assert "if they did not, answer and cite it as [p.N]" in chat.content
+    assert "at most one card" in chat.content and "never a heading" in chat.content
 
 
 def test_augment_kwargs_flags_chat_attachment_only_outside_reading_mode() -> None:
@@ -462,7 +533,8 @@ async def test_chat_attached_show_defaults_to_peek_and_search_does_not_push(mid)
     assert mark.metadata["presentation"] == "peek"
 
     found = await SearchMaterialTool().execute(**chat, query="attention")
-    assert "only if the user asked to see" in found.content
+    assert "If the user asked to see the passage, call reader_goto" in found.content
+    assert "if they did not, answer and cite it as [p.N]: at most one card" in found.content
     plain = await SearchMaterialTool().execute(**{MATERIAL_KWARG: mid}, query="attention")
     assert "then call reader_goto" in plain.content
 

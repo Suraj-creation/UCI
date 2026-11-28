@@ -414,7 +414,8 @@ async def test_goto_metadata_carries_the_grounding(store: ReadingStore, tmp_path
     anchor = metadata["anchor"]
     assert (anchor["occurrence"], anchor["occurrences"], anchor["match"]) == (1, 3, "exact")
     assert anchor["rects"] and all(len(rect) == 4 for rect in anchor["rects"])
-    assert anchor["id"] == f"{mid[:12]}:1:1:{anchor['start']}-{anchor['end']}"
+    # The whole material id: a prefix could name two documents.
+    assert anchor["id"] == f"{mid}@1#1:{anchor['start']}-{anchor['end']}"
     assert metadata["quote"] == line
     assert "appears 3 times" in result.content
 

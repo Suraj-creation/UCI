@@ -372,13 +372,79 @@ def test_material_detail_api_carries_runs_title_and_outline(store: ReadingStore,
 
 
 @pytest.mark.asyncio
+async def test_a_cold_structure_is_never_derived_on_the_event_loop(
+    store: ReadingStore, book: str, monkeypatch
+) -> None:
+    """Deriving a 540-page book's structure took 0.6 to 1.3 s; on the loop it
+    stalls every request on the server. Cold: after a restart for a book not
+    opened since, a schema change or a re-extraction. Both entry points: a
+    chat turn (its system block is built synchronously after ``pre_loop``,
+    whatever the message) and the material route."""
+    import shutil
+    import threading
+
+    from fastapi import FastAPI
+    import httpx
+
+    from deeptutor.api.routers import reading as reading_router
+    from deeptutor.capabilities.reading import MATERIAL_ID_KEY
+    from deeptutor.core.context import UnifiedContext
+    from deeptutor.reading import structure
+    from deeptutor.runtime.stream_bus import StreamBus
+
+    loop_thread = threading.get_ident()
+    derived_on: list[int] = []
+    real_units = structure._units
+
+    def recording(store_: ReadingStore, material_id: str) -> tuple[str, ...]:
+        # Called only when labels or the outline are computed, not when read.
+        derived_on.append(threading.get_ident())
+        return real_units(store_, material_id)
+
+    monkeypatch.setattr(structure, "_units", recording)
+
+    def cold() -> int:
+        structure.clear_cache()
+        shutil.rmtree(store.derived_dir(book), ignore_errors=True)
+        return len(derived_on)
+
+    for message in ("What does the chapter on probability say?", "ok"):
+        before = cold()
+        context = UnifiedContext(
+            session_id="s1", user_message=message, metadata={MATERIAL_ID_KEY: book}
+        )
+        capability = ReadingCapability()
+        await capability.pre_loop(context, StreamBus())
+        block = capability.system_block(context, language="en", prompts={})
+        assert block is not None and "Contents:" in block.content
+        assert len(derived_on) > before, message
+
+    before = cold()
+    app = FastAPI()
+    app.include_router(reading_router.router, prefix="/api/reading")
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        assert (await client.get(f"/api/reading/materials/{book}")).status_code == 200
+    assert len(derived_on) > before
+
+    assert loop_thread not in derived_on
+
+
+@pytest.mark.asyncio
 async def test_landing_on_a_named_printed_page_counts_as_shown(
     store: ReadingStore, book: str
 ) -> None:
     """A navigation request is fulfilled by reaching the page, not by a quote."""
-    from deeptutor.capabilities.reading._tool_base import BINDING_KWARG, SHOWN_KEY
+    from deeptutor.capabilities.reading._tool_base import (
+        BINDING_KWARG,
+        SHOWN_KEY,
+        USER_NUMBERS_KEY,
+    )
 
-    binding: dict = {"material_id": book}
+    # Only when the user named the page ("take me to page 548"): the binding
+    # carries the numbers of their message (see test_turn_guard).
+    binding: dict = {"material_id": book, USER_NUMBERS_KEY: ["548"]}
     await ReaderGotoTool().execute(
         **{MATERIAL_KWARG: book, BINDING_KWARG: binding, "printed_page": 548}
     )

@@ -1091,14 +1091,14 @@ async def upload_material(
             service = ReadingIngestionService(store, _catalog())
             record = await service.queue_media(tmp_path, filename=filename)
             background_tasks.add_task(service.process_media, record.material_id)
-            return _detail(store, store.manifest(record.material_id))
+            return await asyncio.to_thread(_detail_for, store, record.material_id)
         else:
-            manifest = store.ingest(tmp_path, filename=filename)
+            manifest = await asyncio.to_thread(store.ingest, tmp_path, filename=filename)
             catalog = _catalog()
             if reuse or catalog.get_material(manifest.material_id) is None:
                 catalog.register_manifest(manifest)
                 _schedule_media_captions(background_tasks, store, manifest.material_id)
-                return _detail(store, manifest)
+                return await asyncio.to_thread(_detail, store, manifest)
             # A separate material over the same extracted content: the bytes
             # are stored once, while annotations and reading position are kept
             # apart because the user asked for a second, independent copy.
@@ -1113,7 +1113,7 @@ async def upload_material(
                 status=IngestionStatus.READY,
             )
             _schedule_media_captions(background_tasks, store, record.material_id)
-            return _detail(store, store.manifest(record.material_id))
+            return await asyncio.to_thread(_detail_for, store, record.material_id)
     except HTTPException:
         raise
     except Exception as exc:
@@ -1138,7 +1138,7 @@ async def material_from_attachment(
         manifest = await ingest_chat_attachment(body.session_id, body.attachment_id)
         store = _store()
         _schedule_media_captions(background_tasks, store, manifest.material_id)
-        return _detail(store, manifest)
+        return await asyncio.to_thread(_detail, store, manifest)
     except Exception as exc:
         raise _http_error(exc) from exc
 
@@ -1148,7 +1148,9 @@ async def get_material(material_id: str) -> MaterialDetail:
     store = _store()
     try:
         assert_learning_material(material_id)
-        return _detail(store, store.manifest(material_id))
+        # Off the event loop: the first call after a restart derives the
+        # outline and printed page numbers of a whole book.
+        return await asyncio.to_thread(_detail_for, store, material_id)
     except Exception as exc:
         raise _http_error(exc) from exc
 
@@ -1587,6 +1589,11 @@ def _detail(store: ReadingStore, manifest: Any) -> MaterialDetail:
             "page_label_runs": [[run.first, run.last, run.offset] for run in runs],
         }
     )
+
+
+def _detail_for(store: ReadingStore, material_id: str) -> MaterialDetail:
+    """``_detail`` of a stored material, manifest read in the same worker call."""
+    return _detail(store, store.manifest(material_id))
 
 
 def _annotation_info(row: Annotation) -> AnnotationInfo:

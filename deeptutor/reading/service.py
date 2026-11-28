@@ -14,25 +14,29 @@ of rules rather than a regex per call site.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 from pathlib import Path
 import re
 from typing import Sequence
 
+from deeptutor.reading import structure
 from deeptutor.reading.evidence import (
     EvidenceAnchor,
     NearMiss,
     anchor_across_units,
+    anchor_head,
     anchor_in_unit,
     clean_quote,
     find_spans,
     near_miss,
     page_chars,
 )
-from deeptutor.reading.extract import derive_pdf_outline
 from deeptutor.reading.models import MaterialManifest, OutlineEntry, ReadingError
-from deeptutor.reading.page_labels import PageLabels, detect
+from deeptutor.reading.page_labels import PageLabels
 from deeptutor.reading.search import SearchResult, search_units
 from deeptutor.reading.store import MAX_READ_CHARS, ReadingStore
+
+logger = logging.getLogger(__name__)
 
 # How many locators one read may request. Guards the context budget before any
 # file is opened; the character ceiling in the store guards it afterwards.
@@ -42,14 +46,6 @@ MAX_LOCATORS_PER_READ = 24
 MAX_OUTLINE_ROWS = 120
 
 _RANGE = re.compile(r"^\s*(\d+)\s*(?:[-–—:]\s*(\d+))?\s*$")
-
-# Printed page labels and derived outlines, per (material_id, revision). Both
-# are computed from what ingest already stored, on first use: materials are
-# content-hashed and never re-ingested, so this is the only way an existing
-# book gains them. Bounded so a long-lived server does not grow without end.
-_DERIVED_CACHE_SIZE = 32
-_LABELS: dict[tuple[str, int], PageLabels] = {}
-_OUTLINES: dict[tuple[str, int], tuple[OutlineEntry, ...]] = {}
 
 # Metadata titles that name the tool that made the file, not the document.
 _JUNK_TITLE = re.compile(
@@ -89,6 +85,11 @@ class QuoteCheck:
     # Unverified only: the part of the quote that is on the claimed locator,
     # and how the document continues from there.
     near: NearMiss | None = None
+    # Verified on its head only: the quote ran on into a formula the text
+    # layer scrambles, and the anchor covers the words before it. The rest of
+    # the quote, as the caller wrote it, was not checked against anything.
+    partial: bool = False
+    unchecked_tail: str = ""
 
     @property
     def moved(self) -> bool:
@@ -183,9 +184,40 @@ def search_material(
     *,
     limit: int = 12,
 ) -> SearchResult:
-    """Search one material, streaming its units through the matcher."""
-    store.manifest(material_id)
-    return search_units(store.iter_units(material_id), query, limit=limit)
+    """Search one material: every matching page, ranked by kind, each hit typed and placed.
+
+    For a PDF, hits carry their passage kind (from the page's typography, read
+    for the likeliest pages only and kept) and the section they are in;
+    contents and index pages rank last. Other materials get sections when
+    their outline has real headings, and no kinds.
+    """
+    manifest = store.manifest(material_id)
+    is_pdf = manifest.render_mode == "pdf"
+    contents: frozenset[int] = frozenset()
+    spans: tuple[structure.SectionSpan, ...] = ()
+    try:
+        if is_pdf:
+            contents = structure.contents_pages(store, material_id)
+        spans = structure.sections(store, material_id)
+    except Exception:
+        # Structure only orders and labels hits; search works without it.
+        logger.warning("search: structure unavailable for %s", material_id, exc_info=True)
+
+    def section_title(locator: int, offset: int) -> str:
+        span = structure.section_in(spans, locator, offset)
+        return span.title if span is not None else ""
+
+    def layouts(texts):
+        return structure.page_layouts(store, material_id, texts)
+
+    return search_units(
+        enumerate(structure.unit_texts(store, material_id), start=1),
+        query,
+        limit=limit,
+        contents=contents,
+        layouts=layouts if is_pdf else None,
+        section_of=section_title if spans else None,
+    )
 
 
 def verify_quote(store: ReadingStore, material_id: str, locator: int, quote: str) -> QuoteCheck:
@@ -199,6 +231,11 @@ def verify_quote(store: ReadingStore, material_id: str, locator: int, quote: str
     A verified result carries an :class:`EvidenceAnchor`: the character range,
     the document's own words and, for a PDF, the rectangles to draw. The
     verdict and the geometry come from the same match (see ``evidence``).
+
+    Last of all, when nothing matched whole: a quote whose long head is on
+    the claimed locator and whose rest runs into a formula is verified on its
+    head alone (``partial``, with the ``unchecked_tail``), under the gates of
+    :func:`~deeptutor.reading.evidence.anchor_head`.
     """
     manifest = store.manifest(material_id)
     text = clean_quote(quote)
@@ -248,6 +285,24 @@ def verify_quote(store: ReadingStore, material_id: str, locator: int, quote: str
                 anchor=anchor,
                 also_on=tuple(at for at in elsewhere if at != target),
             )
+    if in_range:
+        head = anchor_head(
+            store.unit_text(material_id, locator),
+            text,
+            locator=locator,
+            page=page_chars(raw, locator),
+        )
+        if head is not None:
+            anchor, tail = head
+            return QuoteCheck(
+                verified=True,
+                locator=locator,
+                quote=text,
+                found_locator=locator,
+                anchor=anchor,
+                partial=True,
+                unchecked_tail=tail,
+            )
     near = near_miss(store.unit_text(material_id, locator), text) if in_range else None
     return QuoteCheck(verified=False, locator=locator, quote=text, near=near)
 
@@ -262,16 +317,13 @@ def locator_phrase(unit: str, locator: int, printed: str = "") -> str:
 
 
 def page_labels(store: ReadingStore, material_id: str) -> PageLabels:
-    """The printed page numbers of a PDF, cached per revision; empty for other kinds."""
-    manifest = store.manifest(material_id)
-    if manifest.render_mode != "pdf":
-        return PageLabels()
-    key = (material_id, manifest.revision)
-    cached = _LABELS.get(key)
-    if cached is None:
-        cached = detect([text for _, text in store.iter_units(material_id)])
-        _remember(_LABELS, key, cached)
-    return cached
+    """The printed page numbers of a PDF, kept per revision; empty for other kinds.
+
+    Computed from the stored text on first use (materials are content-hashed
+    and never re-ingested, so this is how an existing book gains them) and
+    persisted beside the content, so a restart reads them back.
+    """
+    return structure.labels(store, material_id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -329,27 +381,15 @@ def outline_for(store: ReadingStore, material_id: str) -> list[OutlineEntry]:
     """The outline every caller shows: the stored one, else one derived from the PDF.
 
     A PDF without bookmarks stores no outline (first lines of pages are not
-    contents). Its numbered headings and chapter openers are found here, once
-    per revision, from the stored text and the raw file.
+    contents). Its numbered headings and chapter openers are found once per
+    revision, from the stored text and the raw file, and persisted
+    (:mod:`deeptutor.reading.structure`).
     """
     entries = store.outline(material_id)
     manifest = store.manifest(material_id)
     if entries or manifest.render_mode != "pdf":
         return entries
-    key = (material_id, manifest.revision)
-    derived = _OUTLINES.get(key)
-    if derived is None:
-        raw = store.raw_path(material_id)
-        units = [text for _, text in store.iter_units(material_id)]
-        derived = derive_pdf_outline(raw, units) if raw is not None else ()
-        _remember(_OUTLINES, key, derived)
-    return list(derived)
-
-
-def _remember(cache: dict, key: tuple[str, int], value: object) -> None:
-    if len(cache) >= _DERIVED_CACHE_SIZE:
-        cache.pop(next(iter(cache)))
-    cache[key] = value
+    return list(structure.derived_outline(store, material_id))
 
 
 def display_title(manifest: MaterialManifest) -> str:

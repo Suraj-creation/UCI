@@ -10,7 +10,10 @@ Layering, bottom-up — each layer depends only on the ones above it in this lis
 
 * :mod:`.models` — dataclasses and errors. No I/O, no imports from siblings.
 * :mod:`.extract` — file → units. The only module that knows about formats.
-* :mod:`.search` — pure locator-addressed matching over ``(locator, text)``.
+* :mod:`.structure` — what a passage is (statement, heading, worked example,
+  contents …) and which section holds it; derived data persisted per revision.
+* :mod:`.search` — pure locator-addressed matching over ``(locator, text)``,
+  ranked by passage kind.
 * :mod:`.store` — durable per-material layout, atomic writes, annotations.
 * :mod:`.service` — the composition callers use (read / search / outline /
   quote verification).
@@ -80,9 +83,18 @@ from deeptutor.reading.service import (
     verify_quote,
 )
 from deeptutor.reading.store import ReadingStore, content_hash
+from deeptutor.reading.structure import (
+    KIND_LABELS,
+    SectionSpan,
+    contents_pages,
+    passage_kind,
+    section_of,
+    sections_between,
+)
 
 __all__ = [
     "ANNOTATION_COLORS",
+    "KIND_LABELS",
     "Annotation",
     "AnnotationKind",
     "ExportFormat",
@@ -108,6 +120,7 @@ __all__ = [
     "RenderedUnits",
     "SearchHit",
     "SearchResult",
+    "SectionSpan",
     "SourceKind",
     "RenderMode",
     "TextPositionSelector",
@@ -118,6 +131,7 @@ __all__ = [
     "WorkspaceRecord",
     "WorkspaceTab",
     "content_hash",
+    "contents_pages",
     "create_epub_pairing",
     "delete_epub_pairing",
     "display_title",
@@ -129,6 +143,7 @@ __all__ = [
     "outline_for",
     "page_labels",
     "parse_locators",
+    "passage_kind",
     "render_outline",
     "resolve_printed_page",
     "recommend_epub_candidates",
@@ -136,5 +151,7 @@ __all__ = [
     "unit_timestamps",
     "search_material",
     "search_units",
+    "section_of",
+    "sections_between",
     "verify_quote",
 ]

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactElement } from "react";
+import { createPortal } from "react-dom";
 import {
   BookmarkPlus,
   Highlighter,
@@ -52,12 +53,47 @@ const INLINE_AI_ACTIONS = 3;
 const DRAG_CLOSE_THRESHOLD = 48;
 
 /**
+ * Where the desktop toolbar goes, in window coordinates: centred over the
+ * selection's end, above it unless there is no room (then below), clamped so
+ * the whole toolbar stays inside the window.
+ */
+export function popoverPosition(
+  anchor: { x: number; y: number },
+  box: { width: number; height: number },
+  windowSize: { width: number; height: number },
+  margin = 10,
+): { left: number; top: number } {
+  // Prefer above the selection; flip below when there is no room up there.
+  let top = anchor.y - box.height - margin;
+  if (top < margin) top = anchor.y + 24;
+  const left = Math.min(
+    Math.max(margin, anchor.x - box.width / 2),
+    windowSize.width - box.width - margin,
+  );
+  return {
+    left,
+    top: Math.min(top, windowSize.height - box.height - margin),
+  };
+}
+
+/**
  * Toolbar that appears over a selection.
  *
  * On a desktop it is positioned in fixed coordinates and clamped to the
  * window after mount, so a selection near the top or right edge still shows
  * the whole toolbar instead of being cut off — the failure people actually
  * hit, since the interesting text is often at the top of a page.
+ *
+ * Both frames are portalled to `document.body`. The selection's coordinates
+ * are window coordinates, and `position: fixed` only means "the window" when
+ * no ancestor has a transform, filter, `will-change: transform` or paint
+ * containment: the chat's side panel (`.dt-viewer-panel`) has a transform,
+ * which made the panel the containing block and drew the toolbar a panel's
+ * offset to the right, off screen. Measuring that offset instead would still
+ * leave the toolbar clipped by the panel's `overflow: hidden` near its edges,
+ * and break again with the next transformed ancestor; outside them, the
+ * window clamp above is simply true. React events still bubble through the
+ * reader (the portal keeps the React tree).
  *
  * Below 768px it is a bottom card instead (#916): the anchored popover that
  * a long-press summons competes with the system selection menu for the same
@@ -127,21 +163,18 @@ export function AnnotationPopover({
     const element = ref.current;
     if (!element) return;
     const box = element.getBoundingClientRect();
-    const margin = 10;
-    // Prefer above the selection; flip below when there is no room up there.
-    let top = anchor.y - box.height - margin;
-    if (top < margin) top = anchor.y + 24;
-    const left = Math.min(
-      Math.max(margin, anchor.x - box.width / 2),
-      window.innerWidth - box.width - margin,
+    setPosition(
+      popoverPosition(anchor, box, {
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }),
     );
-    setPosition({
-      left,
-      top: Math.min(top, window.innerHeight - box.height - margin),
-    });
-  }, [anchor.x, anchor.y, isMobile, noteOpen, overflowOpen]);
+  }, [anchor, isMobile, noteOpen, overflowOpen]);
 
   useEffect(() => {
+    // Capture phase, so Escape closes this toolbar and nothing else: the chat
+    // side panel also closes on Escape from a bubble listener on `document`,
+    // which `stopPropagation` in a bubble listener there would not prevent.
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
@@ -151,15 +184,25 @@ export function AnnotationPopover({
     const onPointerDown = (event: PointerEvent) => {
       if (!ref.current?.contains(event.target as Node)) onDismiss();
     };
-    document.addEventListener("keydown", onKey);
+    // Portalled with viewport coordinates, the desktop toolbar would stay where
+    // it was while the page under it scrolls away (seen in the chat panel), so a
+    // scroll anywhere but inside the toolbar dismisses it. Capture phase: scroll
+    // events do not bubble. The phone sheet is pinned to the bottom and stays.
+    const onScroll = (event: Event) => {
+      if (ref.current?.contains(event.target as Node)) return;
+      onDismiss();
+    };
+    document.addEventListener("keydown", onKey, true);
     // Capture phase: the reader's own mouseup handler would otherwise clear the
     // selection before this listener ran.
     document.addEventListener("pointerdown", onPointerDown, true);
+    if (!isMobile) document.addEventListener("scroll", onScroll, true);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("scroll", onScroll, true);
     };
-  }, [onDismiss]);
+  }, [onDismiss, isMobile]);
 
   // The rows are shared by both presentations; only the frame they sit in
   // differs. `expanded` is what makes the body long: the note editor and the
@@ -301,8 +344,12 @@ export function AnnotationPopover({
     </>
   );
 
+  // In `document.body`: see the component's note on containing blocks.
+  const portal = (frame: ReactElement) =>
+    typeof document === "undefined" ? frame : createPortal(frame, document.body);
+
   if (isMobile) {
-    return (
+    return portal(
       <div
         ref={ref}
         role="dialog"
@@ -331,11 +378,11 @@ export function AnnotationPopover({
         >
           {body}
         </div>
-      </div>
+      </div>,
     );
   }
 
-  return (
+  return portal(
     <div
       ref={ref}
       role="dialog"
@@ -344,7 +391,7 @@ export function AnnotationPopover({
       className="dt-reader-popover fixed z-[70] w-max max-w-[min(360px,92vw)] rounded-xl border border-[var(--border)] bg-[var(--popover)] p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.35)]"
     >
       {body}
-    </div>
+    </div>,
   );
 }
 

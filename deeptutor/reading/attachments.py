@@ -42,11 +42,28 @@ def _split(stored_name: str) -> tuple[str, str]:
 
 
 def _ingest_path(path: Path, filename: str) -> MaterialManifest:
-    manifest = ReadingStore().ingest(path, filename=filename)
+    store = ReadingStore()
+    manifest = store.ingest(path, filename=filename)
     catalog = ReadingCatalogStore()
     if catalog.get_material(manifest.material_id) is None:
         catalog.register_manifest(manifest)
+    _warm_structure(store, manifest.material_id)
     return manifest
+
+
+def _warm_structure(store: ReadingStore, material_id: str) -> None:
+    """Derive and persist the document's structure here, in the worker thread.
+
+    The chat turn's system block reads the outline right after binding; done
+    here, that read finds it on disk instead of deriving it on the event loop.
+    Best-effort: binding never fails over it.
+    """
+    try:
+        from deeptutor.reading import structure
+
+        structure.warm(store, material_id)
+    except Exception:
+        logger.info("living document: structure not warmed for %s", material_id, exc_info=True)
 
 
 async def ingest_chat_attachment(session_id: str, attachment_id: str) -> MaterialManifest:

@@ -185,17 +185,112 @@ describe("manual control", () => {
     expect(resumed.target?.nonce).not.toBe(taken.target?.nonce);
   });
 
-  it("an agent switching documents takes guidance back", () => {
-    const taken = run(goto({ presentation: "focused" }), { type: "user_navigated" });
+  it("a goto to another document while following switches to it, as before", () => {
+    const open = run(goto({ presentation: "focused" }));
     const switched = documentSessionReducer(
-      taken,
+      open,
       goto({ material_id: "def67890", locator: 2 }),
     );
     expect(switched.materialId).toBe("def67890");
     expect(switched.follow).toBe(true);
     expect(switched.target?.locator).toBe(2);
+    expect(switched.pending).toBeNull();
+    expect(switched.pendingSource).toBeNull();
     // The open panel follows the new document; a peek goto does not close it.
     expect(switched.presentation).toBe("focused");
+  });
+
+  it("switching sources never forces follow on: the other document is held for Follow", () => {
+    const other = { title: "Second", filename: "second.pdf", kind: "pdf", unit_count: 9 };
+    const taken = run(goto({ presentation: "focused" }), { type: "user_navigated" });
+    const held = documentSessionReducer(
+      taken,
+      goto({ material_id: "def67890", locator: 2, material: other, presentation: "workspace" }),
+    );
+    // The document the user is reading stays, with its viewport and size.
+    expect(held.follow).toBe(false);
+    expect(held.materialId).toBe("abc12345");
+    expect(held.material).toEqual(material);
+    expect(held.target).toBe(taken.target);
+    expect(held.presentation).toBe("focused");
+    expect(held.reveal).toBe(taken.reveal);
+    expect(held.pending?.locator).toBe(2);
+    expect(held.pendingSource).toEqual({ materialId: "def67890", material: other });
+    expect(held.pendingPresentation).toBe("workspace");
+
+    // Follow applies the held document, target and size.
+    const resumed = documentSessionReducer(held, { type: "resume_follow" });
+    expect(resumed.follow).toBe(true);
+    expect(resumed.materialId).toBe("def67890");
+    expect(resumed.material).toEqual(other);
+    expect(resumed.target).toMatchObject({ locator: 2 });
+    expect(resumed.target?.nonce).not.toBe(held.pending?.nonce);
+    expect(resumed.presentation).toBe("workspace");
+    expect(resumed.pending).toBeNull();
+    expect(resumed.pendingSource).toBeNull();
+  });
+
+  it("a later goto on the open document supersedes one held for another", () => {
+    const held = run(
+      goto({ presentation: "focused" }),
+      { type: "user_navigated" },
+      goto({ material_id: "def67890", locator: 2 }),
+      goto({ locator: 11 }),
+    );
+    expect(held.pendingSource).toBeNull();
+    const resumed = documentSessionReducer(held, { type: "resume_follow" });
+    expect(resumed.materialId).toBe("abc12345");
+    expect(resumed.target?.locator).toBe(11);
+  });
+
+  it("the first goto, with nothing open, opens its document as before", () => {
+    const first = run(goto({ material_id: "def67890", locator: 4, presentation: "focused" }));
+    expect(first.materialId).toBe("def67890");
+    expect(first.follow).toBe(true);
+    expect(first.presentation).toBe("focused");
+    expect(first.target?.locator).toBe(4);
+    expect(first.pendingSource).toBeNull();
+  });
+
+  it("with no document tab left (agent closed it), another document is not held where no Follow pill can release it", () => {
+    const closed = run(
+      goto({ presentation: "focused" }),
+      { type: "user_navigated" },
+      {
+        type: "agent",
+        payload: { reader_action: "present", presentation: "closed" },
+      },
+    );
+    expect(hasDocumentTab(closed)).toBe(false);
+    const next = documentSessionReducer(
+      closed,
+      goto({ material_id: "def67890", locator: 5, presentation: "focused" }),
+    );
+    expect(next.materialId).toBe("def67890");
+    expect(next.follow).toBe(true);
+    expect(next.presentation).toBe("focused");
+    expect(next.target?.locator).toBe(5);
+    expect(next.pending).toBeNull();
+  });
+
+  it("opening a peek or closing the document drops a target held for another document", () => {
+    const held = run(
+      goto({ presentation: "focused" }),
+      { type: "user_navigated" },
+      goto({ material_id: "def67890", locator: 2 }),
+    );
+    expect(held.pendingSource).not.toBeNull();
+    const opened = documentSessionReducer(held, {
+      type: "open",
+      materialId: "abc12345",
+      material,
+      presentation: "focused",
+      target: { locator: 9, emphasis: "highlight" },
+    });
+    expect(opened.pending).toBeNull();
+    expect(opened.pendingSource).toBeNull();
+    const closed = documentSessionReducer(held, { type: "present", presentation: "closed" });
+    expect(closed.pendingSource).toBeNull();
   });
 
   it("user navigation with nothing open is a no-op", () => {

@@ -22,8 +22,32 @@ export interface PdfPageProps {
   /** How the transient mark is drawn. */
   flashKind?: "highlight" | "underline" | "outline";
   onAnnotationClick?: (annotation: AnnotationItem) => void;
-  /** Called when the page reaches its failed state (nothing could be drawn). */
+  /**
+   * Called when the page reaches its failed state: the canvas could not be
+   * drawn (whether or not the text layer was built), or the render threw.
+   */
   onRenderError?: () => void;
+  /**
+   * Called each time the canvas has painted at the current size (or the paint
+   * is presumed done, see `PAINT_SETTLE_FALLBACK_MS`). The transient flash is
+   * drawn only from then on, so a mark never sits on a blank page.
+   */
+  onRendered?: () => void;
+}
+
+/**
+ * How long a canvas render may stay unsettled before the page counts as
+ * painted anyway. Some embedded browsers paint the page but never settle the
+ * render promise (see the render effect); without a bound the agent's mark
+ * would never appear there.
+ */
+export const PAINT_SETTLE_FALLBACK_MS = 2500;
+
+/** The render a "painted" state belongs to; any change makes it stale. */
+interface PaintTag {
+  doc: PdfDocument;
+  locator: number;
+  width: number;
 }
 
 /**
@@ -49,17 +73,31 @@ export function PdfPage({
   flashKind,
   onAnnotationClick,
   onRenderError,
+  onRendered,
 }: PdfPageProps) {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textLayerRef = useRef<HTMLDivElement | null>(null);
   const [ratio, setRatio] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
-  // A ref, so a new callback identity never re-runs the render effect.
+  // Refs, so a new callback identity never re-runs the render effect.
   const errorRef = useRef(onRenderError);
+  const renderedRef = useRef(onRendered);
   useEffect(() => {
     errorRef.current = onRenderError;
-  }, [onRenderError]);
+    renderedRef.current = onRendered;
+  }, [onRenderError, onRendered]);
+  // Which render the canvas last finished painting. Tagged rather than a
+  // flag, so a new size or document makes it stale by derivation: the canvas
+  // is cleared before it is redrawn, and the flash must wait for the redraw.
+  const [paintedFor, setPaintedFor] = useState<PaintTag | null>(null);
+  // An inactive page's bitmap is freed (below), so it is no longer painted.
+  if (!active && paintedFor) setPaintedFor(null);
+  const painted =
+    active &&
+    paintedFor?.doc === doc &&
+    paintedFor.locator === locator &&
+    paintedFor.width === width;
 
   const height = Math.round(width * (ratio ?? fallbackRatio));
 
@@ -68,6 +106,7 @@ export function PdfPage({
     let cancelled = false;
     let renderTask: { cancel: () => void } | null = null;
     let textLayer: { cancel: () => void } | null = null;
+    let fallback: ReturnType<typeof setTimeout> | undefined;
 
     (async () => {
       try {
@@ -129,20 +168,34 @@ export function PdfPage({
           await layer.render();
         };
 
+        // The canvas is what the reader sees: the flash waits for it. Marked
+        // the moment it paints, not when the text layer is also done.
+        let settled = false;
+        const markPainted = () => {
+          if (cancelled || settled) return;
+          settled = true;
+          setPaintedFor({ doc, locator, width });
+          renderedRef.current?.();
+        };
+        const canvasPainted = paintCanvas();
+        canvasPainted.then(markPainted, () => {
+          settled = true;
+        });
+        fallback = setTimeout(markPainted, PAINT_SETTLE_FALLBACK_MS);
+
         // allSettled: a canvas failure must not cost the page its text layer,
-        // and vice versa. Failures are reported below only if BOTH sides failed,
-        // since either one alone still leaves a usable page.
-        const outcomes = await Promise.allSettled([
-          paintCanvas(),
+        // and vice versa: the text layer alone still serves selection and
+        // quote search. But a page whose canvas failed shows nothing, so that
+        // is reported as the failed state (a cancelled render is not a failure).
+        const [canvasOutcome] = await Promise.allSettled([
+          canvasPainted,
           buildTextLayer(),
         ]);
         if (cancelled) return;
-        const fatal = outcomes.every(
-          (outcome) =>
-            outcome.status === "rejected" &&
-            (outcome.reason as { name?: string } | null)?.name !==
-              "RenderingCancelledException",
-        );
+        const fatal =
+          canvasOutcome.status === "rejected" &&
+          (canvasOutcome.reason as { name?: string } | null)?.name !==
+            "RenderingCancelledException";
         setFailed(fatal);
         if (fatal) errorRef.current?.();
       } catch (error) {
@@ -158,6 +211,7 @@ export function PdfPage({
 
     return () => {
       cancelled = true;
+      if (fallback) clearTimeout(fallback);
       try {
         renderTask?.cancel();
       } catch {
@@ -205,7 +259,9 @@ export function PdfPage({
       <AnnotationLayer
         annotations={pageAnnotations}
         highlightedAnnotationId={highlightedAnnotationId}
-        flashRects={flashRects}
+        // Never over a blank page: the mark waits for the canvas, and a page
+        // whose canvas failed shows the failure instead.
+        flashRects={painted && !failed ? flashRects : undefined}
         flashKind={flashKind}
         onAnnotationClick={onAnnotationClick}
       />
@@ -215,7 +271,8 @@ export function PdfPage({
         </div>
       )}
       {failed && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/90 px-6 text-center">
+        // Click-through: a text layer that was built stays selectable.
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-white/90 px-6 text-center">
           <span className="text-[12px] text-[var(--muted-foreground)]">
             {t("This page could not be rendered.")}
           </span>

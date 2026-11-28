@@ -35,18 +35,27 @@ from html import escape
 from importlib import resources
 import json
 import logging
+import re
 from typing import Any
 
 import yaml
 
 from deeptutor.capabilities.protocol import PromptBlock
-from deeptutor.capabilities.reading._tool_base import ACTIONS_KEY, SHOWN_KEY
+from deeptutor.capabilities.reading._tool_base import (
+    ACTIONS_KEY,
+    DEFAULT_EMPHASIS_KWARG,
+    SHOWN_KEY,
+    USER_NUMBERS_KEY,
+    _hit_line,
+    _remember_candidates,
+)
 from deeptutor.capabilities.reading.media_notes import CAPTION_CHAR_LIMIT
 from deeptutor.capabilities.reading.tools import (
     BINDING_KWARG,
     CHAT_ATTACHED_KWARG,
     MATERIAL_KWARG,
     READING_TOOL_NAMES,
+    SEARCH_DEFAULT_LIMIT,
     WORKSPACE_KWARG,
 )
 from deeptutor.core.context import UnifiedContext
@@ -100,11 +109,21 @@ INTENT_WAIT_SECONDS = 8.0
 # was withdrawn; otherwise the model sees its own claim and tends to repeat it.
 REDIRECT_TEMPLATE = (
     "Your reply above was withdrawn and the user has not seen it as the answer. "
-    "The user asked to be shown this in their attached document, and nothing has been "
-    "shown yet. Find the passage with search_material or read_material (the workspace "
-    "and file-search tools do not contain this document), then {step}. Answer only "
-    "after that result, from what the document says."
+    "The user asked to be shown this in their attached document, and {status}. Find the "
+    "passage with search_material or read_material (the workspace and file-search tools "
+    "do not contain this document), then {step}. Answer only after that result, from "
+    "what the document says."
 )
+# What the redirect says about the turn so far. "retry" is the case where an
+# earlier mark verified and the model's own later attempt did not: a card is
+# already attached, so "nothing has been shown" would be false.
+REDIRECT_STATUS = {
+    "none": "nothing has been shown yet",
+    "retry": (
+        "your last attempt to mark the passage did not verify, so the passage marked "
+        "before it may not be the one they asked for"
+    ),
+}
 REDIRECT_STEPS = {
     "highlight": "call reader_goto with the page and one sentence copied exactly from it",
     "underline": (
@@ -449,12 +468,21 @@ class ReadingCapability:
         )
         if isinstance(binding, dict) and not binding.get("material_id"):
             binding["material_id"] = material_id
+        if isinstance(binding, dict) and USER_NUMBERS_KEY not in binding:
+            # What the user asked for, in the only form the guard needs: the
+            # numbers they typed. A printed page the model chose from a hit
+            # line must not pass for "take me to page 548".
+            binding[USER_NUMBERS_KEY] = _message_numbers(str(context.user_message or ""))
+        emphasis = (
+            _intent_emphasis(context) if tool_name in ("reader_goto", "reader_annotate") else ""
+        )
         return {
             **kwargs,
             MATERIAL_KWARG: material_id,
             WORKSPACE_KWARG: workspace_id,
             BINDING_KWARG: binding,
             CHAT_ATTACHED_KWARG: _chat_attached(context),
+            **({DEFAULT_EMPHASIS_KWARG: emphasis} if emphasis else {}),
         }
 
     # -- follow-through ---------------------------------------------------
@@ -520,7 +548,12 @@ class ReadingCapability:
             if action not in REDIRECT_STEPS:
                 return ""
             reading[REDIRECTED_KEY] = True
-            return REDIRECT_TEMPLATE.format(step=REDIRECT_STEPS[action])
+            rows = (binding.get(ACTIONS_KEY) or []) if isinstance(binding, dict) else []
+            earlier = any(row.get("verified") for row in rows if isinstance(row, dict))
+            return REDIRECT_TEMPLATE.format(
+                status=REDIRECT_STATUS["retry" if earlier else "none"],
+                step=REDIRECT_STEPS[action],
+            )
         except Exception:
             logger.warning("document finish guard failed", exc_info=True)
             return ""
@@ -540,9 +573,9 @@ class ReadingCapability:
         flag is off, when the loop did not complete, and when the turn already
         showed a verified passage. Never raises: a failed follow-through leaves
         the answer exactly as the loop wrote it. Always settles the early intent
-        call and records the turn's ledger.
+        call and records the turn's ledger; on a chat turn it also emits it, once,
+        whatever the follow-through did.
         """
-        del stream  # events go out through ``dispatch_tool``, on the loop's bus
         outcome: dict[str, Any] | None = None
         try:
             outcome = await self._follow_through(
@@ -553,10 +586,13 @@ class ReadingCapability:
         task = context.extension("reading").get(INTENT_TASK_KEY)
         if task is not None and not task.done():
             task.cancel()
+        ledger: dict[str, Any] | None = None
         try:
-            _record_ledger(context, outcome)
+            ledger = _record_ledger(context, outcome)
         except Exception:
             logger.warning("document turn ledger failed", exc_info=True)
+        if _chat_attached(context):
+            await _emit_ledger(stream, ledger)
 
     async def _follow_through(
         self,
@@ -633,10 +669,14 @@ class ReadingCapability:
                 search_material,
             )
 
+            shown: list[Any] = []
+
             def _note() -> str:
                 store = ReadingStore()
                 manifest = store.manifest(material_id)
-                found = search_material(store, material_id, query, limit=WORKSPACE_NOTE_HITS)
+                # The tool's own default limit, then the first few: the same
+                # call search_material makes, so the same order.
+                found = search_material(store, material_id, query, limit=SEARCH_DEFAULT_LIMIT)
                 name = display_title(manifest)
                 if found.is_empty:
                     return (
@@ -644,24 +684,42 @@ class ReadingCapability:
                         "file): no match for these exact words. Try other words with "
                         "search_material, or material_outline to see what it covers."
                     )
-                # Worded exactly as search_material words a hit: "page 276
-                # (printed page 548)" when the printed number is known.
+                # Worded exactly as search_material words a hit ("page 276
+                # (printed page 548) · 13.5 Bayes' Theorem · statement: …"),
+                # and the first hits of the same search, so the note never
+                # ranks the document differently from the tool it points to.
                 labels = page_labels(store, material_id)
+                # A matched sub-phrase is verbatim, whatever the mode says.
                 loose = (
-                    " (loose term match — verify before citing)" if found.mode == "terms" else ""
+                    " (loose term match — verify before citing)"
+                    if found.mode == "terms" and not getattr(found, "phrase", "")
+                    else ""
                 )
                 lines = [
                     f'Attached document "{name}" (use search_material / read_material / '
                     f"reader_goto for it — it is not a workspace file){loose}:"
                 ]
                 lines.extend(
-                    f"- {locator_phrase(manifest.unit, hit.locator, labels.label(hit.locator))}: "
-                    f"{_clip(hit.snippet, WORKSPACE_NOTE_SNIPPET_CHARS)}"
-                    for hit in found.hits
+                    _hit_line(
+                        hit,
+                        locator_phrase(manifest.unit, hit.locator, labels.label(hit.locator)),
+                        _clip(hit.snippet, WORKSPACE_NOTE_SNIPPET_CHARS),
+                    )
+                    for hit in found.hits[:WORKSPACE_NOTE_HITS]
                 )
+                shown.extend(found.hits[:WORKSPACE_NOTE_HITS])
                 return "\n".join(lines)
 
-            return await asyncio.to_thread(_note)
+            note = await asyncio.to_thread(_note)
+            # The model saw these as surely as a search_material result: a
+            # later mark on other text is compared against them.
+            _remember_candidates(
+                context.extension("reading").setdefault(
+                    "tool_binding", {"material_id": material_id}
+                ),
+                shown,
+            )
+            return note
         except Exception:
             logger.warning("workspace search note for the attached document failed", exc_info=True)
             return None
@@ -724,18 +782,33 @@ class ReadingCapability:
         *,
         usage: Any | None = None,
     ) -> PromptBlock | None:
-        """Deterministically locate the user's question in the document.
+        """Load the document's structure off the loop, then locate the question.
 
         No LLM call, so ``usage`` is untouched and the turn's first token is not
         delayed. ``stream`` is accepted to satisfy the hook's signature; there is
-        no progress worth narrating for a few milliseconds of local search.
+        no progress worth narrating for local work.
         """
         del stream, usage
         material_id = resolve_material_id(context)
-        question = (context.user_message or "").strip()
-        if not material_id or len(question) < 3:
+        if not material_id:
             return None
-        if _chat_attached(context):
+        attached = _chat_attached(context)
+        if attached:
+            # The system block is built synchronously right after this hook,
+            # and in chat its contents map needs the derived outline. Cold (a
+            # book not opened since a restart, a schema change, a
+            # re-extraction), deriving it took 1.3 s for a 540-page book,
+            # stalling every request on the server. Done here in a worker
+            # thread, the block then reads it from memory. Before the
+            # short-message return: "ok" builds the same block.
+            try:
+                await asyncio.to_thread(self._contents_map, material_id)
+            except Exception:
+                logger.info("reading structure warm-up failed", exc_info=True)
+        question = (context.user_message or "").strip()
+        if len(question) < 3:
+            return None
+        if attached:
             # In chat this ran on every message, about the document or not, and
             # handed the model a locator plus a quotable snippet: measured, the
             # models' first move was reader_goto on that snippet even for "What
@@ -772,7 +845,8 @@ class ReadingCapability:
         result = search_material(store, material_id, question, limit=LOCATE_HITS)
         if result.is_empty:
             return []
-        confidence = "verbatim" if result.mode in ("exact", "normalised") else "loose"
+        verbatim = result.mode in ("exact", "normalised") or getattr(result, "phrase", "")
+        confidence = "verbatim" if verbatim else "loose"
         return [
             f"- {manifest.unit} {hit.locator} ({confidence}): "
             f"{_clip(hit.snippet, LOCATE_SNIPPET_CHARS)}"
@@ -796,10 +870,47 @@ def _chat_attached(context: UnifiedContext) -> bool:
     )
 
 
+def _message_numbers(text: str) -> list[str]:
+    """The numbers in a message, in order, once each: "第548页, ５４９" -> ["548", "549"].
+
+    Digit runs in any script's digits, normalised through ``int`` (so "0547"
+    and "５４７" are "547"); no words are parsed, so it works in any language.
+    """
+    numbers: list[str] = []
+    for run in re.findall(r"\d+", text):
+        try:
+            value = str(int(run))
+        except ValueError:
+            continue
+        if value not in numbers:
+            numbers.append(value)
+    return numbers
+
+
 def _retrieve_outcome(task: asyncio.Future) -> None:
     """Mark a finished intent call's error as seen; ``post_loop`` may never run."""
     if not task.cancelled():
         task.exception()
+
+
+def _intent_emphasis(context: UnifiedContext) -> str:
+    """ "underline" when this turn's intent call has finished and asked for it; never waits.
+
+    Same reading of the reply as the ledger and the finish guard
+    (``_intent_reply``, ``requested_action``). Still running, failed, or any
+    other action: "" (today's default stands).
+    """
+    try:
+        from deeptutor.capabilities.reading.followthrough import NOT_COMPUTED, requested_action
+
+        reply = _intent_reply(context.extension("reading").get(INTENT_TASK_KEY))
+        if reply is NOT_COMPUTED:
+            return ""
+        action = requested_action(str(context.user_message or ""), reply)
+        return "underline" if action == "underline" else ""
+    except Exception:
+        logger.info("intent emphasis unavailable", exc_info=True)
+        return ""
 
 
 def _intent_reply(task: Any) -> Any:
@@ -828,16 +939,26 @@ async def _settle_intent(task: Any) -> Any:
     return NOT_COMPUTED
 
 
-def _record_ledger(context: UnifiedContext, outcome: dict[str, Any] | None) -> None:
-    """Store and log what the turn did with the document: one line, no document text."""
+def _record_ledger(context: UnifiedContext, outcome: dict[str, Any] | None) -> dict[str, Any]:
+    """Store and log what the turn did with the document; no document text.
+
+    ``intent`` is the action kept after the words check (``requested_action``);
+    ``intent_action`` and ``request_words`` are what the intent call itself
+    answered, so a dropped action can be told from one never asked for. Both
+    are None when no intent reply is known.
+    """
     from deeptutor.capabilities.reading.followthrough import (
         ACTIONS,
+        INTENT_REPLY_KEY,
         NOT_COMPUTED,
         requested_action,
     )
 
     reading = context.extension("reading")
     reply = _intent_reply(reading.get(INTENT_TASK_KEY))
+    if reply is NOT_COMPUTED:
+        # The early call did not finish; the follow-through may have asked in-line.
+        reply = reading.get(INTENT_REPLY_KEY, NOT_COMPUTED)
     if reply is not NOT_COMPUTED:
         intent = requested_action(str(context.user_message or ""), reply)
     elif outcome is not None:
@@ -846,16 +967,42 @@ def _record_ledger(context: UnifiedContext, outcome: dict[str, Any] | None) -> N
         intent = intent if intent in ("none", *ACTIONS) else "unknown"
     else:
         intent = "unknown"
+    said = reply if isinstance(reply, dict) else {}
+    known = reply is not NOT_COMPUTED
     binding = reading.get("tool_binding")
     actions = list(binding.get(ACTIONS_KEY) or []) if isinstance(binding, dict) else []
     ledger = {
         "intent": intent,
+        "intent_action": str(said.get("action") or "none") if known else None,
+        "request_words": str(said.get("request_words") or "") if known else None,
         "redirected": bool(reading.get(REDIRECTED_KEY)),
         "actions": actions,
         "followthrough": outcome,
     }
     reading["ledger"] = ledger
-    logger.info("document turn %s", json.dumps(ledger, separators=(",", ":"), default=str))
+    # The log line keeps to what the turn did; the user's own words stay in
+    # the session, where the ledger event is stored with the turn.
+    logged = {key: value for key, value in ledger.items() if key != "request_words"}
+    logger.info("document turn %s", json.dumps(logged, separators=(",", ":"), default=str))
+    return ledger
+
+
+async def _emit_ledger(stream: Any, ledger: dict[str, Any] | None) -> None:
+    """Store the ledger with the turn: one ``progress`` event, never shown.
+
+    It goes on the turn's bus like any event, so it is persisted in
+    ``turn_events`` and readable after the turn through the message's trace.
+    Empty content and no ``call_id``: the web groups trace rows by call id
+    and has no row for it. Never raises.
+    """
+    progress = getattr(stream, "progress", None)
+    if not callable(progress):
+        return
+    row = ledger if ledger is not None else {"intent": "unknown", "actions": [], "error": True}
+    try:
+        await progress("", source="immersive_reading", metadata={"reading_turn": row})
+    except Exception:
+        logger.warning("document turn ledger event failed", exc_info=True)
 
 
 def _as_int(value: Any) -> int:

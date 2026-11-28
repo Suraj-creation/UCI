@@ -194,6 +194,13 @@ export function PdfDocumentView({
   const quiet = () => {
     quietUntilRef.current = performance.now() + INPUT_QUIET_MS;
   };
+  /**
+   * Whether the user has moved the view (the same input that reports
+   * `onUserNavigate`) since the current jump ran. A layout change re-reveals
+   * the jump's passage only while this is false: the view is then still the
+   * one the jump put there, and the user has not taken it over.
+   */
+  const userMovedRef = useRef(false);
   const onUserNavigateRef = useRef(onUserNavigate);
   useEffect(() => {
     onUserNavigateRef.current = onUserNavigate;
@@ -208,6 +215,18 @@ export function PdfDocumentView({
     emphasis: EmphasisKind;
     more?: { locator: number; rects: NormalisedRect[] };
   } | null>(null);
+
+  // Tagged with the nonce that produced it, so the previous jump's highlight is
+  // superseded by derivation — no timer, and no way for a stale highlight to
+  // outlive the request behind it. The mark itself persists until then; see the
+  // `dt-reader-flash` rules for why it does not fade out.
+  const activeFlash =
+    flash && jump && flash.nonce === jump.nonce ? flash : null;
+  // Read by the width layout effect, which must not re-run when it changes.
+  const activeFlashRef = useRef(activeFlash);
+  useLayoutEffect(() => {
+    activeFlashRef.current = activeFlash;
+  });
 
   const doc = loaded?.materialId === materialId ? loaded.doc : null;
   const fallbackRatio =
@@ -364,6 +383,7 @@ export function PdfDocumentView({
   );
 
   useLayoutEffect(() => {
+    const previousWidth = committedWidthRef.current;
     committedWidthRef.current = pageWidth;
     const center = pendingCenterRef.current;
     if (center) {
@@ -375,29 +395,47 @@ export function PdfDocumentView({
     const anchor = resizeAnchorRef.current;
     resizeAnchorRef.current = null;
     const root = scrollRef.current;
-    if (!root || !anchor || anchor.doc !== doc) return;
-    const page = root.querySelector<HTMLElement>(
-      `[data-reader-unit="${anchor.locator}"]`,
-    );
-    if (!page) return;
-    const rect = page.getBoundingClientRect();
-    // Restore after the new page heights commit, before paint or the visible
-    // locator effect can report the page at the old pixel scroll position.
-    root.scrollTop = Math.max(
-      0,
-      root.scrollTop +
-        rect.top -
-        root.getBoundingClientRect().top +
-        anchor.fraction * rect.height -
-        anchor.viewportOffset,
-    );
-    if (root.scrollWidth > root.clientWidth) {
-      root.scrollLeft = Math.max(
+    if (!root) return;
+    const page =
+      anchor && anchor.doc === doc
+        ? root.querySelector<HTMLElement>(
+            `[data-reader-unit="${anchor.locator}"]`,
+          )
+        : null;
+    if (anchor && page) {
+      const rect = page.getBoundingClientRect();
+      // Restore after the new page heights commit, before paint or the
+      // visible locator effect can report the page at the old pixel scroll
+      // position.
+      root.scrollTop = Math.max(
         0,
-        anchor.centerX * root.scrollWidth - root.clientWidth / 2,
+        root.scrollTop +
+          rect.top -
+          root.getBoundingClientRect().top +
+          anchor.fraction * rect.height -
+          anchor.viewportOffset,
       );
+      if (root.scrollWidth > root.clientWidth) {
+        root.scrollLeft = Math.max(
+          0,
+          anchor.centerX * root.scrollWidth - root.clientWidth / 2,
+        );
+      }
     }
-  }, [doc, pageWidth, centerOn]);
+    // The anchor keeps the viewport's top line, so a passage further down
+    // moves by the width ratio and can leave the viewport (wide view, panel
+    // resize). The jump's passage is revealed again at the new size, unless
+    // the user has moved the view since the jump.
+    const shown = activeFlashRef.current;
+    if (
+      shown &&
+      previousWidth > 0 &&
+      previousWidth !== pageWidth &&
+      !userMovedRef.current
+    ) {
+      revealPassage(shown.locator, shown.rects);
+    }
+  }, [doc, pageWidth, centerOn, revealPassage]);
 
   // The page width is derived from the viewport and the zoom. Whatever is
   // about to change either of them first calls `prepareWidth`, which anchors
@@ -467,6 +505,7 @@ export function PdfDocumentView({
   /** A zoom the user chose: it is also the user taking over the view. */
   const userZoom = useCallback(
     (next: ZoomState) => {
+      userMovedRef.current = true;
       onUserNavigateRef.current?.();
       applyZoom(next);
     },
@@ -489,7 +528,10 @@ export function PdfDocumentView({
   useEffect(() => {
     const root = scrollRef.current;
     if (!root) return;
-    const took = () => onUserNavigateRef.current?.();
+    const took = () => {
+      userMovedRef.current = true;
+      onUserNavigateRef.current?.();
+    };
     const scrolled = () => {
       if (performance.now() >= quietUntilRef.current) took();
     };
@@ -687,6 +729,8 @@ export function PdfDocumentView({
     const run = () => {
       if (cancelled) return;
       quiet();
+      // A new jump: the view is the reader's again until the user moves it.
+      userMovedRef.current = false;
       if (!scrollToLocator(locator)) {
         // The page div may not be in the DOM for a frame after a jump widens the
         // render window. Bounded, so a locator that never appears (a truncated
@@ -829,13 +873,6 @@ export function PdfDocumentView({
     applyZoom,
     revealPassage,
   ]);
-
-  // Tagged with the nonce that produced it, so the previous jump's highlight is
-  // superseded by derivation — no timer, and no way for a stale highlight to
-  // outlive the request behind it. The mark itself persists until then; see the
-  // `dt-reader-flash` rules for why it does not fade out.
-  const activeFlash =
-    flash && jump && flash.nonce === jump.nonce ? flash : null;
 
   // -- selection -----------------------------------------------------------
 

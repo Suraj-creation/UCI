@@ -500,3 +500,195 @@ def test_ledger_flags_the_same_evidence_shown_twice(mid, monkeypatch) -> None:
     ledger = ctx.extension("reading")["ledger"]
     assert ledger["intent"] == "unknown" and ledger["redirected"] is False
     assert ledger["actions"] == rows and ledger["followthrough"] is None
+
+
+# -- the ledger: what each row holds, and the one event that stores it --------
+
+
+class _Stream:
+    """The turn bus, as far as the ledger uses it."""
+
+    def __init__(self, *, fail: bool = False) -> None:
+        self.events: list[tuple[str, str, dict[str, Any]]] = []
+        self.fail = fail
+
+    async def progress(self, message, current=0, total=0, source="", stage="", metadata=None):
+        if self.fail:
+            raise RuntimeError("bus closed")
+        self.events.append((message, source, dict(metadata or {})))
+
+
+def _post(ctx, provider, dispatch, stream, *, completed: bool = True) -> None:
+    asyncio.run(
+        ReadingCapability().post_loop(
+            ctx,
+            stream,
+            result={"completed": completed, "response": "Attention is explained on page 2."},
+            call_function=provider,
+            dispatch_tool=dispatch,
+        )
+    )
+
+
+def _ledgers(stream: _Stream) -> list[dict[str, Any]]:
+    return [meta["reading_turn"] for _, _, meta in stream.events if "reading_turn" in meta]
+
+
+@pytest.mark.parametrize(
+    "path", ["none", "shown", "incomplete", "flag_off", "followthrough_fails", "ledger_fails"]
+)
+def test_a_chat_turn_emits_its_ledger_exactly_once(mid, monkeypatch, path) -> None:
+    from deeptutor.capabilities.reading import capability as cap_mod
+
+    _flag(monkeypatch, path != "flag_off")
+    ctx, binding = _context(mid, "What is attention?")
+    provider = _Provider({"request_words": "", "action": "none"})
+    if path == "shown":
+        binding[SHOWN_KEY] = True
+    if path == "followthrough_fails":
+
+        async def boom(*_a, **_k):
+            raise RuntimeError("follow-through down")
+
+        monkeypatch.setattr(ReadingCapability, "_follow_through", boom)
+    if path == "ledger_fails":
+
+        def broken(*_a, **_k):
+            raise RuntimeError("ledger down")
+
+        monkeypatch.setattr(cap_mod, "_record_ledger", broken)
+    stream = _Stream()
+    _post(ctx, provider, _Dispatch(mid, binding), stream, completed=path != "incomplete")
+    assert len(stream.events) == 1
+    message, source, meta = stream.events[0]
+    # Empty and with no call id: stored with the turn, never a row in the answer.
+    assert message == "" and source == "immersive_reading" and "call_id" not in meta
+    (ledger,) = _ledgers(stream)
+    if path == "ledger_fails":
+        assert ledger == {"intent": "unknown", "actions": [], "error": True}
+    else:
+        assert ledger is ctx.extension("reading")["ledger"]
+
+
+@pytest.mark.parametrize(
+    "meta", [{MODE_KEY: True}, {"reading_workspace_id": "w1"}], ids=["immersive", "workspace"]
+)
+def test_reader_turns_emit_no_ledger_event(mid, monkeypatch, meta) -> None:
+    _flag(monkeypatch, True)
+    ctx, binding = _context(mid, **meta)
+    stream = _Stream()
+    _post(ctx, _Provider(), _Dispatch(mid, binding), stream)
+    assert stream.events == [] and "ledger" in ctx.extension("reading")
+
+
+def test_a_failing_bus_never_fails_the_turn(mid, monkeypatch) -> None:
+    _flag(monkeypatch, True)
+    ctx, binding = _context(mid, "What is attention?")
+    provider = _Provider({"request_words": "", "action": "none"})
+    _post(ctx, provider, _Dispatch(mid, binding), _Stream(fail=True))  # must not raise
+    assert ctx.extension("reading")["ledger"]["intent"] == "none"
+
+
+def test_ledger_names_what_the_intent_call_answered(mid, monkeypatch) -> None:
+    _flag(monkeypatch, True)
+    # Asked in-line by the follow-through; the words are not in the message,
+    # so the action is dropped, and the ledger says both.
+    ctx, binding = _context(mid, "What is attention?")
+    stream = _Stream()
+    provider = _Provider({"request_words": "highlight it", "action": "highlight"})
+    _post(ctx, provider, _Dispatch(mid, binding), stream)
+    (ledger,) = _ledgers(stream)
+    assert ledger["intent"] == "none" and ledger["intent_action"] == "highlight"
+    assert ledger["request_words"] == "highlight it"
+
+    # Asked early, beside the loop.
+    ctx, binding = _context(mid)
+    _post_loop_after_start(ctx, binding, _Provider(SHOW, {"locator": 2, "quote": GOOD}))
+    ledger = ctx.extension("reading")["ledger"]
+    assert (ledger["intent"], ledger["intent_action"], ledger["request_words"]) == (
+        "highlight",
+        "highlight",
+        "Show me",
+    )
+
+
+def test_ledger_leaves_the_intent_unknown_when_never_asked(mid, monkeypatch) -> None:
+    _flag(monkeypatch, True)
+    ctx, binding = _context(mid)
+    _post(ctx, _Provider(), _Dispatch(mid, binding), _Stream(), completed=False)
+    ledger = ctx.extension("reading")["ledger"]
+    assert ledger["intent"] == "unknown"
+    assert ledger["intent_action"] is None and ledger["request_words"] is None
+
+
+def test_action_rows_carry_material_presentation_kind_and_quote_given(mid, monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from deeptutor.capabilities.reading import _tool_base
+    from deeptutor.capabilities.reading.tools import CHAT_ATTACHED_KWARG, ReaderAnnotateTool
+
+    structure = SimpleNamespace(
+        KIND_LABELS={"statement": "statement"},
+        passage_kind=lambda *_a, **_k: "statement",
+        section_of=lambda *_a, **_k: None,
+    )
+    monkeypatch.setattr(_tool_base, "_structure", lambda: structure)
+    binding: dict[str, Any] = {"material_id": mid}
+    chat = {MATERIAL_KWARG: mid, BINDING_KWARG: binding, CHAT_ATTACHED_KWARG: True}
+    asyncio.run(ReaderGotoTool().execute(**chat, locator=2, quote=GOOD))
+    asyncio.run(ReaderGotoTool().execute(**chat, locator=1))
+    asyncio.run(ReaderAnnotateTool().execute(**chat, locator=2, quote=GOOD))
+    goto, bare, mark = binding["reader_actions"]
+    assert goto["material_id"] == mid and goto["presentation"] == "peek"
+    assert goto["passage_kind"] == "statement" and goto["quote_given"] is True
+    assert bare["quote_given"] is False and bare["passage_kind"] is None
+    assert mark["action"] == "annotate" and mark["quote_given"] is True
+    assert mark["passage_kind"] == "statement"
+    # The evidence id is the whole anchor id, and repeat detection still keys on it.
+    assert goto["evidence"].startswith(f"{mid}@1#2:")
+
+
+def test_failed_reader_calls_are_recorded_with_what_they_asked(mid, monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from deeptutor.capabilities.reading._tool_base import _printed_page
+    from deeptutor.capabilities.reading.tools import ReaderAnnotateTool, ReaderPresentTool
+    import deeptutor.reading as reading
+
+    binding: dict[str, Any] = {"material_id": mid}
+    base = {MATERIAL_KWARG: mid, BINDING_KWARG: binding}
+    asyncio.run(ReaderGotoTool().execute(**base, locator=1))  # looked at page 1
+    far = asyncio.run(ReaderGotoTool().execute(**base, locator=99, quote=GOOD))
+    wrong = asyncio.run(ReaderAnnotateTool().execute(**base, locator=2, quote="not in it"))
+    odd = asyncio.run(ReaderPresentTool().execute(**base, state="sideways"))
+    asyncio.run(ReadMaterialTool().execute(**base, locators="99"))  # not a reader action
+    assert not (far.success or wrong.success or odd.success)
+    looked, *rows = binding["reader_actions"]
+    assert looked["locator"] == 1 and "failed" not in looked
+    assert [(row["tool"], row["failed"]) for row in rows] == [
+        ("reader_goto", True),
+        ("reader_annotate", True),
+        ("reader_present", True),
+    ]
+    assert rows[0]["requested_locator"] == 99 and rows[0]["quote_given"] is True
+    assert rows[1]["requested_locator"] == 2 and rows[2]["presentation"] == "sideways"
+    assert all(row["material_id"] == mid and row["verified"] is False for row in rows)
+    # A refused page was never looked at: it must not steer a printed-page lookup.
+    assert all("locator" not in row for row in rows)
+    seen: list[Any] = []
+
+    def resolve(_store, _mid, _printed, *, near=None):
+        seen.append(near)
+        return SimpleNamespace(locator=None, failure=lambda: "no such printed page")
+
+    monkeypatch.setattr(reading, "resolve_printed_page", resolve)
+    asyncio.run(_printed_page(object(), mid, {BINDING_KWARG: binding, "printed_page": 5}))
+    assert seen == [1]
+
+
+def test_a_call_with_no_open_material_is_recorded_as_failed() -> None:
+    binding: dict[str, Any] = {"material_id": ""}
+    res = asyncio.run(ReaderGotoTool().execute(**{BINDING_KWARG: binding}, locator=2))
+    assert res.success is False and "No reading material is open" in res.content
+    (row,) = binding["reader_actions"]
+    assert row["failed"] is True and row["requested_locator"] == 2 and row["material_id"] is None

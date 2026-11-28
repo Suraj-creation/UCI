@@ -52,6 +52,9 @@ REQUEST_CHARS = 1000
 ACTIONS = ("highlight", "underline", "annotate")
 # Passed as ``intent`` when the intent call has not run yet this turn.
 NOT_COMPUTED: Any = object()
+# Where the intent reply this stage acted on is kept (on the ``reading``
+# extension), so the turn's ledger can name it even when it was asked in-line.
+INTENT_REPLY_KEY = "intent_reply"
 
 CallFunction = Callable[[list[dict[str, Any]], dict[str, Any]], Awaitable[dict[str, Any] | None]]
 DispatchTool = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -221,6 +224,7 @@ async def follow_through(
     request = str(context.user_message or "")
     if intent is NOT_COMPUTED:
         intent = await call_function(request_messages(request), REQUEST_SCHEMA)
+    context.extension("reading")[INTENT_REPLY_KEY] = intent
     action = requested_action(request, intent)
     if action == "none":
         return {"action": "none", "attempts": 0}
@@ -259,6 +263,7 @@ async def follow_through(
 
 
 __all__ = [
+    "INTENT_REPLY_KEY",
     "NOT_COMPUTED",
     "ORIGIN",
     "PASSAGE_SCHEMA",

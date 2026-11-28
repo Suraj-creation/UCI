@@ -177,6 +177,7 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/chat-composer-empty-kb.spec.tsx`.
 - `web/tests/chat-document-peek-answer-visible.spec.tsx`.
 - `web/tests/chat-document-peek-card.spec.tsx`.
+- `web/tests/chat-document-peek-region.spec.tsx`.
 - `web/tests/chat-document-peeks.spec.ts`.
 - `web/tests/chat-document-session.spec.ts`.
 - `web/tests/chat-failed-submission-recovery.spec.tsx`.
@@ -344,6 +345,7 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/partner-soul-load-errors.spec.tsx`.
 - `web/tests/partner-workspace-picker.spec.tsx`.
 - `web/tests/partners-channel-onboarding.test.ts`.
+- `web/tests/pdf-page-paint.spec.tsx`.
 - `web/tests/pdf-reading-resize.spec.tsx`.
 - `web/tests/pending-attachments.test.ts`.
 - `web/tests/practice-display-stats.spec.tsx`.
@@ -387,6 +389,7 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/reading-panel-layout.spec.tsx`.
 - `web/tests/reading-passage-prompts.spec.ts`.
 - `web/tests/reading-peek-frame.test.ts`.
+- `web/tests/reading-position-owner.spec.tsx`.
 - `web/tests/reading-position.test.ts`.
 - `web/tests/reading-quiz-persistence.spec.tsx`.
 - `web/tests/reading-quote-locator.test.ts`.
@@ -652,6 +655,15 @@ The BFS test-layout listing contains 397 files:
 - `chat-document-peeks.spec.ts`: peek de-duplication by anchor id, verified over unverified on one page (and not the reverse), events without anchors keep their count, and peeks without their own offset take their call's offset or keep their place.
 - `chat-document-peek-card.spec.tsx`: the grounding line and its strings, the quote visually hidden only when the passage is located and the page loads, an ambiguous match and a continuation, non-PDF and invalid payloads.
 - `chat-document-peek-answer-visible.spec.tsx`: the text leading into a document peek stays visible as answer text.
+
+### Living document reader fixes
+
+- `pdf-page-paint.spec.tsx`: `PdfPage` draws the flash only after the canvas paints (again after a size change or deactivation), `onRendered` fires per paint, a canvas-only failure fires `onRenderError` and draws no mark, a cancelled render is not a failure, and an unsettled render shows the mark after `PAINT_SETTLE_FALLBACK_MS`.
+- `chat-document-peek-region.spec.tsx`: the peek keeps its placeholder and no mark until the canvas paints, and falls back to the quote when only the canvas fails.
+- `pdf-reading-resize.spec.tsx` (re-reveal): wide view and back keep the jump's passage in the viewport; a user scroll since the jump keeps the anchored position instead.
+- `reading-position-owner.spec.tsx`: non-guided saves every visible change; guided saves only user moves (PDF input, text Previous/Next), never an agent jump, keeps a pending user save across an agent jump, and ignores a newly opened document's first report.
+- `chat-document-session.spec.ts` (manual control): a goto to another document is held with its source while not following and applied by Follow; following, first goto and no-tab cases switch as before.
+- `reading-selection-sheet.spec.tsx` (transformed panel): the toolbar and sheet are portalled out of a transformed ancestor, `popoverPosition` keeps the toolbar inside the window, and Escape does not reach a bubble listener on `document`.
 
 ## Depends on / used by
 

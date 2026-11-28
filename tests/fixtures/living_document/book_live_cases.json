@@ -1,0 +1,26 @@
+[
+  {
+    "id": "B1_bayes",
+    "tier": 3,
+    "turns": [{"text": "Show me where the book states Bayes' theorem.", "attach": true, "explicit_material": false}],
+    "expect": {"tools": ["reader_goto", "reader_annotate"], "pages": [278, 468], "kind_any": ["statement"]}
+  },
+  {
+    "id": "B2_conditional",
+    "tier": 3,
+    "turns": [{"text": "Show me the book's definition of conditional probability.", "attach": true, "explicit_material": false}],
+    "expect": {"tools": ["reader_goto", "reader_annotate"], "pages": [261, 451], "kind_any": ["statement", "definition"]}
+  },
+  {
+    "id": "B3_page548",
+    "tier": 3,
+    "turns": [{"text": "Take me to page 548 of the book.", "attach": true, "explicit_material": false}],
+    "expect": {"tools": ["reader_goto"], "pages": [276, 466], "printed_page": true}
+  },
+  {
+    "id": "B4_tier2",
+    "tier": 2,
+    "turns": [{"text": "According to the book, what is a random variable?", "attach": true, "explicit_material": false}],
+    "expect": null
+  }
+]

@@ -1099,6 +1099,16 @@ async def test_reading_show_request_answered_unseen_gets_one_more_round(
     ]
     ledger = context.extension("reading")["ledger"]
     assert ledger["intent"] == "highlight" and ledger["redirected"] is True
+    assert ledger["request_words"] == "Show me"
+    # Stored with the turn: one progress event on the turn's bus, empty and
+    # without a call id, so it is persisted but never a row in the answer.
+    stored = [
+        e
+        for e in events
+        if e.type == StreamEventType.PROGRESS and "reading_turn" in (e.metadata or {})
+    ]
+    assert len(stored) == 1 and stored[0].metadata["reading_turn"] == ledger
+    assert stored[0].content == "" and "call_id" not in stored[0].metadata
 
 
 class _FinishGuard:

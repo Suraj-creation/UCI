@@ -340,3 +340,69 @@ describe("PDF zoom and manual control (living document)", () => {
     expect(pageAt(root, 1).style.width).toBe("500px");
   });
 });
+
+describe("re-revealing the passage after a layout change (living document)", () => {
+  const RECTS: Array<[number, number, number, number]> = [[0.1, 0.4, 0.8, 0.43]];
+
+  function withViewportHeight() {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(
+      function (this: HTMLElement) {
+        return this.classList.contains("dt-reader-scroll") ? viewportHeight : 0;
+      },
+    );
+  }
+
+  /** Whether the passage's rects on *locator* lie inside the scroller's viewport. */
+  function passageInView(root: HTMLElement, locator: number): boolean {
+    const rect = pageAt(root, locator).getBoundingClientRect();
+    const top = rect.top + RECTS[0][1] * rect.height;
+    const bottom = rect.top + RECTS[0][3] * rect.height;
+    return top >= ROOT_TOP && bottom <= ROOT_TOP + viewportHeight;
+  }
+
+  async function jumpToPassage() {
+    withViewportHeight();
+    const view = await openReader();
+    view.rerender(
+      <PdfDocumentView
+        {...view.props}
+        jump={{ locator: 40, nonce: 1, verified: true, rects: RECTS }}
+      />,
+    );
+    await waitFor(() =>
+      expect(pageAt(view.root, 40).getBoundingClientRect().top).toBe(ROOT_TOP + GAP),
+    );
+    // Low on the page but comfortably visible: the jump itself does not move it.
+    expect(passageInView(view.root, 40)).toBe(true);
+    return view;
+  }
+
+  it("wide view and back never leave the jump's passage off screen", async () => {
+    const view = await jumpToPassage();
+    // Side panel to wide view: the page is set much larger, and the anchor
+    // alone (which keeps the top line) would put the passage below the fold.
+    await resize(1148);
+    expect(pageAt(view.root, 40).style.width).toBe("1100px");
+    expect(passageInView(view.root, 40)).toBe(true);
+    await resize(448);
+    expect(pageAt(view.root, 40).style.width).toBe("400px");
+    expect(passageInView(view.root, 40)).toBe(true);
+  });
+
+  it("does not move a view the user has scrolled since the jump", async () => {
+    const view = await jumpToPassage();
+    const now = performance.now();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(now + 5_000);
+    try {
+      fireEvent.wheel(view.root);
+      await resize(1148);
+      // Anchored where the user was (the page top stays put), not pulled
+      // back to the passage.
+      expect(pageAt(view.root, 40).getBoundingClientRect().top).toBe(ROOT_TOP + GAP);
+      expect(passageInView(view.root, 40)).toBe(false);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});
+

@@ -331,7 +331,7 @@ _LARGER_BY = 1.0
 
 
 def derive_pdf_outline(
-    path: str | Path, units: tuple[str, ...] | list[str]
+    path: str | Path, units: tuple[str, ...] | list[str], *, keep_repeats: bool = False
 ) -> tuple[OutlineEntry, ...]:
     """An outline for a PDF without bookmarks, from its numbered headings and chapter openers.
 
@@ -343,7 +343,9 @@ def derive_pdf_outline(
 
     Contents pages list every heading followed by its page number; a page with
     such entries, or with too many candidates, is skipped. A file merged from
-    several parts repeats chapters, so a heading seen once is not listed again.
+    several parts repeats chapters, so a heading seen once is not listed again
+    (``keep_repeats`` lists it every time: what "which section is this page
+    in" needs, where the second copy's pages belong to its own headings).
     Returns () when nothing qualifies, so the caller keeps its fallback.
     """
     candidates: dict[int, list[tuple[str, str, str]]] = {}
@@ -373,7 +375,7 @@ def derive_pdf_outline(
         rows = sorted(confirmed[locator], key=lambda row: not row[0].startswith("chapter "))
         for number, title, _line in rows:
             key = (number, " ".join(title.split()).casefold())
-            if key in seen:
+            if key in seen and not keep_repeats:
                 continue
             seen.add(key)
             if number.startswith("chapter "):
@@ -389,6 +391,23 @@ def derive_pdf_outline(
             for entry in entries
         ]
     return tuple(entries)
+
+
+def drop_repeats(entries: tuple[OutlineEntry, ...]) -> tuple[OutlineEntry, ...]:
+    """A ``keep_repeats`` outline as ``derive_pdf_outline`` lists it by default.
+
+    A label is the number and the title, so a repeated label is a repeated
+    (number, title): the same rule, applied after the fact, so one derivation
+    serves both the outline shown and the section spans.
+    """
+    seen: set[str] = set()
+    kept: list[OutlineEntry] = []
+    for entry in entries:
+        key = entry.title.casefold()
+        if key not in seen:
+            seen.add(key)
+            kept.append(entry)
+    return tuple(kept)
 
 
 def _heading_candidates(text: str) -> list[tuple[str, str, str]]:
@@ -424,35 +443,84 @@ def _heading_candidates(text: str) -> list[tuple[str, str, str]]:
 
 def _prominent_lines(page: Any) -> set[str]:
     """The lines of *page* set mostly in bold or larger than its body text."""
+    return {" ".join(line.text.split()) for line in line_typography(page) if line.strong}
+
+
+@dataclass(frozen=True, slots=True)
+class TypedLine:
+    """One line of a PDF page as its character stream has it, with its type."""
+
+    # The span texts joined: exactly this line of ``page.get_text()``.
+    text: str
+    # Mostly (60%) bold or larger than the page's body text: display type.
+    strong: bool
+    # Length of a leading bold run (from the line start, trailing space
+    # excluded) that roman text follows on the same line, as in a run-in head
+    # ("Definition 1 If E and F …", "getopts optstring …"); 0 otherwise.
+    lead: int
+
+
+def _is_bold(span: dict[str, Any]) -> bool:
+    return bool(span.get("flags", 0) & 16) or "bold" in str(span.get("font", "")).lower()
+
+
+def line_typography(page: Any) -> list[TypedLine]:
+    """Every text line of *page* in character-stream order, typed.
+
+    The order and the texts are those of ``page.get_text()``, one line each,
+    so a line's offset in the stored unit text is the sum of the lengths
+    before it plus one newline per line. Blank lines are kept for that reason;
+    they are never strong and have no lead.
+    """
     import pymupdf
 
     sizes: dict[float, int] = {}
-    lines: list[tuple[str, list[dict[str, Any]]]] = []
+    rows: list[list[dict[str, Any]]] = []
     for block in page.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT).get("blocks", []):
+        if block.get("type", 0) != 0:
+            continue
         for row in block.get("lines", []):
-            text = " ".join("".join(span.get("text", "") for span in row.get("spans", [])).split())
-            spans = [span for span in row.get("spans", []) if span.get("text", "").strip()]
+            spans = list(row.get("spans", []))
             for span in spans:
-                size = round(float(span.get("size", 0)), 1)
-                sizes[size] = sizes.get(size, 0) + len(span["text"].strip())
-            if spans:
-                lines.append((text, spans))
-    if not sizes:
-        return set()
-    body = max(sizes, key=lambda size: sizes[size])
-    strong_lines: set[str] = set()
-    for text, spans in lines:
-        total = sum(len(span["text"].strip()) for span in spans)
+                if span.get("text", "").strip():
+                    size = round(float(span.get("size", 0)), 1)
+                    sizes[size] = sizes.get(size, 0) + len(span["text"].strip())
+            rows.append(spans)
+    body = max(sizes, key=lambda size: sizes[size]) if sizes else 0.0
+    typed: list[TypedLine] = []
+    for spans in rows:
+        text = "".join(span.get("text", "") for span in spans)
+        inked = [span for span in spans if span.get("text", "").strip()]
+        total = sum(len(span["text"].strip()) for span in inked)
         strong = sum(
             len(span["text"].strip())
-            for span in spans
-            if span.get("flags", 0) & 16
-            or "bold" in str(span.get("font", "")).lower()
-            or float(span.get("size", 0)) >= body + _LARGER_BY
+            for span in inked
+            if _is_bold(span) or float(span.get("size", 0)) >= body + _LARGER_BY
         )
-        if strong / total >= 0.6:
-            strong_lines.add(text)
-    return strong_lines
+        typed.append(
+            TypedLine(
+                text=text,
+                strong=bool(total) and strong / total >= 0.6,
+                lead=_bold_lead(spans),
+            )
+        )
+    return typed
+
+
+def _bold_lead(spans: list[dict[str, Any]]) -> int:
+    """Characters of the bold run that opens a line, when roman text follows it."""
+    offset = 0
+    lead = 0
+    for span in spans:
+        text = span.get("text", "")
+        if not text.strip():
+            offset += len(text)
+            continue
+        if not _is_bold(span):
+            return lead
+        lead = offset + len(text.rstrip())
+        offset += len(text)
+    return 0  # bold to the end of the line: display type, not a run-in head
 
 
 # ---------------------------------------------------------------------------
@@ -736,8 +804,11 @@ __all__ = [
     "Extraction",
     "extract_material",
     "derive_pdf_outline",
+    "drop_repeats",
     "first_line_label",
     "split_markdown_by_headings",
+    "TypedLine",
+    "line_typography",
     "split_into_sections",
     "synthesise_outline",
 ]

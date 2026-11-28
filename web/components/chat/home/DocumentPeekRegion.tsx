@@ -116,6 +116,11 @@ export default function DocumentPeekRegion({
   const [ratio, setRatio] = useState(1.414);
   const [found, setFound] = useState<NormalisedRect[] | null>(null);
   const rects = located?.length ? located : found;
+  // Which page the canvas has painted, so the card shows its placeholder,
+  // not a blank sheet, until the picture is there (the mark waits in PdfPage).
+  const pageKey = `${materialId}:${locator}`;
+  const [paintedKey, setPaintedKey] = useState<string | null>(null);
+  const painted = paintedKey === pageKey;
   const unavailableRef = useRef(onUnavailable);
   useEffect(() => {
     unavailableRef.current = onUnavailable;
@@ -209,6 +214,8 @@ export default function DocumentPeekRegion({
     onOpen();
   };
 
+  const showPage = Boolean(doc) && width > 0;
+
   return (
     <div
       ref={boxRef}
@@ -220,7 +227,7 @@ export default function DocumentPeekRegion({
       className="relative block w-full cursor-pointer overflow-hidden rounded-lg outline-offset-2 transition-[filter] duration-200 hover:brightness-[0.97] focus-visible:outline-2 focus-visible:outline-[var(--ring)] motion-reduce:transition-none"
       style={{ height: frame.height }}
     >
-      {doc && width > 0 ? (
+      {showPage && doc ? (
         <div
           aria-hidden="true"
           className="h-full"
@@ -241,15 +248,23 @@ export default function DocumentPeekRegion({
               annotations={[]}
               flashRects={rects ?? undefined}
               flashKind={emphasis}
-              // Opened but not drawn: same fallback as a document that would not open.
+              // Opened but not drawn (the canvas failed): same fallback as a
+              // document that would not open.
               onRenderError={() => unavailableRef.current()}
+              onRendered={() => setPaintedKey(pageKey)}
             />
           </div>
         </div>
-      ) : (
+      ) : null}
+      {showPage && painted ? null : (
+        // Loading, then drawing: the page is rendered underneath and replaces
+        // this once its canvas has painted.
         <div
           aria-hidden="true"
-          className="flex h-full flex-col justify-center gap-2.5 bg-[var(--muted)] px-[12%] motion-safe:animate-pulse"
+          data-testid="peek-placeholder"
+          className={`${
+            showPage ? "absolute inset-0 " : ""
+          }flex h-full flex-col justify-center gap-2.5 bg-[var(--muted)] px-[12%] motion-safe:animate-pulse`}
         >
           {[92, 100, 84, 96, 70].map((w, i) => (
             <span

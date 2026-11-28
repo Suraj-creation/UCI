@@ -54,6 +54,11 @@ Test layout, runner configuration and shared test infrastructure. Individual tes
 
 - `tests/reading/test_evidence.py`: the matcher (number mutations never verify, cuts part-way through a number are refused, exact versus normalised level, occurrences and whole-word preference, short quotes, CJK, `fold` index mapping, `clean_quote`), `near_miss`, quotes across units, PDF page geometry (rotation, crop box, hyphenated lines, two columns, image markers, no geometry), `verify_quote` (anchor, nearest page and `also_on`), `reader_goto` and `reader_annotate` metadata and saved marks, and real system PDFs (skipped when absent).
 - `tests/reading/test_followthrough.py`: follow-through, the advisory finish guard, the early intent task and the turn ledger (`repeat`).
+- `tests/reading/test_living_document.py`: the living-document reader tools, attachment seam and capability wiring.
+- `tests/reading/test_page_labels.py`: printed page labels and their mapping to PDF pages; a cold structure is never derived on the event loop's thread, by a chat turn (`pre_loop` then `system_block`, long and short message) or by `GET /materials/{id}`.
+- `tests/reading/test_workspace_search_note.py`: the `workspace_search` result note.
+- `tests/core/agentic/test_tool_result_note.py`: the tool-result note appended to reader results.
+- `tests/scripts/test_living_document_eval.py`: the pure scoring of `scripts/living_document_eval.py` on synthetic turns (judge, right passage, three-grade tier 2, turn-ledger parsing, cases-file loading) and the `scripts/make_living_document_fixture.py` round trip. It never runs the eval or calls a provider; the live runs are `scripts/living_document_eval.py` with `tests/fixtures/living_document/book_live_cases.json`.
 - `tests/agents/chat/test_agent_loop.py`: advisory finish instructions (asked only after hard guards decline, never by the forced finish, one redirect per turn).
 
 ### Shared infrastructure and reusable fixtures

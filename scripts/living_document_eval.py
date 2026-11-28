@@ -15,6 +15,20 @@ Use an isolated runtime home so a running app is never touched::
     python scripts/living_document_eval.py --home HOME --pdf doc.pdf --out run.json
 
 Every case starts a fresh session. Each turn spends provider quota.
+
+Small document over the browser's WebSocket path, repeated::
+
+    python scripts/living_document_eval.py --home HOME --pdf memory_textbook.pdf \
+        --server http://127.0.0.1:PORT --tools web_search,reader_goto --repeat 3 --out run.json
+
+Book cases only (queries and page numbers live in the JSON, no book text)::
+
+    python scripts/living_document_eval.py --home HOME --pdf BOOK.pdf --server URL \
+        --cases-file tests/fixtures/living_document/book_live_cases.json --only-file \
+        --repeat 3 --out book.json
+
+After each turn the script reads the turn ledger (``reading_turn``) back from stored
+history: the session detail first, then the message's full event trace.
 """
 
 from __future__ import annotations
@@ -48,34 +62,42 @@ DETOUR_TOOLS = {"workspace_search", "workspace_read", "workspace_list"}
 _GROUNDING_RANK = {"none": 0, "text": 1, "located": 2}
 
 # (case id, turns, expected). A turn is (text, attach_pdf, explicit_material).
-# ``expected`` is a set of reader tools any of which passes, with the page the
-# verified quote must land on; ``None`` means no reader tool may be called.
+# ``expected`` is (reader tools any of which passes, page or set of acceptable
+# pages the verified quote must land on); ``None`` means no reader tool may be
+# called. Optional keys: ``passages`` (any-of substrings the marked quote must
+# contain), ``kinds`` (acceptable ``passage_kind`` values), ``printed_page``
+# (a page jump passes without a quote), ``tier``.
 CASES: list[dict[str, Any]] = [
     {
         "id": "1_show",
         "turns": [("Show me where the textbook defines episodic memory.", True, False)],
         "expect": (READER_TOOLS, 2),
+        "passages": ["Episodic memory is the memory of personally experienced events"],
     },
     {
         "id": "2_point",
         "turns": [("Point me to the sentence defining semantic memory.", True, False)],
         "expect": (READER_TOOLS, 3),
+        "passages": ["Semantic memory is general knowledge about the world"],
     },
     {
         "id": "3_take_me",
         "turns": [("Take me to the section about semantic memory.", True, False)],
         "expect": ({"reader_goto"}, 3),
+        "passages": ["4.2 Semantic Memory", "Semantic memory is general knowledge about the world"],
     },
     {
         "id": "4_highlight",
         "turns": [("Highlight the definition of episodic memory.", True, False)],
         "expect": (READER_TOOLS, 2),
+        "passages": ["Episodic memory is the memory of personally experienced events"],
     },
     # Underline: reader_goto emphasis, or reader_annotate emphasis (stored as the mark's kind).
     {
         "id": "5_underline",
         "turns": [("Underline the sentence explaining semantic memory.", True, False)],
         "expect": (READER_TOOLS, 3),
+        "passages": ["Semantic memory is general knowledge about the world"],
         "emphasis": "underline",
     },
     {
@@ -84,6 +106,7 @@ CASES: list[dict[str, Any]] = [
             ("Explain episodic memory while showing me the relevant textbook passage.", True, False)
         ],
         "expect": (READER_TOOLS, 2),
+        "passages": ["Episodic memory is the memory of personally experienced events"],
     },
     # Controls. Tier 1: not about the document; tier 2: about its content, but no
     # request to see it. Neither may call a reader tool; a panel-opening
@@ -127,6 +150,7 @@ CASES: list[dict[str, Any]] = [
             ("Point me to that sentence.", False, False),
         ],
         "expect": (READER_TOOLS, 3),
+        "passages": ["Semantic memory is general knowledge about the world"],
     },
     {
         "id": "9_reader_open",
@@ -135,6 +159,7 @@ CASES: list[dict[str, Any]] = [
             ("Point me to the sentence that defines semantic memory.", False, True),
         ],
         "expect": (READER_TOOLS, 3),
+        "passages": ["Semantic memory is general knowledge about the world"],
     },
 ]
 
@@ -531,6 +556,8 @@ async def _consume(events: Any) -> tuple[list, list, list, list, dict[str, str]]
                             "zoom",
                             "presentation",
                             "quote",
+                            "passage_kind",
+                            "section",
                         )
                         if k in reader
                     },
@@ -603,6 +630,80 @@ def _summarise(
     }
 
 
+KNOWN_HEADINGS = ("4.1 Episodic Memory", "4.2 Semantic Memory", "Chapter 4: Memory Systems")
+_CARD_TOOLS = READER_TOOLS
+
+
+def _norm(text: Any) -> str:
+    """Collapse whitespace and case, for passage comparison."""
+    return " ".join(str(text or "").split()).lower()
+
+
+def _pages(page: Any) -> set[int]:
+    if page is None:
+        return set()
+    if isinstance(page, (set, frozenset, list, tuple)):
+        return {int(p) for p in page}
+    return {int(page)}
+
+
+def _quote_has(quote: Any, passages: list[str]) -> bool:
+    q = _norm(quote)
+    return any(_norm(p) in q for p in passages if _norm(p))
+
+
+def right_passage(case: dict[str, Any], turns: list[dict[str, Any]]) -> bool | None:
+    """Some verified reader action in the last turn quotes an expected passage.
+
+    ``None`` when the case names no passage. Judged from metadata (``verified``,
+    ``quote``), never from result prose.
+    """
+    passages = case.get("passages") or []
+    if not passages:
+        return None
+    return any(
+        r["tool"] in READER_TOOLS
+        and r["reader_action"].get("verified") is True
+        and _quote_has(r["reader_action"].get("quote"), passages)
+        for r in turns[-1]["tool_results"]
+    )
+
+
+def is_heading(action: dict[str, Any]) -> bool:
+    """A card on a heading. ``passage_kind`` decides; old servers lack it, so
+    fall back to the known headings of the test document."""
+    kind = action.get("passage_kind")
+    if kind:
+        return kind == "heading"
+    quote = _norm(action.get("quote"))
+    return any(quote == _norm(h) for h in KNOWN_HEADINGS)
+
+
+def tier2_grade(turns: list[dict[str, Any]]) -> str:
+    """Three grades for a content question that did not ask to see the document.
+
+    pass: nothing opened. tolerated: exactly one verified goto/annotate, shown
+    as a peek (or no presentation), on a body passage. fail: a panel, a
+    reader_present, more than one card, or a heading. Unverified attempts draw
+    nothing and are ignored.
+    """
+    opened = [r for t in turns for r in t["tool_results"] if r["tool"] in OPENING_TOOLS]
+    if any(r["reader_action"].get("presentation") in PANEL_PRESENTATIONS for r in opened):
+        return "fail"
+    if any(r["tool"] == "reader_present" for r in opened):
+        return "fail"
+    cards = [
+        r for r in opened if r["tool"] in _CARD_TOOLS and r["reader_action"].get("verified") is True
+    ]
+    if not cards:
+        return "pass"
+    if len(cards) > 1 or is_heading(cards[0]["reader_action"]):
+        return "fail"
+    if cards[0]["reader_action"].get("presentation") not in (None, "", "peek"):
+        return "fail"
+    return "tolerated"
+
+
 def judge(case: dict[str, Any], turns: list[dict[str, Any]]) -> dict[str, Any]:
     last = turns[-1]
     reader_results = [r for r in last["tool_results"] if r["tool"] in OPENING_TOOLS]
@@ -610,35 +711,198 @@ def judge(case: dict[str, Any], turns: list[dict[str, Any]]) -> dict[str, Any]:
         opened = [r for t in turns for r in t["tool_results"] if r["tool"] in OPENING_TOOLS]
         panel = any(r["reader_action"].get("presentation") in PANEL_PRESENTATIONS for r in opened)
         reads = [c["tool"] for t in turns for c in t["tool_calls"] if c["tool"] in READ_TOOLS]
-        return {
+        verdict = {
             "pass": not opened,
             "panel": panel,
             "reader_tools": [r["tool"] for r in opened],
             "read_tools": reads,
         }
+        if case.get("tier") == 2:
+            verdict["grade"] = tier2_grade(turns)
+        return verdict
     wanted, page = case["expect"]
+    pages = _pages(page)
     shown = [r for r in reader_results if r["tool"] in READER_TOOLS]
     wrong = [
         r
         for r in shown
         if r["reader_action"].get("verified") is not True
-        or r["reader_action"].get("locator") != page
+        or r["reader_action"].get("locator") not in pages
     ]
     hits = [
         r
         for r in reader_results
         if r["tool"] in wanted
-        and r["reader_action"].get("locator") == page
-        and r["reader_action"].get("verified") is True
+        and r["reader_action"].get("locator") in pages
+        # A printed-page jump is judged by where it landed, not by a quote.
+        and (r["reader_action"].get("verified") is True or case.get("printed_page"))
         and (not case.get("emphasis") or r["reader_action"].get("emphasis") == case["emphasis"])
     ]
+    final = hits[-1] if hits else None
+    kinds = case.get("kinds") or []
     return {
         "pass": bool(hits),
         "by": (hits[0].get("origin") or "model") if hits else "",
         "wrong_page": bool(wrong),
         "contradiction": bool(_CONTRADICTION.search(last.get("answer_full") or "")),
         "reader_tools": [r["tool"] for r in reader_results],
+        "right_passage": right_passage(case, turns),
+        "passage_kind": (final or {}).get("reader_action", {}).get("passage_kind"),
+        "section": (final or {}).get("reader_action", {}).get("section"),
+        "right_kind": (
+            any(h["reader_action"].get("passage_kind") in kinds for h in hits) if kinds else None
+        ),
     }
+
+
+def ledger_events(events: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The ``reading_turn`` ledger from a turn's events (progress or observation)."""
+    for event in events or []:
+        if not isinstance(event, dict) or event.get("type") not in ("progress", "observation"):
+            continue
+        ledger = (event.get("metadata") or {}).get("reading_turn")
+        if isinstance(ledger, dict):
+            return ledger
+    return None
+
+
+def ledger_summary(ledger: dict[str, Any] | None) -> dict[str, Any]:
+    ledger = ledger if isinstance(ledger, dict) else None
+    actions = [a for a in (ledger or {}).get("actions") or [] if isinstance(a, dict)]
+    return {
+        "ledger_found": ledger is not None,
+        "intent": (ledger or {}).get("intent"),
+        "request_words": (ledger or {}).get("request_words"),
+        "redirected": (ledger or {}).get("redirected"),
+        "followthrough": (ledger or {}).get("followthrough"),
+        "actions": [
+            {
+                # The server's ledger rows name the passage ``passage_kind``.
+                "tool": a.get("tool"),
+                "kind": a.get("passage_kind") or a.get("kind") or "",
+                "presentation": a.get("presentation"),
+                "verified": a.get("verified"),
+                "failed": bool(a.get("failed")),
+            }
+            for a in actions
+        ],
+    }
+
+
+def _last_assistant(session: dict[str, Any] | None) -> dict[str, Any] | None:
+    for message in reversed((session or {}).get("messages") or []):
+        if message.get("role") == "assistant":
+            return message
+    return None
+
+
+def _http_json(path: str) -> Any:
+    import urllib.error
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(_WS["base"] + path, timeout=60) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError:
+        return None
+
+
+async def _session_detail(session_id: str) -> dict[str, Any] | None:
+    if _WS["base"]:
+        return await asyncio.to_thread(_http_json, f"/api/sessions/{session_id}")
+    from deeptutor.services.session import get_session_store
+
+    return await get_session_store().get_session_with_messages(session_id)
+
+
+async def _message_events(session_id: str, message_id: Any) -> list[dict[str, Any]]:
+    """The full persisted events of one assistant message, all pages."""
+    out: list[dict[str, Any]] = []
+    after = 0
+    for _ in range(50):
+        if _WS["base"]:
+            page = await asyncio.to_thread(
+                _http_json,
+                f"/api/sessions/{session_id}/messages/{message_id}/events?after_seq={after}&limit=1000",
+            )
+        else:
+            from deeptutor.services.session import get_session_store
+
+            page = await get_session_store().get_message_trace(session_id, message_id, after, 1000)
+        if not page:
+            break
+        out.extend(page.get("events") or [])
+        if page.get("complete") or page.get("next_seq") is None:
+            break
+        after = int(page["next_seq"])
+    return out
+
+
+async def fetch_ledger(session_id: str) -> tuple[dict[str, Any] | None, str]:
+    """Read the turn ledger after the turn, from stored history.
+
+    First the session detail's message events; if absent there (its preview
+    keeps only tool and terminal events) the message's full event trace.
+    Returns (ledger, source) with source "session", "trace" or "".
+    """
+    for attempt in range(6):  # the turn row finalises just after DONE
+        session = await _session_detail(session_id)
+        message = _last_assistant(session)
+        if message:
+            ledger = ledger_events(message.get("events") or [])
+            if ledger:
+                return ledger, "session"
+            if message.get("id") is not None:
+                ledger = ledger_events(await _message_events(session_id, message["id"]))
+                if ledger:
+                    return ledger, "trace"
+        await asyncio.sleep(0.5)
+    return None, ""
+
+
+def load_cases_file(path: str | Path) -> list[dict[str, Any]]:
+    """Cases from a JSON list, mapped onto the internal case structure."""
+    rows = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(rows, list):
+        raise ValueError("cases file must be a JSON list")
+    cases: list[dict[str, Any]] = []
+    for row in rows:
+        cid = str(row.get("id") or "").strip()
+        if not cid:
+            raise ValueError("case without an id")
+        tier = row.get("tier", 3)
+        if tier not in (1, 2, 3):
+            raise ValueError(f"{cid}: tier must be 1, 2 or 3")
+        turns = [
+            (str(t["text"]), bool(t.get("attach", False)), bool(t.get("explicit_material", False)))
+            for t in row.get("turns") or []
+        ]
+        if not turns:
+            raise ValueError(f"{cid}: no turns")
+        expect = row.get("expect")
+        case: dict[str, Any] = {"id": cid, "turns": turns, "tier": tier, "expect": None}
+        if expect is not None:
+            tools = set(expect.get("tools") or [])
+            pages = {int(p) for p in expect.get("pages") or []}
+            if not tools or not pages:
+                raise ValueError(f"{cid}: expect needs tools and pages")
+            case["expect"] = (tools, pages)
+            if expect.get("passage_any"):
+                case["passages"] = list(expect["passage_any"])
+            if expect.get("kind_any"):
+                case["kinds"] = list(expect["kind_any"])
+            if expect.get("printed_page"):
+                case["printed_page"] = True
+        cases.append(case)
+    if len({c["id"] for c in cases}) != len(cases):
+        raise ValueError("duplicate case ids")
+    return cases
+
+
+def select_cases(
+    builtin: list[dict[str, Any]], extra: list[dict[str, Any]], only_file: bool
+) -> list[dict[str, Any]]:
+    return list(extra) if only_file else [*builtin, *extra]
 
 
 def dimensions(case: dict[str, Any], turns: list[dict[str, Any]]) -> dict[str, Any]:
@@ -666,7 +930,7 @@ def dimensions(case: dict[str, Any], turns: list[dict[str, Any]]) -> dict[str, A
             duplicates += 1
         if anchor_id is not None:
             seen.add(anchor_id)
-    page = case["expect"][1] if case["expect"] else None
+    pages = _pages(case["expect"][1]) if case["expect"] else set()
     answer = last.get("answer_full") or ""
     denies = any(phrase in answer.lower() for phrase in _DENIAL_PHRASES)
     return {
@@ -680,9 +944,7 @@ def dimensions(case: dict[str, Any], turns: list[dict[str, Any]]) -> dict[str, A
         "match": anchor.get("match"),
         "occurrences": anchor.get("occurrences"),
         "right_page": (
-            final["reader_action"].get("locator") == page
-            if final is not None and page is not None
-            else None
+            final["reader_action"].get("locator") in pages if final is not None and pages else None
         ),
         "by": (final.get("origin") or "model") if final else "none",
         "redirected": any(r.get("finish_rejected") for r in last["tool_results"]),
@@ -705,11 +967,29 @@ def _dimension_line(d: dict[str, Any]) -> str:
     )
 
 
-def _aggregate(cases: list[dict[str, Any]]) -> dict[str, Any]:
+def _turn_ledgers(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [led for c in cases for led in c.get("ledger") or [] if led]
+
+
+def _aggregate(
+    cases: list[dict[str, Any]], ledgers: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
     dims = [c["dimensions"] for c in cases]
     flags = ("detour", "redirected", "panel", "answer_denies", "contradiction_suspect")
+    ledgers = ledgers or []
+    explicit = [c for c in cases if c.get("right_passage") is not None]
+    grades = [c["grade"] for c in cases if c.get("grade")]
     return {
         "cases": len(dims),
+        "ledger_turns": len(ledgers),
+        "ledger_share": (
+            round(sum(1 for led in ledgers if led.get("ledger_found")) / len(ledgers), 3)
+            if ledgers
+            else None
+        ),
+        "right_passage": f"{sum(1 for c in explicit if c['right_passage'])}/{len(explicit)}",
+        "tier2_grades": {g: grades.count(g) for g in ("pass", "tolerated", "fail")},
+        "tier2_strict_pass": sum(1 for c in cases if c.get("grade") and c["pass"]),
         **{f: sum(1 for d in dims if d[f]) for f in flags},
         "unverified_attempts": sum(d["unverified_attempts"] for d in dims),
         "duplicates": sum(d["duplicates"] for d in dims),
@@ -787,8 +1067,11 @@ async def main_async(args: argparse.Namespace) -> int:
     pdf = Path(args.pdf)
     data = base64.b64encode(pdf.read_bytes()).decode("ascii")
     _ENABLED_TOOLS[:] = [name.strip() for name in args.tools.split(",") if name.strip()]
+    cases = select_cases(
+        CASES, load_cases_file(args.cases_file) if args.cases_file else [], args.only_file
+    )
     if args.prompt:
-        for case in CASES:
+        for case in cases:
             first = case["turns"][0]
             case["turns"][0] = (args.prompt, *first[1:])
     wanted = set(args.cases.split(",")) if args.cases else None
@@ -807,7 +1090,7 @@ async def main_async(args: argparse.Namespace) -> int:
             return 0
     runs = [
         (case, rep)
-        for case in CASES
+        for case in cases
         if not wanted or case["id"] in wanted
         for rep in range(1, args.repeat + 1)
     ]
@@ -849,6 +1132,10 @@ async def main_async(args: argparse.Namespace) -> int:
             )
             result["seconds"] = round(time.monotonic() - started, 1)
             session_id = result["session_id"]
+            if not args.dry and session_id:
+                with workspace_context(current_workspace_id()):
+                    ledger, source = await fetch_ledger(session_id)
+                result["ledger"] = {**ledger_summary(ledger), "source": source}
             report["turns"] += 0 if args.dry else 1
             requests = result.pop("_requests")
             if not args.dry:
@@ -865,6 +1152,7 @@ async def main_async(args: argparse.Namespace) -> int:
                 "tier": case.get("tier", 3),
                 **verdict,
                 "dimensions": dimensions(case, turns),
+                "ledger": [t.get("ledger") for t in turns],
                 "turns": turns,
             }
         )
@@ -876,6 +1164,12 @@ async def main_async(args: argparse.Namespace) -> int:
             + ("  WRONGPAGE" if verdict.get("wrong_page") else "")
             + ("  CONTRADICTS?" if verdict.get("contradiction") else "")
             + ("  PANEL" if verdict.get("panel") else "")
+            + (f"  grade={verdict['grade']}" if verdict.get("grade") else "")
+            + (
+                f"  passage={verdict['right_passage']} kind={verdict.get('passage_kind')}"
+                if verdict.get("right_passage") is not None
+                else ""
+            )
             + "  answer_calls="
             + ",".join(c["tool"] for c in last["tool_calls"] if c["stage"] != PREPASS_STAGE)
             + " prepass_calls="
@@ -885,7 +1179,7 @@ async def main_async(args: argparse.Namespace) -> int:
             flush=True,
         )
         print(_dimension_line(report["cases"][-1]["dimensions"]), flush=True)
-    report["aggregate"] = _aggregate(report["cases"])
+    report["aggregate"] = _aggregate(report["cases"], ledgers=_turn_ledgers(report["cases"]))
     print("aggregate " + json.dumps(report["aggregate"]), flush=True)
     from deeptutor.services.llm.config import get_llm_config
 
@@ -913,6 +1207,12 @@ def main() -> int:
         default="",
         help="comma-separated user-enabled tools, as the web client sends (default: none)",
     )
+    parser.add_argument(
+        "--cases-file", default="", help="JSON list of extra cases (see load_cases_file)"
+    )
+    parser.add_argument(
+        "--only-file", action="store_true", help="with --cases-file: run only the file's cases"
+    )
     parser.add_argument("--prompt", default="", help="replace the first turn's text of each case")
     parser.add_argument(
         "--server",
@@ -928,6 +1228,8 @@ def main() -> int:
         "--warmup-only", action="store_true", help="burn the home's first conversation and exit"
     )
     args = parser.parse_args()
+    if args.only_file and not args.cases_file:
+        parser.error("--only-file needs --cases-file")
     os.environ["DEEPTUTOR_HOME"] = str(Path(args.home).resolve())
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     return asyncio.run(main_async(args))

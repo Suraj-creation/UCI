@@ -354,15 +354,12 @@ def find_spans(text: str, quote: str) -> tuple[list[tuple[int, int]], MatchLevel
     return [], None
 
 
-def near_miss(text: str, quote: str) -> NearMiss | None:
-    """The longest head of *quote* that is in *text*, and what the text says next.
+def _longest_head(haystack: str, needle: str, floor: int) -> tuple[int, int, int] | None:
+    """``(at, length, parted)``: the longest head of *needle* (longer than *floor*) in *haystack*.
 
-    Reported to the model in place of a highlight: it can then quote the
-    document as written. Never a reason to mark anything.
+    Shorter than the whole needle; ``length`` is snapped back to a space when
+    the two part ways inside a word or a number, ``parted`` is where they part.
     """
-    needle, _ = fold(clean_quote(quote), loose=True)
-    haystack, origin = fold(text or "", loose=True)
-    floor = max(MIN_NEAR_CHARS, int(len(needle) * MIN_NEAR_SHARE + 0.999))
     if len(needle) <= floor or not haystack:
         return None
     low, high, best = floor, len(needle) - 1, None
@@ -377,6 +374,7 @@ def near_miss(text: str, quote: str) -> NearMiss | None:
     if best is None:
         return None
     at, length = best
+    parted = length
     after = haystack[at + length : at + length + 1]
     if needle[length - 1].isalnum() and (needle[length].isalnum() or after.isalnum()):
         # The quote and the document part ways inside a word or a number
@@ -385,8 +383,201 @@ def near_miss(text: str, quote: str) -> NearMiss | None:
         length = needle.rfind(" ", 0, length)
         if length < floor:
             return None
+    return at, length, parted
+
+
+def near_miss(text: str, quote: str) -> NearMiss | None:
+    """The longest head of *quote* that is in *text*, and what the text says next.
+
+    Reported to the model in place of a highlight: it can then quote the
+    document as written. Never a reason to mark anything.
+    """
+    needle, _ = fold(clean_quote(quote), loose=True)
+    haystack, origin = fold(text or "", loose=True)
+    floor = max(MIN_NEAR_CHARS, int(len(needle) * MIN_NEAR_SHARE + 0.999))
+    found = _longest_head(haystack, needle, floor)
+    if found is None:
+        return None
+    at, length, _ = found
     start, end = origin[at], origin[at + length - 1] + 1
     return NearMiss(matched=readable(text[start:end]), continues=readable(text[end : end + 90]))
+
+
+# --- a head that runs into a formula ------------------------------------------
+#
+# The one exception to "nothing is marked from a partial match". A statement
+# that ends in a formula cannot be quoted so that it verifies: the text layer
+# sets a fraction's numerator, bar and denominator on separate lines and out
+# of order ("P(E|F) = P(E\nF)\nP(F)\n∩"), while a model writes the formula
+# as it reads. So the words before the formula are marked, and only when all
+# of this holds: the head is long and unique, the DOCUMENT turns into a
+# formula right after it, and the quote's unchecked tail states no number and
+# no word that the document does not print there.
+
+# A head shorter than this identifies too little to be marked alone.
+HEAD_MIN_CHARS = 60
+HEAD_MIN_WORDS = 8
+# How far after the head the document must read as a formula.
+FORMULA_WINDOW = 120
+# Relations, operators and the signs of set algebra and calculus.
+_MATH_SIGNS = frozenset(
+    "=\u2260\u2264\u2265<>\u2208\u2209\u2229\u222a\u00d7\u00f7|^\u03a3\u2211\u220f"
+    "\u222b\u221a\u00b1\u221e\u2282\u2286\u2283\u2287\u2192\u21d2\u2202"
+)
+# A one-letter function or event applied to an argument: "P(E|F)", "f (x)".
+_APPLIED = re.compile(r"(?<![A-Za-z])[A-Z]\s?\([^()\n]{1,24}\)")
+# What a laid-out formula leaves behind: lines of a symbol or two ("i", "n", "j=").
+_FRAGMENT_CHARS = 3
+_NUMBER_TOKEN = re.compile(r"\d+(?:[.,:]\d+)*")
+
+
+def formula_follows(text: str, end: int) -> bool:
+    """Whether *text* reads as a formula within ``FORMULA_WINDOW`` characters after *end*.
+
+    Judged on the document only, never on the quote: a sign of relation or
+    set algebra, an applied function ("P(A|B)"), or two or more fragment
+    lines of at most three characters (subscripts and limits set apart).
+    """
+    window = text[end : end + FORMULA_WINDOW]
+    if any(char in _MATH_SIGNS for char in window) or _APPLIED.search(window):
+        return True
+    # Whole layout lines only: the first runs on from the head, the last may be cut.
+    lines = [line.strip() for line in window.split("\n")[1:-1]]
+    return sum(1 for line in lines if 0 < len(line) <= _FRAGMENT_CHARS) >= 2
+
+
+_WORD = re.compile(r"[^\W\d_]{3,}")
+# A LaTeX control word: a backslash and its letters ("\frac", "\sum").
+_LATEX_COMMAND = re.compile(r"\\[A-Za-z]+")
+
+
+def _run_at(value: str, at: int) -> str:
+    """The run of letters and digits at *at*, or the one ending just before it."""
+    if not 0 <= at < len(value) or not value[at].isalnum():
+        at -= 1
+    if not 0 <= at < len(value) or not value[at].isalnum():
+        return ""
+    start = end = at
+    while start > 0 and value[start - 1].isalnum():
+        start -= 1
+    while end + 1 < len(value) and value[end + 1].isalnum():
+        end += 1
+    return value[start : end + 1]
+
+
+def _parts_on_a_number(needle: str, haystack: str, at: int, parted: int) -> bool:
+    """Whether quote and document part ways on a token holding a digit.
+
+    "2x" against "3x", "B2y" against "B1y", "1/2" against "12" are different
+    formulas; "1/2" against "1 2" (a fraction set on two lines) and "E2"
+    against "E2" after a spacing difference are not.
+    """
+    if needle[parted : parted + 1] == "\\":
+        # The quote starts a LaTeX command where they part ("= \frac{…}"
+        # against the page's "= 1 P(E)…", a fraction in layout order): that is
+        # notation, not a number the quote asserts. Its numbers are still
+        # checked in the tail.
+        return False
+    mine, theirs = _run_at(needle, parted), _run_at(haystack, at + parted)
+    return mine != theirs and any(char.isdigit() for char in mine + theirs)
+
+
+def _tail_is_the_documents(tail: str, text: str, end: int) -> bool:
+    """Whether *tail* can be the document's continuation after *end*, scrambled.
+
+    A formula comes out of the text layer in layout order, so the tail is
+    not compared in order. What it says must still be what the page prints:
+
+    * every number of the tail is printed in the continuation (counted);
+    * every word of three letters or more in the tail is a word of the
+      continuation, so prose from elsewhere is not passed off as a formula.
+
+    The continuation grows with the tail, which may run past the formula
+    into the prose after it.
+
+    LaTeX control words (``\\frac``, ``\\cap``, ``\\quad``, ``\\text``) are markup,
+    not wording, and are dropped from the tail first: models write formulas in
+    LaTeX about as often as in Unicode (two of four failed quotes in the first
+    live book run), and a PDF never prints those words. Numbers are unaffected,
+    and a word inside ``\\text{…}`` is still checked.
+    """
+    span = max(FORMULA_WINDOW, 2 * len(tail))
+    window = unicodedata.normalize("NFKC", text[end : end + span]).casefold()
+    said = _LATEX_COMMAND.sub(" ", unicodedata.normalize("NFKC", tail)).casefold()
+    have: dict[str, int] = {}
+    for number in _NUMBER_TOKEN.findall(window):
+        have[number] = have.get(number, 0) + 1
+    for number in _NUMBER_TOKEN.findall(said):
+        if have.get(number, 0) <= 0:
+            return False
+        have[number] -= 1
+    printed = set(_WORD.findall(window))
+    return all(word in printed for word in _WORD.findall(said))
+
+
+def anchor_head(
+    text: str, quote: str, *, locator: int, page: PageChars | None = None
+) -> tuple[EvidenceAnchor, str] | None:
+    """The head of *quote* that is on the unit, when the rest runs into a formula.
+
+    Returns the anchor of the head (the document's words, located like any
+    anchor) and the quote's unchecked tail, or ``None`` unless every gate
+    holds: the head is at least ``HEAD_MIN_CHARS`` characters and
+    ``HEAD_MIN_WORDS`` words, ends on a word boundary, occurs once on the unit
+    and does not cut a number; quote and document do not part ways on a
+    token holding a digit (``_parts_on_a_number``); the document reads as a
+    formula right after the head (``formula_follows``); and the tail says
+    nothing the continuation does not print (``_tail_is_the_documents``:
+    every number and every word of three letters or more is there).
+    Both levels are tried, since spacing beside brackets folds away only in
+    the exact one and punctuation only in the normalised one; the longer
+    head wins.
+    """
+    cleaned = clean_quote(quote)
+    if not text or not cleaned:
+        return None
+    best: tuple[int, int, int, MatchLevel] | None = None
+    for level, loose in (("exact", False), ("normalised", True)):
+        needle, needle_origin = fold(cleaned, loose=loose)
+        haystack, origin = fold(text, loose=loose)
+        found = _longest_head(haystack, needle, MIN_NEAR_CHARS)
+        if found is None:
+            continue
+        first, length, parted = found
+        if _parts_on_a_number(needle, haystack, first, parted):
+            return None  # a different number where they part, at either level
+        head = needle[:length].rstrip()
+        at = haystack.find(head)
+        if not head or at < 0 or haystack.find(head, at + 1) >= 0:
+            continue  # absent or ambiguous: one place or none
+        if _splits_number(haystack, at, at + len(head)):
+            continue
+        quote_end = needle_origin[len(head) - 1] + 1
+        if best is None or quote_end > best[0]:
+            best = (quote_end, origin[at], origin[at + len(head) - 1] + 1, level)  # type: ignore[assignment]
+    if best is None:
+        return None
+    quote_end, start, end, level = best
+    words = readable(text[start:end])
+    tail = cleaned[quote_end:].strip()
+    if len(words) < HEAD_MIN_CHARS or len(words.split()) < HEAD_MIN_WORDS:
+        return None
+    if not any(char.isalnum() for char in tail):
+        return None
+    if not formula_follows(text, end) or not _tail_is_the_documents(tail, text, end):
+        return None
+    head_words = text[start:end]
+    anchor = EvidenceAnchor(
+        locator=locator,
+        start=start,
+        end=end,
+        text=head_words,
+        match=level,
+        rects=_rects_for(page, text, start, end, quote=head_words, occurrence=1, occurrences=1),
+        prefix=text[max(0, start - CONTEXT_CHARS) : start],
+        suffix=text[end : end + CONTEXT_CHARS],
+    )
+    return anchor, tail
 
 
 # --- page geometry ----------------------------------------------------------
@@ -635,11 +826,16 @@ __all__ = [
     "MatchLevel",
     "NearMiss",
     "PageChars",
+    "FORMULA_WINDOW",
+    "HEAD_MIN_CHARS",
+    "HEAD_MIN_WORDS",
     "anchor_across_units",
+    "anchor_head",
     "anchor_in_unit",
     "clean_quote",
     "find_spans",
     "fold",
+    "formula_follows",
     "near_miss",
     "page_chars",
     "readable",

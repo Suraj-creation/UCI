@@ -37,16 +37,27 @@ import asyncio
 from typing import Any
 
 from deeptutor.capabilities.reading._tool_base import (
+    AS_ASKED_NOTE,
     BINDING_KWARG,
     CHAT_ATTACHED_KWARG,
+    KIND_GUIDANCE,
     MATERIAL_KWARG,
     WORKSPACE_KWARG,
+    _candidate_line,
     _guard,
+    _hit_line,
+    _identity_metadata,
+    _identity_phrase,
+    _intent_emphasis,
     _label_metadata,
+    _partial_note,
+    _passage_identity,
     _printed_metadata,
     _printed_note,
     _printed_page,
     _ReadingToolBase,
+    _remember_candidates,
+    _sections_line,
 )
 from deeptutor.capabilities.reading.figure_view import ViewFigureTool
 from deeptutor.capabilities.reading.media_notes import render_media_note as _media_note
@@ -74,8 +85,19 @@ ZOOM_VALUES: tuple[str, ...] = ("fit_width", "fit_page", "passage")
 ANNOTATE_EMPHASIS_VALUES: tuple[str, ...] = ("highlight", "underline")
 PRESENTATION_VALUES: tuple[str, ...] = ("peek", "focused", "workspace", "minimized", "closed")
 
-_SEARCH_DEFAULT_LIMIT = 8
+SEARCH_DEFAULT_LIMIT = 8
 _SEARCH_MAX_LIMIT = 20
+
+# The one chat rule for a question about the document that does not ask to see
+# it (the owner's tier 2), said the same way by both reading results' trailing
+# lines, the playbook and reader_goto's description.
+_CHAT_UNASKED = (
+    "if they did not, answer and cite it as [p.N]: at most one card, on the "
+    "sentence your answer rests on, never a heading"
+)
+# What a verified mark is in chat: the server sends a card with the answer; it
+# cannot know whether the user looked at it.
+_CHAT_CARD = " A card with the marked passage is attached to your answer."
 
 # A book's own contents, and its reader, speak in the numbers printed on the
 # pages; this lets the model pass one through without guessing the PDF page.
@@ -246,7 +268,7 @@ class SearchMaterialTool(_ReadingToolBase):
                 ToolParameter(
                     name="limit",
                     type="integer",
-                    description=f"Maximum matches to return (default {_SEARCH_DEFAULT_LIMIT}).",
+                    description=f"Maximum matches to return (default {SEARCH_DEFAULT_LIMIT}).",
                     required=False,
                 ),
             ],
@@ -260,11 +282,13 @@ class SearchMaterialTool(_ReadingToolBase):
         query = str(kwargs.get("query") or "").strip()
         if not query:
             return self._failure("search_material needs a non-empty query.")
-        limit = _clamp_int(kwargs.get("limit"), _SEARCH_DEFAULT_LIMIT, 1, _SEARCH_MAX_LIMIT)
+        limit = _clamp_int(kwargs.get("limit"), SEARCH_DEFAULT_LIMIT, 1, _SEARCH_MAX_LIMIT)
 
         store = self._store()
         manifest = await asyncio.to_thread(store.manifest, material_id)
         result = await asyncio.to_thread(search_material, store, material_id, query, limit=limit)
+        # The statements shown here are what a later mark is compared against.
+        _remember_candidates(kwargs.get(BINDING_KWARG), result.hits)
 
         unit = manifest.unit
         if result.is_empty:
@@ -280,10 +304,17 @@ class SearchMaterialTool(_ReadingToolBase):
                 },
             )
 
-        lines = [
-            f'{len(result.hits)} match(es) for "{query}"'
-            f"{' (loose term match — verify before citing)' if result.mode == 'terms' else ''}:"
-        ]
+        # A query with no literal match whose longest literal sub-phrase did
+        # match ("definition of conditional probability" -> "conditional
+        # probability"): verbatim hits, so say which words, and no warning.
+        phrase = str(getattr(result, "phrase", "") or "")
+        if phrase:
+            matched = f" (matched “{phrase}”)"
+        elif result.mode == "terms":
+            matched = " (loose term match — verify before citing)"
+        else:
+            matched = ""
+        lines = [f'{len(result.hits)} match(es) for "{query}"{matched}:']
         refs = {
             row.locator: row
             for row in (
@@ -297,7 +328,7 @@ class SearchMaterialTool(_ReadingToolBase):
             timestamp = refs.get(hit.locator)
             timed_label = f" [{timestamp.title}]" if timestamp and timestamp.title else ""
             where = locator_phrase(unit, hit.locator, printed.label(hit.locator))
-            lines.append(f"- {where}{timed_label}: {hit.snippet}")
+            lines.append(_hit_line(hit, f"{where}{timed_label}", hit.snippet))
         if result.truncated:
             lines.append("… more matches exist; narrow the query or raise the limit.")
         # Next-step guidance sits in the tool output, not only in the system
@@ -309,7 +340,7 @@ class SearchMaterialTool(_ReadingToolBase):
             f"→ These are windowed snippets, not the source. Read the {unit}(s) "
             "with read_material before quoting"
             + (
-                "; call reader_goto only if the user asked to see the passage."
+                f". If the user asked to see the passage, call reader_goto; {_CHAT_UNASKED}."
                 if kwargs.get(CHAT_ATTACHED_KWARG)
                 else ", then call reader_goto to show the user the passage."
             )
@@ -332,6 +363,7 @@ class SearchMaterialTool(_ReadingToolBase):
                 "material_id": material_id,
                 "material_revision": manifest.revision,
                 "mode": result.mode,
+                **({"phrase": phrase} if phrase else {}),
                 "hits": [hit.to_dict() for hit in result.hits],
             },
         )
@@ -411,13 +443,15 @@ class ReadMaterialTool(_ReadingToolBase):
         media_note = await asyncio.to_thread(
             _media_note, store, material_id, manifest.unit, rendered.locators
         )
+        sections = await asyncio.to_thread(
+            _sections_line, store, material_id, manifest.unit, rendered.locators
+        )
         followup = (
             # Plain chat: the document is not open, and opening it is the
             # user's call. An unconditional "now call reader_goto" here opened
             # it for general questions the playbook says to answer without it.
             "\n\n→ If the user asked to see, find or be pointed to this passage, "
-            "call reader_goto with the verbatim sentence now; otherwise cite it in "
-            "prose as [p.N] without opening the document."
+            f"call reader_goto with the verbatim sentence now; {_CHAT_UNASKED}."
             if kwargs.get(CHAT_ATTACHED_KWARG)
             else "\n\n→ Now call reader_goto with the verbatim sentence you are "
             "about to cite, so the user sees it highlighted, and cite it in "
@@ -430,6 +464,7 @@ class ReadMaterialTool(_ReadingToolBase):
         return ToolResult(
             content=(f"{printed_note}\n\n" if printed_note else "")
             + rendered.text
+            + (f"\n\n{sections}" if sections else "")
             + timing
             + media_note
             + followup,
@@ -468,7 +503,10 @@ class ReaderGotoTool(_ReadingToolBase):
                 "quote — if it does not appear in the document nothing is "
                 "marked, so quote verbatim rather than paraphrasing. Reading "
                 "text with read_material does not show it to the user; only "
-                "this tool does."
+                "this tool does. For a document attached in chat, when the user "
+                "did not ask to see a passage: answer and cite it as [p.N], at "
+                "most one card, on the sentence your answer rests on, never a "
+                "heading."
             ),
             parameters=[
                 ToolParameter(
@@ -508,8 +546,8 @@ class ReaderGotoTool(_ReadingToolBase):
                     description=(
                         "Optional size of the document view: peek (small inline "
                         "preview), or focused (side panel) / workspace (wide), "
-                        "which open a panel — only when the user asked to see or "
-                        "open the document."
+                        "which open a panel — only when the user asked to open "
+                        "or study the document."
                     ),
                     required=False,
                     enum=list(PRESENTATION_VALUES),
@@ -524,7 +562,11 @@ class ReaderGotoTool(_ReadingToolBase):
         options: Any = _goto_options(kwargs)
         if isinstance(options, ToolResult):
             return options
-        if not options["presentation"] and kwargs.get(CHAT_ATTACHED_KWARG):
+        options["chat"] = bool(kwargs.get(CHAT_ATTACHED_KWARG))
+        asked = _intent_emphasis(kwargs)
+        if asked:
+            options["emphasis"], options["as_asked"] = asked, True
+        if not options["presentation"] and options["chat"]:
             # In chat the document is not open: an unsized show is the inline
             # peek, never a panel the model did not ask for.
             options["presentation"] = "peek"
@@ -577,6 +619,12 @@ class ReaderGotoTool(_ReadingToolBase):
                 **options,
             )
         target = check.found_locator or locator
+        # What the marked words are (a statement, a heading…) and where: the
+        # model chose them from snippets, and a heading or an introduction
+        # looks like an answer until the result says otherwise.
+        identity = await asyncio.to_thread(
+            _passage_identity, store, material_id, check.anchor, quote, manifest.unit
+        )
         return _goto_result(
             material_id,
             target,
@@ -586,6 +634,20 @@ class ReaderGotoTool(_ReadingToolBase):
             corrected_from=locator if target != locator else None,
             anchor=check.anchor,
             also_on=check.also_on,
+            kind=identity.kind,
+            section=identity.section,
+            head=identity.head,
+            # One line at most: the heading's own section statement first,
+            # else a statement the model saw this turn and passed by.
+            pointer=identity.pointer
+            or _candidate_line(
+                kwargs.get(BINDING_KWARG),
+                check.anchor,
+                identity.kind,
+                options["labels"],
+                manifest.unit,
+            ),
+            partial=bool(getattr(check, "partial", False)),
             **options,
         )
 
@@ -645,8 +707,8 @@ class ReaderAnnotateTool(_ReadingToolBase):
                 "The mark persists, appears in the reader's annotation list, "
                 "and is included when the user exports their annotated file. "
                 "Use it when the user asks you to highlight, mark up or "
-                "annotate something — not for ordinary explanation (use "
-                "reader_goto to point at a passage while explaining)."
+                "annotate something to keep — not for ordinary explanation; "
+                "to point at a passage, use reader_goto."
             ),
             parameters=[
                 ToolParameter(
@@ -699,15 +761,17 @@ class ReaderAnnotateTool(_ReadingToolBase):
             verify_quote,
         )
 
+        chat = bool(kwargs.get(CHAT_ATTACHED_KWARG))
         presentation = str(kwargs.get("presentation") or "").strip().lower()
-        if not presentation and kwargs.get(CHAT_ATTACHED_KWARG):
+        if not presentation and chat:
             presentation = "peek"
         if presentation and presentation not in PRESENTATION_VALUES:
             return self._failure(
                 "reader_annotate: presentation must be one of "
                 f"{', '.join(PRESENTATION_VALUES)} (got {kwargs.get('presentation')!r})."
             )
-        emphasis = str(kwargs.get("emphasis") or "highlight").strip().lower()
+        asked = _intent_emphasis(kwargs)
+        emphasis = str(kwargs.get("emphasis") or asked or "highlight").strip().lower()
         if emphasis not in ANNOTATE_EMPHASIS_VALUES:
             return self._failure(
                 "reader_annotate: emphasis must be one of "
@@ -750,14 +814,30 @@ class ReaderAnnotateTool(_ReadingToolBase):
         )
         shown = anchor.display_text if anchor is not None else quote
         labels = await asyncio.to_thread(page_labels, store, material_id)
+        found = await asyncio.to_thread(
+            _passage_identity, store, material_id, anchor, quote, manifest.unit
+        )
+        kind, section = found.kind, found.section
+        identity = _identity_phrase(kind, section, found.head)
+        partial = bool(getattr(check, "partial", False))
+        line = found.pointer or _candidate_line(
+            kwargs.get(BINDING_KWARG), anchor, kind, labels, manifest.unit
+        )
+        pointer = f"\n{line}" if line else ""
 
         return ToolResult(
             content=(
                 f"{'Already marked' if repeated else 'Marked'} "
                 f"{locator_phrase(manifest.unit, target, labels.label(target))}: "
                 f"“{_ellipsis(shown, 80)}”"
-                f"{f' — {saved.note}' if saved.note else ''}"
+                f"{f' — {saved.note}' if saved.note else ''}."
                 f"{_ambiguity_note(anchor, check.also_on, manifest.unit)}"
+                f"{f' It is {identity}.' if identity else ''}"
+                f"{AS_ASKED_NOTE if asked else ''}"
+                f"{_partial_note(anchor, kind) if partial else ''}"
+                f"{KIND_GUIDANCE.get(kind, '')}"
+                f"{_CHAT_CARD if chat else ''}"
+                f"{pointer}"
             ),
             metadata={
                 "material_id": material_id,
@@ -775,6 +855,8 @@ class ReaderAnnotateTool(_ReadingToolBase):
                 "material": _material_summary(manifest),
                 **_grounding(material_id, manifest, anchor),
                 **_label_metadata(labels, target),
+                **_identity_metadata(kind, section),
+                **({"partial": True} if partial else {}),
                 **({"presentation": presentation} if presentation else {}),
             },
         )
@@ -797,7 +879,20 @@ def _goto_result(
     near: Any = None,
     labels: Any = None,
     printed_note: str = "",
+    chat: bool = False,
+    kind: str = "",
+    section: str = "",
+    pointer: str = "",
+    partial: bool = False,
+    head: str = "",
+    as_asked: bool = False,
 ) -> ToolResult:
+    """The goto result, worded by what the server knows.
+
+    In the reader the panel is open and moves; in chat nothing moves, and the
+    server only knows that a card goes out with the answer, so it says that and
+    not that the user sees it. Failure wording is the same in both.
+    """
     from deeptutor.reading import locator_phrase
 
     stamp = (stamps or {}).get(locator, "")
@@ -819,9 +914,18 @@ def _goto_result(
             "exactly as the document writes it, in its own language"
         )
     verified = bool(quote)
+    identity = _identity_phrase(kind, section, head) if verified else ""
     if verified:
-        outcome = f" The quote was verified and is shown with {emphasis}."
+        outcome = " The quote was verified" + ("" if chat else f" and is shown with {emphasis}")
+        outcome += f": {identity}." if identity else "."
+        if as_asked:
+            outcome += AS_ASKED_NOTE
+        if partial:
+            outcome += _partial_note(anchor, kind)
         outcome += _ambiguity_note(anchor, also_on, manifest.unit)
+        outcome += KIND_GUIDANCE.get(kind, "")
+        if chat:
+            outcome += _CHAT_CARD
     elif unverified_quote:
         outcome = " The quote was NOT verified: nothing is highlighted."
         if near is not None:
@@ -849,12 +953,21 @@ def _goto_result(
         "material": _material_summary(manifest),
         **_grounding(material_id, manifest, anchor if verified else None),
         **(_label_metadata(labels, locator) if labels else {}),
+        **(_identity_metadata(kind, section) if verified else {}),
+        **({"partial": True} if verified and partial else {}),
     }
     if zoom:
         metadata["zoom"] = zoom
     if presentation:
         metadata["presentation"] = presentation
-    content = f"Reader moved to {where}{note}.{outcome}"
+    if not chat:
+        lead = f"Reader moved to {where}{note}."
+    elif verified:
+        lead = f"Marked {where} with {emphasis}{note}."
+    else:
+        lead = f"Pointed to {where}{note}."
+    # The heading's section, stated: on its own line, the last thing read.
+    content = f"{lead}{outcome}" + (f"\n{pointer}" if verified and pointer else "")
     return ToolResult(
         content=f"{printed_note} {content}" if printed_note else content, metadata=metadata
     )
@@ -868,14 +981,14 @@ def _grounding(material_id: str, manifest: Any, anchor: Any) -> dict[str, Any]:
     ``none``     nothing was verified, so nothing may be marked.
 
     The ``id`` names the evidence itself (material, revision, range), so two
-    actions on the same passage can be told from two passages.
+    actions on the same passage can be told from two passages. It carries the
+    whole material id: a prefix could name two documents, and the id is what
+    a later turn or another surface uses to find the evidence again.
     """
     if anchor is None:
         return {"grounding": "none"}
     row = anchor.to_metadata()
-    row["id"] = (
-        f"{material_id[:12]}:{manifest.revision}:{anchor.locator}:{anchor.start}-{anchor.end}"
-    )
+    row["id"] = f"{material_id}@{manifest.revision}#{anchor.locator}:{anchor.start}-{anchor.end}"
     return {"grounding": "located" if anchor.located else "text", "anchor": row}
 
 

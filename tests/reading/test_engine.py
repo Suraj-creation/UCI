@@ -924,18 +924,22 @@ def test_search_tolerates_line_wrapped_quotes() -> None:
 
     result = search_units(units, "scaled dot-product attention")
 
-    assert result.mode == "normalised"
+    # Search matches as the evidence matcher does: a line break and spacing
+    # are not differences in wording, so this is an exact match.
+    assert result.mode == "exact"
     assert result.hits[0].locator == 1
 
 
 def test_term_ranking_is_the_fallback_and_prefers_more_matches() -> None:
+    # No part of the query is printed as a phrase (and no single word of six
+    # letters or more), so neither the whole query nor a sub-phrase matches.
     units = [
-        (1, "positional encoding only"),
-        (2, "attention and positional encoding together"),
+        (1, "dog only"),
+        (2, "cat and dog together"),
         (3, "nothing relevant here"),
     ]
 
-    result = search_units(units, "attention positional encoding")
+    result = search_units(units, "cat dog fox")
 
     assert result.mode == "terms"
     assert result.hits[0].locator == 2

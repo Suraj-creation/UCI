@@ -81,6 +81,7 @@ MEDIA_INDEX_NAME = "media.json"
 RENDER_DIR = "render"
 ASSETS_DIR = "assets"
 REVISIONS_DIR = "revisions"
+DERIVED_DIR = "derived"
 
 # Both content hashes and separately minted catalog ids are path-safe. Content
 # directories themselves remain hashes only.
@@ -1006,6 +1007,14 @@ class ReadingStore:
         if manifest.render_mode == "text":
             return None
         return self._find_raw(self._dir(material_id))
+
+    def derived_dir(self, material_id: str) -> Path:
+        """Where data derived from this content's units is kept (a cache, never canonical).
+
+        Inside the content directory, so it is shared by every alias of the
+        content and goes with it when the content is re-extracted or deleted.
+        """
+        return self._dir(material_id) / DERIVED_DIR
 
     def media_items(self, material_id: str) -> list[dict[str, Any]]:
         """The embedded-image index: name / locator / mime / byte size rows."""
