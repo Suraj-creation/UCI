@@ -2,12 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Date | 2026-11-27 |
+| Updated | 2026-11-28 |
 | Repository and branch | `Suraj-creation/UCI`, branch `claude/affectionate-maxwell-27vh8y` (develop and push only here; no pull request unless the owner asks) |
-| Handoff checkpoint | `2293b0d1e4e8e032c729747e747c162b8a5ccf53` (H5 product candidate independently verified for its fix scope; verify with `git ls-remote origin claude/affectionate-maxwell-27vh8y`) |
+| Handoff checkpoint | `545566f9659ce1f1033f8844297a6dc329eeaa22` (X6 fixture repair, with a full Windows web pass. Verify with `git ls-remote origin claude/affectionate-maxwell-27vh8y`) |
 | Binding brief being executed | [S1_HARDENING_PROMPT_2026-11-27.md](./S1_HARDENING_PROMPT_2026-11-27.md) (owner-approved, commit `4d816cc`) |
-| Done in this lane | Hardening and independent product review through H5. The H6 Windows fixture checks, both S1 packaged browser journeys, paired-restore variants and independent audit are published for the exact product candidate. |
-| Still to do | Run the qualified Linux T17 matrix, including E8, on the exact candidate, resolve X6, and satisfy the operator gates before the live canary (§7). The broader Windows E8 attempt and its partial recovery are documented in the verification record. |
+| Done in this lane | Hardening and independent product review through H5. The H6 Windows fixture audit is published for `2293b0d1e`. The nine inherited test failures were repaired and Windows `check:fast` passed on `545566f96`. The standalone Plan session produced the cross-device scope for later slices. |
+| Still to do | Obtain access to UCI Cloud or another approved Linux runner, run exact-candidate T17/T23 including Linux X6 and E8, and satisfy the operator gates before the live canary (§7). The pilot stays off through qualification. |
 
 This file is the single entry point for whoever resumes the work (Codex or another agent). It gives the context, the references, the exact resume procedure, the remaining batch briefs and the later-slice direction for backend and frontend. Everything it says is grounded in files on this branch; when this file and a binding file disagree, the binding file wins (order of authority in §3.1).
 
@@ -75,6 +75,8 @@ $engineering-workflow Resume AVEN S1 release hardening on Suraj-creation/UCI, br
 | **H4** elapsed captions, safe guided Markdown, locale copy and phone audits | `b30d7ed`, review `312370c`, fix `799befb` | Product independently verified. Original packaged native journey passed; exact fixed-revision browser runs pending |
 | **H5** whole-hardening review, safer backup custody and one writer through shutdown | `5547534`, `2538d25`, `2e8a5b7`, `2293b0d` | Product fixes independently verified. Exact fixture qualification belongs to H6 |
 | **H6** exact Windows fixtures and independent audit | product `2293b0d`; audit record `7004b1d` | Both S1 package audits and independent native replay passed. Linux, X6, E8 and deployment gates are tracked in the record |
+| **X6 repair** | `545566f96` | The nine inherited failures pass. Full Windows web gate passed with 1,626 Node tests and 2,066 Vitest tests. Exact Linux rerun remains part of T17. |
+| **S2–S6 Plan** | `PLAN-AVEN-CROSS-DEVICE-R01` | The [cross-device plan](./CROSS_DEVICE_PLAN_2026-11-28.md) records currently evidenced surfaces, platform acceptance, the S2.1 boundary, and later decisions. |
 
 Run `git log --oneline 4d816cc..origin/claude/affectionate-maxwell-27vh8y` for the exact list. Each batch section in `implementation/S1_IMPLEMENTATION_NOTES.md` lists files, ACs with test names, deviations and open issues; each review is in `implementation/reviews/<id>-review.md` with a "## Verification" section.
 
@@ -297,7 +299,7 @@ Scope `git diff 4d816cc HEAD` in the context of the whole slice since `1e6881c`.
 
 | Gate | What is needed |
 | --- | --- |
-| X6 | `npm run check:fast` green, or an explicit owner exception naming paths, risk, scope, expiry and owner, backed by the base-vs-candidate comparison |
+| X6 | Windows passed `npm run check:fast` on `545566f96`. The qualified Linux T17 run repeats the complete gate and keeps the baseline comparison. Any exception requires explicit owner approval with named paths, risk, scope, expiry and owner. |
 | X9 pilot opening record | Named pilot operator; approved Linux T1a deployment; exact revision = the H6 candidate; enrollment dates; stop and restore runbook |
 | E9 runbook | Stop control and hard integrity stops; cold-cut procedure for `study-reviews-v1.sqlite3` and each member's `chat_history.db`; manual `study-review-backups.json` inventory at each cold cut (mode 0600, path and SHA-256 per file, owner and workspace for paired Practice backups); purge-copy schedule; fence-restore after every restore before `enabled: true`; disposition of retired cuts confirmed before restore |
 | X4 on the real host | Coordinated inventory, purge, fenced restore and a nonempty integrity audit on appropriate copies |
@@ -309,6 +311,8 @@ Scope `git diff 4d816cc HEAD` in the context of the whole slice since `1e6881c`.
 ---
 
 ## 8. Future directions (planning only; each needs owner decisions before implementation)
+
+The standalone [cross-device Plan](./CROSS_DEVICE_PLAN_2026-11-28.md) traces the current clients, installed web distribution and OS host limits. It pins S2.1 to the canonical one-shot review and coordinated restore and records the platform evidence required for each later slice.
 
 Design A stays: durable work in Responsibilities, consequential effects in the effects owner, educational evidence in Mastery and Practice; the attended turn, suggestion, responsibility, attempt and effect keep distinct owners (ARCHITECTURE §17.7). The durable invariants of §17.8 apply to every later slice: current authority follows each action; one authoritative transition path; a recovery generation includes every native participant; teach from scoped evidence and measure real outcomes; prove the next handoff with a real workload.
 

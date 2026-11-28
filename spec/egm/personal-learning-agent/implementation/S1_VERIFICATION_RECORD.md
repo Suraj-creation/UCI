@@ -1,17 +1,37 @@
 # S1 Verified later check verification record
 
-T17 and T23 for `2293b0d1e4e8e032c729747e747c162b8a5ccf53` on `claude/affectionate-maxwell-27vh8y`. The code and evidence commits stay on this branch. [First-slice requirements](../FIRST_SLICE.md#32-release-gates) · [Resume handoff](../CODEX_RESUME_HANDOFF_2026-11-27.md) · [Previous T17 evidence](https://github.com/Suraj-creation/UCI/blob/4d816cc234ce51356b96cf7e530700902f7d6471/spec/egm/personal-learning-agent/implementation/S1_VERIFICATION_RECORD.md)
+The independent Windows T17/T23 fixture audit is bound to `2293b0d1e4e8e032c729747e747c162b8a5ccf53` on `claude/affectionate-maxwell-27vh8y`. The November 28 X6 follow-up below records the next exact qualification candidate. [First-slice requirements](../FIRST_SLICE.md#32-release-gates) · [Resume handoff](../CODEX_RESUME_HANDOFF_2026-11-27.md) · [Previous T17 evidence](https://github.com/Suraj-creation/UCI/blob/4d816cc234ce51356b96cf7e530700902f7d6471/spec/egm/personal-learning-agent/implementation/S1_VERIFICATION_RECORD.md)
 
 | Evidence | State |
 | --- | --- |
 | Implementation | S1 hardening through H5 is pushed and independently reviewed, including custody checks and exclusive ownership through shutdown. |
-| Exact-candidate fixtures | §4–§6 record Windows fixtures, counts and gaps for this revision. Linux qualification is open. |
+| Exact-candidate fixtures | §4–§6 record the Windows audit for `2293b0d1e`. The full Windows web gate passed on `545566f96`. Linux T17 and E8 on that candidate are open. |
 | Live canary | Pending X3 and X9. One consenting, attested adult and one workspace on the approved Linux deployment. |
 | Measured pilot | Pending the live canary, owner approval and actual D-6 observation. |
 
+## November 28 X6 and Linux qualification follow-up
+
+Qualification candidate `545566f9659ce1f1033f8844297a6dc329eeaa22` was pushed to the same branch and verified with `git ls-remote`. The diff from the audited product changes three frontend test files. App source, runtime behavior, and generated public contracts retain the audited product code.
+
+| Inherited failure group | Reproduced cause and correction | Focused evidence |
+| --- | --- | --- |
+| Parked-turn recovery, one Node test | The source assertion used the old raw session status. It now verifies the reconciled `loadedStatus` path and checks that a parked state survives the idle decision. | All eight recovery tests passed after compiling the Node suite. |
+| Live teaching delivery, six Vitest cases | The auth fixture lacked the recovery-principal snapshot. It now supplies a stable confirmed snapshot across renders. The test still distinguishes the completed root from failed, cancelled, missing, empty and unknown states. | All six original cases passed. |
+| Handoff sign-in, two Vitest cases | The fixture watched Next routing. The page completes the cookie exchange and uses browser document replacement. Both Strict Mode settings now exercise the actual navigation boundary and exact exchange and completion calls. | Both original cases and the deferred unmount test passed. |
+
+Windows 11 x64 with Node 24.14.1 passed the complete `cd web && npm run check:fast` gate on this candidate. Contracts, dependency boundaries, typecheck and locale checks passed. Node passed 1,626 tests and Vitest passed 2,066 tests in 245 files. ESLint reported zero errors and 52 warnings. Targeted ESLint and `git diff --check` passed. The pre-S1 comparisons in §7 remain the evidence for inheritance.
+
+### Linux runner access and qualification
+
+The Codex app lists the saved UCI Cloud configuration as runnable. The current CLI login returned `no cloud environments are available for this workspace` for both forms of that configuration ID. Desktop launch controls did not start a task and the Cloud web launcher showed sign-in. GitHub Codespaces discovery requires the `codespace` scope. The Windows host has WSL and the optional hypervisor platform disabled. This leaves actual access to UCI Cloud or an approved Linux machine as an open dependency.
+
+On that runner, verify the exact revision from the named branch, Linux, 64-bit CPython with linked SQLite 3.51.3 or newer, supported local storage, WAL and an exclusive process lock, real process-kill behavior, and Node and Chromium. Run the existing storage preflight on the proposed fixture home. Linux overlay mounts are outside the supported storage types. Use the project-pinned interpreter setup if an installed Python is below the floor. [Storage preflight](../../../../deeptutor/services/responsibility/config.py) · [SQLite runtime](../../../../deeptutor/services/responsibility/ledger.py) · [Existing Linux interpreter setup](../../../../.github/workflows/tests.yml)
+
+Run H6 T17/T23, the Linux `npm run check:fast` and the named full `python -m pytest -q -p no:cacheprovider --tb=no tests` E8 on the exact candidate in fresh synthetic homes. Keep the harness results, real-process kills, coordinated restore audit, and complete terminal summaries attached to that SHA. The live operator host and pilot require X9 and X3 after the fixture gates. [Exact-revision procedure](../CODEX_RESUME_HANDOFF_2026-11-27.md#h6--first_slice-t23-full-t17-on-one-exact-candidate-then-an-independent-audit)
+
 ## 1. Candidate and environment
 
-The product revision above was the last commit that changed implementation or tests. The qualification host was Windows 11 x64, CPython 3.13.15 with SQLite 3.53.1, Node 24.14.1 and Playwright Chromium 1200. The storage preflight accepted the local temporary path. Each backend grouping used an isolated temporary runtime home. The packaged fixture app used local synthetic accounts, completions and clocks.
+The independent product fixture audit below used `2293b0d1e`. Its host was Windows 11 x64, CPython 3.13.15 with SQLite 3.53.1, Node 24.14.1 and Playwright Chromium 1200. The storage preflight accepted the local temporary path. Each backend grouping used an isolated temporary runtime home. The packaged fixture app used local synthetic accounts, completions and clocks.
 
 The standard [GitHub Actions attempt](https://github.com/Suraj-creation/UCI/actions/runs/46026496011) stopped before any runner steps at the earlier H4 checkpoint `470360239`. Its annotation reports failed payments or an account spending limit. The local machine has no Linux runtime available for the qualified process-kill and POSIX checks. Earlier Linux runs in the programme are historical evidence.
 
@@ -24,7 +44,7 @@ The standard [GitHub Actions attempt](https://github.com/Suraj-creation/UCI/acti
 | X3 | Live canary pending. |
 | X4 | Temporary-copy CLI and paired-restore rehearsals passed. Real-host rehearsal remains open. |
 | X5 | Architecture boundaries, import contracts, generated web contracts and locale checks passed. The S1 contracts describe the actual lifecycle, labels and receipts. |
-| X6 | Red on the inherited stale-turn Node test and the eight named Vitest cases reproduced on the pre-S1 checkout. See §7 for the full-run status and separate D9 result. |
+| X6 | The full Windows web gate passed on `545566f96` as recorded in the November 28 follow-up. The exact Linux rerun is part of T17. §7 retains the inherited failures and separate D9 result. |
 | X7 | Turn-recovery and contract group returned 34 passed and two skipped. |
 | X8 | WAL verified on the upgraded synthetic store and the restored v3 store in §6. Verify the deployment store on the approved host. |
 | X9 | Requires the operator, exact deployment revision and dates, host evidence, and stop and restore runbook. |
@@ -202,7 +222,7 @@ D9 is the tracked companion dialog overflow at 200% zoom in German, previously r
 
 | Prior finding or new correction | Disposition |
 | --- | --- |
-| D1 and D9 | X6 stays open on the nine named inherited failures. The separate D9 companion case passed on Windows and retains its historical result for Linux qualification. |
+| D1 and D9 | The nine named inherited X6 failures were repaired in `545566f96` and the full Windows web gate passed. The separate D9 companion case passed in the Windows audit and retains its historical result for Linux qualification. |
 | D2 and D3 | H3 adds both authorized native-revision orders and replays, the separate later-activity count, and ordinary holdout Practice. Verified in `0b12f6234`. |
 | D4 | Owner resolutions incorporated in H0 and H1. H3 and H4 reconcile open/acknowledgement and logging contracts. |
 | D5 | H4 adds the 320 px review-only Ready fixture with tracking availability simulated unavailable and a real study-review notice. H4 also covers the earlier question and comparison at both widths. |
@@ -228,7 +248,7 @@ Collect the adult attestation for every member before listing them. The first ca
 
 ### 9.3 X6 resolution
 
-X6 needs a green deterministic gate or an explicit owner exception with named paths, scope, risk, expiry and owner. The base comparison alone does not resolve the gate.
+The X6 repair and full Windows pass are recorded above. Repeat the full deterministic frontend gate during exact-candidate Linux T17. Retain the pre-S1 comparison in §7. Any future waiver needs explicit owner approval, named paths, scope, risk, expiry and an owner.
 
 ### 9.4 D-6 pilot thresholds
 
@@ -251,4 +271,4 @@ An independent reviewer confirmed Windows fixture evidence for `2293b0d1e4e8e032
 - An independent `native-check-browser` replay passed with one expected and zero unexpected, skipped or flaky results in 243.5 seconds. The harness used the verified packaged frontend with the exact backend on fresh loopback ports. It recorded zero outbound attempts and no remaining owned processes after shutdown.
 - The audit corrected the AC-15 references and identified the second AC-74 paired restore variant now recorded in §6.
 
-Linux qualification, X6, the real-host rehearsal, the live canary and the measured pilot remain open.
+The November 28 follow-up records the X6 repair and Windows gate result after this audit. Linux qualification, the real-host rehearsal, the live canary and the measured pilot remain open.
