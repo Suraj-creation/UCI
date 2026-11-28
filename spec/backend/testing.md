@@ -18,6 +18,7 @@ Test-only runtime switches. Nothing in this package is active unless explicitly 
 - `refuse_unsafe_bind(host: str) -> None` raises `SystemExit` when enabled and `host` is not loopback (`127.0.0.1`, `localhost`, `::1`).
 - `select_script(messages) -> str` picks a script by the `[[e2e:<name>]]` marker in the latest user message; otherwise `default`.
 - `SCRIPTS: dict[str, tuple[text, delay_s]]` holds `lesson-recursion`, `direct`, `slow` and `default`.
+- `receipt-line` (living document, milestone 2, criteria 6 and 7): replies `The fixture saw a receipt line.` when a system message contains `RECEIPT_LINE_PHRASE` (`"from your last answer was not seen"`, equal to `deeptutor.capabilities.reading.receipt_lines.SEEN_PHRASE`, kept equal by a test), otherwise `The fixture saw no receipt line.` The user's own message never counts. The constant is a string, so the fixture still imports nothing heavier than itself.
 - `build_client() -> ScriptedClient`. `ScriptedClient.chat.completions.create(**kwargs)` streams 40-character chunks with the script's delay, a final `finish_reason="stop"`, then a usage-only chunk. Non-streaming calls return one message. It has an awaitable `close()`.
 
 ## Depends on / used by

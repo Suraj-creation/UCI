@@ -207,3 +207,28 @@ def test_side_call_with_reader_marker_gets_text_reply(
     )
     assert reply.choices[0].message.tool_calls is None
     assert reply.choices[0].message.content == turn_fixture.SCRIPTS["default"][0]
+
+
+def test_receipt_line_script_reports_whether_the_system_context_carries_the_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from deeptutor.capabilities.reading.receipt_lines import SEEN_PHRASE
+
+    assert turn_fixture.RECEIPT_LINE_PHRASE == SEEN_PHRASE
+    monkeypatch.setenv(turn_fixture.ENV_VAR, "1")
+    monkeypatch.setenv("DEEPTUTOR_HOME", str(tmp_path))
+    client = turn_fixture.build_client()
+    marker = "[[e2e:receipt-line]] And the next part?"
+    line = f"Your mark on page 2 {SEEN_PHRASE}: the page could not be drawn."
+
+    def reply(system: str, user: str = marker) -> str:
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        kwargs = _main_loop_kwargs(messages)
+        assert turn_fixture.reader_reply(kwargs) is None  # not a reader script
+        chunks = _collect(asyncio.run(client.chat.completions.create(**kwargs)))
+        return "".join(c.choices[0].delta.content for c in chunks if c.choices)
+
+    assert reply(f"## Attached document\n\n{line}") == "The fixture saw a receipt line."
+    assert reply("## Attached document\n\nContents: page 1") == "The fixture saw no receipt line."
+    # The line in the user's own words is not the system context.
+    assert reply("x", f"{marker} {line}") == "The fixture saw no receipt line."

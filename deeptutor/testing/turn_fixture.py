@@ -61,6 +61,14 @@ _CONTINUE = (
 # summary, so an e2e journey can check that wiring without a real model.
 _SUMMARY_SEEN = "The fixture saw the exploration summary."
 CONTINUE_TEXT = "Continue the lesson."
+# The ``receipt-line`` reply says whether the system context carries a
+# next-turn receipt line, so the harness can check criteria 6 and 7 (no line
+# without a DOM; one line after a hidden, never-seen mark) without a model.
+# The phrase is the one ``capabilities/reading/receipt_lines.py`` writes
+# (``SEEN_PHRASE``); a test keeps the two equal.
+RECEIPT_LINE_PHRASE = "from your last answer was not seen"
+_RECEIPT_SEEN = "The fixture saw a receipt line."
+_RECEIPT_UNSEEN = "The fixture saw no receipt line."
 
 # name -> (text, delay between chunks in seconds)
 SCRIPTS: dict[str, tuple[str, float]] = {
@@ -70,6 +78,7 @@ SCRIPTS: dict[str, tuple[str, float]] = {
     "slow": (" ".join(f"Sentence {i} of a long fixture answer." for i in range(1, 81)), 0.25),
     "default": ("This is the fixture reply about the selected passage.", 0.02),
     "lesson-continue": (_CONTINUE, 0.02),
+    "receipt-line": (_RECEIPT_UNSEEN, 0.02),
     # Learning actions (Slice 2): chosen by the instruction the server adds to
     # the tutor's system context, so a journey proves that instruction reached
     # the model rather than only the label the learner sees.
@@ -347,6 +356,12 @@ class _Completions:
             if m.get("role") == "system"
         ):
             text = text.replace("\n\nNext:", f"\n\n{_SUMMARY_SEEN}\n\nNext:")
+        if name == "receipt-line" and any(
+            RECEIPT_LINE_PHRASE in str(m.get("content") or "")
+            for m in kwargs.get("messages") or []
+            if m.get("role") == "system"
+        ):
+            text = _RECEIPT_SEEN
         if kwargs.get("stream"):
             return _ScriptStream(text, delay)
         return SimpleNamespace(
