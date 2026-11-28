@@ -161,11 +161,16 @@ def extract_material(path: str | Path, *, data: bytes | None = None) -> Extracti
         extraction = _extract_sections(source)
 
     if not any(unit.strip() for unit in extraction.units):
-        raise ReadingError(
-            f"{source.name}: no readable text could be extracted. "
-            "A scanned document needs OCR before it can be read here."
-        )
+        raise _no_text(source.name)
     return extraction
+
+
+def _no_text(name: str) -> ReadingError:
+    """The refusal for a file with no extractable text (a scan, for instance)."""
+    return ReadingError(
+        f"{name}: no readable text could be extracted. "
+        "A scanned document needs OCR before it can be read here."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -190,6 +195,11 @@ def _extract_pdf(source: Path) -> Extraction:
         raise
     except Exception as exc:
         raise ReadingError(f"{source.name}: failed to read PDF ({exc})") from exc
+
+    # Judged on the pages' own text, before image markers are appended: with
+    # them, an image-only scan read as pages of "[图片 N: …]" and passed as text.
+    if not any(unit.strip() for unit in units):
+        raise _no_text(source.name)
 
     media: tuple[MediaItem, ...] = ()
     # Every page's figures ride along as locator-pinned media so the reader can
