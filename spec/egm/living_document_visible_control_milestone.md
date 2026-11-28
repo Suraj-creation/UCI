@@ -1,0 +1,155 @@
+# Living document: visible and user-controlled (milestone 2)
+
+- Date: 2026-11-28. Branch `document_renderer`, on top of `2e738d56d` (pushed; `b53af5d96` milestone 1 plus the resume prompt). Proposal: `living_document_audit_and_next_phase.md` K6 milestone 2, D1, F2; brief: `living_document_next_phases_prompt.md` §4.
+- Roles: Fable advisor and reviewer; this session architects, reviews diffs and runs the browser and live checks; Opus and Sonnet implement with disjoint files.
+- Labels: U unit test, B deterministic benchmark (no model), X browser, L live model turn, R read in source, N not exercised.
+
+## Decision
+
+Milestone 1 made the passage right and addressable. What the agent claims was shown is still never measured (D1 step 9), and four code paths let the agent take the user's view (F2 rules 2–5). This milestone makes "shown" a measured fact and keeps the view the user's. It comes before multiple sources because every multi-source scenario (compare, exclude, cite) shows evidence and must be able to say whether it was drawn.
+
+Owner decisions taken at the start of this session (2026-11-28):
+
+1. **Explain-and-show** (marks the heading in 6 of 7 runs): decide after receipts. Adopt the guard redirect only if receipts show heading cards are actually drawn and seen. Otherwise accept the section card and change the eval's expectation.
+2. **Scanned PDFs:** refuse honestly. A PDF with no extractable text on any page is refused at ingest, before image markers are appended (today the markers make a scan look like text).
+3. **CI-version lint:** `ruff==0.16.0` and `import-linter==2.11` installed into a scratch venv in the session scratchpad (not the project `.venv`).
+4. **Live-run home:** isolated. The browser harness uses a throwaway `DEEPTUTOR_HOME` under the system temp directory; nothing reaches the owner's library.
+
+## The measuring stick: a deterministic browser harness
+
+The existing e2e fixture stack (`web/scripts/e2e-fixture-stack.mjs`, `deeptutor/testing/turn_fixture.py`) runs the real backend, WebSocket, executor and store against a throwaway home with a scripted model. It refuses any home outside the temp directory and any non-loopback bind. It streamed text only. This milestone extends the script with **reader scripts**: a `[[e2e:reader-…]]` marker makes the first main-loop completion stream a `reader_goto` tool call with fixed arguments (`locator`, `quote`, `presentation`), and the round after the tool result stream final text. Side calls (intent, follow-through: `tool_choice` is a dict) keep their current text reply, so they return no verdict.
+
+Consequences:
+- Drawn and visible rates are measured with **zero live model turns** and no provider keys (the CI model catalog).
+- Everything between the tool result and the pixels is real: verification, anchor, rects, event, client reducer, renderers.
+- Model behaviour (which passage, whether it calls the tool) is out of the harness by design. Live turns stay for that, and are capped below.
+
+Browser: `@playwright/test` 1.57 expects Chromium revision 1200, which is not cached (1243 and 1248 are). Nothing is downloaded. The harness runs with the installed Google Chrome (`channel: "chrome"`).
+
+Test document: the 3-page fixture from `scripts/make_living_document_fixture.py`, regenerated per run. The book is used only when present (it is git-ignored) and only by page number and query.
+
+## Definitions (fixed before code)
+
+**Target.** One reader action emitted in a `tool_result` (`reader_action` goto or annotate) with `verified: true` and `grounding: "located"`. The denominator of every rate is targets emitted, read from the turn's events, never cases: a turn where the model does not call the tool has no target and does not enter a drawn rate.
+
+**`target_id`.** The full anchor id `material_id@revision#locator:start-end` for an anchored passage; `material_id@revision#locator` for a bare jump. It rides in the `reader_action` metadata. It is parsed only in lazy chunks.
+
+**Surfaces.** `peek` (the inline card in the answer) and `panel` (the chat document stage at any size: focused or wide).
+
+**States, per (target, surface):**
+
+| State | Meaning |
+| --- | --- |
+| `drawn` | The page render settled with a painted canvas, and flash spans for the target exist on that page |
+| `visible` | Drawn, and at least half of the flash area intersects the visible viewport. Panel: the `.dt-reader-scroll` box, the stage not `invisible`, `.dt-viewer-panel[data-open]`. Peek: the card's clipping window (an `overflow-hidden` box that frames only the first block of rects), then the browser viewport; measured when the card first enters view, since a card below the fold is legitimately not yet seen |
+| `held` | Panel only: the user is not following, so the target was kept as a suggestion and not moved to |
+| `hidden` | Panel only: the stage is minimised, closed, or behind another tab |
+| `failed` | The page render reported an error, or the canvas never painted before the fallback |
+| `off_page` | The locator was clamped (outside the document) |
+
+A receipt is the latest state per (turn, target, surface), an idempotent upsert. **No receipt means "unconfirmed"**, never "failed" and never "shown". Clients without a DOM (eval, SDK, CLI, replays) produce none.
+
+**Seen (stickiness).** A target counts as seen if any surface ever reported `visible`. A later minimise by the user does not unsee it. The next-turn line is produced only for a target that was never seen and whose latest receipts include `failed`, `held` or `hidden`. The line is built from the stored enum and the server-known page, never from client text.
+
+**Control violation.** In the four scenarios of audit §I "User control":
+1. The user scrolled the panel (follow off), then the agent points: the view moves → violation. Expected: a header chip "found on p. N · Show (n)" and the card; the page does not move.
+2. The user minimised (or closed) the panel, then the agent asks `focused`/`workspace`: the panel reopens → violation. Expected: a suggestion.
+3. The agent points into another source while the user is not following: follow turns on or the view switches → violation (fixed in milestone 1; re-verified).
+4. The agent's jump changes the saved reading position → violation (fixed in milestone 1; re-verified).
+
+**Agreement.** The harness measures the same states from the DOM independently, and compares them with the receipts the server stored. "Receipts recorded" alone would pass with wrong receipts.
+
+## Baseline (measured now, before any change)
+
+| Measure | Value | Evidence |
+| --- | --- | --- |
+| Retrieval bench, book 16 concepts: first / top 3 / top 8 / contents-first | 11 / 15 / 15 / 0 | B (`2e738d56d`) |
+| Book held-out 15 | 11 / 12 / 13 / 0 | B |
+| Navigation 91 sections: first; contents-first | 84; 0 | B |
+| Grounding bench, system PDFs, through `verify_quote` | 936/936 verified; 418/418, 239/239, 233/233 mutants rejected | B |
+| Web `check:fast` | exit 0; 228 files, 1,263 unit tests; 0 lint errors (52 warnings) | U |
+| CI-version lint (`ruff==0.16.0` check and format, `import-linter==2.11`, scratch venv) | clean; 3 of 3 import contracts kept (closes the milestone-1 limitation) | B |
+| Backend suite | 11,017 passed, 117 skipped, the same 2 README failures (13 min) | U |
+| `/chat` eager JS | 1,019.87 of 1,020 KB (milestone-1 record; re-measured at the first web change) | B |
+| Receipts | none exist; drawn and visible never measured | R |
+| Harness drawn / visible per surface (unchanged web code, 2 identical runs) | peek 32/32, 32/32; panel 24/24, 24/24 (focused 16, wide 8) | X |
+| Harness, presentation changes on a panel target | side → wide 8/8 visible; wide → side 8/8; minimise 8/8 hidden (expected); reopen 8/8 visible | X |
+| Harness, heading card (peek) | drawn 3/3, visible 3/3 | X |
+| Harness, first turn of a first visit, `focused` sent at once | panel never appeared in 1/6, 0/6 and 2/6 runs (a probe: 3/4); a call delayed 4 s never missed (18/18) | X |
+| Control violations (harness) | S1 0 (view held, but silently: no indicator, nothing drawn); S2 2 (a `reader_goto` focused and a `reader_present` focused each reopen a user-minimised panel); S3 0; S4 0 (after a harness fix: the first two runs counted the user's own debounced save) | X |
+| Tool wording in reader mode | "The quote was verified and is shown with highlight" (`tools.py` `_goto_result`, non-chat branch) | R |
+| "Ask about this" in chat | dispatches `dt:reader-ask`; nothing in chat listens | R |
+| Reader state with chat turns | not sent | R |
+
+## Acceptance criteria (fixed before feature code)
+
+0. **First-visit drop:** 0 lost first-turn panel targets over at least 12 first visits in the harness (baseline: up to 3 of 4 in a probe).
+1. **Receipts recorded** for 100% of targets in the harness's explicit cases, on every surface the target reached.
+2. **Agreement:** receipts equal the harness's own DOM measurement for 100% of (target, surface) pairs.
+3. **Drawn: N of N** targets on the peek and on the panel, with N ≥ 8 per surface (the scripted cases repeated). The harness is deterministic, so any miss is a defect to explain, not a rate to average.
+4. **Visible: N of N** on the panel after each presentation change (side → wide → side, reopen after minimise), with N ≥ 8.
+5. **0 control violations** across the four scenarios, each run in the harness.
+6. **Unconfirmed is not failure:** a turn run over the WebSocket eval path (no DOM) produces no next-turn line (U plus one L check).
+7. **Next-turn line:** a target with a stored `hidden`/`held`/`failed` receipt and never seen produces exactly one line in the next turn's system block; a seen target produces none (U).
+8. **Truthful wording:** no tool result or playbook line says the user sees something (U; grep over `tools.py` and `prompts/*/reading.yaml`).
+9. **Toolbar** on screen in side and wide views (X, harness).
+10. **Ask about this in chat:** the composer receives the quoted passage with its anchor; the turn request carries `reading_viewport.selection`; the backend's `pre_loop_seed` starts from it (U for wiring, X for the composer, one L run for "the answer starts from it").
+11. **Resolver:** `GET` on a full anchor id returns material, revision, unit, range and rects; on a revision mismatch it says so (U).
+12. **`/chat` eager budget held** (≤ 1,020 KB on `.next-deeptutor`).
+13. **No regression:** retrieval bench (book 11/15, held-out 11/12/13), navigation 84/91 with contents-first 0, grounding bench 100%, backend suite at its baseline, web `check:fast` exit 0.
+14. **Scans refused:** an image-only PDF raises a clear ingest error; chat turns on a session holding one stay unbound and do not error (U).
+
+## What the baseline changed
+
+Measured on the 3-page fixture with the deterministic harness (`web/tests/e2e/living-document-receipts.audit.ts`; `cd web && node scripts/e2e-fixture-stack.mjs --living-document`):
+
+- **Drawing is already right on the fixture.** Milestone 1's paint gate and re-reveal hold: every target reached is drawn and visible, including after size changes. The audit's "spans 600 px below the viewport after Wide view" does not reproduce on a 3-page document. It may need a long document; the book is git-ignored, so the harness cannot carry it.
+- **Receipts are still needed, for a different reason.** On the fixture they would read `visible` every time. Their value is in the cases the harness found and the ones it cannot reach: the first-turn drop, a held target, a hidden panel, long documents. They also give the model a fact in place of an assumption.
+- **A new defect: the first live goto of a first visit can be lost.** The panel never appears in up to 1 of 3 fast first turns; a delayed call never misses. This fits audit D1 step 4 (the goto lands before the page's listener is ready). The mechanism is unconfirmed. It is now the first item of slice A, measured by the harness's first-visit case (target: 0 misses over at least 12 first visits).
+- **S2 is the real control defect** (2 violations). S1 holds the view but says nothing, which F2 rule 2 asks to fix with the chip.
+- **Every turn gets a peek card**, `focused`/`workspace` included; a `peek` goto while the panel is open closes the panel. Recorded as found; whether a `peek` should close an open panel is a slice-B question.
+- **Decision 1.** Heading cards are drawn and seen (3/3, a span at y = 377–436 with tint 0.76). By the owner's rule, adopt option (a): the evidence guard redirects a heading-only mark once when the section holds a statement or definition. In slice A.
+
+## Live-turn cap (written before running)
+
+Decision 1 is a rendering question ("are heading cards drawn and seen?"), so it is settled in the harness with a scripted goto that quotes the fixture's heading: zero live turns. A WebSocket eval run has no DOM and could not produce receipts anyway.
+
+10 live turns, on the isolated home with the owner's model settings copied in (by a copy command, contents never printed):
+- explicit "show me" × 4 (small document), to confirm the truthful wording does not change behaviour (verified on the right page and passage);
+- criterion 6 × 2: two consecutive turns over the WebSocket eval path (no DOM); the second turn's system block must carry no receipt line (read from the ledger or a debug trace);
+- "Ask about this" × 2, to check the answer starts from the selected passage;
+- 2 spare for one rerun after a fix. Any raise is written here first, with the reason.
+
+## Plan: three slices, each verified, committed and pushed on its own
+
+- **A. Truth.** `target_id`; truthful wording (tool and playbook); receipts (client measurement in lazy chunks, a REST route storing them per session in the reading domain, idempotent); the card's self-description from the same measurement; the next-turn line. Then decision 1 from data.
+- **B. Control.** F2 rules 2–5 (header chip, held-target count, restore prior state, no reopen of a user minimise); "Ask about this" in chat; reader state sent with chat turns.
+- **C. Continuity.** Anchor resolver; reader header (contents, page box); document session restored as a chip; Evidence list in the Activity panel.
+- **Separate small commit.** Scan refusal.
+
+## Slice A contract (shared by the implementers)
+
+From the web map (2026-11-28): no evidence identity reaches the DOM today. The eager parser (`lib/reading-reader-action.ts`) drops `turn_id`, `seq` and `tool_call_id`; it keeps the raw `anchor` (whose `id` is the full anchor id). `evidenceId` is stored by the reducer and dropped at `ChatDocumentStage` `externalJump`. The panel's `PdfPage` has no `onRendered`/`onRenderError`. The peek receives the whole stored event (`turn_id`, `session_id`, `seq`, inner `tool_metadata`).
+
+**Backend.**
+- `reader_action` metadata from `reader_goto` and `reader_annotate` gains `target_id`: the anchor id when verified, `material_id@revision#locator` otherwise.
+- `POST /api/reading/receipts`, body `{session_id, turn_id?, target_id, surface: "peek"|"panel", state}`.
+  - The write path checks only that the session belongs to the caller, the enum, and size bounds (`target_id` up to 300 characters, at most 2,000 rows per session). It returns 204, or 404/422.
+  - **Validation happens on read.** Turn events are buffered and persisted after the stream (`turns/lifecycle.py` `_flush_buffered_events_once`), so a receipt posted mid-turn may arrive before its `tool_result` is stored. A write-time check would 404 at random.
+- `GET /api/reading/receipts?session_id=…` folds the stored rows per (turn, target, surface), last write wins, with `ever_visible` = any visible. It drops rows whose `target_id` no `tool_result` of the session carries. It fills a missing `turn_id` with the latest turn that emitted the target. It returns `{turn_id, target_id, surface, state, ever_visible, updated_at}`.
+- Storage lives in the reading domain (`deeptutor/reading/receipts.py`). Rows are appended to one JSON-lines file per session under a process lock, and folded on read. The peek and the panel may post at the same moment, and read-modify-write would lose one of them.
+  - Not a turn event: appending after DONE breaks "DONE is last" for replay clients.
+  - Not a session-store method: two store implementations (SQLite, PocketBase) would need it.
+- Next-turn line: built in `pre_loop` (worker thread; capabilities may import services), read by the system block. One line per target of the session's immediately previous turn (so a stale receipt never repeats) that was never seen and has a `held`/`hidden`/`failed` receipt, using the server-known page label. Unconfirmed targets get nothing.
+
+**Web (lazy chunks only; the eager parser, `ChatStateAdapter`, `ChatMessageList`, `AskUserOptions` are not edited).**
+- Panel: the target's `evidenceId` (= `anchor.id` = `target_id`) is carried through `externalJump` → `requestJump` → `JumpRequest` → the flash state. Flash spans get `data-target-id`. The panel's `PdfPage` reports paint and error. The panel posts receipts without `turn_id`.
+- Peek: the card reads `target_id` (or `anchor.id`), `turn_id` and `session_id` from its event. The card root carries `data-peek-target-id` and `data-peek-state` (`drawing` | `drawn` | `not-drawn`), and it posts with `turn_id`.
+- Measurement and posting live in one new lazy module. "Receipt" is already a name in `lib/session-api.ts` (submission receipts), so the new module is `lib/reading-draw-receipts.ts`.
+- Underline and outline flashes fade in over 0.9 s: visibility is judged on geometry (rects against the viewport), not on opacity.
+
+**Harness (Playwright, `living-document` project, fixture stack `--living-document`; excluded from `ui-audit`).** It measures independently of the client module: geometry walked over every clipping ancestor in its own code, plus a screenshot pixel check over the visible part of each flash rect for the highlight tint. It warms the Next dev server with one throwaway case before measuring. Panel cases script `focused`/`workspace` (a scripted goto defaults to `peek`). Scenario 3 attaches a second PDF to the same session. It reads flash spans by class within `[data-reader-unit]` inside the stage and the card. On unchanged code it identifies targets by page and order. After slice A it uses `data-target-id`, and it compares with `GET /api/reading/receipts`.
+
+## Results
+
+_To be filled as slices land._

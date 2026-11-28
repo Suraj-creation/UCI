@@ -15,11 +15,19 @@ A script is chosen by a ``[[e2e:<name>]]`` marker in the latest user message;
 a learning-action turn gets its action's script (found from the instruction
 in the system context); other messages without a marker (for example typed
 Selection Tutor questions) get the ``default`` script.
+
+Reader scripts (``[[e2e:reader-<name>]]``, :data:`READER_SCRIPTS`) drive the
+living-document harness: the first main-loop completion of the turn (streamed,
+``tool_choice="auto"``, the reader tool offered) streams one fixed reader tool
+call, and the round after its tool result streams the final text. Side calls
+(a ``tool_choice`` pinned to one function, or no tools) keep the plain text
+reply, so they never return a verdict.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from pathlib import Path
 import re
@@ -81,6 +89,66 @@ _ACTION_INSTRUCTION = re.compile(r"Begin with '(Analogy|Example):'")
 
 _CHUNK_CHARS = 40
 
+# The fixture PDF's sentences (scripts/make_living_document_fixture.py).
+_EPISODIC = (
+    "Episodic memory is the memory of personally experienced events, tied to a "
+    "particular time and place."
+)
+_SEMANTIC = (
+    "Semantic memory is general knowledge about the world that is not tied to the "
+    "occasion on which it was learned."
+)
+
+# name -> (tool, arguments, final text after the tool result). Reader tool
+# calls are only made in the main loop; see ``reader_reply``.
+READER_SCRIPTS: dict[str, tuple[str, dict[str, Any], str]] = {
+    "reader-peek": (
+        "reader_goto",
+        {"locator": 2, "quote": _EPISODIC, "presentation": "peek"},
+        "I marked it on page 2.",
+    ),
+    "reader-panel": (
+        "reader_goto",
+        {"locator": 2, "quote": _EPISODIC, "presentation": "focused"},
+        "I marked it on page 2.",
+    ),
+    "reader-wide": (
+        "reader_goto",
+        {"locator": 2, "quote": _EPISODIC, "presentation": "workspace"},
+        "I marked it on page 2.",
+    ),
+    "reader-page3": (
+        "reader_goto",
+        {"locator": 3, "quote": _SEMANTIC, "presentation": "focused"},
+        "I marked it on page 3.",
+    ),
+    "reader-wide3": (
+        "reader_goto",
+        {"locator": 3, "quote": _SEMANTIC, "presentation": "workspace"},
+        "I marked it on page 3.",
+    ),
+    "reader-page3-peek": (
+        "reader_goto",
+        {"locator": 3, "quote": _SEMANTIC, "presentation": "peek"},
+        "I marked it on page 3.",
+    ),
+    "reader-heading": (
+        "reader_goto",
+        {"locator": 2, "quote": "4.1 Episodic Memory", "presentation": "peek"},
+        "I marked the heading on page 2.",
+    ),
+    "reader-bare": ("reader_goto", {"locator": 2}, "Page 2 is about episodic memory."),
+    "reader-present-focused": (
+        "reader_present",
+        {"state": "focused"},
+        "I opened the document beside the chat.",
+    ),
+}
+# The same call as ``reader-panel``, streamed after a pause: tells a race with
+# the page settling (a new chat's first turn) from a deterministic drop.
+READER_SCRIPTS["reader-panel-slow"] = READER_SCRIPTS["reader-panel"]
+READER_DELAYS: dict[str, float] = {"reader-panel-slow": 4.0}
+
 
 def is_enabled() -> bool:
     return os.getenv(ENV_VAR) == "1"
@@ -133,6 +201,49 @@ def select_script(messages: list[dict[str, Any]]) -> str:
     return name if name in SCRIPTS else "default"
 
 
+def _tool_result_since_last_user(messages: list[dict[str, Any]]) -> bool:
+    """Whether this turn's tool already ran: a tool message after the latest user message."""
+    for message in reversed(messages or []):
+        role = message.get("role")
+        if role == "tool":
+            return True
+        if role == "user":
+            return False
+    return False
+
+
+def reader_reply(kwargs: dict[str, Any]) -> tuple[str, Any] | None:
+    """The reader script's reply for a main-loop completion, or None.
+
+    Returns ``("tool", (name, arguments, delay_seconds))`` for the first round and
+    ``("text", final)`` after the tool result. Side calls (not streamed, no
+    tools, or a ``tool_choice`` pinned to one function) get None, as does any
+    message without a reader marker.
+    """
+    messages = kwargs.get("messages") or []
+    match = _MARKER.search(_latest_user_text(messages))
+    script = READER_SCRIPTS.get(match.group(1)) if match else None
+    if script is None:
+        return None
+    if not kwargs.get("stream") or not kwargs.get("tools"):
+        return None
+    if isinstance(kwargs.get("tool_choice"), dict):
+        return None
+    tool, arguments, final = script
+    if _tool_result_since_last_user(messages):
+        return ("text", final)
+    delay = READER_DELAYS.get(match.group(1), 0.0)
+    offered = {
+        str((schema.get("function") or {}).get("name") or "")
+        for schema in kwargs.get("tools") or []
+        if isinstance(schema, dict)
+    }
+    if tool not in offered:
+        # Said in the answer, so a harness run shows why no card came.
+        return ("text", f"[fixture] {tool} was not offered on this turn.")
+    return ("tool", (tool, arguments, delay))
+
+
 def _chunk(
     content: str | None = None, finish_reason: str | None = None, usage: Any = None
 ) -> SimpleNamespace:
@@ -174,11 +285,59 @@ class _ScriptStream:
         return None
 
 
+class _ToolCallStream:
+    """One streamed tool call in the shape ``ToolCallAccumulator`` folds."""
+
+    def __init__(
+        self, call_id: str, name: str, arguments: dict[str, Any], delay: float = 0.0
+    ) -> None:
+        self._delay = delay
+        self._call_id = call_id
+        self._name = name
+        self._arguments = json.dumps(arguments)
+        self._usage = SimpleNamespace(prompt_tokens=100, completion_tokens=20, total_tokens=120)
+
+    def __aiter__(self):
+        return self._gen()
+
+    async def _gen(self):
+        await asyncio.sleep(0.02 + self._delay)
+        call = SimpleNamespace(
+            index=0,
+            id=self._call_id,
+            function=SimpleNamespace(name=self._name, arguments=self._arguments),
+        )
+        yield SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    delta=SimpleNamespace(content=None, tool_calls=[call]),
+                    finish_reason="tool_calls",
+                    provider_specific_fields=None,
+                )
+            ],
+            usage=None,
+        )
+        yield _chunk(usage=self._usage)
+
+    async def close(self) -> None:
+        return None
+
+
 class _Completions:
     def __init__(self) -> None:
         self.calls: list[str] = []
 
     async def create(self, **kwargs: Any) -> Any:
+        reader = reader_reply(kwargs)
+        if reader is not None:
+            kind, value = reader
+            self.calls.append(f"reader:{kind}")
+            if kind == "text":
+                return _ScriptStream(value, 0.02)
+            tool, arguments, delay = value
+            # Unique within a session, and the same on every run.
+            call_id = f"call_e2e_{len(kwargs.get('messages') or [])}"
+            return _ToolCallStream(call_id, tool, arguments, delay)
         name = select_script(kwargs.get("messages") or [])
         self.calls.append(name)
         text, delay = SCRIPTS[name]

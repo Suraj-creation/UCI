@@ -5,11 +5,14 @@
  * (DEEPTUTOR_TURN_E2E_FIXTURE=1), the Next dev server, then Playwright's
  * `lesson-journeys` project. Everything is torn down and the home deleted.
  *
- * Usage (from web/): node scripts/e2e-fixture-stack.mjs [--explainer | --figures] [extra playwright args]
+ * Usage (from web/): node scripts/e2e-fixture-stack.mjs [--explainer | --figures | --living-document] [extra playwright args]
  * --explainer opts into the separate scripted Quiet journey and test-only
  * completion/TTS server. It does not change the default legacy lesson project.
  * --figures turns the lesson figures flag on, seeds stored figure lessons
  * (tests/e2e/fixtures/figure-seed.py) and runs the `figure-journeys` project.
+ * --living-document writes the reader fixture PDFs into the throwaway home
+ * (tests/e2e/fixtures/living-document-pdfs.py), keeps the living_document flag on
+ * and runs the `living-document` project (the receipts harness, installed Chrome).
  * Env: DEEPTUTOR_PYTHON (default ../.venv python), E2E_BACKEND_PORT (8011), E2E_WEB_PORT (3011),
  *      E2E_VERBOSE=1 (echo server output live)
  * Server output always goes to test-results/fixture-logs/; its tail is printed when a run fails.
@@ -28,7 +31,10 @@ const repoDir = path.resolve(webDir, "..");
 const isWin = process.platform === "win32";
 const explainer = process.argv.slice(2).includes("--explainer");
 const figures = process.argv.slice(2).includes("--figures");
-const playwrightArgs = process.argv.slice(2).filter((arg) => arg !== "--explainer" && arg !== "--figures");
+const livingDocument = process.argv.slice(2).includes("--living-document");
+const playwrightArgs = process.argv.slice(2).filter(
+  (arg) => arg !== "--explainer" && arg !== "--figures" && arg !== "--living-document",
+);
 const fixtureNonce = explainer ? randomBytes(24).toString("hex") : "";
 const python =
   process.env.DEEPTUTOR_PYTHON ||
@@ -93,6 +99,8 @@ const fixtureEnv = {
   DEEPTUTOR_LESSON_GENERATION: process.env.DEEPTUTOR_LESSON_GENERATION ?? "1",
   DEEPTUTOR_LESSON_SELECTION_ACTIONS: process.env.DEEPTUTOR_LESSON_SELECTION_ACTIONS ?? "1",
   ...(figures ? { DEEPTUTOR_LESSON_FIGURES: "1" } : {}),
+  // On by default (runtime_settings); pinned so a developer's env cannot turn it off here.
+  ...(livingDocument ? { DEEPTUTOR_LESSON_LIVING_DOCUMENT: "1" } : {}),
   ...(explainer ? {
     DEEPTUTOR_EXPLAINER_E2E: "1", E2E_EXPLAINER_NONCE: fixtureNonce, E2E_BACKEND_PORT: backendPort,
     DEEPTUTOR_WORKSPACE_ROOT: path.join(home, "workspace"),
@@ -190,6 +198,13 @@ try {
     ? [path.join(webDir, "tests", "e2e", "fixtures", "explainer-server.py")]
     : ["-m", "deeptutor_cli.main", "serve", "--host", "127.0.0.1", "--port", backendPort], fixtureEnv, repoDir);
   await waitFor(`${apiBase}/health/live`, "backend", 120_000);
+  let livingDocumentPdfs = "";
+  if (livingDocument) {
+    const made = spawnSync(python, [path.join(webDir, "tests", "e2e", "fixtures", "living-document-pdfs.py"),
+      path.join(home, "fixtures")], { cwd: repoDir, env: fixtureEnv, encoding: "utf8" });
+    if (made.status !== 0) throw new Error(`living-document PDFs failed: ${made.stderr}`);
+    livingDocumentPdfs = made.stdout.trim().split(/\r?\n/).pop();
+  }
   let figureSessions = "";
   if (figures) {
     const seeded = spawnSync(python, [path.join(webDir, "tests", "e2e", "fixtures", "figure-seed.py")],
@@ -215,14 +230,15 @@ try {
       // One worker: every journey shares one fixture backend and one dev server,
       // and parallel workers made the suite timing-dependent.
       [path.join(webDir, "node_modules", "@playwright", "test", "cli.js"), "test",
-        `--project=${explainer ? "explainer-journeys" : figures ? "figure-journeys" : "lesson-journeys"}`, "--workers=1", ...playwrightArgs],
+        `--project=${explainer ? "explainer-journeys" : figures ? "figure-journeys" : livingDocument ? "living-document" : "lesson-journeys"}`,
+        "--workers=1", ...playwrightArgs],
       {
         cwd: webDir,
         stdio: "inherit",
         shell: false,
         env: { ...process.env, WEB_BASE_URL: webBase, E2E_API_BASE: apiBase, DEEPTUTOR_TURN_E2E_FIXTURE: "1",
           DEEPTUTOR_EXPLAINER_E2E: explainer ? "1" : "0", E2E_EXPLAINER_NONCE: fixtureNonce,
-          E2E_FIGURE_SESSIONS: figureSessions },
+          E2E_FIGURE_SESSIONS: figureSessions, E2E_LD_PDF_DIR: livingDocumentPdfs },
       },
     );
     run.on("exit", (code) => resolve(code ?? 1));
