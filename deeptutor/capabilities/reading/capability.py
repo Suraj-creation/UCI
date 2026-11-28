@@ -49,6 +49,9 @@ from deeptutor.capabilities.reading._tool_base import (
     _hit_line,
     _remember_candidates,
 )
+from deeptutor.capabilities.reading.heading_redirect import REASON as HEADING_REASON
+from deeptutor.capabilities.reading.heading_redirect import TEMPLATE as HEADING_TEMPLATE
+from deeptutor.capabilities.reading.heading_redirect import heading_only, names_section
 from deeptutor.capabilities.reading.media_notes import CAPTION_CHAR_LIMIT
 from deeptutor.capabilities.reading.receipt_lines import RECEIPT_LINES_KEY, previous_turn_lines
 from deeptutor.capabilities.reading.tools import (
@@ -102,6 +105,8 @@ CONTENTS_CHARS = 1500
 # loop back once, because a second rejection would fail the turn.
 INTENT_TASK_KEY = "intent_task"
 REDIRECTED_KEY = "redirected"
+# Which rule sent the loop back: "unshown", "retry" or "heading"; in the ledger.
+REDIRECT_REASON_KEY = "redirect_reason"
 # How long the follow-through waits for an intent call still in flight before it
 # asks again itself. The call is one short forced function; this is its slack.
 INTENT_WAIT_SECONDS = 8.0
@@ -538,9 +543,13 @@ class ReadingCapability:
                 return ""
             reading = context.extension("reading")
             binding = reading.get("tool_binding")
-            if reading.get(REDIRECTED_KEY) or (
-                isinstance(binding, dict) and binding.get(SHOWN_KEY)
-            ):
+            if reading.get(REDIRECTED_KEY):
+                return ""
+            shown = isinstance(binding, dict) and bool(binding.get(SHOWN_KEY))
+            # Shown, but only section headings: redirected once more when the
+            # section states the answer (heading_redirect explains the rule).
+            heading = heading_only(binding) if shown else None
+            if shown and heading is None:
                 return ""
             from deeptutor.capabilities.reading.followthrough import (
                 NOT_COMPUTED,
@@ -550,12 +559,22 @@ class ReadingCapability:
             reply = _intent_reply(reading.get(INTENT_TASK_KEY))
             if reply is NOT_COMPUTED:
                 return ""
-            action = requested_action(str(context.user_message or ""), reply)
+            message = str(context.user_message or "")
+            action = requested_action(message, reply)
             if action not in REDIRECT_STEPS:
                 return ""
+            if heading is not None:
+                if names_section(message, reply, heading["section"]):
+                    return ""
+                reading[REDIRECTED_KEY] = True
+                reading[REDIRECT_REASON_KEY] = HEADING_REASON
+                return HEADING_TEMPLATE.format(
+                    pointer=heading["pointer"], step=REDIRECT_STEPS[action]
+                )
             reading[REDIRECTED_KEY] = True
             rows = (binding.get(ACTIONS_KEY) or []) if isinstance(binding, dict) else []
             earlier = any(row.get("verified") for row in rows if isinstance(row, dict))
+            reading[REDIRECT_REASON_KEY] = "retry" if earlier else "unshown"
             return REDIRECT_TEMPLATE.format(
                 status=REDIRECT_STATUS["retry" if earlier else "none"],
                 step=REDIRECT_STEPS[action],
@@ -988,6 +1007,8 @@ def _record_ledger(context: UnifiedContext, outcome: dict[str, Any] | None) -> d
         "intent_action": str(said.get("action") or "none") if known else None,
         "request_words": str(said.get("request_words") or "") if known else None,
         "redirected": bool(reading.get(REDIRECTED_KEY)),
+        # Which rule fired ("unshown", "retry", "heading"), or None.
+        "redirect_reason": reading.get(REDIRECT_REASON_KEY),
         "actions": actions,
         "followthrough": outcome,
     }

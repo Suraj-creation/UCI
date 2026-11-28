@@ -60,6 +60,7 @@ from deeptutor.capabilities.reading._tool_base import (
     _sections_line,
 )
 from deeptutor.capabilities.reading.figure_view import ViewFigureTool
+from deeptutor.capabilities.reading.heading_redirect import remember_heading
 from deeptutor.capabilities.reading.media_notes import render_media_note as _media_note
 from deeptutor.core.tool_protocol import BaseTool, ToolDefinition, ToolParameter, ToolResult
 
@@ -628,7 +629,7 @@ class ReaderGotoTool(_ReadingToolBase):
         identity = await asyncio.to_thread(
             _passage_identity, store, material_id, check.anchor, quote, manifest.unit
         )
-        return _goto_result(
+        result = _goto_result(
             material_id,
             target,
             quote=quote,
@@ -653,6 +654,16 @@ class ReaderGotoTool(_ReadingToolBase):
             partial=bool(getattr(check, "partial", False)),
             **options,
         )
+        # A heading whose section states the answer: what the finish guard's
+        # heading redirect names, if the turn asked to be shown the passage.
+        remember_heading(
+            kwargs.get(BINDING_KWARG),
+            result.metadata,
+            identity.kind,
+            identity.section,
+            identity.pointer,
+        )
+        return result
 
 
 class ReaderPresentTool(_ReadingToolBase):
@@ -828,7 +839,7 @@ class ReaderAnnotateTool(_ReadingToolBase):
         )
         pointer = f"\n{line}" if line else ""
 
-        return ToolResult(
+        result = ToolResult(
             content=(
                 f"{'Already marked' if repeated else 'Marked'} "
                 f"{locator_phrase(manifest.unit, target, labels.label(target))}: "
@@ -864,6 +875,8 @@ class ReaderAnnotateTool(_ReadingToolBase):
                 **({"presentation": presentation} if presentation else {}),
             },
         )
+        remember_heading(kwargs.get(BINDING_KWARG), result.metadata, kind, section, found.pointer)
+        return result
 
 
 def _goto_result(
