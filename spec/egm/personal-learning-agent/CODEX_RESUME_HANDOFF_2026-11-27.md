@@ -7,7 +7,7 @@
 | Handoff checkpoint | `2293b0d1e4e8e032c729747e747c162b8a5ccf53` (H5 product candidate independently verified for its fix scope; verify with `git ls-remote origin claude/affectionate-maxwell-27vh8y`) |
 | Binding brief being executed | [S1_HARDENING_PROMPT_2026-11-27.md](./S1_HARDENING_PROMPT_2026-11-27.md) (owner-approved, commit `4d816cc`) |
 | Done in this lane | Hardening and independent product review through H5. The H6 Windows fixture checks, both S1 packaged browser journeys, paired-restore variants and independent audit are published for the exact product candidate. |
-| Still to do | Finish the broader E8 baseline evidence, run the qualified Linux T17 matrix on the exact candidate, resolve X6, and satisfy the operator gates before the live canary (§7). |
+| Still to do | Run the qualified Linux T17 matrix, including E8, on the exact candidate, resolve X6, and satisfy the operator gates before the live canary (§7). The broader Windows E8 attempt and its partial recovery are documented in the verification record. |
 
 This file is the single entry point for whoever resumes the work (Codex or another agent). It gives the context, the references, the exact resume procedure, the remaining batch briefs and the later-slice direction for backend and frontend. Everything it says is grounded in files on this branch; when this file and a binding file disagree, the binding file wins (order of authority in §3.1).
 
