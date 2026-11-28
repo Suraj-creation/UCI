@@ -42,6 +42,8 @@ Transport boundary: 51 explicit mounted method/path registrations. The table bel
 | GET | `/api/reading/materials` | `[deeptutor/api/routers/reading.py:list_materials]` | mount: `require_learning_surface` |
 | POST | `/api/reading/materials` | `[deeptutor/api/routers/reading.py:upload_material]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | POST | `/api/reading/materials/from-attachment` | `[deeptutor/api/routers/reading.py:material_from_attachment]` | mount: `require_learning_surface`; body `{session_id, attachment_id}` (PDF chat attachments only); returns `MaterialDetail`; idempotent by content hash; 404 unknown attachment, 400 non-PDF, 403 learner without upload right (`assert_learning_material(upload=True)`); logic in `[deeptutor/reading/attachments.py:ingest_chat_attachment]` |
+| POST | `/api/reading/receipts` | `[deeptutor/api/routers/reading.py:record_receipt]` | mount: `require_learning_surface`; body `ReceiptRequest`; 404 unless `get_session_store().get_session(session_id)` (per-user store) finds the session; 422 on an enum or bound failure (pydantic, or `ReceiptError` past 500 keys); 204 |
+| GET | `/api/reading/receipts?session_id=` | `[deeptutor/api/routers/reading.py:list_receipts]` | mount: `require_learning_surface`; same 404; returns `list[ReceiptRow]` from `deeptutor.reading.receipts.session_receipts` |
 | GET | `/api/reading/materials/{material_id}` | `[deeptutor/api/routers/reading.py:get_material]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | GET | `/api/reading/materials/{material_id}/epub-pairing-candidates` | `[deeptutor/api/routers/reading.py:epub_pairing_candidates]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | GET | `/api/reading/epub-pairings` | `[deeptutor/api/routers/reading.py:epub_pairings]` | mount: `require_learning_surface` |
@@ -121,6 +123,9 @@ Transport boundary: 51 explicit mounted method/path registrations. The table bel
 - `[deeptutor/api/routers/reading.py:delete_annotation]`: `async delete_annotation(material_id: str, annotation_id: str) -> dict[str, Any]`. Imported AVEN calls: `assert_learning_material`.
 - `[deeptutor/api/routers/reading.py:export]`: `async export(material_id: str, fmt: Literal['auto', 'pdf', 'markdown']=Query('auto')) -> Response`. Download the material with its annotations applied. Imported AVEN calls: `assert_learning_material`, `export_material`.
 
+- `[deeptutor/api/routers/reading.py:record_receipt]`: `async record_receipt(body: ReceiptRequest) -> Response`. Stores one draw receipt for a reader action (`ReceiptStore().record` in a worker thread; the server stamps the time). Checks only that the session belongs to the caller, the enums and the bounds; it never checks at write time that the target was emitted, because the turn's events are persisted after the stream. Works after the turn has ended. Returns 204 with no body.
+- `[deeptutor/api/routers/reading.py:list_receipts]`: `async list_receipts(session_id: str=Query(min_length=1, max_length=200)) -> list[ReceiptRow]`. The session's receipts validated against its latest 20 turns and folded per (turn, target, surface) (see domain-reading, draw receipts). The router only adapts; folding and validation live in `deeptutor/reading/receipts.py`.
+
 ### Local schema / class surface
 
 - `[deeptutor/api/routers/reading.py:MaterialInfo]` extends `BaseModel`. Declared fields/default expressions: `material_id: str`; `filename: str`; `unit: str`; `unit_count: int`; `mime: str = ''`; `title: str = ''`; `byte_size: int = 0`; `char_count: int = 0`; `created_at: float = 0.0`; `has_raw_view: bool = False`; `render_mode: Literal['text', 'pdf', 'epub', 'video', 'audio'] = 'text'`; `extractor: str = ''`; `content_format: Literal['plain_text', 'web_markdown'] = 'plain_text'`; `source_type: str = 'upload'`; `source_url: str = ''`; `revision: int = 1`; `annotation_count: int = 0`.
@@ -150,6 +155,9 @@ Transport boundary: 51 explicit mounted method/path registrations. The table bel
 - `[deeptutor/api/routers/reading.py:DuplicateCheckRequest]` extends `BaseModel`. Declared fields/default expressions: `files: list[DuplicateFileQuery] = Field(default_factory=list, max_length=50)`; `urls: list[str] = Field(default_factory=list, max_length=50)`.
 - `[deeptutor/api/routers/reading.py:OrganizeNotesRequest]` extends `BaseModel`. Declared fields/default expressions: `material_ids: list[str] = Field(default_factory=list, max_length=100)`.
 - `[deeptutor/api/routers/reading.py:NotebookCaptureRequest]` extends `OrganizeNotesRequest`. Declared fields/default expressions: `notebook_ids: list[str] = Field(min_length=1, max_length=20)`; `title: str = Field(default='', max_length=300)`; `summary: str = Field(default='', max_length=1000)`.
+
+- `[deeptutor/api/routers/reading.py:ReceiptRequest]` extends `BaseModel`. Declared fields: `session_id: str = Field(min_length=1, max_length=200)`; `turn_id: str \| None = Field(default=None, max_length=200)`; `target_id: str = Field(min_length=1, max_length=300)`; `surface: Literal['peek', 'panel']`; `state: Literal['drawn', 'visible', 'held', 'hidden', 'failed', 'off_page']`.
+- `[deeptutor/api/routers/reading.py:ReceiptRow]` extends `BaseModel`. Declared fields: `turn_id: str \| None`; `target_id: str`; `surface: str`; `state: str`; `ever_visible: bool`; `updated_at: float`.
 
 ### Schema validation and normalization
 

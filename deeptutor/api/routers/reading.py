@@ -1143,6 +1143,69 @@ async def material_from_attachment(
         raise _http_error(exc) from exc
 
 
+class ReceiptRequest(BaseModel):
+    """One draw receipt from the browser (living document, milestone 2)."""
+
+    session_id: str = Field(min_length=1, max_length=200)
+    turn_id: str | None = Field(default=None, max_length=200)
+    target_id: str = Field(min_length=1, max_length=300)
+    surface: Literal["peek", "panel"]
+    state: Literal["drawn", "visible", "held", "hidden", "failed", "off_page"]
+
+
+class ReceiptRow(BaseModel):
+    turn_id: str | None
+    target_id: str
+    surface: str
+    state: str
+    ever_visible: bool
+    updated_at: float
+
+
+async def _owned_session(session_id: str) -> None:
+    """404 unless the session belongs to the caller (the session store is per user)."""
+    from deeptutor.services.session import get_session_store
+
+    if await get_session_store().get_session(session_id) is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+
+@router.post("/receipts", status_code=204)
+async def record_receipt(body: ReceiptRequest) -> Response:
+    """Store what the browser drew for a reader action; validated on read.
+
+    Checks only ownership, the enums and the bounds: the turn's events are
+    persisted after the stream, so the target may not be stored yet. Works
+    after the turn has ended, which is when most receipts arrive.
+    """
+    from deeptutor.reading.receipts import ReceiptError, ReceiptStore
+
+    await _owned_session(body.session_id)
+    try:
+        await asyncio.to_thread(
+            ReceiptStore().record,
+            body.session_id,
+            target_id=body.target_id,
+            surface=body.surface,
+            state=body.state,
+            turn_id=body.turn_id or "",
+        )
+    except ReceiptError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return Response(status_code=204)
+
+
+@router.get("/receipts", response_model=list[ReceiptRow])
+async def list_receipts(session_id: str = Query(min_length=1, max_length=200)) -> list[ReceiptRow]:
+    """The session's receipts per (turn, target, surface), validated against its turns."""
+    from deeptutor.reading.receipts import session_receipts
+    from deeptutor.services.session import get_session_store
+
+    await _owned_session(session_id)
+    rows = await session_receipts(get_session_store(), session_id)
+    return [ReceiptRow(**row) for row in rows]
+
+
 @router.get("/materials/{material_id}", response_model=MaterialDetail)
 async def get_material(material_id: str) -> MaterialDetail:
     store = _store()

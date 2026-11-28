@@ -39,7 +39,7 @@ The source declares **686 explicit mounted registrations: 677 HTTP method/path p
 - [question](api-question.md) — 2 mounted registrations.
 - [question_notebook](api-question_notebook.md) — 15 mounted registrations.
 - [quiz_judge](api-quiz_judge.md) — 1 mounted registrations.
-- [reading](api-reading.md) — 51 mounted registrations.
+- [reading](api-reading.md) — 53 mounted registrations.
 - [reading_extensions](api-reading_extensions.md) — 5 mounted registrations.
 - [sessions](api-sessions.md) — 18 mounted registrations.
 - [settings](api-settings.md) — 74 mounted registrations.
@@ -506,6 +506,8 @@ The source declares **686 explicit mounted registrations: 677 HTTP method/path p
 | GET | `/api/reading/materials/{material_id}/transcript` | `[deeptutor/api/routers/reading.py:get_transcript]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | GET | `/api/reading/materials/{material_id}/units/{locator}` | `[deeptutor/api/routers/reading.py:get_unit]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | GET | `/api/reading/supported-formats` | `[deeptutor/api/routers/reading.py:supported_formats]` | mount: `require_learning_surface` |
+| POST | `/api/reading/receipts` | `[deeptutor/api/routers/reading.py:record_receipt]` | mount: `require_learning_surface` |
+| GET | `/api/reading/receipts` | `[deeptutor/api/routers/reading.py:list_receipts]` | mount: `require_learning_surface` |
 | GET | `/api/reading/workspaces` | `[deeptutor/api/routers/reading.py:list_workspaces]` | mount: `require_learning_surface` |
 | POST | `/api/reading/workspaces` | `[deeptutor/api/routers/reading.py:create_workspace]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | GET | `/api/reading/workspaces/index` | `[deeptutor/api/routers/reading.py:list_workspace_index]` | mount: `require_learning_surface` |
