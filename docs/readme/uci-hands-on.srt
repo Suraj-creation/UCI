@@ -1,0 +1,135 @@
+1
+00:00:00,250 --> 00:00:02,918
+Answers are everywhere. Understanding takes work.
+
+2
+00:00:02,918 --> 00:00:05,423
+The Inevitable is building Universal Cognitive
+
+3
+00:00:05,423 --> 00:00:08,036
+Infrastructure to make deep expertise accessible
+
+4
+00:00:08,036 --> 00:00:09,670
+and expand what people can do.
+
+5
+00:00:10,250 --> 00:00:13,609
+Watch one question grow. In Chat, I ask about
+
+6
+00:00:13,609 --> 00:00:16,969
+recursion. I highlight the base case and open
+
+7
+00:00:16,969 --> 00:00:18,909
+an example in Little Aven.
+
+8
+00:00:18,909 --> 00:00:22,343
+That side question stays with the lesson, so I
+
+9
+00:00:22,343 --> 00:00:25,180
+can go deeper without losing my place.
+
+10
+00:00:26,250 --> 00:00:29,622
+In Quiet, the same idea becomes a lesson I can
+
+11
+00:00:29,622 --> 00:00:33,361
+listen to. I can pause, replay a step, and continue
+
+12
+00:00:33,361 --> 00:00:34,461
+when I’m ready.
+
+13
+00:00:34,800 --> 00:00:37,760
+A recursive call hands off a smaller version of
+
+14
+00:00:37,760 --> 00:00:38,830
+the same problem.
+
+15
+00:00:39,250 --> 00:00:42,428
+Aven offers Interactive as another way to work
+
+16
+00:00:42,428 --> 00:00:46,020
+through a lesson. I choose the mode, type a question
+
+17
+00:00:46,020 --> 00:00:49,889
+about factorial, and read through the steps it returned.
+
+18
+00:00:54,250 --> 00:00:56,793
+Now I want to apply what I learned.
+
+19
+00:00:56,793 --> 00:01:00,207
+In Deep Research, I ask how recursion transfers
+
+20
+00:01:00,207 --> 00:01:02,604
+from factorial to tree traversal.
+
+21
+00:01:02,604 --> 00:01:06,091
+I review the outline, add an exercise, and start
+
+22
+00:01:06,091 --> 00:01:09,361
+the run. The report connects each approach to
+
+23
+00:01:09,361 --> 00:01:12,484
+evidence I can inspect, save, and build on.
+
+24
+00:01:18,250 --> 00:01:20,610
+There is a place for the next step.
+
+25
+00:01:20,610 --> 00:01:24,049
+Follow a mastery path, collect sources for reading,
+
+26
+00:01:24,049 --> 00:01:26,948
+start a book, or test yourself in Practice.
+
+27
+00:01:26,948 --> 00:01:29,645
+Learning Space keeps those pieces close.
+
+28
+00:01:29,645 --> 00:01:32,140
+Notebooks hold what you want to keep.
+
+29
+00:01:32,140 --> 00:01:34,770
+Co-Writer gives you somewhere to draft.
+
+30
+00:01:34,770 --> 00:01:37,871
+Memory lets you revisit the context behind it.
+
+31
+00:01:49,250 --> 00:01:50,816
+Education is where we begin.
+
+32
+00:01:50,816 --> 00:01:53,501
+The bigger mission is to carry understanding and
+
+33
+00:01:53,501 --> 00:01:56,242
+expertise across people, fields, and generations,
+
+34
+00:01:56,242 --> 00:01:59,150
+so each insight gives someone else a place to start.

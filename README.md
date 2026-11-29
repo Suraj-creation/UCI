@@ -10,6 +10,18 @@ Aven is the learning workspace in this UCI repository. It connects a browser int
 
 The project is under active development. The screenshots show the light-theme interface from a previous local build.
 
+## Hands-on UCI walkthrough
+
+Watch a two-minute Aven demo from a typed recursion question and a Little Aven follow-up to Quiet playback and a Deep Research report with citations. Deep Research starts at **0:54**.
+
+[![Watch the two-minute hands-on walkthrough](docs/readme/uci-hands-on.jpg)](docs/readme/uci-hands-on.mp4?raw=true)
+
+[Watch or download the MP4](docs/readme/uci-hands-on.mp4?raw=true) · [English captions](docs/readme/uci-hands-on.srt?raw=true)
+
+Recorded in a development build with scripted demo responses. The Interactive segment shows a typed lesson.
+
+Music by Sascha Ende, “Happy Beats / Business Moves, Vol. 1”. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 ## Interface preview
 
 <p align="center">
