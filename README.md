@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/project-mark.svg" alt="Universal Cognitive Infrastructure · Aven project mark" width="112">
+  <img src="docs/readme/little-aven.webp" alt="Little Aven in an ivory paper cape holding an open book with a cobalt bookmark" width="220">
 </p>
 
 <h1 align="center">Universal Cognitive Infrastructure · Aven</h1>
