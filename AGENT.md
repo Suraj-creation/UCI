@@ -30,3 +30,9 @@ Use the skill that fits; skip them for small, clear fixes. All are user-invoked 
 | Refresh contracts for a subtree | `egm-bootstrap` | contracts under `spec/` (not source dirs) |
 | Check spec vs code | `egm-drift-report` | drift report in `spec/egm/` |
 Flow: brainstorm -> draft -> review -> resolve -> implement -> drift report. Approved designs are final only after the human approves.
+
+## Integrating Personal Agent and Coworker work
+
+Use `work` as the integration branch for Personal Agent and Coworker tasks. After review and verification, merge the approved changes from the task branch or worktree into `work`. Check the integrated result and record its commit before closing the task.
+
+Start the next eligible slice in a fresh session from that verified `work` commit. Follow the applicable approval, pilot, and rollout gates.
