@@ -73,9 +73,11 @@ The work panel makes a delegated task inspectable, and native files give it a de
 
 Use the existing responsibility lifecycle, occurrence records, effect executor, memory and computer profiles, and the /responsibilities view as the comparison baseline. [AVEN capability analysis](../aven/agent-capability-gap-analysis.md)
 
-| Existing seam | Acceptance check and reason |
-|---|---|
-| Companion intake → responsibility → occurrence | From two fixture confirmations build an itinerary with source IDs for each row. Re-running after one change updates the same deliverable. The result identifies changed rows, the executed occurrence and the source account. |
-| Scheduler and owner controls | Save a weekday watch in an explicit timezone, change the device timezone, exhaust the run budget and restore it. Each due occurrence has a visible outcome and freshness timestamp. A pause preserves prior results. The UI previews which schedules a thread deletion would affect. |
-| Computer profile and effect policy | Approve one authenticated browser route, then deny its final write. No alternative tool can perform the denied effect. Stopping the browser releases that resource. Canceling the occurrence prevents further effects on every route. A separate resume action uses the same occurrence safely. |
-| Responsibility review and saved preferences | Scope a temporary permission to one thread and a named reusable procedure to one owner. A new responsibility must ask again for the external send. Retiring the procedure affects future runs while preserving prior run evidence and file links. |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Existing seam | Acceptance check and reason |
+| --- | ---|---|
+| Pending · GAP-13, GAP-24, GAP-50 | Companion intake → responsibility → occurrence | From two fixture confirmations build an itinerary with source IDs for each row. Re-running after one change updates the same deliverable. The result identifies changed rows, the executed occurrence and the source account. |
+| Pending · GAP-13, GAP-35, GAP-44 | Scheduler and owner controls | Save a weekday watch in an explicit timezone, change the device timezone, exhaust the run budget and restore it. Each due occurrence has a visible outcome and freshness timestamp. A pause preserves prior results. The UI previews which schedules a thread deletion would affect. |
+| Pending · GAP-02, GAP-07, GAP-15 | Computer profile and effect policy | Approve one authenticated browser route, then deny its final write. No alternative tool can perform the denied effect. Stopping the browser releases that resource. Canceling the occurrence prevents further effects on every route. A separate resume action uses the same occurrence safely. |
+| Pending · GAP-01, GAP-18, GAP-19 | Responsibility review and saved preferences | Scope a temporary permission to one thread and a named reusable procedure to one owner. A new responsibility must ask again for the external send. Retiring the procedure affects future runs while preserving prior run evidence and file links. |

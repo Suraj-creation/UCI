@@ -44,11 +44,13 @@ A connected inbox creates a second path to risk because it receives sign-in code
 
 These are proposed acceptance checks against AVEN at `b16f374f78972e348d2e5270d06f994eee3b07d7`. They extend its Companion/Partner turns, responsibility workers and occurrence/effect records. MemoryStore already has source-checked recall, review, withdrawal and deletion paths. EffectsOwner already resolves authority, context and expiry. The open question is whether a user can follow the whole consent-to-receipt path for a real connector. [CODE — AVEN snapshot, static · INF] [Memory store](../../../deeptutor/services/responsibility/memory_store.py) · [Effects owner](../../../deeptutor/services/responsibility/effects_owner.py) · [AVEN capability audit](../aven/agent-capability-gap-analysis.md)
 
-| Improvement | Scenario that should pass |
-|---|---|
-| Show planned, authorized and completed actions together in the existing responsibility detail | A menu task creates an invitation draft and a proposed purchase. Refuse the purchase. The timeline shows the draft artifact, a refused purchase and zero transmitted orders. Closing and reopening the conversation preserves both. |
-| Bind approval to destination, verb, data and lifespan | Approve a single send to one guest, then change the recipient or move to a new occurrence. The worker requests fresh authority. A duplicate delivery of the first approval produces one effect and one receipt. |
-| Expose sources and cleanup independently | Disconnect a calendar, remove an inferred dietary preference, and cancel next week's dinner reminder. Show three distinct results, including the external invitation already sent. The next turn cannot retrieve the removed preference or claim a future reminder. |
-| Make the local computer profile explicit | A cloud-only task requesting Mac Notes asks for the selected local device and resource. A disconnected host returns a recoverable state. A granted connector on another device cannot silently satisfy that request. |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Improvement | Scenario that should pass |
+| --- | ---|---|
+| Pending · GAP-01, GAP-04, GAP-24 | Show planned, authorized and completed actions together in the existing responsibility detail | A menu task creates an invitation draft and a proposed purchase. Refuse the purchase. The timeline shows the draft artifact, a refused purchase and zero transmitted orders. Closing and reopening the conversation preserves both. |
+| Pending · GAP-01, GAP-03, GAP-19 | Bind approval to destination, verb, data and lifespan | Approve a single send to one guest, then change the recipient or move to a new occurrence. The worker requests fresh authority. A duplicate delivery of the first approval produces one effect and one receipt. |
+| Pending · GAP-09, GAP-13, GAP-53 | Expose sources and cleanup independently | Disconnect a calendar, remove an inferred dietary preference, and cancel next week's dinner reminder. Show three distinct results, including the external invitation already sent. The next turn cannot retrieve the removed preference or claim a future reminder. |
+| Pending · GAP-06, GAP-21, GAP-31 | Make the local computer profile explicit | A cloud-only task requesting Mac Notes asks for the selected local device and resource. A disconnected host returns a recoverable state. A granted connector on another device cannot silently satisfy that request. |
 
 The commercial product supplies the interaction pattern and a published trust design. The cited sources do not expose the task queue, database schema, end-to-end timing distribution, per-account uptime or independent failure rates. [GAP]

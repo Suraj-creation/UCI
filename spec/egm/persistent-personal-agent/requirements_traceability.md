@@ -4,30 +4,32 @@ Date: 2026-11-03. Newly authored local mapping. All implementation and acceptanc
 
 ## Requested capabilities
 
-| ID | Capability | Current concept contract | Future evidence |
-| --- | --- | --- | --- |
-| CAP-01 | Accept and own outcomes while the user is away | Explicit parent lifecycle, versioned admission, A/B/C persistence levels | A/B/G transition authority, receipt/revision/recovery and stale availability checks |
-| CAP-02 | Bounded specialist coworkers | Inherited authority envelope, escalation, parent validation and aggregate limits | A/B/D/F, denial/escalation, usage/reservation and attempt records |
-| CAP-03 | Inspectable, useful research and artifacts | U2 evidence, synthesis/challenge, versioned artifacts | A; LOCAL-W13 through LOCAL-W18 and LOCAL-W20 |
-| CAP-04 | Safe recovery across interruption | Claims, fencing, durable intent and unknown effects | B; LOCAL-W06 through LOCAL-W12 |
-| CAP-05 | Browser, terminal, files and human takeover | Least-privilege capability selection; scoped credentials/egress/sessions and cleanup | C/F, actual isolation, route selection, revocation/takeover and lifecycle receipts |
-| CAP-06 | Consequential exact-action decisions | Payload/account/target/version binding and current grants | D/F, replay/expiry/revocation cases |
-| CAP-07 | Proactive routines and attention | Scheduled, event-driven and contextual admission; separate occurrence/attempt/delivery | E/F, authenticated trigger, semantic deduplication, budget and attention records |
-| CAP-08 | One account of the work across interfaces | Same plan/results/decisions and central versioned controls with freshness | G/F, desktop/phone views, linking, stale command/replay and revocation |
-| CAP-09 | Preserve UCI learning, identity, memory and manual tasks | Opt-in admission; scoped storage; separate learned memory | Regression tests and release/migration evidence |
-| CAP-10 | Compare all named sources and OpenBot alternatives fairly | Pinned study and alternatives with shared evaluation | Common A-G results and full integration/operations cost |
+Implementation scope through `d372af20d` is recorded in the status column. **Pending** refers to the full requirement. Named implemented parts can be checked independently in the [programme ledger](programme/PROGRAMME_LEDGER.md#3-capability-status) and [AVEN implementation status](../../../research/research/aven/implementation-status.md). The future evidence and dated deltas preserve their original requirements.
+
+| ID | Capability | Current concept contract | Future evidence | Current implementation status |
+| --- | --- | --- | --- | --- |
+| CAP-01 | Accept and own outcomes while the user is away | Explicit parent lifecycle, versioned admission, A/B/C persistence levels | A/B/G transition authority, receipt/revision/recovery and stale availability checks | Pending — Tracking and private review work. |
+| CAP-02 | Bounded specialist coworkers | Inherited authority envelope, escalation, parent validation and aggregate limits | A/B/D/F, denial/escalation, usage/reservation and attempt records | Pending — Fixture specialists and scoped handoff work. |
+| CAP-03 | Inspectable, useful research and artifacts | U2 evidence, synthesis/challenge, versioned artifacts | A; LOCAL-W13 through LOCAL-W18 and LOCAL-W20 | Pending — Offline U2 and the private study-review pilot work. |
+| CAP-04 | Safe recovery across interruption | Claims, fencing, durable intent and unknown effects | B; LOCAL-W06 through LOCAL-W12 | Pending — Named native, worker and private review recovery works. |
+| CAP-05 | Browser, terminal, files and human takeover | Least-privilege capability selection; scoped credentials/egress/sessions and cleanup | C/F, actual isolation, route selection, revocation/takeover and lifecycle receipts | Pending — The closed Windows worksheet supports takeover and stop. |
+| CAP-06 | Consequential exact-action decisions | Payload/account/target/version binding and current grants | D/F, replay/expiry/revocation cases | Pending — Exact fake-action decisions work in native evaluation. |
+| CAP-07 | Proactive routines and attention | Scheduled, event-driven and contextual admission; separate occurrence/attempt/delivery | E/F, authenticated trigger, semantic deduplication, budget and attention records | Pending — Closed routines and the two-signal adult pilot work. |
+| CAP-08 | One account of the work across interfaces | Same plan/results/decisions and central versioned controls with freshness | G/F, desktop/phone views, linking, stale command/replay and revocation | Pending — Native web controls and exact browser Continue work. |
+| CAP-09 | Preserve UCI learning, identity, memory and manual tasks | Opt-in admission; scoped storage; separate learned memory | Regression tests and release/migration evidence | Pending — Named compatibility and scoped-access checks pass. |
+| CAP-10 | Compare all named sources and OpenBot alternatives fairly | Pinned study and alternatives with shared evaluation | Common A-G results and full integration/operations cost | Pending — Pinned research and comparison exist. |
 
 ## Focused owner refinement and five pillars
 
 Direction accepted in principle does not finalize the revised brief. The following local refinement IDs map the owner's five requested contract changes; they are not additional historical Goldfish findings.
 
-| ID | Required refinement | Contract | Acceptance coverage still not run |
-| --- | --- | --- | --- |
-| REF-01 | Explicit parent lifecycle, transition authority, scope/record versions and closure | [Lifecycle](execution_and_security.md#parent-lifecycle-and-transition-authority) and [brief](concepts_brief.md#parent-responsibility-lifecycle) | A/B/D/G: illegal edges, child result vs parent, revisions, partial/failure, cancellation races |
-| REF-02 | Bounded specialist autonomy, inheritance, escalation and parent verification | [Authority envelope](execution_and_security.md#specialist-authority-envelope-and-escalation) | A/B/D/F: subset grants, no self-escalation, subdelegation and rejected output |
-| REF-03 | Persistent records vs recovery vs provisioned availability | [Availability](execution_and_security.md#persistence-recovery-and-execution-host-availability) | B/G: closure/restart/worker/host/storage boundaries, stale display, durable dispatch and fencing |
-| REF-04 | Scheduled/event/contextual help with governed admission and attention | [Proactivity](execution_and_security.md#proactive-admission-occurrences-and-attention) | E/F: trusted trigger, existing-goal scope, occurrence/attempt/delivery separation and quiet periods |
-| REF-05 | Least-powerful qualified capability selection and environment lifecycle | [Capability selection](execution_and_security.md#capability-based-execution-selection) | C/D/F: API/browser/computer/terminal/file/service grants, credentials, takeover, cleanup |
+| ID | Required refinement | Contract | Acceptance coverage still not run | Current implementation status |
+| --- | --- | --- | --- | --- |
+| REF-01 | Explicit parent lifecycle, transition authority, scope/record versions and closure | [Lifecycle](execution_and_security.md#parent-lifecycle-and-transition-authority) and [brief](concepts_brief.md#parent-responsibility-lifecycle) | A/B/D/G: illegal edges, child result vs parent, revisions, partial/failure, cancellation races | Pending — Tracking lifecycle and private review closure work. |
+| REF-02 | Bounded specialist autonomy, inheritance, escalation and parent verification | [Authority envelope](execution_and_security.md#specialist-authority-envelope-and-escalation) | A/B/D/F: subset grants, no self-escalation, subdelegation and rejected output | Pending — Fixture handoff supports scoped claims and checkpoints. |
+| REF-03 | Persistent records vs recovery vs provisioned availability | [Availability](execution_and_security.md#persistence-recovery-and-execution-host-availability) | B/G: closure/restart/worker/host/storage boundaries, stale display, durable dispatch and fencing | Pending — Named restart and availability cases are checked. |
+| REF-04 | Scheduled/event/contextual help with governed admission and attention | [Proactivity](execution_and_security.md#proactive-admission-occurrences-and-attention) | E/F: trusted trigger, existing-goal scope, occurrence/attempt/delivery separation and quiet periods | Pending — Closed occurrences and scoped Study Suggestions work. |
+| REF-05 | Least-powerful qualified capability selection and environment lifecycle | [Capability selection](execution_and_security.md#capability-based-execution-selection) | C/D/F: API/browser/computer/terminal/file/service grants, credentials, takeover, cleanup | Pending — The closed worksheet is qualified for its fixed operations. |
 
 | Product pillar | Personal experience to protect | Connecting contract and evidence |
 | --- | --- | --- |

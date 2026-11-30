@@ -72,11 +72,13 @@ The same user-facing routine composer can represent several distinct execution m
 
 AVEN baseline `b16f374f78972e348d2e5270d06f994eee3b07d7`. The rows below propose qualification scenarios for its existing services.
 
-| Existing AVEN boundary | Acceptance scenario |
-|---|---|
-| Responsibility creation/lifecycle | Derive scheduling, outcome and destination from one draft. Induce failure while attaching a trigger and verify the ledger exposes either a complete creation or an actionable paused/rolled-back result. A retry must not duplicate the underlying responsibility. [AVEN lifecycle](../../../deeptutor/services/responsibility/lifecycle.py) |
-| Effects, handoff and computer ownership | Distinguish “declined by owner”, “done by owner”, “failed to forward” and “outcome unknown”. Leave during human control and return. Reuse one request and issue exactly one continuation after custody returns. [AVEN handoff](../../../deeptutor/services/responsibility/handoff.py) · [Computer owner](../../../deeptutor/services/responsibility/computer_owner.py) |
-| Occurrences and audit | Attribute a scheduled effect to its initiating occurrence and effective owner. After a worker restart, display one receipt or explicit uncertainty in the existing responsibility detail. Preserve the current SQLite ledger while qualifying this scenario. [AVEN occurrences](../../../deeptutor/services/responsibility/occurrence_store.py) · [Effects](../../../deeptutor/services/responsibility/effects_store.py) |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Existing AVEN boundary | Acceptance scenario |
+| --- | ---|---|
+| Pending · GAP-13, GAP-14, GAP-35 | Responsibility creation/lifecycle | Derive scheduling, outcome and destination from one draft. Induce failure while attaching a trigger and verify the ledger exposes either a complete creation or an actionable paused/rolled-back result. A retry must not duplicate the underlying responsibility. [AVEN lifecycle](../../../deeptutor/services/responsibility/lifecycle.py) |
+| Pending · GAP-08, GAP-15, GAP-23 | Effects, handoff and computer ownership | Distinguish “declined by owner”, “done by owner”, “failed to forward” and “outcome unknown”. Leave during human control and return. Reuse one request and issue exactly one continuation after custody returns. [AVEN handoff](../../../deeptutor/services/responsibility/handoff.py) · [Computer owner](../../../deeptutor/services/responsibility/computer_owner.py) |
+| Pending · GAP-03, GAP-13, GAP-40 | Occurrences and audit | Attribute a scheduled effect to its initiating occurrence and effective owner. After a worker restart, display one receipt or explicit uncertainty in the existing responsibility detail. Preserve the current SQLite ledger while qualifying this scenario. [AVEN occurrences](../../../deeptutor/services/responsibility/occurrence_store.py) · [Effects](../../../deeptutor/services/responsibility/effects_store.py) |
 
 [intro]: https://github.com/CopilotKit/OpenBot/blob/aa72929777244b4e13b7d500b6aa89482448d51e/README.md
 [images]: https://github.com/CopilotKit/OpenBot/blob/aa72929777244b4e13b7d500b6aa89482448d51e/backend-images.env

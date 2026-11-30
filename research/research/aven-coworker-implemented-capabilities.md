@@ -1,6 +1,6 @@
 # AVEN Coworker — Implemented Capabilities
 
-**Branch** `work` · **Reviewed** November 21, 2026 · **Revision** `b16f374f78972e348d2e5270d06f994eee3b07d7`
+**Branch** `work` · **Reviewed** November 22, 2026 · **Revision** `d372af20d`. All capabilities in this guide are **✓ Done** within their stated scope. For pending expansions and approvals, see [implementation status](aven/implementation-status.md).
 
 For current navigation, availability, and the private learning pilots, see the [November 25 product walkthrough](../../spec/egm/persistent-personal-agent/implementation/coworker_personal_agent_product_state_2026-11-25.md).
 
@@ -136,6 +136,18 @@ AVEN checks file length and its saved checksum before a download is saved. When 
 
 The browser access and files in this panel are those of the sealed worksheet. [Computer controls](../../web/features/responsibilities/ComputerSection.tsx) · [Supported worksheet runtime](../../deeptutor/services/responsibility/computer_runtime.py) · [Takeover and cleanup verification](../../spec/egm/persistent-personal-agent/implementation/slice_09_results.md#worksheet-cleanup-follow-up-2026-11-21).
 
+## 11. Reopen a private study review
+
+**✓ Done — adult pilot.** Select messages from one conversation and accept a private brief. AVEN prepares a recap, questions and a worked example with checked source quotes. After a browser closes, the same result can be opened from Chat or Inbox → **Ready**. The owner can mark it complete, accept a partial result, ask for changes or download the exact allowed revision as Markdown. [Review implementation and checks](aven/coworker-implementation-plan.md#5-return-to-the-same-result)
+
+## 12. Continue at the same place in another browser
+
+**✓ Done — signed-in browser flow.** Use **Keep my place** on a chat reply or an authorized review section. Open the same message or exact revision from **Continue** after signing in elsewhere. AVEN checks access and leaves unsent drafts on their original browser. **Pending** on a physical phone for this specific Continue flow. [Continue verification](aven/coworker-implementation-plan.md#step-1b--continue)
+
+## 13. Act on Study Suggestions
+
+**✓ Done — adult pilot.** Opt in under **Inbox → Offers → Offer settings**. AVEN can point to a due Mastery objective or an unresolved Practice mistake and open the exact item. See why the suggestion appeared, snooze or dismiss it, correct a wrong suggestion or stop a source. These decisions leave learning scores untouched. **Pending** for packaged Linux verification and measured usefulness with real participants. [Study Suggestions verification](aven/coworker-implementation-plan.md#step-2a-and-2b--study-suggestions)
+
 ## Verification basis
 
-The scope above was checked against current UI controls and backend code, the EGM slice records, and saved desktop and phone-emulated captures. The November 21 convergence record reports 15 passing packaged browser projects covering chat, tracking, continuity, precise test approvals and recovery, the offline study, routines and Inbox, memory, and the worksheet. Those runs used native AVEN screens and a local backend with controlled accounts and inputs. The phone experience was tested in browser emulation. [Programme ledger](../../spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md) · [Packaged verification](../../spec/egm/persistent-personal-agent/implementation/coworker_convergence_2026-11-21.md#final-packaged-browser-qualification).
+The scope above was checked against current UI controls and backend code, the EGM slice records, and saved desktop and phone-emulated captures. The November 21 convergence record reports 15 passing packaged browser projects covering chat, tracking, continuity, precise test approvals and recovery, the offline study, routines and Inbox, memory, and the worksheet. Those runs used native AVEN screens and a local backend with controlled accounts and inputs. These evaluation runs used phone emulation. The separate private study-review pilot also recorded a physical Android return check. [Programme ledger](../../spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md) · [Packaged verification](../../spec/egm/persistent-personal-agent/implementation/coworker_convergence_2026-11-21.md#final-packaged-browser-qualification).

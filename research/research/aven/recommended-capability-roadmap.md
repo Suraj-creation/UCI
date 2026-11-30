@@ -6,6 +6,8 @@
 
 The [implementation plan](coworker-implementation-plan.md) maps the release sequence to the current code and verification checkpoints. It also records the remaining Paper artboards.
 
+The following design rationale is from the November 21 roadmap review. The status column below reflects the code through `d372af20d`.
+
 The previous hypothesis for the first milestone holds: a user selects one learning session, accepts a private study review, and receives a verified outcome that survives an interruption and resumes on another browser. The code trace and the review change four things about how to get there.
 
 1. **The first milestone is larger than it looked.** Acceptance saves tracking scope only. Every work tool depends on that non-executing state. Routines, memory and the worksheet run only in the test harness. Learners are excluded. So Milestone 1 needs an execution policy, server-only run transitions, a run executor, a pinned source, a result document, owner closure, persisted origin and resume targets, and a durable pilot profile ([gap §1.3](agent-capability-gap-analysis.md#13-what-has-to-change-for-a-learners-own-outcome-to-run-and-complete)). It stays first because every later milestone reuses these pieces.
@@ -13,17 +15,17 @@ The previous hypothesis for the first milestone holds: a user selects one learni
 3. **A safety fix comes before any CLI work.** My Agents runs local CLIs with the server OS user’s logins and autonomous defaults, for any non-learner account (GAP-45). An admin entitlement alone does not fix it, because the run would still use the shared server identity. Shared-host execution is disabled by default in multi-user deployments, the gate sits at execution, and a runner is enabled only after per-user isolation is qualified. This ships separately from Coworker, now.
 4. **The accepted brief must be an enforced boundary, and every status must say what it proves.** The executor runs inside a server-built run envelope (one source revision, an explicit tool allowlist, private output) rather than ordinary per-turn tool composition. Run outcomes (**Ready to review**, **Partial result available**) are separate from owner decisions (**Completed**, **Accepted as partial**), and **fenced** is separate from **stop confirmed** ([spec §2.2a](coworker-product-and-ux-spec.md#22a-what-each-status-proves)).
 
-| Order | User outcome | Depends on | Main reuse |
-|---|---|---|---|
-| **0 (now, separate)** | In multi-user deployments, no CLI runs under the shared server identity; every run has a timeout and a verified stop | — | Subagent router, consultation tool, process runner |
-| **1** | A private study review from one source that finishes and opens at the same place on another browser (conversation card and Inbox → Ready) | — | Responsibility owner, leases, receipts, U2 run and artifact skeleton, `TurnEngine`, Book `ChatSelection`, Mastery and Reading sources |
-| **2a (parallel with 1)** | Offers computed in shadow mode, measured and labeled | — | Mastery queue, Practice store, occurrence policy rules |
-| **2b** | Visible interactive review offers with reason, snooze, dismiss, stop and correction, opening the existing Mastery flow | 2a eligibility and timing targets only | Offer card patterns, Mastery tools, override and void paths |
-| **1b** | **Continue** card and resume targets across all work | 1 | Resume target table |
-| **2c** | An offer that prepares a review for later | 1, 2b | Experience B brief |
-| **3** | Research from an earlier conversation; one canonical result exported to PDF and DOCX, then editions | 1 (executor, result, return) | Deep Research phases, citation ids, python-docx, reportlab, python-pptx, LibreOffice preview |
-| **4** | Delegate to Codex on a qualified host and return to the same session and result | 0, 1 | Codex adapter, NDJSON stream, work item and receipts |
-| **5** | Learner route, educators, institutions, one real provider effect, self-delivery channel, daily brief, templates | 1–3 and policy decisions | Learning grants, guardians, exact approval, delivery receipts |
+| Order | Implementation status | User outcome | Depends on | Main reuse |
+|---|---|---|---|---|
+| **0 (now, separate)** | ✓ Done — shared-server safeguard and bounded local stop | In multi-user deployments, no CLI runs under the shared server identity; every run has a timeout and a verified stop | — | Subagent router, consultation tool, process runner |
+| **1** | ✓ Done — one-source adult pilot. Pending cohort latency and usage evidence | A private study review from one source that finishes and opens at the same place on another browser (conversation card and Inbox → Ready) | — | Responsibility owner, leases, receipts, U2 run and artifact skeleton, `TurnEngine`, Book `ChatSelection`, Mastery and Reading sources |
+| **2a (parallel with 1)** | ✓ Done — shadow evaluator. Pending labels and timing results from consenting participants | Offers computed in shadow mode, measured and labeled | — | Mastery queue, Practice store, occurrence policy rules |
+| **2b** | ✓ Done — scoped Windows-checked pilot for Mastery and Practice. Pending packaged Linux and learner outcomes | Visible suggestions with reason, snooze, dismiss, stop and correction, opening the exact Mastery objective or Practice question | 2a eligibility and timing targets only | Offer card patterns, Mastery tools, override and void paths |
+| **1b** | ✓ Done — browser Continue for chat and private reviews. Pending physical phone check and additional work kinds | **Continue** card and resume targets across all work | 1 | Resume target table |
+| **2c** | Pending — accepted prepare-for-later brief and additional sources | An offer that prepares a review for later | 1, 2b | Experience B brief |
+| **3** | Pending — contextual research, canonical result and reviewed editions | Research from an earlier conversation; one canonical result exported to PDF and DOCX, then editions | 1 (executor, result, return) | Deep Research phases, citation ids, python-docx, reportlab, python-pptx, LibreOffice preview |
+| **4** | Pending — per-user host, qualified adapter and identity-bound resume | Delegate to Codex on a qualified host and return to the same session and result | 0, 1 | Codex adapter, NDJSON stream, work item and receipts |
+| **5** | Pending — policy approval, live effects, linked delivery and rollout | Learner route, educators, institutions, one real provider effect, self-delivery channel, daily brief, templates | 1–3 and policy decisions | Learning grants, guardians, exact approval, delivery receipts |
 
 ## Milestone 0 — Close the My Agents exposure (GAP-45)
 
@@ -39,7 +41,7 @@ The previous hypothesis for the first milestone holds: a user selects one learni
 
 ## Milestone 1 — A private study review that finishes and follows you
 
-**Outcome.** On a laptop, the user selects messages from one AVEN conversation (or a Mastery objective or reading material) and accepts **Prepare review**. They close the laptop. On a phone, the status card in the originating conversation and Inbox → **Ready** open the same verified result. The user marks it complete, accepts a partial result, or asks for changes. The **Continue** card follows in step 1b ([spec §4](coworker-product-and-ux-spec.md#4-experience-b--prepare-a-study-review-from-one-session-first-milestone), [§3](coworker-product-and-ux-spec.md#3-experience-a--continue-on-another-device)).
+**Outcome.** On a laptop, the user selects messages from one AVEN conversation and accepts **Prepare review**. They close the laptop. On a phone, the status card in the originating conversation and Inbox → **Ready** open the same verified result. The user marks it complete, accepts a partial result, or asks for changes. The **Continue** card follows in step 1b ([spec §4](coworker-product-and-ux-spec.md#4-experience-b--prepare-a-study-review-from-one-session-first-milestone), [§3](coworker-product-and-ux-spec.md#3-experience-a--continue-on-another-device)).
 
 ### Architecture
 

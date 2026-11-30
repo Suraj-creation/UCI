@@ -79,11 +79,13 @@ OpenClaw connects sender admission, recurring work and destination-aware deliver
 
 AVEN baseline `b16f374f78972e348d2e5270d06f994eee3b07d7`. The rows below propose qualification scenarios for its existing services.
 
-| Existing AVEN owner | Acceptance scenario |
-|---|---|
-| Responsibility memory store | Create two derived facts from one source, preview forget, revoke that source, rerun ingestion, and report retained transcript/artifact copies separately. Both intended removals must remain removed. [AVEN memory](../../../deeptutor/services/responsibility/memory_store.py) |
-| Occurrence and effects ledger with Companion/Partner delivery | Lose the provider acknowledgment after dispatch. Preserve the occurrence, distinguish unknown delivery from confirmed failure, and offer inspection before any retry. A confirmed result must reconnect to its target channel and original responsibility. [AVEN effects](../../../deeptutor/services/responsibility/effects_dispatcher.py) · [Occurrences](../../../deeptutor/services/responsibility/occurrence_store.py) |
-| Existing computer ownership and Partner identity | Pair a sender on one account, request a different profile’s device and verify denied access. Grant one scoped action, revoke it before use, and verify the old request cannot dispatch. [AVEN computer ownership](../../../deeptutor/services/responsibility/computer_owner.py) |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Existing AVEN owner | Acceptance scenario |
+| --- | ---|---|
+| Pending · GAP-09, GAP-41, GAP-53 | Responsibility memory store | Create two derived facts from one source, preview forget, revoke that source, rerun ingestion, and report retained transcript/artifact copies separately. Both intended removals must remain removed. [AVEN memory](../../../deeptutor/services/responsibility/memory_store.py) |
+| Pending · GAP-13, GAP-23, GAP-40 | Occurrence and effects ledger with Companion/Partner delivery | Lose the provider acknowledgment after dispatch. Preserve the occurrence, distinguish unknown delivery from confirmed failure, and offer inspection before any retry. A confirmed result must reconnect to its target channel and original responsibility. [AVEN effects](../../../deeptutor/services/responsibility/effects_dispatcher.py) · [Occurrences](../../../deeptutor/services/responsibility/occurrence_store.py) |
+| Pending · GAP-06, GAP-19, GAP-21 | Existing computer ownership and Partner identity | Pair a sender on one account, request a different profile’s device and verify denied access. Grant one scoped action, revoke it before use, and verify the old request cannot dispatch. [AVEN computer ownership](../../../deeptutor/services/responsibility/computer_owner.py) |
 
 [intro]: https://github.com/openclaw/openclaw/blob/c98816b7d4dee0608b760884949058eb71128aff/README.md
 [ui]: https://github.com/openclaw/openclaw/blob/c98816b7d4dee0608b760884949058eb71128aff/docs/web/control-ui.md

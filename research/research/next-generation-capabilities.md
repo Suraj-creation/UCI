@@ -54,6 +54,8 @@ Hermes skill creation and Grok's demonstrate-and-save show a discoverable path f
 
 ## 10. Differentiation choices for AVEN
 
+**✓ Done** in a scoped adult pilot: model-free Mastery and Practice suggestions with current-source checks and reviewable controls. **Pending**: human usefulness and later learning outcomes, broader routines and providers, owner-reviewed reusable procedures, and generalized handoffs. See the [AVEN gap register](aven/agent-capability-gap-analysis.md#46-build-status-by-gap) for the individual checks and evidence.
+
 1. **Verified follow-through.** Combine owner-approved scope, source revision, worker lease, artifact verifier and result/decision notice. Measure correct return, partial completion and recovery before broader automation.
 2. **Quiet, evidence-linked assistance.** Work from one authorized source, keep suggestions private and measure whether people act or dismiss, alongside missed events.
 3. **Memory correction that reaches the work.** Test how a per-item correction affects approved recall, cached documents and already delivered copies.

@@ -68,9 +68,11 @@ Source-linked decisions and an explicit owner completion step help a person tell
 
 These are proposed qualification cases for Companion, Partner, the durable turn service and the existing responsibility ledger. [AVEN capability analysis](../aven/agent-capability-gap-analysis.md)
 
-| Existing seam | Acceptance check and reason |
-|---|---|
-| Responsibility occurrences, effects and Partner review | Start a brief and two independent drafts. Withhold approval for one recipient. The other work finishes, the pending action survives reopening, and reopening alone never sends it. Changing the recipient invalidates the earlier approval. This measures continuity across a delayed decision. |
-| Companion brief and /responsibilities | Simulate a low-activity week, a quiet interval and a missed check. Show the last check, next check, data freshness and reason for any pause. Resume explicitly and deliver one catch-up summary within the configured budget. This prevents a quiet inbox from concealing a stalled monitor. |
-| Evidence and memory controls | Scope a fixture to mailbox A with a distractor in B. Revoke A after the first run. The next run cannot read A, cannot silently substitute B, and explains how the owner can correct retained memory or remove the earlier artifact. |
-| Effect execution and artifact review | An external service accepts authorization and then rejects fulfilment. Show the reviewed amount, status and receipt or failure. A retry cannot duplicate a successful effect. Keep the file ready for review distinct from external delivery and from owner-confirmed closure. |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Existing seam | Acceptance check and reason |
+| --- | ---|---|
+| Pending · GAP-01, GAP-04, GAP-25 | Responsibility occurrences, effects and Partner review | Start a brief and two independent drafts. Withhold approval for one recipient. The other work finishes, the pending action survives reopening, and reopening alone never sends it. Changing the recipient invalidates the earlier approval. This measures continuity across a delayed decision. |
+| Pending · GAP-13, GAP-33, GAP-40 | Companion brief and /responsibilities | Simulate a low-activity week, a quiet interval and a missed check. Show the last check, next check, data freshness and reason for any pause. Resume explicitly and deliver one catch-up summary within the configured budget. This prevents a quiet inbox from concealing a stalled monitor. |
+| Pending · GAP-09, GAP-19, GAP-53 | Evidence and memory controls | Scope a fixture to mailbox A with a distractor in B. Revoke A after the first run. The next run cannot read A, cannot silently substitute B, and explains how the owner can correct retained memory or remove the earlier artifact. |
+| Pending · GAP-02, GAP-24, GAP-37 | Effect execution and artifact review | An external service accepts authorization and then rejects fulfilment. Show the reviewed amount, status and receipt or failure. A retry cannot duplicate a successful effect. Keep the file ready for review distinct from external delivery and from owner-confirmed closure. |

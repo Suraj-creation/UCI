@@ -8,6 +8,8 @@ Use the [maturity ladder](../agent-capability-taxonomy.md#maturity-ladder) for a
 
 ## Current verification at the checkout
 
+The checks in this section are from the November 21 research checkout. See the next section for evidence added on November 22.
+
 | Check | Result | Scope and limits |
 |---|---|---|
 | Qualified Windows storage preflight | Passed | Windows 11 build 26200, 64-bit CPython 3.13.15 / SQLite 3.53.1, local path checked before database creation. Existing evaluation runner creates an isolated owned home. [Runner](../../../scripts/verify_responsibility_slice.py), [Readiness guide](../../../docs-for-user/responsibility-lifecycle-evaluation.md). |
@@ -20,6 +22,10 @@ The fresh broad suite and focused phase overlap. Their totals measure separate r
 
 ## Readiness by operation
 
+Status below includes implementation and evidence through `d372af20d`. Each check applies to the named workload and configuration. All outstanding acceptance cases remain **Pending**.
+
+For the November 22 documentation audit, 97 focused Windows backend tests passed against `work` through `d372af20d` using Python 3.12.10 and a fresh test home. They covered Continue, scoped Study Suggestions, review source checks, ledger recovery and execution, and local subagent boundaries. Packaged browser and live-provider results below come from the linked implementation records.
+
 | Operation | Best evidence here | Outstanding acceptance |
 |---|---|---|
 | Interactive chat, turn recovery and cancellation | Backend-functional paths and fresh service selection. Older tests and docs include multiworker ownership and replay. [Application service](../../../deeptutor/app/service.py), [Current tests](../../../tests/app/test_turn_application_service.py). | Live availability/soak under deployment settings including store and coordinator choice. |
@@ -28,7 +34,10 @@ The fresh broad suite and focused phase overlap. Their totals measure separate r
 | Effects and private notifications | M3 for the controlled effects and notice delivery path. Exact native approval, versioned review, original outcome and synthetic notices are implemented. [Effect and Inbox contract](../../../spec/backend/services/responsibility.md). | Provider-specific accepted/failed/unknown effects, independent decision notice delivery/ack and approval from any linked surface. |
 | Scope and governed memory | M4 for the named native memory fixture, with correct owned item correction, deletion, scoped reads and artifact withdrawal. [Repository browser results](../../../spec/egm/persistent-personal-agent/implementation/coworker_convergence_2026-11-21.md#final-packaged-browser-qualification). | Production lifetimes, actual retained copies, cross-store correction and coordinated writable restore. |
 | Computer and stop | M4 for the pinned Windows worksheet's named actions and witness cases. Broader browser/desktop/terminal support is a separate capability. [Computer contract](../../../spec/backend/services/responsibility.md#level-8-windows-computer-evaluation). | Approved Scenario C host, pinned guest, isolated display/terminal, network, quotas, session ownership and host-loss recovery. |
-| Proactive discovery | D in the inventory. Relevant scheduling and inbox mechanics have fixture coverage, with no established live triage quality. [Occurrence policy](../../../deeptutor/services/responsibility/occurrence_policy.py). | Permissioned representative source, labels, precision/recall and interruption budget, quiet behavior and cost. |
+| Private study review | **✓ Done — enrolled adults, one conversation.** Scoped execution/recovery, one live model, packaged Windows and Linux, and an Android return check. [Pilot results](coworker-implementation-plan.md#5-return-to-the-same-result) | Cohort usage and latency, wider workloads and full production gates. |
+| Exact browser return | **✓ Done — browser Continue.** Packaged Windows and Linux evidence across independent desktop and phone-sized sessions. [Continue results](coworker-implementation-plan.md#step-1b--continue) | Physical phone proof, additional stores and linked surfaces. |
+| Proactive discovery | **✓ Done — two-signal adult pilot.** Scoped read-only selection with consent, audit history, quiet windows and caps. Packaged Windows evidence covers native Mastery and Practice records. [Offer results](coworker-implementation-plan.md#step-2a-and-2b--study-suggestions) | Packaged Linux and real timing, precision/recall, usefulness and learner outcomes. |
+| My Agents shared-server safeguard | **✓ Done.** Host-local use is refused on authenticated servers and allowed local runs have a deadline and verified stop. [My Agents results](coworker-implementation-plan.md#1-shared-server-my-agents-safety) | First qualified per-user runner and identity-bound persistent resume. |
 | Operations and linked access | Native gated rollout and restart/retirement evidence for the evaluation profile. [Current gap audit](../../../spec/egm/persistent-personal-agent/implementation/production_gap_audit_2026-11-20.md). | Coordinated backup/restore and offboarding, separate credential revocation, usable support procedure and release objective. |
 
 ## Failure-mode catalogue and current evidence

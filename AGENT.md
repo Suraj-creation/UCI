@@ -20,6 +20,17 @@ Invoke `$engineering-workflow` in Codex, `/engineering-workflow` in Claude Code,
 - Respect layering in `.importlinter` and `web/.dependency-cruiser.cjs`.
 - Keep diffs small; no unrequested abstractions.
 
+## After any implementation
+
+Keep the final reply brief and use plain English. Say what the user asked for, what you finished and what it lets them do, and what remains. Name any approval, check, or other blocker that is still open. Use the original request list for exact counts. A reply might say “You asked for 30 items. I finished 10, and 20 are still pending.” Count unfinished items as pending and briefly say what is missing. If everything is done, say so. Use technical terms only when they help the user decide what to do next.
+
+## Coworker and personal-agent status
+
+Start with the [AVEN implementation status](research/research/aven/implementation-status.md) and follow it to the matching spec, plan and checks. Check the current branch’s code and evidence before choosing work or changing a status. After implementation, update the corresponding feature or plan row and link the evidence.
+
+- **✓ Done**, **Yes**, or `[x]` means the item is implemented and checked within the scope shown. Name any limit, such as an adult pilot or a closed test.
+- **Pending** or `[ ]` means work, verification or approval is still open. Work in progress and work awaiting approval stay pending. If one part is done, mark that part separately and name what still needs work.
+
 ## Spec workflow (Elephant-Goldfish Model, plugin `egm@egm`)
 `spec/` is the source of truth. Read the matching contract before changing a package; update it in the same change.
 EGM artifact directory: spec/egm

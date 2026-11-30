@@ -6,6 +6,31 @@ This document describes the next Coworker experiences in plain language. For eac
 
 **Labels.** **Today** means behavior that exists in the inspected checkout, with its classification (Product, Closed evaluation, Harness only, UI > backend). **Proposed** means behavior this spec asks for. **Decision** points to an open question in [§12](#12-decisions-that-need-more-evidence).
 
+## Implementation status by experience
+
+Checked against `work` through `d372af20d`. The detailed journeys below include both the implemented slices and the intended experience. Status applies to each row’s stated scope. Decisions awaiting evidence or approval stay **Pending** in [§12](#12-decisions-that-need-more-evidence).
+
+| Experience | Status | Feature or acceptance scope |
+|---|---|---|
+| Shared behavior | ✓ Done | Native owner controls and original receipts within the closed evaluation. Private review also records run status separately from owner closure. |
+| Shared behavior | Pending | Common work and decision state across new work kinds, linked channels, canonical search and all renderers. |
+| A · Continue | ✓ Done | Up to three items, exact chat and review places, saved section focus, sign-in return, and idle turn replay. Windows and Linux packaged browser checks. |
+| A · Continue | Pending | Physical phone proof, additional work kinds and linked clients. |
+| B · Study review | ✓ Done | Adult enrollment, single-conversation picker and confirmed brief, protected execution, criterion checks, and partial or complete owner decisions. |
+| B · Study review | ✓ Done | Same private revision through Chat and Inbox, access-checked Markdown, and recovery evidence within the named pilot. |
+| B · Study review | Pending | Full cohort latency and usage and remaining integrated exit cases below. |
+| C · Study Suggestions | ✓ Done | Separate shadow and visible consent, holdout assignment, quiet hours, daily cap, stable signals and history, within the adult pilot. |
+| C · Study Suggestions | ✓ Done | Exact Mastery and Practice destinations, scoped reason and timing, snooze, dismiss, stop, reversible corrections and source rechecks. Native and packaged Windows browser evidence. |
+| C · Study Suggestions | Pending | Packaged Linux, real relevance and timing labels, visible usefulness and later unaided recall measurement. |
+| C · Adaptive help | Pending | Guided recap, three-question session, teach-back, preparation for later, daily brief, time-boxed plan, added sources and guardian permission. |
+| D · Contextual research | Pending | Accepted research brief, additional authorized sources, checkpointed claims and evidence, work questions and partial result. |
+| E · Result formats | ✓ Done | Access-checked Markdown for one private study-review revision. |
+| E · Result formats | Pending | Shared canonical result, equivalent PDF and DOCX, separately reviewed slide editions, previews and withdrawal across those read paths. |
+| F · CLI delegation | ✓ Done | Shared-server refusal and bounded local process stop in allowed settings. |
+| F · CLI delegation | Pending | Per-user host and credentials, job-specific scope, exact resume, artifact handoff and operational proof. |
+| Cohorts and delivery | Pending | Learner, guardian, educator and institution policies and permission tests, independent decision notices and external delivery. |
+| Quality and launch | Pending | Broader accessibility, physical devices and live reliability evidence beyond the checks already recorded for each pilot. |
+
 ## Contents
 
 1. [Who this is for and what “dependable” means](#1-who-this-is-for-and-what-dependable-means)
@@ -208,12 +233,12 @@ Resume targets are private to the account and workspace. Guardians and educators
 
 ### 3.7 Acceptance
 
-1. Accept on the laptop, close it, restart the run executor once, and open the phone. The phone shows the same result revision, through all four entry points.
-2. Lose the acceptance response on the laptop. The phone resolves it with **Check saved result** to the same work item. No duplicate is created.
-3. Open the conversation on two browsers and start a turn on one. The other shows it live, and its own send is held, not lost.
-4. Expire the token during the phone visit. After sign-in, the user lands on the same item, and an old confirmation is refused.
-5. Revoke workspace access. Both devices hide the item on the next request.
-6. Test at 360 × 640 and 1280 × 800 web viewports, then on a physical phone (still outstanding in the current evidence).
+1. **Pending.** restart and exact browser paths have separate evidence. Complete the combined four-entry and handset journey. Accept on the laptop, close it, restart the run executor once, and open the phone. The phone shows the same result revision, through all four entry points.
+2. **Pending.** original receipt lookup is implemented. Complete the packaged lost-response case across both browsers. Lose the acceptance response on the laptop. The phone resolves it with **Check saved result** to the same work item. No duplicate is created.
+3. **✓ Done.** packaged idle replay and held-send coverage in the web tests. Open the conversation on two browsers and start a turn on one. The other shows it live, and its own send is held, not lost.
+4. **Pending.** exact sign-in return is checked. Verify the expired confirmation in that same journey. Expire the token during the phone visit. After sign-in, the user lands on the same item, and an old confirmation is refused.
+5. **Pending.** scoped reads and outsider denial are checked. Verify revocation on both browsers in one run. Revoke workspace access. Both devices hide the item on the next request.
+6. **Pending.** both packaged viewports passed. The physical phone check for Continue remains open. Test at 360 × 640 and 1280 × 800 web viewports, then on a physical phone (still outstanding in the current evidence).
 
 ## 4. Experience B — Prepare a study review from one session (first milestone)
 
@@ -298,13 +323,13 @@ Owner choices: **Mark complete** (ready results) or **Accept as partial** (parti
 
 These follow the [roadmap exit evidence](recommended-capability-roadmap.md#milestone-1--a-private-study-review-that-finishes-and-follows-you):
 
-- One real review is prepared from permitted inputs.
-- A lost admission response is recovered.
-- One executor restart repeats no completed stage.
-- A blocked or withdrawn source is reported openly.
-- A second browser opens the result.
-- A stale or foreign-scope command is refused.
-- Budget and latency are reported for the named cohort.
+- **✓ Done.** one live model run with permitted fixture inputs. One real review is prepared from permitted inputs.
+- **Pending.** original-command replay is checked. Run the packaged lost-admission case. A lost admission response is recovered.
+- **✓ Done.** saved checkpoint recovery covered by focused tests. One executor restart repeats no completed stage.
+- **✓ Done.** named native withdrawal and access tests. A blocked or withdrawn source is reported openly.
+- **✓ Done.** same revision opened from Chat and Inbox in independently signed-in browsers. A second browser opens the result.
+- **✓ Done.** named API and source checks. A stale or foreign-scope command is refused.
+- **Pending.** collect cohort usage and latency. Budget and latency are reported for the named cohort.
 
 ## 5. Experience C — Proactive, adaptive learning help
 
@@ -480,12 +505,12 @@ See [§9](#9-permissions-by-cohort). In short:
 
 ### 5.10 Acceptance
 
-1. Replaying the same Mastery due signal produces one offer.
-2. Snooze and dismiss create zero practice results, zero work items and zero messages.
-3. A quiet-hours or cap suppression is recorded with its reason and visible in offer history.
-4. A correction changes later offers. The original evidence row stays in history, with a void flag only if the learner voided it.
-5. A guardian disabling the kind stops evaluation for that learner and hides open offers on both devices at the next request.
-6. A learner account cannot get an offer from unassigned material.
+1. **✓ Done.** scoped replay and dedupe tests. Replaying the same Mastery due signal produces one offer.
+2. **✓ Done.** offer actions do not write practice results, create work or dispatch messages. Snooze and dismiss create zero practice results, zero work items and zero messages.
+3. **✓ Done.** stored reasons and the visible pilot history. A quiet-hours or cap suppression is recorded with its reason and visible in offer history.
+4. **✓ Done.** correction changes future offers. Assessment records remain with Mastery and Practice. A correction changes later offers. The original evidence row stays in history, with a void flag only if the learner voided it.
+5. **Pending.** guardian opt-in and revocation route needs policy and implementation. A guardian disabling the kind stops evaluation for that learner and hides open offers on both devices at the next request.
+6. **Pending.** the current pilot blocks restricted learners. Verify assigned-material-only behavior when a learner route is approved. A learner account cannot get an offer from unassigned material.
 
 ### 5.11 Expansions after the first offers
 
@@ -561,11 +586,11 @@ The question shows the choices and a default with a deadline. For example: **If 
 
 ### 6.7 Acceptance
 
-1. The brief includes only the selected passages, and the result cites them by message id.
-2. A simulated unreadable source appears under **Couldn’t check**.
-3. A restart resumes without repeating completed blocks, and the citation ids are stable.
-4. Two conflicting sources are shown as a conflict, not merged.
-5. **Back to the conversation** works after a reload and on another browser.
+1. **Pending.** The brief includes only the selected passages, and the result cites them by message id.
+2. **Pending.** A simulated unreadable source appears under **Couldn’t check**.
+3. **Pending.** A restart resumes without repeating completed blocks, and the citation ids are stable.
+4. **Pending.** Two conflicting sources are shown as a conflict, not merged.
+5. **Pending.** **Back to the conversation** works after a reload and on another browser.
 
 ## 7. Experience E — One result, many formats
 
@@ -636,11 +661,11 @@ Renderers are deterministic server code that reads the stored revision. They do 
 
 ### 7.8 Acceptance
 
-1. Edit once. Export PDF and DOCX from that revision. Every claim id, number and citation appears in both, and the metadata names the revision.
-2. Create a PPTX edition. Its coverage list matches what the deck contains.
-3. Fail a render, then retry. The research run count is unchanged.
-4. Withdraw a source. Older exports follow the chosen policy on every route (Outputs, Inbox, conversation card).
-5. Preview on a 360 px viewport with no horizontal page scroll.
+1. **Pending.** Edit once. Export PDF and DOCX from that revision. Every claim id, number and citation appears in both, and the metadata names the revision.
+2. **Pending.** Create a PPTX edition. Its coverage list matches what the deck contains.
+3. **Pending.** Fail a render, then retry. The research run count is unchanged.
+4. **Pending.** Withdraw a source. Older exports follow the chosen policy on every route (Outputs, Inbox, conversation card).
+5. **Pending.** Preview on a 360 px viewport with no horizontal page scroll.
 
 ## 8. Experience F — Delegate to a CLI the person already uses
 
@@ -736,11 +761,11 @@ Adapters without a probe or a stop confirmation can be listed, but are marked **
 
 ### 8.8 Acceptance
 
-1. Connect Codex on one host. Start a job. Reopen it from the phone, see live progress, and resume the original session.
-2. Stop the job. The whole process tree exits and the exit is confirmed.
-3. Change the CLI account on the host. Resume is blocked with the account message.
-4. Take the host offline. The job shows waiting or unknown, and never runs elsewhere.
-5. A different AVEN account cannot see or use this connection.
+1. **Pending.** Connect Codex on one host. Start a job. Reopen it from the phone, see live progress, and resume the original session.
+2. **Pending.** verified local stop exists. Repeat on the qualified per-user host. Stop the job. The whole process tree exits and the exit is confirmed.
+3. **Pending.** Change the CLI account on the host. Resume is blocked with the account message.
+4. **Pending.** Take the host offline. The job shows waiting or unknown, and never runs elsewhere.
+5. **Pending.** A different AVEN account cannot see or use this connection.
 
 ## 9. Permissions by cohort
 
@@ -789,24 +814,24 @@ Enforcement:
 
 ## 12. Decisions that need more evidence
 
-| ID | Decision | Options | Evidence needed |
-|---|---|---|---|
-| **D-1** | Run executor placement | (a) In-app executor calling `TurnEngine` under owner leases; (b) a new provider-capable out-of-process worker class | Restart and isolation tests for (a); security review of provider egress for (b). Recommended: (a). |
-| **D-2** | Migration policy for the new responsibility schema level | Fresh new level with old levels read-only, vs an in-place migration | Owner approval; backup and restore drill |
-| **D-3** | Sync unsent drafts across devices | Never; per-draft **Save to this conversation**; automatic | User research on expectations; privacy review for shared devices |
-| **D-4** | Which spaced-review scheduler drives offers | Mastery only; Practice only; a merged view | Overlap analysis on real data; learner confusion test |
-| **D-5** | Learner-safe kind route and guardian consent | As proposed in [gap §4.5](agent-capability-gap-analysis.md#45-cohort-and-learner-policy-route), or a stricter variant | Policy and legal review per region; owner approval |
-| **D-6** | Pilot targets for offer usefulness | §5.7 thresholds | Shadow-mode labels from the pilot cohort |
-| **D-7** | Institution override for downloads after withdrawal | Default blocks AVEN-held downloads (§2.5); an institution may allow continued download of licensed material | Institution policy; licensing review |
-| **D-8** | Self-delivery channel | Web Push vs email to self vs both | Delivery-receipt reliability tests; cohort preferences |
-| **D-9** | Execution host agent | Build one, vs only support self-hosted and approved cloud environments | Security review; professional user demand |
-| **D-10** | Antigravity and Gemini CLI | Antigravity: investigate as the consumer path. Gemini CLI: qualify only for customers with eligible enterprise or paid API-key access | A current release check; a qualification run per path |
-| **D-11** | Educator role | Enforce the existing `teacher` role, vs a new class-scoped role | Institution interviews; data access review |
-| **D-12** | Class and exam dates source | Learner-entered; course schedule field; calendar connector | Which source educators maintain reliably |
-| **D-13** | Policy for ages 16–17 and unknown age | Teen rules with enablement; adult rules at 16; block until age is known | Legal review per region; institution input |
-| **D-14** | Who grants learner permissions | Guardian; institution; both with stricter-wins | Policy review; guardian and institution interviews |
-| **D-15** | Visibility of shared results after membership changes | Revoke on leave (default); keep for a grace period; owner decides | Institution policy; privacy review |
-| **D-16** | Run envelope scope beyond the first milestone | One source only; several sources; sources plus web | Evidence from the first milestone’s refusals and user requests |
+| ID | Status | Decision | Options | Evidence needed |
+|---|---|---|---|---|
+| **D-1** | ✓ Done — in-app review executor | Run executor placement | (a) In-app executor calling `TurnEngine` under owner leases; (b) a new provider-capable out-of-process worker class | Restart and isolation tests for (a); security review of provider egress for (b). Recommended: (a). |
+| **D-2** | Pending — wider migration approval and restore drill | Migration policy for the new responsibility schema level | Fresh new level with old levels read-only, vs an in-place migration | Owner approval; backup and restore drill |
+| **D-3** | Pending — cross-device draft decision. Drafts stay local today | Sync unsent drafts across devices | Never; per-draft **Save to this conversation**; automatic | User research on expectations; privacy review for shared devices |
+| **D-4** | Pending — wider overlap evidence. Pilot reads both queues and deduplicates proven matches | Which spaced-review scheduler drives offers | Mastery only; Practice only; a merged view | Overlap analysis on real data; learner confusion test |
+| **D-5** | Pending | Learner-safe kind route and guardian consent | As proposed in [gap §4.5](agent-capability-gap-analysis.md#45-cohort-and-learner-policy-route), or a stricter variant | Policy and legal review per region; owner approval |
+| **D-6** | Pending | Pilot targets for offer usefulness | §5.7 thresholds | Shadow-mode labels from the pilot cohort |
+| **D-7** | Pending | Institution override for downloads after withdrawal | Default blocks AVEN-held downloads (§2.5); an institution may allow continued download of licensed material | Institution policy; licensing review |
+| **D-8** | Pending | Self-delivery channel | Web Push vs email to self vs both | Delivery-receipt reliability tests; cohort preferences |
+| **D-9** | Pending | Execution host agent | Build one, vs only support self-hosted and approved cloud environments | Security review; professional user demand |
+| **D-10** | Pending | Antigravity and Gemini CLI | Antigravity: investigate as the consumer path. Gemini CLI: qualify only for customers with eligible enterprise or paid API-key access | A current release check; a qualification run per path |
+| **D-11** | Pending | Educator role | Enforce the existing `teacher` role, vs a new class-scoped role | Institution interviews; data access review |
+| **D-12** | Pending | Class and exam dates source | Learner-entered; course schedule field; calendar connector | Which source educators maintain reliably |
+| **D-13** | Pending | Policy for ages 16–17 and unknown age | Teen rules with enablement; adult rules at 16; block until age is known | Legal review per region; institution input |
+| **D-14** | Pending | Who grants learner permissions | Guardian; institution; both with stricter-wins | Policy review; guardian and institution interviews |
+| **D-15** | Pending | Visibility of shared results after membership changes | Revoke on leave (default); keep for a grace period; owner decides | Institution policy; privacy review |
+| **D-16** | Pending | Run envelope scope beyond the first milestone | One source only; several sources; sources plus web | Evidence from the first milestone’s refusals and user requests |
 
 ## 13. First implementation slice
 
@@ -823,16 +848,16 @@ Enforcement:
 
 **Exit checks** (all of these must pass):
 
-1. One real review from permitted inputs.
-2. A lost admission response (saved by AVEN) recovered from the other browser, and a request that never reached AVEN recovered on the originating device only.
-3. One executor restart with no repeated stage.
-4. A withdrawn source, reported.
-5. A stale confirmation and a foreign-scope command, both refused.
-6. Two-browser open through the conversation card and Inbox, landing on the same result revision.
-9. Access revoked after drafting and before publication: the draft is sealed and never shown.
-10. Cancel during a step: **Stopping…** then **Cancelled** only after the stop is confirmed; usage held until then.
-7. Budget and latency recorded.
-8. Packaged browser runs on Linux and Windows, plus one physical phone.
+1. One real review from permitted inputs. **✓ Done** — one live model run with permitted fixture inputs.
+2. A lost admission response (saved by AVEN) recovered from the other browser, and a request that never reached AVEN recovered on the originating device only. **Pending** — original replay and receipt lookup are implemented. Record paired packaged cases for saved and never-sent admissions.
+3. One executor restart with no repeated stage. **✓ Done** — tested recovery uses committed checkpoints.
+4. A withdrawn source, reported. **✓ Done** — source withdrawal and blocked reads covered by named tests.
+5. A stale confirmation and a foreign-scope command, both refused. **✓ Done** — stale and foreign-scope cases covered by focused checks.
+6. Two-browser open through the conversation card and Inbox, landing on the same result revision. **✓ Done** — exact revision in separately signed-in browser contexts.
+9. Access revoked after drafting and before publication: the draft is sealed and never shown. **✓ Done** — the native executor test revokes access during verification and prevents publication.
+10. Cancel during a step: **Stopping…** then **Cancelled** only after the stop is confirmed; usage held until then. **Pending** — ledger tests cover the stop condition and held usage. Finish the packaged stop check.
+7. Budget and latency recorded. **Pending** — one run records tokens. Cohort budget and latency results are still due.
+8. Packaged browser runs on Linux and Windows, plus one physical phone. **✓ Done** — Windows, Linux and Android checks for the private review return.
 
 ## 14. Hand-off to visual design
 

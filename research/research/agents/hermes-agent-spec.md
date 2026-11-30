@@ -82,13 +82,15 @@ The user can inspect a learned instruction, reject a stale replacement and see w
 
 Build the qualification work on AVEN’s current memory and computer profiles, TurnApplicationService, responsibility workers, occurrence/effect records and /responsibilities view. [AVEN capability analysis](../aven/agent-capability-gap-analysis.md)
 
-| Existing seam | Acceptance check and reason |
-|---|---|
-| Memory and profile review | Stage a preference correction, edit the target independently, then approve the stale proposal. Preserve the newer value, show both versions and require a fresh decision. Verify the result from a new Companion session and with another user’s profile present. |
-| Responsibility worker → channel effect | Execute a representative occurrence and kill the sender after the external system accepts the payload, before local acknowledgement. The ledger distinguishes generated output, pending delivery and unknown outcome. A restart cannot blindly send a duplicate. The owner can inspect the artifact and reconcile manually. |
-| Quiet monitoring and missed work | Trigger one unchanged day, one worker outage and one source failure. Surface a quiet success, an explicitly missed/caught-up occurrence and a failed-source result as distinct states. Keep a bounded history of what changed, including source IDs. |
-| Procedure reuse | Link a reviewed procedure revision to a recurring responsibility. Present the previous run’s state and current source data separately so the worker can explain a change. If a tool or grant is removed, suspend its effects, retain the artifact and show the owner what requires review. |
-| Computer profile selection | Revoke the configured browser profile before an authenticated task. The worker identifies the missing authorization, stays out of other profiles, and asks for the correct reconnection. Exercise this once through a real browser and provider before claiming production readiness. |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Existing seam | Acceptance check and reason |
+| --- | ---|---|
+| Pending · GAP-09, GAP-10 | Memory and profile review | Stage a preference correction, edit the target independently, then approve the stale proposal. Preserve the newer value, show both versions and require a fresh decision. Verify the result from a new Companion session and with another user’s profile present. |
+| Pending · GAP-13, GAP-40 | Responsibility worker → channel effect | Execute a representative occurrence and kill the sender after the external system accepts the payload, before local acknowledgement. The ledger distinguishes generated output, pending delivery and unknown outcome. A restart cannot blindly send a duplicate. The owner can inspect the artifact and reconcile manually. |
+| Pending · GAP-13, GAP-44, GAP-50 | Quiet monitoring and missed work | Trigger one unchanged day, one worker outage and one source failure. Surface a quiet success, an explicitly missed/caught-up occurrence and a failed-source result as distinct states. Keep a bounded history of what changed, including source IDs. |
+| Pending · GAP-18, GAP-19, GAP-35 | Procedure reuse | Link a reviewed procedure revision to a recurring responsibility. Present the previous run’s state and current source data separately so the worker can explain a change. If a tool or grant is removed, suspend its effects, retain the artifact and show the owner what requires review. |
+| Pending · GAP-06, GAP-07, GAP-08 | Computer profile selection | Revoke the configured browser profile before an authenticated task. The worker identifies the missing authorization, stays out of other profiles, and asks for the correct reconnection. Exercise this once through a real browser and provider before claiming production readiness. |
 
 [setup]: https://github.com/NousResearch/hermes-agent/blob/aeb5a071069dbd85d85f2c8d44337f16df29d475/website/docs/getting-started/quickstart.md
 [memory]: https://github.com/NousResearch/hermes-agent/blob/aeb5a071069dbd85d85f2c8d44337f16df29d475/website/docs/user-guide/features/memory.md
