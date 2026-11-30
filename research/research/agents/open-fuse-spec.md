@@ -76,11 +76,13 @@ OpenFuse makes an uncertain external result inspectable and distinguishes losing
 
 AVEN baseline `b16f374f78972e348d2e5270d06f994eee3b07d7`. The rows below propose qualification scenarios for its existing services.
 
-| Existing AVEN owner | Qualification to add |
-|---|---|
-| Responsibility effect dispatcher and review UI | Revoke/replace a connected account or change reviewed content before dispatch. Require a fresh decision, persist one disposition and reconcile an ambiguous send before retry. [AVEN effect dispatcher](../../../deeptutor/services/responsibility/effects_dispatcher.py) |
-| Occurrence ledger and responsibility inbox | Crash after computing a changed page baseline and before recording delivery. The same source change must produce one durable, reopenable notice. A harmless relative-time update should stay quiet. [AVEN occurrence store](../../../deeptutor/services/responsibility/occurrence_store.py) |
-| Existing computer profile, ownership and sandbox contracts | For each enabled provider, verify stop/restart persistence, session ownership, command limits and which route actually controls external writes. Show the active provider and last confirmed result in the existing responsibility detail. [AVEN computer runtime](../../../deeptutor/services/responsibility/computer_runtime.py) |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Existing AVEN owner | Qualification to add |
+| --- | ---|---|
+| Pending · GAP-01, GAP-02, GAP-19 | Responsibility effect dispatcher and review UI | Revoke/replace a connected account or change reviewed content before dispatch. Require a fresh decision, persist one disposition and reconcile an ambiguous send before retry. [AVEN effect dispatcher](../../../deeptutor/services/responsibility/effects_dispatcher.py) |
+| Pending · GAP-13, GAP-40, GAP-50 | Occurrence ledger and responsibility inbox | Crash after computing a changed page baseline and before recording delivery. The same source change must produce one durable, reopenable notice. A harmless relative-time update should stay quiet. [AVEN occurrence store](../../../deeptutor/services/responsibility/occurrence_store.py) |
+| Pending · GAP-07, GAP-08, GAP-15 | Existing computer profile, ownership and sandbox contracts | For each enabled provider, verify stop/restart persistence, session ownership, command limits and which route actually controls external writes. Show the active provider and last confirmed result in the existing responsibility detail. [AVEN computer runtime](../../../deeptutor/services/responsibility/computer_runtime.py) |
 
 [intro]: https://github.com/CopilotKit/openfuse/blob/67580f16059d9c10111db00768e8a235d06cafdc/README.md
 [workspace]: https://github.com/CopilotKit/openfuse/blob/67580f16059d9c10111db00768e8a235d06cafdc/apps/mobile/src/workspace.tsx

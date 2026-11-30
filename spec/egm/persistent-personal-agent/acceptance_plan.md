@@ -2,6 +2,22 @@
 
 Corrective update: 2026-11-04. Newly authored prerequisites and assertions based on the handoff's A-G capability index. These are not recovered original assertions. All scenarios are **specified, not executed**. A documentation check does not change that state.
 
+## Current acceptance status
+
+All seven full scenarios remain **Pending** through `d372af20d`. Implemented and checked parts are listed below. A closed fixture or adult pilot can establish its own result. Full acceptance still needs the workload, provider, device and scope required by each scenario.
+
+| Scenario | Status | Checked scope and remaining proof |
+|---|---|---|
+| A · Research and verified delivery | Pending | Offline U2 and the private study review return checked results. Qualify broader research, live sources and verified delivery. |
+| B · Interruption and unknown effects | Pending | Original receipts, worker fencing, saved checks and fake-effect reconciliation have named tests. Qualify the full interruption sequence and a live uncertain effect. |
+| C · Isolated computer and human control | Pending | Windows worksheet takeover, stop and bounded recovery are checked. Qualify general display, terminal, browser custody, handback and host loss. |
+| D · Exact-action approval | Pending | Native exact decisions and one fake receiver are checked. Qualify a real operation and linked-surface authority. |
+| E · Proactive work and notification policy | Pending | Closed occurrence and notice fixtures and separate adult Study Suggestions are implemented. Qualify real schedule or event admission and durable delivery. |
+| F · Non-admin cross-user denial | Pending | Named native routes and pilot scope checks deny foreign accounts and workspaces. Run the full cross-surface and cross-provider scenario. |
+| G · Authenticated continuity | Pending | Native browsers and Continue restore scoped places with replay and access checks. Qualify real linked clients, independent revocation and the full scenario. |
+
+[Convergence evidence](implementation/coworker_convergence_2026-11-21.md#final-packaged-browser-qualification) · [Programme ledger](programme/PROGRAMME_LEDGER.md#3-capability-status) · [AVEN implementation status](../../../research/research/aven/implementation-status.md)
+
 ## Common prerequisites and evidence
 
 Use a disposable configured host, a store whose transaction/claim behavior is under test, synthetic non-admin users Alice and Bob in separate workspaces, finite limits, pinned adapters, deterministic clock/failure controls and observable fake providers for effects. No private accounts, paid enrollment, real outbound messages or production outage is needed for the controlled fixture. Scenario C additionally needs a real isolated computer and controlled test site; a fake screenshot cannot pass it. Later live provider/channel qualification has its own account/grant and spend configuration.

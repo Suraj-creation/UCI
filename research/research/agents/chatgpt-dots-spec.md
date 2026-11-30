@@ -143,14 +143,16 @@ flowchart LR
 
 Build from the [current AVEN capability inventory](../aven/existing-capability-inventory.md). AVEN has Companion, the responsibility ledger, an Inbox, scoped memory, evaluated effect approvals and a bounded computer profile.
 
-| Existing AVEN surface | Acceptance scenario derived from Dots |
-|---|---|
-| Companion → Responsibilities | Native review records the authorized sources, audience, notification condition and outcome criteria. A lost response recovers the original responsibility and draft at the same workspace. |
-| Inbox, owner cuts and artifacts | Reopen from an alert to the exact decision, stale decision explanation or artifact version. Show child completion, result verification and notification delivery independently. |
-| Occurrence and discovery | Qualify explicit scheduling on the current occurrence owner. Run discovery with read-only grants, propose one source-linked private offer after dedupe, and measure relevance and noise before unattended promotion. |
-| Effect review and receipts | A changed audience, scope or content invalidates old consent. A stale channel link opens an authorized review only. A paused parent, disabled schedule and stopped child each report the corresponding effect and outstanding work. |
-| Computer supervision | An eligible UI takeover must visibly transfer the session and block agent actions until explicit return. Expired sign-in or unreachable host yields a scoped recovery state and preserves the task. |
-| Governed memory | A per-item correction or deletion removes stale recall at the appropriate scope. Source revocation ends new reads and identifies which stored copies still need action. |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Existing AVEN surface | Acceptance scenario derived from Dots |
+| --- | ---|---|
+| Pending · GAP-03, GAP-14 | Companion → Responsibilities | Native review records the authorized sources, audience, notification condition and outcome criteria. A lost response recovers the original responsibility and draft at the same workspace. |
+| Pending · GAP-24, GAP-25, GAP-27 | Inbox, owner cuts and artifacts | Reopen from an alert to the exact decision, stale decision explanation or artifact version. Show child completion, result verification and notification delivery independently. |
+| Pending · GAP-11, GAP-13, GAP-46 | Occurrence and discovery | Qualify explicit scheduling on the current occurrence owner. Run discovery with read-only grants, propose one source-linked private offer after dedupe, and measure relevance and noise before unattended promotion. |
+| Pending · GAP-01, GAP-15, GAP-23 | Effect review and receipts | A changed audience, scope or content invalidates old consent. A stale channel link opens an authorized review only. A paused parent, disabled schedule and stopped child each report the corresponding effect and outstanding work. |
+| Pending · GAP-06, GAP-07, GAP-08 | Computer supervision | An eligible UI takeover must visibly transfer the session and block agent actions until explicit return. Expired sign-in or unreachable host yields a scoped recovery state and preserves the task. |
+| Pending · GAP-09, GAP-53 | Governed memory | A per-item correction or deletion removes stale recall at the appropriate scope. Source revocation ends new reads and identifies which stored copies still need action. |
 
 ## Sources
 

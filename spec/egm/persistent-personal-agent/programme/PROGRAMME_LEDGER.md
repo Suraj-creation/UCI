@@ -1,6 +1,6 @@
 # AVEN programme ledger
 
-Last updated: 2026-11-21 (Coworker, Inbox and recovery convergence). Branch `work`. This ledger records status and sequencing; it replaces neither owner decisions nor linked evidence. Historical results remain historical; broader qualification blockers are explicit.
+Last updated: 2026-11-22 (Coworker pilots and capability statuses through `d372af20d`). Branch `work`. This ledger records status and sequencing; it replaces neither owner decisions nor linked evidence. Historical results remain historical; broader qualification blockers are explicit.
 
 ## 1. Current state
 
@@ -20,7 +20,8 @@ Last updated: 2026-11-21 (Coworker, Inbox and recovery convergence). Branch `wor
 | N8 profile custody follow-up | A local operator probe preserves a synthetic Chromium profile across three stop-confirmed jobs and verifies a fixed terminal read of the exported report. Product handback and native desktop qualification remain open. | [Alternative runtime and profile qualification](../implementation/slice_08_profile_qualification.md) |
 | N9 Scenario C extension | Native qualification-based worksheet admission, original-job stop and recovery hardening, and scoped owner controls. Whole Scenario C remains open. | [Design](../implementation/slice_09_design.md) · [Verification](../implementation/slice_09_results.md) · [Handoff](../implementation/slice_09_qualification.md) |
 | Native continuity and production gap audit | Same-account desktop and phone web continuity exercised on one parent, with bounded reconnect and durable stale-command rejection. Current artifact views honor withdrawal and the owner logs maintenance faults. Whole G and production release remain open. | [Gap audit and evidence](../implementation/production_gap_audit_2026-11-20.md) |
-| N9 and operations | Planned. N7 includes a qualified local inspection cut. | §3–4 |
+| Newer Coworker releases | Private study review, browser Continue and Study Suggestions work in the scopes below. | [AVEN implementation status](../../../../research/research/aven/implementation-status.md) |
+| Operations | Pending — N7 includes a qualified local inspection cut. Coordinated writable restore and broader rollout are pending. | §3–4 |
 | Evidence recovery | All five continuation/Slice 2/Slice 3 archives are tracked and CRC-verified; extracted `.superpowers/` evidence stays ignored | [N3 results](../implementation/slice_03_results.md) |
 
 Open owner items carried from the companion delivery, none of which blocks the next design:
@@ -36,24 +37,27 @@ D01–D14 and their follow-ups govern and are not reopened: one canonical parent
 
 ## 3. Capability status
 
-Status values: **Done** (implemented, reviewed, evidence recorded), **Designed** (reviewed plan awaiting approval), **Not started**.
+Use **✓ Done** for the exact implemented and checked scope. Use **Pending** for unfinished scope, missing evidence or open approval. A checked closed evaluation carries only the audience and actions named in its results.
 
 | Capability | Requirements | Status | Slice |
 | --- | --- | --- | --- |
-| Responsibility admission, controls, receipts, history | CAP-01, LOCAL-W01/02, D01/D03/D08 | Done (tracking only) | Slice 1 |
-| Chat-and-voice interaction surface | CAP-08 (web only) | Done | Companion |
-| Failure-case fixture catalogue | feeds B, B-LR01–04, D, E | Research artefact written 2026-11-15 | N1 |
-| Planner handoff: worker claim, attempt, checkpoint, recovery (synthetic) | CAP-01/04, LOCAL-W06–W09/W11 (canonical half), B-LR01/03 display, D03/D05/D07 | **Implemented**; backend independently reviewed (0 critical, 0 important open); awaiting owner inspection | Slice 2 (N2) — [results](../implementation/slice_02_results.md) |
-| Whole-parent accounting and reservations | D10, LOCAL-W12, GF-06 | **Implementation complete**; A–F independently reviewed with 0 open production findings; Linux qualification deferred by owner; companion browser regression remains open | N3 — [results](../implementation/slice_03_results.md) |
-| Effect intent, exact-action approval, unknown-outcome reconciliation | CAP-06, D, B-LR02/04, D06/D13 | **Implemented fake/native slice**,0 open Critical/Important/Minor source findings; qualified scope and blockers recorded, no production/live-provider claim | N4 — [results](../implementation/slice_04_results.md) |
-| Research assignments, evidence, challenge, artifacts (U2) | CAP-03, A, LOCAL-W13–W18/W20 | **Implemented and exercised in the closed fixture**; live acquisition, broader audience/delivery and real-provider qualification remain open | N5 — [evidence](#n5-offline-u2-implementation-handoff--2026-11-19) |
-| Isolated computer, browser, files, takeover | CAP-05, C | **Implemented in the closed Windows worksheet evaluation** with qualification-based selection and protected owner recovery. Live web, native desktop, terminal and persistent-profile handback remain outside product qualification. | [N8 results](../implementation/slice_08_results.md) · [N9 qualification](../implementation/slice_09_qualification.md) |
-| Proactive schedules, events, attention | CAP-07, E, D09 | **Implemented in the closed fixture**; live monitoring, external delivery and whole E/F qualification remain open | N6 — [results](#n6-closed-occurrences-and-delivery--2026-11-19) |
-| Governed memory and artifact lifecycle | D11/D12, GF-08 | **Implemented in the closed fixture** with exact owner approval, scoped recall, correction, expiry, deletion and withdrawal | [N7 results](../implementation/slice_07_results.md) |
-| Authenticated multi-surface continuity | CAP-08, G, D13 | Native desktop and phone web exercised against one canonical parent. Linked CLI/SDK or IM selection, operation qualification and independent revocation remain open. | [Native continuity](../implementation/production_gap_audit_2026-11-20.md#native-browser-evidence) |
-| Backup, restore, monitoring, rollout | D14, OPS rows | Not started | Operations |
+| Responsibility admission, controls, receipts, history | CAP-01, LOCAL-W01/02, D01/D03/D08 | ✓ Done — tracking only | Slice 1 |
+| Chat-and-voice interaction surface | CAP-08 (web only) | ✓ Done — web | Companion |
+| Failure-case fixture catalogue | feeds B, B-LR01–04, D, E | ✓ Done — research catalogue written on 2026-11-15 | N1 |
+| Planner handoff: worker claim, attempt, checkpoint, recovery (synthetic) | CAP-01/04, LOCAL-W06–W09/W11 (canonical half), B-LR01/03 display, D03/D05/D07 | ✓ Done — closed synthetic handoff. Owner inspection remains pending | Slice 2 (N2) — [results](../implementation/slice_02_results.md) |
+| Whole-parent accounting and reservations | D10, LOCAL-W12, GF-06 | ✓ Done — fixture accounting and reservations. Pending Linux qualification and the N3 browser gate | N3 — [results](../implementation/slice_03_results.md) |
+| Effect intent, exact-action approval, unknown-outcome reconciliation | CAP-06, D, B-LR02/04, D06/D13 | ✓ Done — native exact review and fake receiver. Real provider qualification remains pending | N4 — [results](../implementation/slice_04_results.md) |
+| Research assignments, evidence, challenge, artifacts (U2) | CAP-03, A, LOCAL-W13–W18/W20 | ✓ Done — closed fixture. Live sources, wider audience and real delivery remain pending | N5 — [evidence](#n5-offline-u2-implementation-handoff--2026-11-19) |
+| Isolated computer, browser, files, takeover | CAP-05, C | ✓ Done — closed Windows worksheet with protected owner recovery. Live web, desktop, terminal and persistent-profile handback remain pending | [N8 results](../implementation/slice_08_results.md) · [N9 qualification](../implementation/slice_09_qualification.md) |
+| Proactive schedules, events, attention | CAP-07, E, D09 | ✓ Done — closed routines fixture. Live monitoring, external delivery and whole E/F qualification remain pending | N6 — [results](#n6-closed-occurrences-and-delivery--2026-11-19) |
+| Governed memory and artifact lifecycle | D11/D12, GF-08 | ✓ Done — closed memory fixture, including exact review, recall, correction, expiry, deletion and withdrawal | [N7 results](../implementation/slice_07_results.md) |
+| Authenticated multi-surface continuity | CAP-08, G, D13 | Pending — native web continuity works within the named scope. Linked access and independent revocation remain open | [Native continuity](../implementation/production_gap_audit_2026-11-20.md#native-browser-evidence) |
+| Private study review | CAP-01/03/04/06/08 | ✓ Done — adult pilot using one conversation. Wider workloads and cohort measurement remain pending | [Review evidence](../../../../research/research/aven/coworker-implementation-plan.md#5-return-to-the-same-result) |
+| Continue | CAP-08 | ✓ Done — signed-in browser return to chat and review places. Physical phone and linked clients remain pending | [Continue evidence](../../../../research/research/aven/coworker-implementation-plan.md#step-1b--continue) |
+| Study Suggestions | CAP-07 | ✓ Done — scoped adult pilot for Mastery and Practice. Packaged Linux and human outcomes remain pending | [Suggestions evidence](../../../../research/research/aven/coworker-implementation-plan.md#step-2a-and-2b--study-suggestions) |
+| Backup, restore, monitoring, rollout | D14, OPS rows | Pending — coordinated writable restore and rollout | Operations |
 
-Acceptance scenarios A–G remain **not run** as whole scenarios. The slice results above identify the scoped checks that were executed; the [Slice 1 acceptance delta](../acceptance_plan.md#slice-1-implementation-delta--2026-11-12) remains historical.
+Acceptance scenarios A–G remain **Pending** as whole scenarios. [Check each scenario](../acceptance_plan.md#current-acceptance-status). The slice results above identify the scoped checks that were executed; the [Slice 1 acceptance delta](../acceptance_plan.md#slice-1-implementation-delta--2026-11-12) remains historical.
 
 ## 4. Dependency-ordered roadmap
 

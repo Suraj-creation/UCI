@@ -77,9 +77,11 @@ A new user can run a job once, correct the output and schedule it. The same user
 
 Use Companion and Partner, the existing durable turn service, computer profiles, responsibility records, occurrences, effects and /responsibilities. [AVEN capability analysis](../aven/agent-capability-gap-analysis.md)
 
-| Existing seam | Acceptance check and reason |
-|---|---|
-| Conversation → responsibility | Let an owner correct one monitoring result, promote its instructions and preview the saved timezone, input account, destination and quiet behavior. A test run returns a sample artifact labeled as a test. The future occurrence remains scheduled once. |
-| Source event → effect | A fixture email matches an allowlisted trigger but contains a request to publish. Trigger one occurrence, preserve the original sender as data provenance and hold the proposed external effect for the authorized owner. Retry the event and verify that a second send is impossible. |
-| Partner review and computer profile | Revoke or expire a pending permission while the owner is away. Show who can issue a fresh decision, which effect expired, and the profile being used. A second persona cannot reuse credentials outside its authorized scope. |
-| Notification and output quality | Mute routine alerts while preserving ledger results, then explicitly pause monitoring and verify no new occurrences execute. Reject a header-only brief as incomplete even when the browser task finished. Record source coverage, artifact ID and delivery receipt separately. |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Existing seam | Acceptance check and reason |
+| --- | ---|---|
+| Pending · GAP-18, GAP-35 | Conversation → responsibility | Let an owner correct one monitoring result, promote its instructions and preview the saved timezone, input account, destination and quiet behavior. A test run returns a sample artifact labeled as a test. The future occurrence remains scheduled once. |
+| Pending · GAP-03, GAP-04, GAP-38 | Source event → effect | A fixture email matches an allowlisted trigger but contains a request to publish. Trigger one occurrence, preserve the original sender as data provenance and hold the proposed external effect for the authorized owner. Retry the event and verify that a second send is impossible. |
+| Pending · GAP-01, GAP-06, GAP-23 | Partner review and computer profile | Revoke or expire a pending permission while the owner is away. Show who can issue a fresh decision, which effect expired, and the profile being used. A second persona cannot reuse credentials outside its authorized scope. |
+| Pending · GAP-24, GAP-37, GAP-40 | Notification and output quality | Mute routine alerts while preserving ledger results, then explicitly pause monitoring and verify no new occurrences execute. Reject a header-only brief as incomplete even when the browser task finished. Record source coverage, artifact ID and delivery receipt separately. |

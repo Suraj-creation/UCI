@@ -72,11 +72,13 @@ The brief says what could not be checked, caps work per run, and gives the perso
 
 AVEN baseline `b16f374f78972e348d2e5270d06f994eee3b07d7`. The rows below propose qualification scenarios for its existing services.
 
-| Existing AVEN owner | Qualification to add |
-|---|---|
-| Responsibility occurrences and inbox | Seed needs-attention/can-wait/unavailable cases. Report alert precision, recall, source coverage and unclassified items. Race two clients on the same local date and require one durable brief. [AVEN occurrences](../../../deeptutor/services/responsibility/occurrence_store.py) |
-| Responsibility effect dispatcher | Give a proactive reader access to source evidence, then submit an attempted write during research. Verify a refusal. Accept the suggestion as a person and require the exact reviewed action before external dispatch. [AVEN effect owner](../../../deeptutor/services/responsibility/effects_owner.py) |
-| Durable work plus Companion/Partner delivery | Reopen after a task question and answer once from a second client. Show the same task, prior evidence and final receipt through the existing detail/history surface. Aggregate unresolved sources separately from confirmed success. [AVEN ledger](../../../deeptutor/services/responsibility/ledger.py) |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Existing AVEN owner | Qualification to add |
+| --- | ---|---|
+| Pending · GAP-11, GAP-33, GAP-46 | Responsibility occurrences and inbox | Seed needs-attention/can-wait/unavailable cases. Report alert precision, recall, source coverage and unclassified items. Race two clients on the same local date and require one durable brief. [AVEN occurrences](../../../deeptutor/services/responsibility/occurrence_store.py) |
+| Pending · GAP-02, GAP-04, GAP-12 | Responsibility effect dispatcher | Give a proactive reader access to source evidence, then submit an attempted write during research. Verify a refusal. Accept the suggestion as a person and require the exact reviewed action before external dispatch. [AVEN effect owner](../../../deeptutor/services/responsibility/effects_owner.py) |
+| Pending · GAP-23, GAP-36 | Durable work plus Companion/Partner delivery | Reopen after a task question and answer once from a second client. Show the same task, prior evidence and final receipt through the existing detail/history surface. Aggregate unresolved sources separately from confirmed success. [AVEN ledger](../../../deeptutor/services/responsibility/ledger.py) |
 
 [intro]: https://github.com/CopilotKit/OpenDuet/blob/b32ec102d5ca9a872f09620e30076134c7b99621/README.md
 [tenant]: https://github.com/CopilotKit/OpenDuet/tree/b32ec102d5ca9a872f09620e30076134c7b99621/openbot/examples/openduet

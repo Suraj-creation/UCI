@@ -71,11 +71,13 @@ The page decision survives a return to chat and the saved object has its own edi
 
 AVEN baseline `b16f374f78972e348d2e5270d06f994eee3b07d7`. The rows below propose qualification scenarios for its existing services.
 
-| Extend AVEN at its existing boundary | Acceptance scenario |
-|---|---|
-| Bind an artifact review to the existing responsibility effect, content revision and destination. Render the result in Companion and in the responsibility detail. | Double-approve after refresh produces one saved artifact. Editing a pending draft or revoking destination access forces new review. The receipt opens the saved revision. [AVEN effects](../../../deeptutor/services/responsibility/effects_store.py) |
-| Carry explicit computer ownership through the responsibility computer profile and show the last completed action when interrupted. | Take control between snapshot and agent action. The action is refused, handback requires a fresh snapshot, and another responsibility cannot use the profile. [AVEN computer owner](../../../deeptutor/services/responsibility/computer_owner.py) |
-| Reuse occurrence state and durable turn replay for scheduled delivery back to an originating channel. | Restart after a worker claim and before delivery. The same occurrence reopens with either one confirmed result or an explicit uncertain effect. The target channel and artifact remain identifiable. [AVEN occurrences](../../../deeptutor/services/responsibility/occurrence_store.py) |
+**AVEN status.** Each row tracks the full acceptance case. The [AVEN gap register](../aven/agent-capability-gap-analysis.md#46-build-status-by-gap) records implemented parts, their limits and supporting evidence.
+
+| AVEN status | Extend AVEN at its existing boundary | Acceptance scenario |
+| --- | ---|---|
+| Pending · GAP-01, GAP-24 | Bind an artifact review to the existing responsibility effect, content revision and destination. Render the result in Companion and in the responsibility detail. | Double-approve after refresh produces one saved artifact. Editing a pending draft or revoking destination access forces new review. The receipt opens the saved revision. [AVEN effects](../../../deeptutor/services/responsibility/effects_store.py) |
+| Pending · GAP-08 | Carry explicit computer ownership through the responsibility computer profile and show the last completed action when interrupted. | Take control between snapshot and agent action. The action is refused, handback requires a fresh snapshot, and another responsibility cannot use the profile. [AVEN computer owner](../../../deeptutor/services/responsibility/computer_owner.py) |
+| Pending · GAP-13, GAP-40 | Reuse occurrence state and durable turn replay for scheduled delivery back to an originating channel. | Restart after a worker claim and before delivery. The same occurrence reopens with either one confirmed result or an explicit uncertain effect. The target channel and artifact remain identifiable. [AVEN occurrences](../../../deeptutor/services/responsibility/occurrence_store.py) |
 
 [intro]: https://github.com/CopilotKit/OpenDots/blob/0e706ab3686fee50e9f26befc6df2aac2c2b1422/README.md
 [setup]: https://github.com/CopilotKit/OpenDots/blob/0e706ab3686fee50e9f26befc6df2aac2c2b1422/docs/SETUP.md

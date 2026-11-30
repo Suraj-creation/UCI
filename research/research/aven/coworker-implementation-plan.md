@@ -20,7 +20,7 @@ The product decisions come from the [Coworker spec](coworker-product-and-ux-spec
 | ✓ Done | Study Suggestions shadow evaluator, enrollment gates, timing caps and durable consent | Mastery and Practice, scoped adult pilot, with synthetic rule and replay checks. [Step 2a](#step-2a-and-2b--study-suggestions) |
 | ✓ Done | Study Suggestions visible list, exact links, settings, snooze, dismissal and correction | Scoped adult pilot. Packaged Windows desktop and phone-sized journeys. [Step 2b](#step-2a-and-2b--study-suggestions) |
 | Pending | Study Suggestions Linux and human measurement | Run packaged Linux and collect consented labels, relevance, timing and learning outcomes. [Step 2 acceptance](#step-2a-and-2b--study-suggestions) |
-| Pending | Prepare a review for later from Study Suggestions | Opens a private brief with one exact Mastery or Practice source. [Step 2c](#step-2c--prepare-a-review-for-later) |
+| ✓ Done | Prepare a review for later from Study Suggestions | Exact Mastery and Practice pins qualified in packaged Windows and Linux browsers. [Step 2c](#step-2c--prepare-a-review-for-later) |
 | Pending | Guided review and additional offer sources | Each needs its own evidence and acceptance. [Milestone 2c](recommended-capability-roadmap.md#2c-prepare-for-later-offers-and-more-signals) |
 | Pending | Contextual research, checked office exports, qualified CLI hosts and wider cohorts | See the individual roadmap gates and owner decisions. [Roadmap](recommended-capability-roadmap.md#recommended-order-and-why-it-changed) |
 | Pending | Eight deferred Paper artboards | [Remaining designs](#deferred-paper-artboards) |
@@ -141,6 +141,12 @@ An accepted pin identifies one native Mastery objective or Practice question and
 1. Add focused tests for source reads, offer and review scope, a changed brief, exact retry, and the existing chat-review contract.
 2. Wire the action and mobile brief into Study Suggestions. Preserve the exact source on the result, citation and download paths.
 3. Run the packaged phone-sized and desktop journey on Windows and Linux. Verify that opening or cancelling does no work, acceptance queues the review, and a scoped loss of source access withholds derived content. Record the exact code and verification evidence.
+
+**Windows qualification.** Release `9f6f8487716265957475aceb6b81737d1cb201ef` passed `python scripts/verify_responsibility_slice.py --phase offer-review-browser` in standalone build `pteJbSq4H6gaRE7kquaxF` on Windows 11 with 64-bit CPython 3.12.10 and SQLite 3.53.1. The 360 × 640 Warm Dark journey verified the pinned source, read-only cancellation, editable criteria, initial focus, reachable confirmation and grounded citations. A fresh 1280 × 800 sign-in opened both accepted revisions in Inbox and returned to the Practice revision from Continue. The audit also checked account and workspace isolation, separate grading with the saved review intact, and source withdrawal. Playwright recorded one pass with no failures, skips or flakiness.
+
+**Linux qualification.** The same release and packaged command passed in standalone build `XbKKuRayw8h1qRd4naeLe` in a disposable Debian 13.7 VM. The harness qualified writable ext4 on `/dev/vda1` with 64-bit CPython 3.12.16, SQLite 3.53.1, Node 22.23.4 and native Chromium 156.0.8078.79. Playwright recorded one pass with no failures, skips or flakiness across the same phone-sized and desktop journey.
+
+The controlled model fixture on each platform observed one draft and one verification for each accepted review. It recorded zero ordinary chat turns and zero outbound calls. All 24 focused offer API, store and signal tests passed on both platforms. The Windows source, execution and ledger suite passed 44 tests, and the final offer-review frontend suite passed 11 tests. The shared frontend regressions, TypeScript, locale parity, architecture and generated contract checks also passed.
 
 ### Later milestones
 

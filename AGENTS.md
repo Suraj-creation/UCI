@@ -1,5 +1,7 @@
 # AVEN — Agent-Native Architecture
 
+Follow [AGENT.md](AGENT.md) for repo rules, the plain-English implementation summary, and the Coworker and personal-agent status workflow.
+
 ## Overview
 
 AVEN is an **agent-native** intelligent learning companion organized
@@ -156,3 +158,11 @@ Source extras (.[ extra ], defined in pyproject.toml):
 See `AGENT.md` and `CODEX.md`; `spec/` holds the architecture contracts.
 
 EGM artifact directory: spec/egm
+
+## End-to-end capability delivery
+
+Follow the [Coworker capability plan](spec/egm/persistent-personal-agent/coworker-programme/IMPLEMENTATION_PLAN.md) in order, one capability at a time. Start with the user flow, acceptance checks and applicable spec. Change the architecture where the capability needs it, then implement the complete path through the normal entry points.
+
+Verify the path in the supported desktop, tablet and phone layouts. Record which browsers, systems and physical devices actually ran. Update the corresponding spec and plan before moving on. Mark the verified scope **✓ Done** and link its evidence. Mark unfinished work, unresolved verification or required approval **Pending** and name what remains. Continue in dependency order when a later task can progress without the pending gate.
+
+Check the shared branch for overlapping work before editing or integrating. Preserve the other session's changes and use an isolated checkout for overlapping or unfinished work.

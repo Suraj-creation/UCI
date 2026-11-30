@@ -1,5 +1,9 @@
 # Persistent personal agent: current local concept
 
+## Current implementation status
+
+The [programme ledger](programme/PROGRAMME_LEDGER.md#3-capability-status) records implemented and pending work by capability. The [requirements matrix](requirements_traceability.md#requested-capabilities) shows what each requirement still needs, and the [acceptance plan](acceptance_plan.md#current-acceptance-status) tracks the seven full scenarios. [AVEN implementation status](../../../research/research/aven/implementation-status.md) covers the current `work` branch and the newer Coworker pilots. The dated entries below record what was known at each checkpoint.
+
 ## Slice 1 implementation in progress (2026-11-07)
 
 The owner has explicitly authorized coding under the approved lifecycle slice plan. [Actual implementation evidence and task progress](implementation/slice_01_results.md) distinguish code/tests from earlier documentation checks. T1 pure model/transition/architecture work has begun; later ledger/owner/API/UI acceptance is not yet complete. The existing Python 3.13.15 candidate links SQLite 3.53.1; no replacement runtime or alternate driver was installed. Approved design/plan/receipt bytes and full remaining AVEN requirements remain preserved. No commit, deployment, provider/account activation or production enablement occurs.

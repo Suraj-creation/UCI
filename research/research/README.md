@@ -4,13 +4,15 @@
 
 This research package maps what personal agents can do, how a person sets up and controls each workflow, and what AVEN can build on. The existing provider files carry the journeys, technical evidence, constraints and acceptance scenarios together. Poke, Cue, Instinct, Genii, Buzz and adjacent platforms remain in the existing supplementary file.
 
+For the current `work` branch, start with [AVEN implementation status](aven/implementation-status.md). The inventory, gap register, roadmap and UX spec show checked and pending work. Each provider spec links its AVEN acceptance cases to the gap register.
+
 ## Findings
 
 - **Agent UX depends on what the person returns to.** Dots and Claude Duet keep a persistent relationship while work and decisions have separate places to return. Dots exposes child Work/Codex threads and computer custody. Duet separates pending decisions in Tasks, editable outputs in Make, and owner-confirmed completion. [Dots](agents/chatgpt-dots-spec.md), [Duet](agents/claude-duet-spec.md).
 - **The provider surfaces have changed.** Gemini Spark is now Task mode. Microsoft Scout became Autopilot under Frontier Public. Grok Bot reached 1.0 alongside separate consumer Automations and developer multi-agent tooling. Perplexity offers cloud, device-linked, and hardware-dependent local execution. [Gemini Tasks](agents/gemini-spark-spec.md), [Autopilot](agents/microsoft-scout-autopilot-spec.md), [Grok](agents/grok-agents-spec.md), [Perplexity](agents/perplexity-personal-computer-spec.md).
 - **The technical evidence varies by operation.** Eight public source bases were pinned. The specs identify real source paths, static tests, vendor demos, fixtures and narrow executed checks. OpenBot's public client/API and separately delivered backend images have different version evidence. Hermes' delivery tests verify uncertain-versus-retried notification behavior in temporary SQLite. [Source registry](sources-and-evidence.md#pinned-public-source).
 - **AVEN already has the authority and recovery foundation.** Coworker, scoped drafts, the responsibility ledger, exact approval, original-operation reconciliation, governed memory, and bounded computer supervision are present. Some paths have packaged browser evidence with native HTTP and SQLite. The responsibility profile defaults to off, and the worker, effect and browser qualifications are specific to their evaluated scopes. [Inventory](aven/existing-capability-inventory.md), [Readiness](aven/production-readiness-assessment.md).
-- **The first milestone is a useful, verifiable responsibility.** Admit one scoped learner outcome, start bounded actual work, recover after interruption, and return a source-linked artifact through the existing owner and Inbox. Add one live provider effect and measured private suggestions after the owning paths qualify. [Roadmap](aven/recommended-capability-roadmap.md).
+- **AVEN has a first private study-review pilot, browser Continue and scoped Study Suggestions.** The current implementation and evidence cover one conversation per review and two suggestion inputs. Real suggestion usefulness, wider workloads and production rollout remain pending. [Roadmap](aven/recommended-capability-roadmap.md).
 
 ## Provider specifications
 
