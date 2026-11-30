@@ -63,6 +63,7 @@ it('asks the exact saved revision for focus and keeps an identical answer comman
   request.mockImplementation(async (input, init) => {
     const url = new URL(String(input), window.location.origin)
     expect(url.searchParams.get('dt_workspace')).toBe(scope.workspace)
+    if (url.pathname.endsWith('/briefs/availability')) return Response.json({ enabled: true })
     if (url.pathname.endsWith('/brief-answer')) {
       answers.push(JSON.parse(String(init?.body)))
       if (answers.length === 1) throw new TypeError('Lost acknowledgement')
@@ -92,4 +93,25 @@ it('asks the exact saved revision for focus and keeps an identical answer comman
   expect(answers).toHaveLength(2)
   expect(answers[0]).toEqual({ command_id: expect.any(String), revision: 1, blocker_id: blockerId, focus: 'apply' })
   expect(answers[1]).toEqual(answers[0])
+})
+
+
+it('hides the saved blocker prompt when brief availability is withdrawn', async () => {
+  window.history.replaceState(null, '', reviewHref(target, scope.workspace))
+  request.mockImplementation(async input => {
+    if (String(input).includes('/briefs/availability')) return Response.json({ enabled: false })
+    return Response.json({
+      ...target, custody: { state: 'available', expires_at: 2_000_000_000 },
+      review: {
+        ...target, title: 'Study brief', session_id: null, source_kind: 'practice',
+        status: 'blocked', reason: 'brief_needs_focus', result: null,
+        brief: { blocker_id: blockerId, question, focus: null },
+      },
+    })
+  })
+  render(<StudyReviewResultPage scope={scope} target={target} workspace={scope.workspace} />)
+  expect(await screen.findByRole('heading', { name: 'Study brief' })).toBeVisible()
+  await waitFor(() => expect(request.mock.calls.some(([url]) => String(url).includes('/briefs/availability'))).toBe(true))
+  expect(screen.queryByText(question)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Save focus' })).not.toBeInTheDocument()
 })

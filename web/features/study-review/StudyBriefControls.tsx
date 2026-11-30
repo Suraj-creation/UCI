@@ -98,10 +98,14 @@ function useBriefRequest(scope: ReviewScope, refresh: () => void, shared?: RefOb
   return { run, busy, failure, inFlight: () => controller.current !== null }
 }
 
+function useBriefAvailability(scope: ReviewScope | null, workspace: string, active = true) {
+  const read = useCallback((signal: AbortSignal) => practiceBriefEnabled(workspace, signal), [workspace])
+  return useStudyReviewRead(scope, active ? 'practice-brief' : null, read)
+}
+
 export function PracticeBriefControls({ workspace, entryId }: { workspace: string; entryId: number }) {
   const scope = useStudyReviewScope(workspace)
-  const read = useCallback((signal: AbortSignal) => practiceBriefEnabled(workspace, signal), [workspace])
-  const { view, refresh } = useStudyReviewRead(scope, 'practice-brief', read)
+  const { view, refresh } = useBriefAvailability(scope, workspace)
   if (!scope || view.kind !== 'ready' || !view.data || !isReviewScopeCurrent(scope)) return null
   return <BriefEntry key={JSON.stringify([scope.principal, workspace, entryId])} scope={scope} entryId={entryId} refresh={refresh} />
 }
@@ -182,6 +186,7 @@ export function StudyBriefQuestion({ scope, target, brief, canWrite, awaitingFoc
   const [focus, setFocus] = useState<BriefFocus | ''>(pending?.focus ?? '')
   const [storageFailed, setStorageFailed] = useState(false)
   const { run, busy, failure, inFlight } = useBriefRequest(scope, refresh, controller)
+  const { view } = useBriefAvailability(scope, scope.workspace, canWrite && awaitingFocus)
 
   useEffect(() => {
     if (brief.focus) clearCommand(key)
@@ -191,7 +196,7 @@ export function StudyBriefQuestion({ scope, target, brief, canWrite, awaitingFoc
     <p>{t('Brief focus saved')}</p>
     <p>{t(focusLabels[brief.focus])}</p>
   </InlineAlert>
-  if (!awaitingFocus) return null
+  if (!awaitingFocus || !canWrite || view.kind !== 'ready' || !view.data) return null
 
   function submit() {
     if (!canWrite || !focus || inFlight()) return
@@ -212,9 +217,10 @@ export function StudyBriefQuestion({ scope, target, brief, canWrite, awaitingFoc
   }
 
   return <form onSubmit={event => { event.preventDefault(); submit() }} className="space-y-3 rounded-xl border border-border p-4">
+    <p role="status" className="text-sm font-medium">{t('Needs your focus')}</p>
     {storageFailed && <InlineAlert tone="danger">{t('This browser could not save the request for recovery.')}</InlineAlert>}
     {failure && <InlineAlert tone="danger">{t('AVEN could not confirm the save. Retry with the original request.')}</InlineAlert>}
-    <fieldset disabled={busy || !canWrite || !!pending} className="space-y-2">
+    <fieldset disabled={busy || !!pending} className="space-y-2">
       <legend className="mb-2 break-words font-medium">
         {brief.question === 'What should this brief focus on?' ? t('What should this brief focus on?') : brief.question}
       </legend>
@@ -223,6 +229,6 @@ export function StudyBriefQuestion({ scope, target, brief, canWrite, awaitingFoc
         {t(focusLabels[choice])}
       </label>)}
     </fieldset>
-    {canWrite && <Button type="submit" disabled={busy || !focus}>{pending ? t('Retry saving focus') : t('Save focus')}</Button>}
+    <Button type="submit" disabled={busy || !focus}>{pending ? t('Retry saving focus') : t('Save focus')}</Button>
   </form>
 }

@@ -244,7 +244,7 @@ function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrit
   }
 
   return <div data-study-review-id={detail.id} data-study-review-revision={detail.revision} className="min-w-0 space-y-5">
-      <p role="status">{awaitingBriefFocus ? <StatusChip tone="warning">{t('Needs your focus')}</StatusChip> : <ReviewStatusChip status={detail.status} />}</p>
+      <p role="status"><ReviewStatusChip status={detail.status} /></p>
         {latestRevision > detail.revision && <InlineAlert tone="info" action={
           <Link href={reviewHref({ id: detail.id, revision: latestRevision }, workspace, section)} prefetch={false} className={textLink}>{t('continue.openNewRevision', { revision: latestRevision })}</Link>
         }><span role="status">{t('continue.newRevision', { revision: latestRevision })}</span></InlineAlert>}
