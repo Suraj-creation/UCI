@@ -304,3 +304,26 @@ class PracticeRoutines:
                 and connection.execute("SELECT 1 FROM study_review_routines LIMIT 1").fetchone()
                 is not None
             )
+
+    def routine_snapshot(self):
+        """Read every durable grant, command, and slot under a stopped owner."""
+        with self._transaction(write=False) as connection:
+            if not has_routine_schema(connection):
+                return {"grants": [], "commands": [], "slots": []}
+            return {
+                kind: [dict(row) for row in connection.execute(query)]
+                for kind, query in (
+                    (
+                        "grants",
+                        "SELECT * FROM study_review_routines ORDER BY owner_id,workspace_id",
+                    ),
+                    (
+                        "commands",
+                        "SELECT * FROM study_review_routine_commands ORDER BY routine_id,command_id",
+                    ),
+                    (
+                        "slots",
+                        "SELECT * FROM study_review_routine_occurrences ORDER BY routine_id,local_day",
+                    ),
+                )
+            }

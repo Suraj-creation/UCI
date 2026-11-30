@@ -3,6 +3,7 @@
 import Markdown from '@/components/common/MarkdownRenderer'
 import { practiceMarkdown } from '@/lib/practice-content'
 import { PracticeRoutineControls } from '@/features/study-review/PracticeRoutineControls'
+import { PracticeBriefControls } from '@/features/study-review/StudyBriefControls'
 import { randomUuid } from '@/lib/random-uuid'
 import { activeWorkspaceId } from '@/lib/workspace-scope'
 import { WorkspaceLabel } from '../LibraryWorkspace'
@@ -418,6 +419,7 @@ function PracticeTurn({
             </div>
           )}
           <PracticeRoutineControls entryId={entry.id} workspace={workspaceId ?? activeWorkspaceId()} />
+          <PracticeBriefControls entryId={entry.id} workspace={workspaceId ?? activeWorkspaceId()} />
         </>
       )}
     </div>

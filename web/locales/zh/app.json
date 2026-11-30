@@ -6346,5 +6346,21 @@
   "Days until expiry": "有效天数",
   "Maximum runs": "最多运行次数",
   "Allow AVEN to prepare a review for this question when it is due, within the schedule and limits above.": "允许 AVEN 在这道题需要复习时，按上述时间和限制准备复习材料。",
-  "Save weekday routine": "保存工作日计划"
+  "Save weekday routine": "保存工作日计划",
+  "Study brief": "学习简报",
+  "Prepare a study brief": "准备学习简报",
+  "Start study brief": "开始学习简报",
+  "Open study brief": "打开学习简报",
+  "Retry starting study brief": "重试启动学习简报",
+  "This browser could not save the request for recovery.": "此浏览器无法保存请求以便恢复。",
+  "AVEN could not confirm the save. Retry with the original request.": "AVEN 无法确认是否已保存。请使用原始请求重试。",
+  "Check this Practice question again before starting a brief.": "开始简报前，请再次核对这道练习题。",
+  "Needs your focus": "需要确定重点",
+  "Brief focus saved": "简报重点已保存",
+  "What should this brief focus on?": "这份简报应该重点讲什么？",
+  "Explain the idea": "解释概念",
+  "Apply it to an example": "用示例说明",
+  "Compare the ideas": "比较不同概念",
+  "Retry saving focus": "重试保存重点",
+  "Save focus": "保存重点"
 }

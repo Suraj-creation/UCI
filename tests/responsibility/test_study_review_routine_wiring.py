@@ -75,7 +75,8 @@ def _account(owner, workspace, *, write):
 
 def test_routine_gate_denies_off_and_legacy_storage(tmp_path):
     canonical = CanonicalStudyReviewLedger(tmp_path / "canonical.sqlite3", "test")
-    service = SimpleNamespace(ledger=lambda: canonical)
+    service = object.__new__(StudyReviewService)
+    service.ledger = lambda: canonical
     with pytest.raises(PilotUnavailable):
         StudyReviewService.routine_ledger(service, _profile("off"))
 
@@ -136,7 +137,7 @@ def test_routine_tick_rechecks_due_source_and_current_mode(
         assert args == ("owner", "class", 3)
         assert kwargs == {
             "pin": pin,
-            "title": "Review A question",
+            "title": "Practice review",
             "criteria": LEARNING_SOURCE_CRITERIA,
             "model": {"profile_id": "p", "model_id": "m"},
             "retention_seconds": 7 * 86400,
@@ -269,9 +270,15 @@ def test_routine_reopens_the_exact_review_from_a_content_free_pin():
     }
     source = {"source_title": "Course notes", "source_label": "A question"}
 
-    view = StudyReviewService.project_record(record, source, detail=True)
+    view = object.__new__(StudyReviewService).project_record(record, source, detail=True)
 
     assert view["source_title"] == "Course notes"
     assert view["source_revision"] == "a" * 64
     assert view["revision"] == 1
     assert view["result"] == record["result"]
+
+    withdrawn = object.__new__(StudyReviewService).project_record(record, None, detail=True)
+    assert withdrawn["title"] == "Practice review"
+    assert withdrawn["source_title"] == ""
+    assert withdrawn["result"] is None
+    assert "A question" not in repr(withdrawn)

@@ -768,7 +768,8 @@ class StudyReviewLedger:
                JOIN study_review_revisions AS r ON r.id=i.id AND r.revision=i.latest_revision
                WHERE i.owner_id=? AND i.workspace_id=? AND i.expires_at>? AND i.retired_at IS NULL
                AND (r.status='queued' OR (r.status='working' AND (r.lease_expires_at>? OR r.attempts<?))
-                 OR (r.status='stopping' AND r.lease_expires_at>?))""",
+                 OR (r.status='stopping' AND r.lease_expires_at>?)
+                 OR (r.status='blocked' AND r.reason='brief_needs_focus'))""",
             (owner_id, workspace_id, now, now, _MAX_ATTEMPTS, now),
         ).fetchone()[0]
         if open_count >= _MAX_OPEN:
@@ -2901,7 +2902,10 @@ class StudyReviewLedger:
                 query += " AND i.session_id=?"
                 args.append(session_id)
             if ready_only:
-                query += " AND r.status IN ('ready','partial')"
+                query += (
+                    " AND (r.status IN ('ready','partial')"
+                    " OR (r.status='blocked' AND r.reason='brief_needs_focus'))"
+                )
             query += " ORDER BY r.updated_at DESC, i.rowid DESC LIMIT ?"
             rows = connection.execute(query, (*args, _MAX_LIST)).fetchall()
             return [self._render(row, now, content=False) for row in rows]
@@ -3748,7 +3752,18 @@ class StudyReviewLedger:
             current = self._render(row, now, content=False)
             if row["revision"] != revision:
                 raise StudyReviewConflict("Study review revision changed")
-            if current["status"] not in _CONTROL_STATES[action]:
+            waiting_brief = (
+                current["source"].get("work_kind") == "study_brief"
+                and current["status"] == "blocked"
+                and current["reason"] == "brief_needs_focus"
+            )
+            if current["source"].get("work_kind") == "study_brief" and (
+                action == "request_changes" or (waiting_brief and action != "cancel")
+            ):
+                raise StudyReviewConflict("Use the exact brief controls")
+            if current["status"] not in _CONTROL_STATES[action] and not (
+                waiting_brief and action == "cancel"
+            ):
                 raise StudyReviewConflict("Study review action is unavailable")
             if (
                 current["status"] == "stop_not_confirmed"

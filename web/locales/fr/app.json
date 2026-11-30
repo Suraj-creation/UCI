@@ -6680,5 +6680,21 @@
   "Days until expiry": "Jours avant expiration",
   "Maximum runs": "Nombre maximal d’exécutions",
   "Allow AVEN to prepare a review for this question when it is due, within the schedule and limits above.": "Autorisez AVEN à préparer une révision pour cette question lorsqu’elle arrive à échéance, selon les horaires et limites ci-dessus.",
-  "Save weekday routine": "Enregistrer la routine de semaine"
+  "Save weekday routine": "Enregistrer la routine de semaine",
+  "Study brief": "Note de synthèse",
+  "Prepare a study brief": "Préparer une note de synthèse",
+  "Start study brief": "Lancer la note de synthèse",
+  "Open study brief": "Ouvrir la note de synthèse",
+  "Retry starting study brief": "Réessayer de lancer la synthèse",
+  "This browser could not save the request for recovery.": "Ce navigateur n’a pas pu enregistrer la demande pour la retrouver plus tard.",
+  "AVEN could not confirm the save. Retry with the original request.": "AVEN n’a pas pu confirmer l’enregistrement. Réessayez avec la demande d’origine.",
+  "Check this Practice question again before starting a brief.": "Vérifiez de nouveau cette question avant de lancer une note de synthèse.",
+  "Needs your focus": "Choisissez le sujet principal",
+  "Brief focus saved": "Sujet principal enregistré",
+  "What should this brief focus on?": "Sur quoi doit porter cette synthèse ?",
+  "Explain the idea": "Expliquer l’idée",
+  "Apply it to an example": "L’appliquer à un exemple",
+  "Compare the ideas": "Comparer les idées",
+  "Retry saving focus": "Réessayer d’enregistrer le sujet principal",
+  "Save focus": "Enregistrer le sujet principal"
 }

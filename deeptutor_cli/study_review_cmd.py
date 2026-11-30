@@ -1109,6 +1109,28 @@ def _review_restore_links(links, stores):
     return matched, resolved
 
 
+def _review_restore_routines(grants, original_stores, current_stores, authority):
+    from deeptutor.app.study_review_learning_source import practice_review_copy_digest
+    from deeptutor.app.study_review_source import StudySourceUnavailable
+
+    for row in grants:
+        owner = row["owner_id"]
+        scope = (owner, row["workspace_id"])
+        if owner in authority.erased:
+            raise Refused("recovery_set_marked_for_deletion")
+        if row["state"] == "revoked":
+            continue
+        if scope not in authority.allowed:
+            raise Refused("routine_custody_unavailable")
+        try:
+            pin = json.loads(row["config"])["pin"]
+            for stores in (original_stores, current_stores):
+                if practice_review_copy_digest(*scope, pin, store=stores[scope]) != pin["digest"]:
+                    raise Refused("routine_custody_unavailable")
+        except (StudySourceUnavailable, sqlite3.Error, OSError, ValueError, LookupError):
+            raise Refused("routine_custody_unavailable") from None
+
+
 def _review_restore_sources(revisions, original_stores, current_stores, authority):
     from deeptutor.app.study_review_learning_source import practice_review_copy_digest
     from deeptutor.app.study_review_source import StudySourceUnavailable
@@ -1228,7 +1250,8 @@ def _stage_fenced_canonical_restore(cut, live, manifest, authority, read_authori
             raise Refused("authority_unavailable")
         if original.generation != current.generation:
             raise Refused("inventory_mismatch")
-        if current.routine_state_retained() or original.routine_state_retained():
+        routines = original.routine_snapshot()
+        if current.routine_snapshot() != routines:
             raise Refused("routine_custody_unavailable")
         current_rows, original_rows = current.restore_snapshot(), original.restore_snapshot()
     except (StudyReviewConflict, sqlite3.Error, OSError):
@@ -1264,6 +1287,7 @@ def _stage_fenced_canonical_restore(cut, live, manifest, authority, read_authori
     }
     stores = {pair: PracticeStore(cut / name) for pair, name in manifest.practice.items()}
     current_stores = {pair: PracticeStore(path) for pair, path in authority.practice.items()}
+    _review_restore_routines(routines["grants"], stores, current_stores, authority)
     _review_restore_sources(original_rows["revisions"], stores, current_stores, authority)
     matched, resolved = _review_restore_links(original_rows["links"], stores)
     if any(

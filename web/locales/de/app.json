@@ -6346,5 +6346,21 @@
   "Days until expiry": "Tage bis zum Ablauf",
   "Maximum runs": "Höchstzahl der Durchläufe",
   "Allow AVEN to prepare a review for this question when it is due, within the schedule and limits above.": "Erlaube AVEN, bei Fälligkeit eine Wiederholung für diese Frage vorzubereiten. Es gelten der Zeitplan und die Grenzen oben.",
-  "Save weekday routine": "Routine für Werktage speichern"
+  "Save weekday routine": "Routine für Werktage speichern",
+  "Study brief": "Lernbriefing",
+  "Prepare a study brief": "Lernbriefing vorbereiten",
+  "Start study brief": "Lernbriefing starten",
+  "Open study brief": "Lernbriefing öffnen",
+  "Retry starting study brief": "Lernbriefing erneut starten",
+  "This browser could not save the request for recovery.": "Dieser Browser konnte die Anfrage nicht zur Wiederherstellung speichern.",
+  "AVEN could not confirm the save. Retry with the original request.": "AVEN konnte die Speicherung nicht bestätigen. Versuche es mit der ursprünglichen Anfrage erneut.",
+  "Check this Practice question again before starting a brief.": "Prüfe diese Übungsfrage erneut, bevor du ein Lernbriefing startest.",
+  "Needs your focus": "Schwerpunkt gefragt",
+  "Brief focus saved": "Schwerpunkt gespeichert",
+  "What should this brief focus on?": "Worauf soll sich dieses Briefing konzentrieren?",
+  "Explain the idea": "Die Idee erklären",
+  "Apply it to an example": "An einem Beispiel anwenden",
+  "Compare the ideas": "Die Ideen vergleichen",
+  "Retry saving focus": "Schwerpunkt erneut speichern",
+  "Save focus": "Schwerpunkt speichern"
 }

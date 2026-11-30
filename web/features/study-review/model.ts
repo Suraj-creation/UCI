@@ -9,7 +9,12 @@ export type ReviewScope = { principal: string; workspace: string }
 export type ReviewStatus = 'queued' | 'working' | 'ready' | 'partial' | 'failed' | 'blocked' |
   'stopping' | 'stop_not_confirmed' | 'cancelled' | 'completed' | 'accepted_partial' | 'withdrawn'
 
+export const briefFocuses = ['explain', 'apply', 'compare'] as const
+export type BriefFocus = typeof briefFocuses[number]
+export type StudyBrief = { blocker_id: string; question: string; focus: BriefFocus | null }
+
 export type ReviewMetadata = ReviewTarget & {
+  brief?: StudyBrief
   title: string | null
   session_id: string | null
   source_title: string | null
@@ -53,7 +58,7 @@ export type CitedText = { text: string; citations: Citation[] }
 export type ReviewResult = {
   recap: CitedText[]
   questions: { question: string; answer: string; citations: Citation[] }[]
-  worked_example: CitedText
+  worked_example: CitedText | null
   checks: { criterion: string; status: 'met' | 'not_met' | 'unchecked'; detail: string }[]
 }
 export type ReviewDetail = ReviewMetadata & {

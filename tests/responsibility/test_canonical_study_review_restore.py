@@ -331,3 +331,32 @@ async def test_stage_restore_refuses_before_copying_unverified_sets(recovery, fa
     with pytest.raises(operator.Refused, match=f"^{reason}$"):
         operator.stage_canonical_restore(cut, live, manifest, lambda: authority, staging)
     assert not staging.exists()
+
+
+@pytest.mark.parametrize("revoked", [False, True])
+async def test_stage_preserves_current_routine_or_refuses_a_newer_revocation(recovery, revoked):
+    cut, live, manifest, authority, staging, queued = recovery
+    (scope,) = authority.allowed
+    now = queued["created_at"] + 1
+    canonical = CanonicalStudyReviewLedger.open_active(live, clock=lambda: now)
+    grant = canonical.configure_routine(
+        *scope,
+        "routine-before-cut",
+        0,
+        {"pin": queued["source"], "zone": "UTC", "minute_of_day": 1080, "grace_minutes": 15,
+         "expires_at": now + 7200, "max_occurrences": 3},
+    )
+    name = "responsibilities.sqlite3"
+    shutil.copyfile(live / name, cut / name)
+    manifest = replace(manifest, files={**manifest.files, name: fingerprint(cut / name)})
+    if revoked:
+        canonical.control_routine(*scope, "revoke-after-cut", grant["revision"], "revoke")
+        with pytest.raises(operator.Refused, match="routine_custody_unavailable"):
+            operator.stage_canonical_restore(cut, live, manifest, lambda: authority, staging)
+        assert not staging.exists()
+    else:
+        result = operator.stage_canonical_restore(cut, live, manifest, lambda: authority, staging)
+        assert result.eligible
+        restored = CanonicalStudyReviewLedger.open_active(staging, clock=lambda: now)
+        assert restored.get_routine(*scope) == grant
+        assert restored.routine_snapshot() == canonical.routine_snapshot()

@@ -1,11 +1,14 @@
 """Standing Practice work uses the canonical writer and one record per local slot."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from deeptutor.services.responsibility.ledger import CanonicalStudyReviewLedger
+from deeptutor.services.responsibility.occurrence_policy import latest_slot
 from deeptutor.services.responsibility.study_review_errors import StudyReviewConflict
 from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
 
@@ -106,3 +109,68 @@ def test_grant_only_owner_is_erased_with_historical_commands(routine):
     assert ledger.known_owners() == []
     assert ledger.get_routine("adult", "workspace") is None
     assert not ledger.routine_state_retained()
+
+
+def test_duplicate_concurrent_ticks_and_transaction_rollback(routine, monkeypatch):
+    ledger, now, config = routine
+    grant = configure(ledger, config)
+    now[0] += 60
+
+    def fail(*args, **kwargs):
+        raise InterruptedError("the admission did not reach commit")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ledger, "_admit", fail)
+        with pytest.raises(InterruptedError):
+            tick(ledger, grant)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = list(workers.map(lambda _: tick(ledger, grant), range(2)))
+    assert len([result for result in results if result]) == 1
+    assert len(ledger.list("adult", "workspace")) == 1
+
+
+def test_budget_is_not_reset_by_pause_or_resume(routine):
+    ledger, now, config = routine
+    grant = configure(ledger, {**config, "max_occurrences": 1})
+    now[0] += 60
+    assert tick(ledger, grant)
+    paused = ledger.control_routine("adult", "workspace", str(uuid4()), grant["revision"], "pause")
+    resumed = ledger.control_routine(
+        "adult", "workspace", str(uuid4()), paused["revision"], "resume"
+    )
+    now[0] += 86400
+    assert tick(ledger, resumed) is None
+    with ledger._transaction(write=False) as connection:
+        assert (
+            connection.execute(
+                "SELECT count(*) FROM study_review_routine_occurrences WHERE review_id IS NOT NULL"
+            ).fetchone()[0]
+            == 1
+        )
+
+
+def test_resume_cannot_backfill_a_slot(routine):
+    ledger, now, config = routine
+    grant = configure(ledger, config)
+    paused = ledger.control_routine("adult", "workspace", str(uuid4()), grant["revision"], "pause")
+    now[0] += 120
+    resumed = ledger.control_routine(
+        "adult", "workspace", str(uuid4()), paused["revision"], "resume"
+    )
+    assert tick(ledger, resumed) is None
+    now[0] += 86400
+    assert tick(ledger, resumed)
+
+
+def test_clock_selects_one_fold_and_skips_missing_wall_times():
+    sunday = frozenset({6})
+    schedule = SimpleNamespace(zone="America/New_York", minute_of_day=90)
+    after_second_fold = datetime(2026, 11, 1, 6, 45, tzinfo=UTC)
+    assert latest_slot(schedule, after_second_fold, weekdays=sunday) == datetime(
+        2026, 11, 1, 5, 30, tzinfo=UTC
+    )
+    schedule.minute_of_day = 150
+    after_gap = datetime(2026, 3, 8, 7, 45, tzinfo=UTC)
+    assert latest_slot(schedule, after_gap, weekdays=sunday) == datetime(
+        2026, 3, 1, 7, 30, tzinfo=UTC
+    )

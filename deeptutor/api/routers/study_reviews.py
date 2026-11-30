@@ -28,6 +28,8 @@ from deeptutor.app.learning_offers import LearningOffersUnavailable, learning_so
 from deeptutor.app.study_review import (
     DEFAULT_CRITERIA,
     LEARNING_SOURCE_CRITERIA,
+    STUDY_BRIEF_CRITERIA,
+    STUDY_BRIEF_TITLE,
     InvalidVerifyCursor,
     PilotUnavailable,
     routine_practice_pin,
@@ -129,6 +131,18 @@ class _RoutineAction(_Request):
     command_id: UUID
     expected_revision: Annotated[int, Field(ge=1, le=_MAX_SQLITE_INTEGER, strict=True)]
     action: Literal["pause", "resume", "revoke"]
+
+
+class _BriefAdmission(_RoutineSource):
+    command_id: UUID
+    source_revision: _SourceDigest
+
+
+class _BriefAnswer(_Request):
+    command_id: UUID
+    revision: Annotated[int, Field(ge=1, le=_MAX_SQLITE_INTEGER, strict=True)]
+    blocker_id: UUID
+    focus: Literal["explain", "apply", "compare"]
 
 
 class _OwnerAction(_Request):
@@ -579,6 +593,76 @@ async def control_routine(
         )
         service.notify()
         return {"routine": routine}
+
+
+@router.get("/briefs/availability", dependencies=[Depends(_private)])
+async def brief_availability(request: Request, payload=Depends(require_auth)):
+    try:
+        with _actor(request, payload) as (service, _, profile, _):
+            service.brief_ledger(profile)
+    except HTTPException:
+        return {"enabled": False}
+    return {"enabled": True}
+
+
+@router.post("/briefs/source", dependencies=[Depends(_private)])
+async def preview_brief_source(
+    request: Request, selection: _RoutineSource, payload=Depends(require_auth)
+):
+    with _actor(request, payload, write=True) as (service, proof, profile, _):
+        service.brief_ledger(profile)
+        pin, source = await service.routine_source(proof.workspace_id, selection.practice_entry_id)
+        with service.actor(proof, write=True) as (current, _):
+            service.brief_ledger(current)
+            return {
+                "practice_entry_id": selection.practice_entry_id,
+                "source_revision": pin["digest"],
+                "source_label": source["source_label"],
+            }
+
+
+@router.post("/briefs", status_code=201, dependencies=[Depends(_private)])
+async def admit_brief(request: Request, command: _BriefAdmission, payload=Depends(require_auth)):
+    with _actor(request, payload, write=True) as (service, proof, profile, member):
+        ledger = service.brief_ledger(profile)
+        owner, workspace = proof.principal_id, proof.workspace_id
+        command_id = str(command.command_id)
+        receipt = ledger.command(owner, workspace, command_id)
+        if receipt:
+            record = ledger.get(owner, workspace, receipt["id"], receipt["revision"])
+            if not record:
+                raise StudyReviewNotFound()
+            source = record["source"]
+            if (
+                receipt["action"] != "admit"
+                or source.get("work_kind") != "study_brief"
+                or source.get("item_id") != str(command.practice_entry_id)
+                or source["digest"] != command.source_revision
+            ):
+                raise StudyReviewConflict()
+            return await service.project(record)
+
+        pin, _ = await service.routine_source(workspace, command.practice_entry_id)
+        if pin["digest"] != command.source_revision:
+            raise _learning_source_changed()
+        with service.actor(proof, write=True) as (current, current_member):
+            if current_member.selection() != member.selection():
+                raise StudyReviewConflict()
+            model = current_member.selection()
+            service.assert_model(model)
+            ledger = service.brief_ledger(current)
+            record = ledger.admit(
+                owner,
+                workspace,
+                command_id,
+                {**pin, "work_kind": "study_brief"},
+                STUDY_BRIEF_TITLE,
+                STUDY_BRIEF_CRITERIA,
+                model,
+                retention_seconds=current.retention_days * 86400,
+            )
+        service.notify()
+        return await service.project(record)
 
 
 @router.get("/source", dependencies=[Depends(_private)])
@@ -1037,7 +1121,7 @@ async def detail(
             service, proof, review_id, revision, include_custody=include_custody
         )
         review = found["review"] if include_custody else found
-        if review is not None and review.get("result"):
+        if review is not None and review.get("result") and review.get("brief") is None:
             held = await _held_back(service, proof, profile, review_id, revision)
             review["held_back"] = int(held)
             if held:
@@ -1080,7 +1164,7 @@ async def _prospective_binding(service, profile, record: dict) -> tuple[str, str
 
 async def _guide_projection(service, proof, review_id, revision):
     reviewed = await _exact_detail(service, proof, review_id, revision)
-    if not reviewed["result"] or reviewed["status"] == "withdrawn":
+    if not reviewed["result"] or reviewed["status"] == "withdrawn" or reviewed.get("brief"):
         raise StudyReviewNotFound()
     return reviewed
 
@@ -1388,6 +1472,36 @@ async def guided_open(
     return StudyReviewCheckOpenResult(counted=counted)
 
 
+@router.post("/{review_id}/brief-answer", dependencies=[Depends(_private)])
+async def answer_brief(
+    request: Request, review_id: UUID, command: _BriefAnswer, payload=Depends(require_auth)
+):
+    with _actor(request, payload, write=True) as (service, proof, profile, _):
+        ledger = service.brief_ledger(profile)
+        args = (
+            proof.principal_id,
+            proof.workspace_id,
+            str(review_id),
+            command.revision,
+            str(command.blocker_id),
+            str(command.command_id),
+            command.focus,
+        )
+        receipt = ledger.brief_answer_receipt(*args)
+        if receipt is not None:
+            return receipt
+        record = _get(service, proof, review_id, command.revision)
+        if (
+            record["source"].get("work_kind") != "study_brief"
+            or await service.projection_source(record) is None
+        ):
+            raise StudyReviewNotFound()
+        with service.actor(proof, write=True) as (current, _):
+            receipt = service.brief_ledger(current).answer_brief(*args)
+        service.notify()
+        return receipt
+
+
 @router.post("/{review_id}/action", dependencies=[Depends(_private)])
 async def action(
     request: Request,
@@ -1422,27 +1536,31 @@ def _literal_review_block(text: str) -> str:
 
 
 def _review_markdown(
-    title: str, revision: int, result: dict, *, learning: bool, held_back: bool = False
+    title: str, revision: int, result: dict, *, learning: bool, held_back: bool = False,
+    brief: bool = False,
 ) -> str:
-    parts = ["# Study review", _literal_review_block(title), f"Revision {revision}", "## Recap"]
-    parts.extend(_literal_review_block(row["text"]) for row in result["recap"])
-    parts.extend(
-        [
-            "## Worked example",
-            _literal_review_block(result["worked_example"]["text"]),
-            "## Practice",
-        ]
-    )
-    for index, row in enumerate(result["questions"], start=1):
+    heading = "# Study brief" if brief else "# Study review"
+    parts = [heading, _literal_review_block(title), f"Revision {revision}", "## Recap"]
+    sections = list(result["recap"])
+    parts.extend(_literal_review_block(row["text"]) for row in sections)
+    if not brief:
         parts.extend(
             [
-                f"### Question {index}",
-                _literal_review_block(f"{row['question']}\n\nAnswer: {row['answer']}"),
+                "## Worked example",
+                _literal_review_block(result["worked_example"]["text"]),
+                "## Practice",
             ]
         )
-    if held_back:
-        parts.append("One question is held back for your later check.")
-    sections = [*result["recap"], result["worked_example"], *result["questions"]]
+        for index, row in enumerate(result["questions"], start=1):
+            parts.extend(
+                [
+                    f"### Question {index}",
+                    _literal_review_block(f"{row['question']}\n\nAnswer: {row['answer']}"),
+                ]
+            )
+        if held_back:
+            parts.append("One question is held back for your later check.")
+        sections.extend([result["worked_example"], *result["questions"]])
     citations = {
         (item["message_id"], item["quote"]) for row in sections for item in row["citations"]
     }
@@ -1470,7 +1588,8 @@ async def download(
         result = reviewed["result"]
         if not result:
             raise StudyReviewNotFound()
-        held = await _held_back(service, proof, profile, review_id, revision)
+        brief = reviewed.get("brief") is not None
+        held = not brief and await _held_back(service, proof, profile, review_id, revision)
         if held:
             result = _without_held_question(result)
         return Response(
@@ -1480,6 +1599,7 @@ async def download(
                 result,
                 learning=bool(reviewed.get("source_kind")),
                 held_back=held,
+                brief=brief,
             ),
             media_type="text/markdown",
             headers={

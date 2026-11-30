@@ -120,6 +120,7 @@ from .occurrence_schema import (
 from .occurrence_store import OccurrenceStore
 from .practice_routine import PracticeRoutines
 from .review_maintenance import is_indirect_review_path, review_maintenance
+from .study_brief import StudyBriefs
 from .study_review_errors import StudyReviewMaintenanceError
 from .study_review_ledger import (
     _GUIDANCE_SCHEMA_V3,
@@ -211,7 +212,7 @@ def fence_review_participants(paths, *, practice=False):
         yield
 
 
-class CanonicalStudyReviewLedger(PracticeRoutines, StudyReviewLedger):
+class CanonicalStudyReviewLedger(PracticeRoutines, StudyBriefs, StudyReviewLedger):
     """Typed review rows in the narrow Responsibilities store."""
 
     strict_native_evidence = True

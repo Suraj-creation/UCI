@@ -6362,5 +6362,21 @@
   "Days until expiry": "Liczba dni do wygaśnięcia",
   "Maximum runs": "Maksymalna liczba uruchomień",
   "Allow AVEN to prepare a review for this question when it is due, within the schedule and limits above.": "Zezwól AVEN na przygotowanie powtórki tego pytania, gdy nadejdzie jego termin, w ramach powyższego harmonogramu i limitów.",
-  "Save weekday routine": "Zapisz rutynę na dni robocze"
+  "Save weekday routine": "Zapisz rutynę na dni robocze",
+  "Study brief": "Podsumowanie do nauki",
+  "Prepare a study brief": "Przygotuj podsumowanie",
+  "Start study brief": "Rozpocznij podsumowanie",
+  "Open study brief": "Otwórz podsumowanie",
+  "Retry starting study brief": "Ponów rozpoczęcie podsumowania",
+  "This browser could not save the request for recovery.": "Przeglądarka nie mogła zapisać żądania na potrzeby odzyskiwania.",
+  "AVEN could not confirm the save. Retry with the original request.": "AVEN nie mógł potwierdzić zapisu. Ponów pierwotne żądanie.",
+  "Check this Practice question again before starting a brief.": "Sprawdź to pytanie ponownie przed rozpoczęciem podsumowania.",
+  "Needs your focus": "Wybierz główny temat",
+  "Brief focus saved": "Główny temat zapisany",
+  "What should this brief focus on?": "Na czym ma się skupić to podsumowanie?",
+  "Explain the idea": "Wyjaśnij pomysł",
+  "Apply it to an example": "Zastosuj to w przykładzie",
+  "Compare the ideas": "Porównaj pomysły",
+  "Retry saving focus": "Ponów zapis głównego tematu",
+  "Save focus": "Zapisz główny temat"
 }

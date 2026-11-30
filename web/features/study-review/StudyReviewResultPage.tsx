@@ -12,6 +12,7 @@ import { Button, Field, InlineAlert, StatusChip } from '@/shared/ui'
 import { downloadStudyReview, readStudyReview, StudyReviewHttpError, studyReviewDenied, submitReviewAction } from './api'
 import { ReviewDate, ReviewLoadState, ReviewProgress, ReviewStatusChip } from './ReviewCards'
 import { ReviewDialog } from './ReviewDialog'
+import { StudyBriefQuestion } from './StudyBriefControls'
 import { guidedReviewHref, hasReviewResult, reviewHref, reviewInboxHref, studyConversationHref, studyLearningSourceHref, type Citation, type ReviewAction, type ReviewCustodyView, type ReviewDetail, type ReviewResult, type ReviewScope, type ReviewStatus, type ReviewTarget } from './model'
 import { invalidateStudyReviews, isReviewScopeCurrent, useStudyReviewRead, type StudyReviewRead } from './useStudyReview'
 
@@ -71,7 +72,7 @@ function ResultSections({ result, keep, source, workspace, learningSource, heldB
   heldBack: boolean
   result: ReviewResult
   keep: (section: ReviewSection) => ReactNode
-  source: Pick<ReviewDetail, 'session_id' | 'branch_id'>
+  source: Pick<ReviewDetail, 'session_id' | 'branch_id' | 'brief'>
   workspace: string
   learningSource: string | null
 }) {
@@ -84,19 +85,19 @@ function ResultSections({ result, keep, source, workspace, learningSource, heldB
       <SectionHeading section="recap" keep={keep('recap')} />
       {result.recap.map((part, i) => <p key={i} className="whitespace-pre-wrap text-[15px] leading-relaxed sm:text-base">{part.text} <References citations={part.citations} open={open} isLearning={isLearning} /></p>)}
     </section>
-    <section className="space-y-2">
+    {!source.brief && <section className="space-y-2">
       <SectionHeading section="example" keep={keep('example')} />
       {result.worked_example?.text && <p className="whitespace-pre-wrap text-[15px] leading-relaxed sm:text-base">{result.worked_example.text} <References citations={result.worked_example.citations} open={open} isLearning={isLearning} /></p>}
-    </section>
+    </section>}
     </div>
     <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-2"><Checks items={result.checks} keep={keep('checks')} /></aside>
-    <section className="space-y-3 lg:col-start-1">
+    {!source.brief && <section className="space-y-3 lg:col-start-1">
       <SectionHeading section="practice" keep={keep('practice')} />
       <ol className="space-y-2.5">
         {result.questions.map((entry, i) => <Question entry={entry} open={open} isLearning={isLearning} key={i} />)}
       </ol>
       {heldBack && <p className="text-sm text-muted-foreground">{t('studyReview.heldBack')}</p>}
-    </section>
+    </section>}
     {citation && <ReviewDialog open title={t(isLearning ? 'studyReview.sourcePassage' : 'studyReview.sourceMessage')} onClose={() => open(null)}>
       <blockquote className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{citation.quote}</blockquote>
       {source.session_id && <Link href={studyConversationHref(source.session_id, workspace, citation.message_id, source.branch_id)} prefetch={false} className={textLink}>{t('studyReview.openConversation')}</Link>}
@@ -181,7 +182,8 @@ function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrit
 
   const status = detail.status
   const result = hasReviewResult(status) ? detail.result : null
-  const notice = noticeKey(status, detail.reason)
+  const awaitingBriefFocus = !!detail.brief && status === 'blocked' && detail.reason === 'brief_needs_focus'
+  const notice = awaitingBriefFocus ? null : noticeKey(status, detail.reason)
   const SourceIcon = detail.source_kind === 'mastery' ? GraduationCap
     : detail.source_kind === 'practice' ? ListChecks : MessageSquareText
   const latestRevision = detail.latest_revision ?? detail.revision
@@ -242,7 +244,7 @@ function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrit
   }
 
   return <div data-study-review-id={detail.id} data-study-review-revision={detail.revision} className="min-w-0 space-y-5">
-      <p role="status"><ReviewStatusChip status={detail.status} /></p>
+      <p role="status">{awaitingBriefFocus ? <StatusChip tone="warning">{t('Needs your focus')}</StatusChip> : <ReviewStatusChip status={detail.status} />}</p>
         {latestRevision > detail.revision && <InlineAlert tone="info" action={
           <Link href={reviewHref({ id: detail.id, revision: latestRevision }, workspace, section)} prefetch={false} className={textLink}>{t('continue.openNewRevision', { revision: latestRevision })}</Link>
         }><span role="status">{t('continue.newRevision', { revision: latestRevision })}</span></InlineAlert>}
@@ -262,7 +264,9 @@ function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrit
           </div>
         </div>
         <ReviewProgress item={detail} />
-        {canWrite && result && result.questions.length > 0 && <Link href={guidedReviewHref(detail, workspace)} prefetch={false}
+        {detail.brief && <StudyBriefQuestion scope={scope} target={detail} brief={detail.brief}
+          awaitingFocus={awaitingBriefFocus} canWrite={canChange} refresh={refresh} controller={controller} />}
+        {!detail.brief && canWrite && result && result.questions.length > 0 && <Link href={guidedReviewHref(detail, workspace)} prefetch={false}
           className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {t('studyReview.guided.start')}<ArrowRight aria-hidden size={16} />
         </Link>}
@@ -275,7 +279,7 @@ function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrit
             <Button onClick={() => void run(status === 'ready' ? 'complete' : 'accept_partial')} disabled={busy}>
               <Check aria-hidden size={16} />{t(status === 'ready' ? 'studyReview.complete' : 'studyReview.acceptPartial')}
             </Button>
-            <Button variant="secondary" onClick={() => setChanges(true)} disabled={busy}><Pencil aria-hidden size={15} />{t('studyReview.changes')}</Button>
+            {!detail.brief && <Button variant="secondary" onClick={() => setChanges(true)} disabled={busy}><Pencil aria-hidden size={15} />{t('studyReview.changes')}</Button>}
           </>}
           {result && <Button variant="ghost" onClick={() => void run('download')} disabled={busy}><Download aria-hidden size={16} />{t('studyReview.markdown')}</Button>}
           {canChange && (status === 'queued' || status === 'working' || status === 'blocked' || status === 'partial') && <Button variant="secondary" onClick={() => void run('cancel')} disabled={busy}>{t('studyReview.cancel')}</Button>}

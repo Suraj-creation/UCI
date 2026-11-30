@@ -6362,5 +6362,21 @@
   "Days until expiry": "Днів до завершення дії",
   "Maximum runs": "Максимальна кількість запусків",
   "Allow AVEN to prepare a review for this question when it is due, within the schedule and limits above.": "Дозвольте AVEN підготувати повторення цього запитання, коли настане його час, за наведеним вище розкладом і в межах обмежень.",
-  "Save weekday routine": "Зберегти рутину на будні"
+  "Save weekday routine": "Зберегти рутину на будні",
+  "Study brief": "Підсумок для навчання",
+  "Prepare a study brief": "Підготувати навчальний підсумок",
+  "Start study brief": "Почати навчальний підсумок",
+  "Open study brief": "Відкрити навчальний підсумок",
+  "Retry starting study brief": "Спробувати почати підсумок знову",
+  "This browser could not save the request for recovery.": "Цей браузер не зміг зберегти запит для відновлення.",
+  "AVEN could not confirm the save. Retry with the original request.": "AVEN не зміг підтвердити збереження. Повторіть початковий запит.",
+  "Check this Practice question again before starting a brief.": "Перевірте це запитання ще раз перед початком підсумку.",
+  "Needs your focus": "Виберіть основну тему",
+  "Brief focus saved": "Основну тему збережено",
+  "What should this brief focus on?": "На чому має зосередитися цей підсумок?",
+  "Explain the idea": "Пояснити ідею",
+  "Apply it to an example": "Застосувати на прикладі",
+  "Compare the ideas": "Порівняти ідеї",
+  "Retry saving focus": "Повторити збереження основної теми",
+  "Save focus": "Зберегти основну тему"
 }

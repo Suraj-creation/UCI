@@ -6346,5 +6346,21 @@
   "Days until expiry": "Days until expiry",
   "Maximum runs": "Maximum runs",
   "Allow AVEN to prepare a review for this question when it is due, within the schedule and limits above.": "Allow AVEN to prepare a review for this question when it is due, within the schedule and limits above.",
-  "Save weekday routine": "Save weekday routine"
+  "Save weekday routine": "Save weekday routine",
+  "Study brief": "Study brief",
+  "Prepare a study brief": "Prepare a study brief",
+  "Start study brief": "Start study brief",
+  "Open study brief": "Open study brief",
+  "Retry starting study brief": "Retry starting study brief",
+  "This browser could not save the request for recovery.": "This browser could not save the request for recovery.",
+  "AVEN could not confirm the save. Retry with the original request.": "AVEN could not confirm the save. Retry with the original request.",
+  "Check this Practice question again before starting a brief.": "Check this Practice question again before starting a brief.",
+  "Needs your focus": "Needs your focus",
+  "Brief focus saved": "Brief focus saved",
+  "What should this brief focus on?": "What should this brief focus on?",
+  "Explain the idea": "Explain the idea",
+  "Apply it to an example": "Apply it to an example",
+  "Compare the ideas": "Compare the ideas",
+  "Retry saving focus": "Retry saving focus",
+  "Save focus": "Save focus"
 }

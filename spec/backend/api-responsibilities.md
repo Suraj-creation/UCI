@@ -315,3 +315,7 @@ their existing fields and authorization. [G3 design and evidence](../egm/persist
 ### Standing Practice routine
 
 With an active study-review membership, a canonical generation, and the separately configured routine mode, the private study-review routine routes return one work routine per account and workspace. POST /routine/source resolves the exact Practice entry and revision. PUT /routine requires a command UUID, expected revision, explicit source revision, IANA time zone, local time, expiry and maximum occurrences. POST /routine/action pauses, resumes or revokes with the same revision and command checks. A repeated identical command returns its original receipt. Ordinary review controls still cancel an exact admitted review.
+
+### Source-linked study brief
+
+The separately gated private /api/study-reviews/briefs routes accept one scoped Practice source and its verified digest. GET /briefs/availability reports availability. POST /briefs/source previews the exact source and POST /briefs accepts a command UUID and that preview’s entry and digest. The exact review detail includes brief metadata with a blocker ID, question and optional focus. POST /{review_id}/brief-answer accepts the exact review revision, blocker ID, command UUID and one of explain, apply or compare. An identical replay returns the original content-free receipt. An old blocker cannot advance a replacement revision. The same private revision returns through Review detail and Continue, and the Inbox includes the focus question. Guided Practice remains unavailable for a brief.

@@ -1,7 +1,7 @@
 import { scopedUrl } from '@/lib/workspace-scope'
 import { apiFetch } from '@/shared/api/client'
 import {
-  guidedReviewPhases, studyLearningSourceHref, type CheckOpenCommand, type CommandLookup, type CommandReceipt, type DueNotice,
+  briefFocuses, guidedReviewPhases, studyLearningSourceHref, type BriefFocus, type CheckOpenCommand, type CommandLookup, type CommandReceipt, type DueNotice,
   type GuidedCommand, type GuidedNotice, type GuidedReview,
   type OfferReviewAdmission, type OfferReviewPreview, type OfferReviewTarget,
   type ReviewAction, type ReviewAdmission, type ReviewCustodyView, type ReviewDetail, type ReviewMetadata, type ReviewedSource,
@@ -89,6 +89,39 @@ export async function controlPracticeRoutine(workspace: string, command: {
 }
 
 
+export type BriefAdmission = Pick<PracticeRoutineSource, 'practice_entry_id' | 'source_revision'> & { command_id: string }
+export type BriefAnswer = { command_id: string; revision: number; blocker_id: string; focus: BriefFocus }
+
+export async function practiceBriefEnabled(workspace: string, signal: AbortSignal) {
+  return (await json<{ enabled: boolean }>(workspace, '/briefs/availability', signal)).enabled === true
+}
+
+export async function previewPracticeBriefSource(workspace: string, entryId: number, signal: AbortSignal) {
+  const source = await json<PracticeRoutineSource>(workspace, '/briefs/source', signal, { practice_entry_id: entryId })
+  if (!source || source.practice_entry_id !== entryId || !/^[0-9a-f]{64}$/.test(source.source_revision) ||
+      typeof source.source_label !== 'string' || !source.source_label.trim()) {
+    throw new StudyReviewHttpError(409)
+  }
+  return source
+}
+
+export async function admitPracticeBrief(workspace: string, command: BriefAdmission, signal: AbortSignal) {
+  const target = await json<ReviewTarget>(workspace, '/briefs', signal, command)
+  if (!target || typeof target.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(target.id) ||
+      !Number.isSafeInteger(target.revision) || target.revision < 1) throw new Error('Invalid brief receipt')
+  return { id: target.id, revision: target.revision }
+}
+
+export async function answerPracticeBrief(workspace: string, target: ReviewTarget, command: BriefAnswer, signal: AbortSignal) {
+  const saved = await json<ReviewTarget & Pick<BriefAnswer, 'blocker_id' | 'focus'>>(
+    workspace, '/' + encodeURIComponent(target.id) + '/brief-answer', signal, command,
+  )
+  if (!saved || saved.id !== target.id || saved.revision !== target.revision ||
+      saved.blocker_id !== command.blocker_id || saved.focus !== command.focus) throw new Error('Invalid brief answer receipt')
+  return saved
+}
+
+
 export type AvailabilityReason = '' | 'not_member' | 'unavailable' | 'auth_disabled' | 'unsupported_topology' |
   'unsupported_sqlite_runtime' | 'unsupported_storage' | 'store_incompatible' | 'store_busy'
 
@@ -170,6 +203,11 @@ export async function readStudyReview(workspace: string, target: ReviewTarget, s
   const { state } = custody
   if (state === 'available' && review?.id === target.id && review.revision === target.revision &&
       typeof review.status === 'string' && review.status !== 'withdrawn' && Object.hasOwn(review, 'result')) {
+    const brief = review.brief
+    if (brief !== undefined && (!brief || typeof brief.blocker_id !== 'string' ||
+        typeof brief.question !== 'string' || (brief.focus !== null && !briefFocuses.includes(brief.focus)))) {
+      throw new Error('Invalid brief focus state')
+    }
     return { state, expiresAt, review }
   }
   if (review === null && (state === 'source_withdrawn' || state === 'expired_cleanup_pending' || state === 'expired_removed')) {
