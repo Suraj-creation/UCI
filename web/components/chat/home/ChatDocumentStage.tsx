@@ -5,7 +5,10 @@ import { Loader2 } from "lucide-react";
 import { ReadingProvider, useReading } from "@/context/ReadingContext";
 import { ReaderPane } from "@/components/reading/ReaderPane";
 import { setReadingMaterial } from "@/lib/reading-turn-state";
-import type { JumpRequest } from "@/components/reading/PdfDocumentView";
+import type {
+  DrawReport,
+  JumpRequest,
+} from "@/components/reading/PdfDocumentView";
 import type {
   DocumentSessionAction,
   DocumentSessionState,
@@ -14,6 +17,8 @@ import type {
 export interface ChatDocumentStageProps {
   session: DocumentSessionState;
   dispatch: (action: DocumentSessionAction) => void;
+  /** Paint of the target's page, for the panel's draw receipts. */
+  onDraw?: (report: DrawReport) => void;
 }
 
 /**
@@ -38,7 +43,7 @@ export default function ChatDocumentStage(props: ChatDocumentStageProps) {
   );
 }
 
-function Stage({ session, dispatch }: ChatDocumentStageProps) {
+function Stage({ session, dispatch, onDraw }: ChatDocumentStageProps) {
   const { material, loading, error, openMaterial } = useReading();
   const materialId = session.materialId;
 
@@ -67,6 +72,8 @@ function Stage({ session, dispatch }: ChatDocumentStageProps) {
             ...(target.continuation
               ? { continuation: target.continuation }
               : {}),
+            // The anchor id is the target id the receipts are keyed by.
+            ...(target.evidenceId ? { targetId: target.evidenceId } : {}),
           }
         : null,
     [target],
@@ -106,6 +113,7 @@ function Stage({ session, dispatch }: ChatDocumentStageProps) {
         externalJump={externalJump}
         ownAnnotationList={false}
         guided={guided}
+        onDraw={onDraw}
       />
     </div>
   );

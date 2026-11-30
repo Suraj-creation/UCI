@@ -32,6 +32,7 @@ import {
   locatorOfSelection,
   normaliseRects,
 } from "@/lib/reading-selection";
+import type { DrawPaint } from "@/lib/reading-draw-receipts";
 import { PdfPage } from "./PdfPage";
 
 /** Pages kept rendered on each side of the viewport. */
@@ -111,6 +112,17 @@ export interface JumpRequest {
   rects?: NormalisedRect[];
   /** The rest of a passage that runs on to the next page. */
   continuation?: { locator: number; rects: NormalisedRect[] };
+  /**
+   * The evidence the mark stands for (the anchor id): `data-target-id` on
+   * its spans, and the key of `onDraw` reports.
+   */
+  targetId?: string;
+}
+
+/** How far the jump's target page got: see `PdfDocumentViewProps.onDraw`. */
+export interface DrawReport {
+  targetId: string;
+  paint: DrawPaint;
 }
 
 export interface PdfDocumentViewProps {
@@ -128,6 +140,13 @@ export interface PdfDocumentViewProps {
    * tell "the user took over" from its own jumps and resize corrections.
    */
   onUserNavigate?: () => void;
+  /**
+   * The paint of the page carrying the current jump's mark (jumps with a
+   * `targetId` only): reported when the mark is set and each time that page
+   * paints or fails; `failed` also when the document cannot be opened. The
+   * chat's draw receipts measure from it.
+   */
+  onDraw?: (report: DrawReport) => void;
 }
 
 /**
@@ -149,6 +168,7 @@ export function PdfDocumentView({
   onAnnotationClick,
   onVisibleLocatorChange,
   onUserNavigate,
+  onDraw,
 }: PdfDocumentViewProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -214,6 +234,7 @@ export function PdfDocumentView({
     rects: NormalisedRect[];
     emphasis: EmphasisKind;
     more?: { locator: number; rects: NormalisedRect[] };
+    targetId?: string;
   } | null>(null);
 
   // Tagged with the nonce that produced it, so the previous jump's highlight is
@@ -232,6 +253,37 @@ export function PdfDocumentView({
   const fallbackRatio =
     loaded?.materialId === materialId ? loaded.ratio : 1.414; // A4 until measured
   const error = loadError?.materialId === materialId ? loadError.message : null;
+
+  // -- draw reports ----------------------------------------------------------
+  // Every page's latest paint, so a mark set on a page that painted earlier
+  // is reported as drawn without waiting for a paint that will not come.
+  const paintsRef = useRef(new Map<number, DrawPaint>());
+  const onDrawRef = useRef(onDraw);
+  useEffect(() => {
+    onDrawRef.current = onDraw;
+  }, [onDraw]);
+  const reportDraw = useCallback(() => {
+    const shown = activeFlashRef.current;
+    if (!shown?.targetId) return;
+    onDrawRef.current?.({
+      targetId: shown.targetId,
+      paint: paintsRef.current.get(shown.locator) ?? "pending",
+    });
+  }, []);
+  const notePaint = useCallback(
+    (locator: number, paint: DrawPaint) => {
+      paintsRef.current.set(locator, paint);
+      if (activeFlashRef.current?.locator === locator) reportDraw();
+    },
+    [reportDraw],
+  );
+  useEffect(() => {
+    reportDraw();
+  }, [activeFlash, reportDraw]);
+  const failedTarget = error ? jump?.targetId : undefined;
+  useEffect(() => {
+    if (failedTarget) onDrawRef.current?.({ targetId: failedTarget, paint: "failed" });
+  }, [failedTarget]);
 
   // -- document ------------------------------------------------------------
 
@@ -756,7 +808,7 @@ export function PdfDocumentView({
       if (located) {
         // The server already found the passage: mark it now. No text layer is
         // needed, so the mark does not wait for the page to finish rendering.
-        setFlash({ nonce, locator, rects: located, emphasis, more });
+        setFlash({ nonce, locator, rects: located, emphasis, more, targetId: jump.targetId });
         if (zoomTo !== "passage") {
           revealPassage(locator, located);
           // Once more after a zoom change has settled the page heights.
@@ -826,7 +878,7 @@ export function PdfDocumentView({
               height: box.height,
             });
             if (rects.length) {
-              setFlash({ nonce, locator, rects, emphasis });
+              setFlash({ nonce, locator, rects, emphasis, targetId: jump.targetId });
               if (zoomTo !== "passage") revealPassage(locator, rects);
               if (zoomTo === "passage") {
                 // The lines of the page, for the column the passage sits in.
@@ -993,7 +1045,10 @@ export function PdfDocumentView({
                       : undefined
                 }
                 flashKind={activeFlash?.emphasis}
+                flashTargetId={activeFlash?.targetId}
                 onAnnotationClick={onAnnotationClick}
+                onRendered={(source) => notePaint(locator, source)}
+                onRenderError={() => notePaint(locator, "failed")}
               />
             ),
           )}

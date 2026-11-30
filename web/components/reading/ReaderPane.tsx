@@ -45,6 +45,7 @@ import { AnnotationPopover, type PopoverAiAction } from "./AnnotationPopover";
 import { passagePrompts } from "@/lib/reading-passage-prompts";
 import {
   PdfDocumentView,
+  type DrawReport,
   type JumpRequest,
   type SelectionPayload,
 } from "./PdfDocumentView";
@@ -163,6 +164,8 @@ export interface ReaderPaneProps {
     onFollowChange: (next: boolean) => void;
     onUserNavigate: () => void;
   };
+  /** The PDF view's paint reports for the jump's mark (chat draw receipts). */
+  onDraw?: (report: DrawReport) => void;
 }
 
 /**
@@ -196,6 +199,7 @@ export function ReaderPane({
   onLocatorChange,
   ownAnnotationList = true,
   guided,
+  onDraw,
 }: ReaderPaneProps) {
   const { t, i18n } = useTranslation();
   // Document + annotations live in the provider (workspace layout), so they
@@ -475,7 +479,7 @@ export function ReaderPane({
       targetMaterialId?: string,
       presentation?: Pick<
         JumpRequest,
-        "emphasis" | "zoom" | "verified" | "rects" | "continuation"
+        "emphasis" | "zoom" | "verified" | "rects" | "continuation" | "targetId"
       >,
     ) => {
       nonceRef.current += 1;
@@ -492,6 +496,7 @@ export function ReaderPane({
         ...(presentation?.continuation
           ? { continuation: presentation.continuation }
           : {}),
+        ...(presentation?.targetId ? { targetId: presentation.targetId } : {}),
       });
       jumpMaterialIdRef.current =
         targetMaterialId ?? material?.material_id ?? null;
@@ -1418,6 +1423,7 @@ export function ReaderPane({
               }
               onVisibleLocatorChange={handleVisibleLocator}
               onUserNavigate={guided ? handleUserNavigate : undefined}
+              onDraw={onDraw}
             />
           ) : (
             <TextUnitView

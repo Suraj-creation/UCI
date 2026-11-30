@@ -30,6 +30,7 @@ const view = vi.hoisted(() => ({
   jumps: [] as Array<JumpRequest | null>,
   navigate: null as null | (() => void),
   position: null as null | Promise<{ locator: number; source_anchor: string }>,
+  onDraw: null as unknown,
 }));
 
 vi.mock("@/lib/reading-api", async (importOriginal) => ({
@@ -62,12 +63,15 @@ vi.mock("@/components/reading/PdfDocumentView", () => ({
   PdfDocumentView: ({
     jump,
     onUserNavigate,
+    onDraw,
   }: {
     jump: JumpRequest | null;
     onUserNavigate?: () => void;
+    onDraw?: unknown;
   }) => {
     view.jumps.push(jump);
     view.navigate = onUserNavigate ?? null;
+    view.onDraw = onDraw ?? null;
     return <div data-testid="doc" data-locator={jump?.locator ?? ""} />;
   },
 }));
@@ -126,6 +130,23 @@ describe("chat document stage (guided reader)", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     expect(screen.getByTestId("doc").dataset.locator).toBe("5");
+  });
+
+  it("carries the target's evidence id to the reader as its target id, and the paint reports back", async () => {
+    view.jumps = [];
+    const onDraw = vi.fn();
+    const located = goto(5);
+    if (located.type === "agent") {
+      located.payload.anchor = {
+        id: "abc12345@1#5:3-14",
+        rects: [[0.1, 0.4, 0.8, 0.43]],
+      };
+    }
+    const state = documentSessionReducer(INITIAL_DOCUMENT_SESSION, located);
+    render(<ChatDocumentStage session={state} dispatch={vi.fn()} onDraw={onDraw} />);
+    await waitFor(() => expect(screen.getByTestId("doc").dataset.locator).toBe("5"));
+    expect(view.jumps.at(-1)).toMatchObject({ locator: 5, targetId: "abc12345@1#5:3-14" });
+    expect(view.onDraw).toBe(onDraw);
   });
 
   it("stops following when the user takes over, and Follow resumes at the latest target", async () => {

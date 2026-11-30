@@ -31,6 +31,13 @@ export interface DocumentPeekRegionProps {
    */
   located?: NormalisedRect[];
   emphasis?: "highlight" | "underline" | "outline";
+  /** The located target: `data-target-id` on the mark's spans (draw receipts). */
+  targetId?: string;
+  /**
+   * The page's paint, for the card's draw state: from the canvas, presumed
+   * after the paint bound, or failed (then `onUnavailable` follows).
+   */
+  onPaint?: (paint: "canvas" | "fallback" | "failed") => void;
   /** The document could not be opened; the shell falls back to text. */
   onUnavailable: () => void;
   onOpen: () => void;
@@ -106,6 +113,8 @@ export default function DocumentPeekRegion({
   quote,
   located,
   emphasis,
+  targetId,
+  onPaint,
   onUnavailable,
   onOpen,
 }: DocumentPeekRegionProps) {
@@ -122,9 +131,11 @@ export default function DocumentPeekRegion({
   const [paintedKey, setPaintedKey] = useState<string | null>(null);
   const painted = paintedKey === pageKey;
   const unavailableRef = useRef(onUnavailable);
+  const paintRef = useRef(onPaint);
   useEffect(() => {
     unavailableRef.current = onUnavailable;
-  }, [onUnavailable]);
+    paintRef.current = onPaint;
+  }, [onUnavailable, onPaint]);
 
   useEffect(() => {
     let live = true;
@@ -248,10 +259,17 @@ export default function DocumentPeekRegion({
               annotations={[]}
               flashRects={rects ?? undefined}
               flashKind={emphasis}
+              flashTargetId={targetId}
               // Opened but not drawn (the canvas failed): same fallback as a
               // document that would not open.
-              onRenderError={() => unavailableRef.current()}
-              onRendered={() => setPaintedKey(pageKey)}
+              onRenderError={() => {
+                paintRef.current?.("failed");
+                unavailableRef.current();
+              }}
+              onRendered={(source) => {
+                setPaintedKey(pageKey);
+                paintRef.current?.(source);
+              }}
             />
           </div>
         </div>

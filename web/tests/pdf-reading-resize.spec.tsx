@@ -389,6 +389,27 @@ describe("re-revealing the passage after a layout change (living document)", () 
     expect(passageInView(view.root, 40)).toBe(true);
   });
 
+  it("tags the jump's mark with its target id and reports the target page's paint", async () => {
+    withViewportHeight();
+    const onDraw = vi.fn();
+    const view = await openReader({ onDraw });
+    view.rerender(
+      <PdfDocumentView
+        {...view.props}
+        onDraw={onDraw}
+        jump={{ locator: 40, nonce: 1, verified: true, rects: RECTS, targetId: "m@1#40:5-30" }}
+      />,
+    );
+    await waitFor(() =>
+      expect(pageAt(view.root, 40).querySelectorAll(".dt-reader-flash")).toHaveLength(1),
+    );
+    const span = pageAt(view.root, 40).querySelector<HTMLElement>(".dt-reader-flash")!;
+    expect(span.dataset.targetId).toBe("m@1#40:5-30");
+    await waitFor(() =>
+      expect(onDraw).toHaveBeenLastCalledWith({ targetId: "m@1#40:5-30", paint: "canvas" }),
+    );
+  });
+
   it("does not move a view the user has scrolled since the jump", async () => {
     const view = await jumpToPassage();
     const now = performance.now();

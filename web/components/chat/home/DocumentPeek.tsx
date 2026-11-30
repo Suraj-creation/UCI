@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { CircleCheck, FileText, Maximize2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { anchorFrom } from "@/lib/reading-anchor";
@@ -9,6 +9,7 @@ import {
   type ReaderGotoPayload,
 } from "@/lib/reading-reader-action";
 import { toolResultScope } from "@/lib/tool-event";
+import { usePeekDrawReceipt, type DrawPaint } from "@/lib/reading-draw-receipts";
 import type { StreamEvent } from "@/features/chat/model/protocol";
 import type { DocumentPeekRegionProps } from "./DocumentPeekRegion";
 
@@ -35,7 +36,28 @@ export default function DocumentPeek({
   const peek = useMemo(() => readerPeekFrom(event), [event]);
   const printed = useMemo(() => printedPageFrom(event), [event]);
   const asked = useMemo(() => quoteAskedFor(event), [event]);
-  return peek ? <Peek peek={peek} printed={printed} asked={asked} onOpen={onOpen} /> : null;
+  const ids = useMemo(() => receiptIdsFrom(event), [event]);
+  return peek ? (
+    <Peek peek={peek} printed={printed} asked={asked} ids={ids} onOpen={onOpen} />
+  ) : null;
+}
+
+/** Where this card's draw receipt goes: its session and turn, and the server's target id. */
+interface ReceiptIds {
+  sessionId?: string;
+  turnId?: string;
+  /** `target_id` from the tool metadata; absent on events stored before it. */
+  targetId?: string;
+}
+
+function receiptIdsFrom(event: StreamEvent): ReceiptIds {
+  const text = (value: unknown) =>
+    typeof value === "string" && value ? value : undefined;
+  return {
+    sessionId: text(event.session_id),
+    turnId: text(event.turn_id),
+    targetId: text(toolResultScope(event.metadata)?.target_id),
+  };
 }
 
 /**
@@ -64,12 +86,14 @@ function Peek({
   peek,
   printed,
   asked,
+  ids,
   onOpen,
 }: {
   peek: ReaderGotoPayload;
   printed: { label: string; repeats: boolean };
   /** False for a bare jump to a page: nothing was asked to be pinpointed. */
   asked: boolean;
+  ids: ReceiptIds;
   onOpen: (peek: ReaderGotoPayload, presentation: "focused" | "workspace") => void;
 }) {
   const { t } = useTranslation();
@@ -82,6 +106,29 @@ function Peek({
     () => (peek.verified === false ? null : anchorFrom(peek.anchor)),
     [peek],
   );
+  // What the card says about its picture follows the page's paint: a
+  // document that could not be opened (or a region chunk that would not
+  // load) counts as failed too.
+  const figureRef = useRef<HTMLElement | null>(null);
+  const [paint, setPaint] = useState<DrawPaint>("pending");
+  const drawPaint: DrawPaint = unavailable ? "failed" : paint;
+  const drawState = !pdf
+    ? undefined
+    : drawPaint === "canvas"
+      ? "drawn"
+      : drawPaint === "pending"
+        ? "drawing"
+        : "not-drawn";
+  // Only a passage the server located is a target; text grounding posts nothing.
+  const targetId = pdf && anchor ? ids.targetId || anchor.id : "";
+  const receipt = useMemo(
+    () =>
+      targetId
+        ? { sessionId: ids.sessionId, turnId: ids.turnId, targetId }
+        : null,
+    [targetId, ids.sessionId, ids.turnId],
+  );
+  usePeekDrawReceipt({ root: figureRef, receipt, paint: drawPaint });
 
   useEffect(() => {
     if (!pdf) return;
@@ -108,7 +155,7 @@ function Peek({
           label: printedLabel,
         })
       : null;
-  const grounding = anchor
+  const found = anchor
     ? [
         anchor.occurrences > 1
           ? t("{{occurrence}} of {{occurrences}} matches on this page", {
@@ -126,6 +173,19 @@ function Peek({
         .filter(Boolean)
         .join(" · ")
     : null;
+  // Said only once the page is there: never "found" over a blank sheet.
+  const notDrawn =
+    drawState === "not-drawn"
+      ? unavailable && paint !== "failed"
+        ? t("This document could not be opened.")
+        : t("This page could not be rendered.")
+      : null;
+  const grounding = drawState === "drawing" || notDrawn ? null : found;
+  const drawNote = !found
+    ? null
+    : drawState === "drawing"
+      ? t("Loading…")
+      : notDrawn;
   const showRegion = pdf && !!Region && !unavailable;
   // Said once: when the picture carries the marked passage, the quote is not
   // repeated under it, but stays available to assistive technology.
@@ -134,7 +194,11 @@ function Peek({
     "inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium transition focus-visible:outline-2 focus-visible:outline-[var(--ring)] max-md:min-h-11";
 
   return (
-    <figure className="my-3 w-full min-w-0 max-w-[560px] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)]">
+    <figure
+      ref={figureRef}
+      data-peek-target-id={targetId || undefined}
+      data-peek-state={drawState}
+      className="my-3 w-full min-w-0 max-w-[560px] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)]">
       <figcaption className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 pt-2.5 text-[12px]">
         <span className="flex min-w-0 max-w-full items-center gap-2">
           <FileText size={13} aria-hidden className="shrink-0 text-[var(--muted-foreground)]" />
@@ -160,6 +224,11 @@ function Peek({
             <CircleCheck size={12} aria-hidden className="shrink-0" />
             <span className="min-w-0">{grounding}</span>
           </span>
+        ) : drawNote ? (
+          // Not drawn (yet): no check mark until the picture is there.
+          <span className="ml-auto min-w-0 text-[11px] text-[var(--muted-foreground)]">
+            {drawNote}
+          </span>
         ) : repeatNote ? (
           // Not a verified-passage claim, so no check mark.
           <span className="ml-auto min-w-0 text-[11px] text-[var(--muted-foreground)]">
@@ -175,6 +244,8 @@ function Peek({
             quote={peek.verified === false ? undefined : peek.quote}
             located={anchor?.rects}
             emphasis={peek.verified === false ? undefined : peek.emphasis}
+            targetId={targetId || undefined}
+            onPaint={setPaint}
             onUnavailable={() => setUnavailable(true)}
             onOpen={() => onOpen(peek, "focused")}
           />

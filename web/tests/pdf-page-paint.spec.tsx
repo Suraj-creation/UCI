@@ -56,6 +56,7 @@ describe("PdfPage paints before it marks", () => {
     await act(async () => renders[0].resolve());
     await waitFor(() => expect(flashes(container)).toHaveLength(1));
     expect(onRendered).toHaveBeenCalledTimes(1);
+    expect(onRendered).toHaveBeenLastCalledWith("canvas");
 
     // A new width clears and redraws the canvas: the mark waits again.
     rerender(
@@ -111,6 +112,25 @@ describe("PdfPage paints before it marks", () => {
     });
     expect(flashes(container)).toHaveLength(1);
     expect(onRendered).toHaveBeenCalledTimes(1);
+  });
+
+  it("says whether the paint came from the canvas or the bound, and tags the mark with its target", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { doc, renders } = deferredDoc();
+    const onRendered = vi.fn();
+    const { container } = render(
+      <PdfPage doc={doc} locator={1} width={300} fallbackRatio={1.4} active annotations={[]} flashRects={RECTS} flashTargetId="m@1#1:0-9" onRendered={onRendered} />,
+    );
+    await waitFor(() => expect(renders).toHaveLength(1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PAINT_SETTLE_FALLBACK_MS + 10);
+    });
+    expect(onRendered.mock.calls).toEqual([["fallback"]]);
+    expect((flashes(container)[0] as HTMLElement).dataset.targetId).toBe("m@1#1:0-9");
+    // The canvas settles late: reported once more, as a real paint.
+    await act(async () => renders[0].resolve());
+    expect(onRendered.mock.calls).toEqual([["fallback"], ["canvas"]]);
+    expect(flashes(container)).toHaveLength(1);
   });
 
   it("a page scrolled out of range is no longer painted when it comes back", async () => {

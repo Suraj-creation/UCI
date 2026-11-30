@@ -176,3 +176,42 @@ Not taken: avoiding the remount with `history.replaceState` (as Quiet mode does)
 - **Unit tests:** 12 new, and reverting each part of the fix fails exactly its test.
 - **`check:fast`:** exit 0 (230 files, 1,275 unit tests, 0 lint errors).
 - **`/chat` eager:** 1,044,469 B, i.e. 1,019.99 KB of 1,020. That is +127 B, leaving **11 B of eager headroom**: nothing further may be added to eager code.
+
+### A1–A6. Slice A backend: committed and pushed (`a95ddb5e3` … `3e5ff1fbf`)
+
+Built in an isolated worktree, so it could not touch the harness runs in the main tree. It arrived as six patches; each intermediate state was tested green (`tests/reading tests/testing` and ruff).
+
+| Commit | What |
+| --- | --- |
+| `a95ddb5e3` | `target_id` on `reader_goto`/`reader_annotate`; truthful wording: "marked", a card is attached (chat), "the reader shows it when the user has the document open" (reader). `test_truthful_wording` checks what the model receives: string literals (not docstrings), parsed YAML (en, zh), descriptions and produced results. A negated rule ("not that the user can see it") is allowed. Criterion 8: met (U) |
+| `dadf96e04` | Receipts store and routes (`deeptutor/reading/receipts.py`, `POST`/`GET /api/reading/receipts`). Rows are assigned to turns **before** folding: the same passage keeps one `target_id` across turns, and folding first would merge an earlier turn's `visible` into a later turn's `hidden` (a flaw in the contract as first written, caught by the implementer). Compaction keeps the last 16 blank rows per (target, surface) plus the latest older `visible`. The session's turns come from `get_messages` (assistant `trace.turn_id`), scanning the last 20 |
+| `2dc86dc2b` | Next-turn line (`receipt_lines.py`). Exactly one turn is scanned: the latest that is not the current one. With no receipts file the session store is not read, which covers every client without a DOM (criterion 6, U). Wording is "was not seen" rather than "not drawn", because a hidden panel still paints. Criterion 7: met (U) |
+| `5d1cbc0e8` | Fixture `[[e2e:receipt-line]]` reports whether the line reached the model |
+| `de03ac874` | Scan refusal before image markers (criterion 14: met, U). A scan ingested before this change still loads, since ingest is content-hashed, until it is removed |
+| `3e5ff1fbf` | Heading redirect (decision 1a). It fires once, on heading-only marks whose section has a statement or definition, unless the request names the section (its dotted number in the message, or its title in the intent's `request_words`). The ledger gains `redirect_reason`. **Open risk:** it assumes `request_words` leave out the topic title for "explain X while showing me"; criterion 15's live turns measure it |
+
+Checks:
+- Full suite in the worktree: 11,076 passed, 117 skipped, the same 2 README failures (baseline 11,021 at `f1049ab2a`, plus 55 new). One order-dependent flake was seen once (`test_loop_registry::test_active_loop_capabilities_includes_external`).
+- Main tree after applying the patches: `tests/reading tests/testing tests/capabilities tests/api` 2,830 passed, 30 skipped.
+- Lint at CI's versions: clean, 3 of 3 import contracts kept. Web `contracts:check` clean.
+- Benches unchanged: book 11/15/15, held-out 11/12/13, navigation 84/91 with contents-first 0, grounding 936/936 with every mutant rejected.
+- Mutation checks: one per group, each failing its test.
+
+### A7. Slice A web (receipt client): committed **unverified in the browser**
+
+The web implementer stopped early (its session's login expired), before it ran the harness. Its work was reviewed for safety and committed so that it is preserved on the remote:
+- the lazy module `web/lib/reading-draw-receipts.ts`, which posts only to the app's own `/api/reading/receipts` through `apiFetch`;
+- panel `evidenceId` carried to `data-target-id` on the flash spans;
+- `PdfPage` reports whether the canvas painted, the 2.5 s fallback fired, or the render failed;
+- the peek card's `data-peek-state` and its "drawing… / not drawn" caption;
+- unit tests.
+
+`check:fast` exit 0: 233 files, 1,306 unit tests, 0 lint errors. No eager `/chat` file changed.
+
+**Not yet done:**
+- the harness agreement run (criteria 1–3, including `hidden`/`held`/`failed`);
+- the criteria-6/7 fixture case in the browser;
+- a re-measure of the `/chat` budget on a build;
+- a review of this diff against the contract.
+
+Slice A is not closed until these are done.

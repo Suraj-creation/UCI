@@ -21,6 +21,8 @@ export interface PdfPageProps {
   flashRects?: Array<[number, number, number, number]>;
   /** How the transient mark is drawn. */
   flashKind?: "highlight" | "underline" | "outline";
+  /** The target the transient mark belongs to, as `data-target-id` on its spans. */
+  flashTargetId?: string;
   onAnnotationClick?: (annotation: AnnotationItem) => void;
   /**
    * Called when the page reaches its failed state: the canvas could not be
@@ -30,9 +32,11 @@ export interface PdfPageProps {
   /**
    * Called each time the canvas has painted at the current size (or the paint
    * is presumed done, see `PAINT_SETTLE_FALLBACK_MS`). The transient flash is
-   * drawn only from then on, so a mark never sits on a blank page.
+   * drawn only from then on, so a mark never sits on a blank page. `source`
+   * says which: `fallback` when the bound ran out first; a canvas that
+   * settles after that is reported once more, as `canvas`.
    */
-  onRendered?: () => void;
+  onRendered?: (source: "canvas" | "fallback") => void;
 }
 
 /**
@@ -71,6 +75,7 @@ export function PdfPage({
   highlightedAnnotationId,
   flashRects,
   flashKind,
+  flashTargetId,
   onAnnotationClick,
   onRenderError,
   onRendered,
@@ -171,17 +176,31 @@ export function PdfPage({
         // The canvas is what the reader sees: the flash waits for it. Marked
         // the moment it paints, not when the text layer is also done.
         let settled = false;
-        const markPainted = () => {
-          if (cancelled || settled) return;
+        let presumed = false;
+        const markPainted = (source: "canvas" | "fallback") => {
+          if (cancelled) return;
+          if (settled) {
+            // The bound ran out first and the canvas has now really painted:
+            // nothing changes on screen, but the paint is no longer presumed.
+            if (presumed && source === "canvas") {
+              presumed = false;
+              renderedRef.current?.("canvas");
+            }
+            return;
+          }
           settled = true;
+          presumed = source === "fallback";
           setPaintedFor({ doc, locator, width });
-          renderedRef.current?.();
+          renderedRef.current?.(source);
         };
         const canvasPainted = paintCanvas();
-        canvasPainted.then(markPainted, () => {
-          settled = true;
-        });
-        fallback = setTimeout(markPainted, PAINT_SETTLE_FALLBACK_MS);
+        canvasPainted.then(
+          () => markPainted("canvas"),
+          () => {
+            settled = true;
+          },
+        );
+        fallback = setTimeout(() => markPainted("fallback"), PAINT_SETTLE_FALLBACK_MS);
 
         // allSettled: a canvas failure must not cost the page its text layer,
         // and vice versa: the text layer alone still serves selection and
@@ -263,6 +282,7 @@ export function PdfPage({
         // whose canvas failed shows the failure instead.
         flashRects={painted && !failed ? flashRects : undefined}
         flashKind={flashKind}
+        flashTargetId={flashTargetId}
         onAnnotationClick={onAnnotationClick}
       />
       {!active && (

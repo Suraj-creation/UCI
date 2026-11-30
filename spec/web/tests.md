@@ -178,6 +178,7 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/chat-document-peek-answer-visible.spec.tsx`.
 - `web/tests/chat-document-peek-card.spec.tsx`.
 - `web/tests/chat-document-peek-region.spec.tsx`.
+- `web/tests/chat-document-peek-draw-state.spec.tsx`.
 - `web/tests/chat-document-peeks.spec.ts`.
 - `web/tests/chat-document-session.spec.ts`.
 - `web/tests/chat-failed-submission-recovery.spec.tsx`.
@@ -389,6 +390,8 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/reading-panel-layout.spec.tsx`.
 - `web/tests/reading-passage-prompts.spec.ts`.
 - `web/tests/reading-peek-frame.test.ts`.
+- `web/tests/reading-draw-receipts.spec.ts`.
+- `web/tests/reading-draw-receipts-panel.spec.tsx`.
 - `web/tests/reading-position-owner.spec.tsx`.
 - `web/tests/reading-position.test.ts`.
 - `web/tests/reading-quiz-persistence.spec.tsx`.
@@ -658,9 +661,13 @@ The BFS test-layout listing contains 397 files:
 
 ### Living document reader fixes
 
-- `pdf-page-paint.spec.tsx`: `PdfPage` draws the flash only after the canvas paints (again after a size change or deactivation), `onRendered` fires per paint, a canvas-only failure fires `onRenderError` and draws no mark, a cancelled render is not a failure, and an unsettled render shows the mark after `PAINT_SETTLE_FALLBACK_MS`.
+- `pdf-page-paint.spec.tsx`: `PdfPage` draws the flash only after the canvas paints (again after a size change or deactivation), `onRendered` fires per paint with its source (`fallback`, then `canvas` again when a late canvas settles; the mark carries `data-target-id`), a canvas-only failure fires `onRenderError` and draws no mark, a cancelled render is not a failure, and an unsettled render shows the mark after `PAINT_SETTLE_FALLBACK_MS`.
 - `chat-document-peek-region.spec.tsx`: the peek keeps its placeholder and no mark until the canvas paints, and falls back to the quote when only the canvas fails.
+- `chat-document-peek-draw-state.spec.tsx` (real card and region, pdf.js mocked): `data-peek-state` and the caption go drawing ("Loading…", no "Found on this page") → drawn (grounding line, flash span with `data-target-id`, one `drawn` receipt with session, turn, target and surface), → not-drawn on a canvas failure ("This page could not be rendered.", `failed`) and on an unopenable document ("This document could not be opened."), a fallback paint is not-drawn until the canvas settles (`failed` then `drawn`), the anchor id stands in for a missing `target_id`, and text grounding or a session-less event posts nothing.
+- `reading-draw-receipts.spec.ts`: `visibleFraction` across clips and with no area, `drawStateFrom` (pending, the 50% line, failed and fallback, hidden before held before paint), `clipBoxesFor` stopping at a fixed ancestor and `spanGeometry` by target id, and `postDrawReceipt` (one post per state change, keys by session, turn or scope, target and surface, nothing without a session or target, failures and throwing transports swallowed, the route through the app's fetch).
+- `reading-draw-receipts-panel.spec.tsx`: `usePanelDrawReceipts` posts nothing before the paint, `visible` then `drawn` after a `scrollend` moves the mark away, ignores another target's report, `hidden` then `visible` when shown, `held`, `failed`, a new request for the same passage reports again, and nothing without a session.
 - `pdf-reading-resize.spec.tsx` (re-reveal): wide view and back keep the jump's passage in the viewport; a user scroll since the jump keeps the anchored position instead.
+- `pdf-reading-resize.spec.tsx` (draw receipts): a jump with `targetId` tags its flash spans with `data-target-id` and `onDraw` reports the target page's `canvas` paint. `chat-document-stage.spec.tsx`: the session target's `evidenceId` reaches the reader as `JumpRequest.targetId`, and `onDraw` is forwarded to the PDF view.
 - `reading-position-owner.spec.tsx`: non-guided saves every visible change; guided saves only user moves (PDF input, text Previous/Next), never an agent jump, keeps a pending user save across an agent jump, and ignores a newly opened document's first report.
 - `chat-document-session.spec.ts` (manual control): a goto to another document is held with its source while not following and applied by Follow; following, first goto and no-tab cases switch as before.
 - `reading-selection-sheet.spec.tsx` (transformed panel): the toolbar and sheet are portalled out of a transformed ancestor, `popoverPosition` keeps the toolbar inside the window, and Escape does not reach a bubble listener on `document`.

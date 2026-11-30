@@ -115,6 +115,8 @@ import {
   resumableDocumentSession,
   type DocumentSessionAction,
 } from "@/features/chat/model/document-session";
+import { usePanelDrawReceipts } from "@/lib/reading-draw-receipts";
+import type { DrawReport } from "@/components/reading/PdfDocumentView";
 
 const PdfPreview = dynamic(
   () => import("@/components/chat/preview/previewers/PdfPreview"),
@@ -1418,6 +1420,30 @@ ${question}` : key;
   );
   const activeTab = displayTabs.find((tab) => tab.id === activeTabId) ?? null;
 
+  // Draw receipts for the panel surface: the shown target is measured, a held
+  // one reported as held; a target that never reached a document tab (a peek
+  // only) gets nothing from the panel.
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [drawReport, setDrawReport] = useState<DrawReport | null>(null);
+  const shownTarget = documentTabOpen ? documentSession.target : null;
+  const heldTarget = documentTabOpen ? documentSession.pending : null;
+  const drawTarget = useMemo(
+    () => (shownTarget?.evidenceId ? { id: shownTarget.evidenceId, nonce: shownTarget.nonce } : null),
+    [shownTarget],
+  );
+  const drawHeld = useMemo(
+    () => (heldTarget?.evidenceId ? { id: heldTarget.evidenceId, nonce: heldTarget.nonce } : null),
+    [heldTarget],
+  );
+  usePanelDrawReceipts({
+    root: panelRef,
+    sessionId,
+    target: drawTarget,
+    held: drawHeld,
+    shown: visible && activeTab?.kind === "document" && isPanelPresentation(documentSession.presentation),
+    report: drawReport,
+  });
+
   // The server never reports "ok": for `source_present` the browser checks
   // whether the source message is on the branch path it is rendering.
   const activeTutorContext = useMemo(() => {
@@ -1473,6 +1499,7 @@ ${question}` : key;
      sharing one curve with the chat column's squeeze. */
   return (
     <div
+      ref={panelRef}
       role="dialog"
       aria-hidden={!visible}
       data-open={visible ? "true" : "false"}
@@ -1539,6 +1566,7 @@ ${question}` : key;
             <ChatDocumentStage
               session={documentSession}
               dispatch={dispatchDocument}
+              onDraw={setDrawReport}
             />
           </div>
         ) : null}

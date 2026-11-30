@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { initI18n } from "@/i18n/init";
 import type { StreamEvent } from "@/features/chat/model/protocol";
@@ -145,11 +145,18 @@ describe("document peek card", () => {
     },
   });
 
+  /** The region reports its page painted from the canvas. */
+  const painted = () =>
+    act(() => (region.props.at(-1)?.onPaint as (paint: string) => void)("canvas"));
+
   it("a located passage is said once: grounding line, no visible quote", async () => {
     region.props = [];
     render(<DocumentPeek event={goto(anchor())} locator={6} onOpen={vi.fn()} />);
-    expect(screen.getByText("Found on this page")).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId("region")).toBeTruthy());
+    // Not said over a page that has not painted yet.
+    expect(screen.queryByText("Found on this page")).toBeNull();
+    painted();
+    expect(screen.getByText("Found on this page")).toBeTruthy();
     expect(region.props.at(-1)).toMatchObject({
       located: [
         [0.1, 0.4, 0.8, 0.42],
@@ -162,7 +169,8 @@ describe("document peek card", () => {
     expect(quote.className).toContain("sr-only");
   });
 
-  it("an ambiguous passage says which match is marked, and where it continues", () => {
+  it("an ambiguous passage says which match is marked, and where it continues", async () => {
+    region.props = [];
     render(
       <DocumentPeek
         event={goto(
@@ -176,6 +184,8 @@ describe("document peek card", () => {
         onOpen={vi.fn()}
       />,
     );
+    await waitFor(() => expect(screen.getByTestId("region")).toBeTruthy());
+    painted();
     expect(
       screen.getByText("2 of 3 matches on this page · continues on page 7"),
     ).toBeTruthy();

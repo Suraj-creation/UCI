@@ -28,6 +28,8 @@ export interface AnnotationLayerProps {
    * be mistaken for a saved mark (user or assistant).
    */
   flashKind?: "highlight" | "underline" | "outline";
+  /** The target the mark belongs to: `data-target-id` on each flash span (draw receipts). */
+  flashTargetId?: string;
   onAnnotationClick?: (annotation: AnnotationItem) => void;
 }
 
@@ -55,6 +57,7 @@ export function AnnotationLayer({
   highlightedAnnotationId,
   flashRects,
   flashKind = "highlight",
+  flashTargetId,
   onAnnotationClick,
 }: AnnotationLayerProps) {
   const { t } = useTranslation();
@@ -140,6 +143,7 @@ export function AnnotationLayer({
             key={`flash-${index}`}
             aria-hidden
             data-emphasis={flashKind}
+            data-target-id={flashTargetId || undefined}
             className={`${FLASH_CLASS[flashKind] ?? FLASH_CLASS.highlight} absolute rounded-[2px]`}
             style={{
               left: `${x0 * 100}%`,
