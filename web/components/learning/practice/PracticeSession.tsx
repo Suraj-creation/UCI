@@ -2,7 +2,9 @@
 
 import Markdown from '@/components/common/MarkdownRenderer'
 import { practiceMarkdown } from '@/lib/practice-content'
+import { PracticeRoutineControls } from '@/features/study-review/PracticeRoutineControls'
 import { randomUuid } from '@/lib/random-uuid'
+import { activeWorkspaceId } from '@/lib/workspace-scope'
 import { WorkspaceLabel } from '../LibraryWorkspace'
 import { PracticeAnswerField } from './PracticeAnswerField'
 import { useEffect, useRef, useState } from 'react'
@@ -415,6 +417,7 @@ function PracticeTurn({
               )}
             </div>
           )}
+          <PracticeRoutineControls entryId={entry.id} workspace={workspaceId ?? activeWorkspaceId()} />
         </>
       )}
     </div>

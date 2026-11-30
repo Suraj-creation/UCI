@@ -18,10 +18,10 @@ export function studyReviewDenied(error: unknown) {
   return error instanceof StudyReviewHttpError && [401, 403, 404].includes(error.status)
 }
 
-async function fetchReview(workspace: string, path: string, signal: AbortSignal, data?: object) {
+async function fetchReview(workspace: string, path: string, signal: AbortSignal, data?: object, method: 'POST' | 'PUT' = 'POST') {
   const response = await apiFetch(scopedUrl('/api/study-reviews' + path, workspace), {
     credentials: 'include', cache: 'no-store', skipAuthRedirect: true, signal,
-    ...(data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}),
+    ...(data ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}),
   })
   if (!response.ok) {
     const error = await response.json().catch(() => null)
@@ -34,6 +34,60 @@ async function fetchReview(workspace: string, path: string, signal: AbortSignal,
 async function json<T>(workspace: string, path: string, signal: AbortSignal, data?: object): Promise<T> {
   return (await fetchReview(workspace, path, signal, data)).json()
 }
+
+export type PracticeRoutine = {
+  id: string
+  revision: number
+  state: 'active' | 'paused' | 'revoked'
+  zone: string
+  minute_of_day: number
+  expires_at: number
+  max_occurrences: number
+  pin: { item_id: string }
+}
+
+export type PracticeRoutineView = {
+  mode: 'enabled' | 'shadow'
+  routine: PracticeRoutine | null
+}
+
+export type PracticeRoutineSource = {
+  practice_entry_id: number
+  source_revision: string
+  source_label: string
+}
+
+export type PracticeRoutineAction = 'pause' | 'resume' | 'revoke'
+
+export async function readPracticeRoutine(workspace: string, signal: AbortSignal) {
+  const view = await json<PracticeRoutineView>(workspace, '/routine', signal)
+  if (!view || (view.mode !== 'enabled' && view.mode !== 'shadow')) throw new StudyReviewHttpError(404)
+  return view
+}
+
+export async function previewPracticeRoutineSource(workspace: string, entryId: number, signal: AbortSignal) {
+  const source = await json<PracticeRoutineSource>(workspace, '/routine/source', signal, { practice_entry_id: entryId })
+  if (!source || source.practice_entry_id !== entryId || !/^[0-9a-f]{64}$/.test(source.source_revision) ||
+      typeof source.source_label !== 'string' || !source.source_label.trim()) {
+    throw new StudyReviewHttpError(409)
+  }
+  return source
+}
+
+export async function configurePracticeRoutine(workspace: string, command: {
+  command_id: string; expected_revision: number; practice_entry_id: number; source_revision: string
+  zone: string; minute_of_day: number; grace_minutes: number; expires_at: number; max_occurrences: number
+}, signal: AbortSignal) {
+  const response = await fetchReview(workspace, '/routine', signal, command, 'PUT')
+  return (await response.json() as { routine: PracticeRoutine }).routine
+}
+
+export async function controlPracticeRoutine(workspace: string, command: {
+  command_id: string; expected_revision: number; action: PracticeRoutineAction
+}, signal: AbortSignal) {
+  return (await json<{ routine: PracticeRoutine }>(workspace, '/routine/action', signal, command)).routine
+}
+
 
 export type AvailabilityReason = '' | 'not_member' | 'unavailable' | 'auth_disabled' | 'unsupported_topology' |
   'unsupported_sqlite_runtime' | 'unsupported_storage' | 'store_incompatible' | 'store_busy'
