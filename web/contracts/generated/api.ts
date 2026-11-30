@@ -10542,6 +10542,126 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/study-permissions/learners/{learner}": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Guardian Permission */
+    readonly get: operations["guardian_permission_api_study_permissions_learners__learner__get"];
+    readonly put?: never;
+    /** Propose */
+    readonly post: operations["propose_api_study_permissions_learners__learner__post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-permissions/learners/{learner}/limit": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Limit */
+    readonly post: operations["limit_api_study_permissions_learners__learner__limit_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-permissions/learners/{learner}/revoke": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Revoke */
+    readonly post: operations["revoke_api_study_permissions_learners__learner__revoke_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-permissions/me": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Own Permission */
+    readonly get: operations["own_permission_api_study_permissions_me_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-permissions/me/check": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Learner Check */
+    readonly post: operations["learner_check_api_study_permissions_me_check_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-permissions/me/choice": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Learner Choice */
+    readonly post: operations["learner_choice_api_study_permissions_me_choice_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-permissions/me/result": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Learner Result */
+    readonly get: operations["learner_result_api_study_permissions_me_result_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/study-reviews": {
     readonly parameters: {
       readonly query?: never;
@@ -16769,6 +16889,18 @@ export interface components {
        */
       readonly language: "en" | "zh" | "fr" | "de" | "uk" | "pl";
     };
+    /** LearnerChoice */
+    readonly LearnerChoice: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      readonly action: "accept" | "decline" | "pause" | "resume" | "stop";
+      /** Permission Id */
+      readonly permission_id: string;
+      /** Version */
+      readonly version: number;
+    };
     /** LearnerOverrideRequest */
     readonly LearnerOverrideRequest: {
       /** Mastered */
@@ -17326,6 +17458,15 @@ export interface components {
        * @default 240
        */
       readonly timeout: number;
+    };
+    /** Limit */
+    readonly Limit: {
+      /** Expires At */
+      readonly expires_at: number;
+      /** Permission Id */
+      readonly permission_id: string;
+      /** Version */
+      readonly version: number;
     };
     /**
      * LinkedFolderInfo
@@ -18784,6 +18925,13 @@ export interface components {
        */
       readonly operation: "pause";
     };
+    /** PermissionRevision */
+    readonly PermissionRevision: {
+      /** Permission Id */
+      readonly permission_id: string;
+      /** Version */
+      readonly version: number;
+    };
     /** PermissionView */
     readonly PermissionView: {
       /** Audience */
@@ -18940,6 +19088,15 @@ export interface components {
       /** Updated At */
       readonly updated_at: number;
     };
+    /** PracticeCheck */
+    readonly PracticeCheck: {
+      /** Permission Id */
+      readonly permission_id: string;
+      /** Request Id */
+      readonly request_id: string;
+      /** Version */
+      readonly version: number;
+    };
     /** PracticeCounts */
     readonly PracticeCounts: {
       /** Mistakes */
@@ -19078,6 +19235,15 @@ export interface components {
       readonly knowledge_base_id: string;
       /** Server Url */
       readonly server_url: string;
+    };
+    /** Proposal */
+    readonly Proposal: {
+      /** Expires At */
+      readonly expires_at: number;
+      /** Previous Id */
+      readonly previous_id?: string | null;
+      /** Previous Version */
+      readonly previous_version?: number | null;
     };
     /** Propose */
     readonly Propose: {
@@ -23038,6 +23204,7 @@ export type SchemaKnowledgePointInput =
   components["schemas"]["KnowledgePointInput"];
 export type SchemaKnowledgeType = components["schemas"]["KnowledgeType"];
 export type SchemaLanguageUpdate = components["schemas"]["LanguageUpdate"];
+export type SchemaLearnerChoice = components["schemas"]["LearnerChoice"];
 export type SchemaLearnerOverrideRequest =
   components["schemas"]["LearnerOverrideRequest"];
 export type SchemaLearnerProfileRequest =
@@ -23091,6 +23258,7 @@ export type SchemaLightRagServerConfigUpdate =
   components["schemas"]["LightRagServerConfigUpdate"];
 export type SchemaLightRagVisionModel =
   components["schemas"]["LightRagVisionModel"];
+export type SchemaLimit = components["schemas"]["Limit"];
 export type SchemaLinkedFolderInfo = components["schemas"]["LinkedFolderInfo"];
 export type SchemaLinkFolderRequest =
   components["schemas"]["LinkFolderRequest"];
@@ -23182,6 +23350,8 @@ export type SchemaPartnerSeatRetryRequest =
 export type SchemaPause = components["schemas"]["Pause"];
 export type SchemaPauseBookRequest = components["schemas"]["PauseBookRequest"];
 export type SchemaPauseOccurrences = components["schemas"]["PauseOccurrences"];
+export type SchemaPermissionRevision =
+  components["schemas"]["PermissionRevision"];
 export type SchemaPermissionView = components["schemas"]["PermissionView"];
 export type SchemaPlanFixtureLimits =
   components["schemas"]["PlanFixtureLimits"];
@@ -23192,6 +23362,7 @@ export type SchemaPositionInfo = components["schemas"]["PositionInfo"];
 export type SchemaPositionPayload = components["schemas"]["PositionPayload"];
 export type SchemaPracticeAnalytics =
   components["schemas"]["PracticeAnalytics"];
+export type SchemaPracticeCheck = components["schemas"]["PracticeCheck"];
 export type SchemaPracticeCounts = components["schemas"]["PracticeCounts"];
 export type SchemaPracticeDailyCounts =
   components["schemas"]["PracticeDailyCounts"];
@@ -23207,6 +23378,7 @@ export type SchemaProbeLightRagServerRequest =
   components["schemas"]["ProbeLightRagServerRequest"];
 export type SchemaProbeWeKnoraRequest =
   components["schemas"]["ProbeWeKnoraRequest"];
+export type SchemaProposal = components["schemas"]["Proposal"];
 export type SchemaPropose = components["schemas"]["Propose"];
 export type SchemaProviderEditPayload =
   components["schemas"]["ProviderEditPayload"];
@@ -48398,6 +48570,302 @@ export interface operations {
           readonly "application/json": {
             readonly [key: string]: unknown;
           };
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly guardian_permission_api_study_permissions_learners__learner__get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly learner: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly propose_api_study_permissions_learners__learner__post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly learner: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["Proposal"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly limit_api_study_permissions_learners__learner__limit_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly learner: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["Limit"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly revoke_api_study_permissions_learners__learner__revoke_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly learner: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["PermissionRevision"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly own_permission_api_study_permissions_me_get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly learner_check_api_study_permissions_me_check_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["PracticeCheck"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly learner_choice_api_study_permissions_me_choice_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["LearnerChoice"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly learner_result_api_study_permissions_me_result_get: {
+    readonly parameters: {
+      readonly query: {
+        readonly permission_id: string;
+        readonly request_id: string;
+        readonly version: number;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
         };
       };
       /** @description Validation Error */

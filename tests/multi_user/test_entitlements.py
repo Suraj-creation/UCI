@@ -192,16 +192,26 @@ def test_the_store_keeps_no_age_band_and_refuses_a_self_grant_in_the_schema(stor
         )
 
 
+def test_replacing_a_guardian_link_requires_a_new_permission(store, people):
+    first = issue(store, people)
+    guardian, learner = people["guardian"], people["learner"]
+    guardians.revoke_relationships_for_user(guardian, reason="relationship ended")
+    guardians.authorize_guardian(guardian, learner, {"manage_restrictions"})
+    reopened = EntitlementStore(store.path, clock=lambda: NOW)
+    assert reopened.current(learner, "ws1", "guided_check") is None
+    replacement = issue(reopened, people)
+    assert replacement.entitlement_id != first.entitlement_id
+    assert reopened.current(learner, "ws1", "guided_check") == replacement
+
+
 def test_the_seam_is_off_by_default_in_system_settings():
     from deeptutor.services.config.runtime_settings import DEFAULT_SYSTEM_SETTINGS
 
     assert DEFAULT_SYSTEM_SETTINGS["learner_entitlements_enabled"] is False
 
 
-def test_no_product_caller_passes_a_work_kind_to_the_access_adapter():
-    """AC-37 static assertion: ``work_kind=`` appears in no call to ``current(`` or
-    ``current_account(`` anywhere under ``deeptutor/``, so the barrier is unchanged for every
-    route and for the background loop even when the flag is on."""
+def test_only_the_scoped_practice_suggestion_handler_can_name_a_work_kind():
+    """All other work and background callers retain the S1 learner barrier."""
     import ast
 
     root = Path(ent.__file__).resolve().parents[1]
@@ -218,6 +228,14 @@ def test_no_product_caller_passes_a_work_kind_to_the_access_adapter():
             if name in {"current", "current_account"} and any(
                 keyword.arg == "work_kind" for keyword in node.keywords
             ):
+                if path == root / "app" / "learning_offers.py" and name == "current":
+                    containing = next(
+                        (fn for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef)
+                         and fn.lineno <= node.lineno <= fn.end_lineno
+                         and fn.name == "learner_practice"), None
+                    )
+                    if containing is not None:
+                        continue
                 offenders.append(f"{path.relative_to(root)}:{node.lineno}")
     assert offenders == []
     # The adapter itself must keep its optional parameter, or the assertion proves nothing.

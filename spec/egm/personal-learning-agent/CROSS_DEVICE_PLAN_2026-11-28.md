@@ -72,6 +72,39 @@ Keep S3 educational scope and S4 placement on their respective branches of the d
 
 ## Decisions and qualification
 
+### November 30 implementation scope on `work`
+
+The owner selected these nine journeys for implementation from `6e6c74fd`.
+Real identities, class membership, provider destinations, and device grants
+require their own authority. Engineering fixtures use disposable accounts and data.
+
+| Slice | Acceptance at the ordinary client | Recovery or refusal to demonstrate |
+| --- | --- | --- |
+| S3.1 | A guardian proposes one private Practice suggestion check in the learner's General workspace. The learner chooses when it runs. Both can see the permission. | Changed link, age or consent, pause, stop, expiry, in-flight revocation, restart and an old tab. |
+| S3.2 | The assigned teacher reviews a private worksheet revision and separately approves its internal class audience. | Changed draft or roster, removed member, missing consent and unrelated teacher. |
+| S4.1 | A shared owner finishes an S2.3 brief with an enrolled worker while the client is closed. | Lost lease, replacement, changed source, outage, same result and usage. |
+| S4.2 | A learner selects a workspace source and reopens a cited proposal. | Withdrawn source, out-of-scope read and review without file changes. |
+| S5.1 | The course page shows changes from a read-only feed, their revision and the latest successful check. | Duplicate, catch-up, restart, transient failure, deletion and provider revocation. |
+| S5.2 | A learner reviews one calendar session and destination, approves it and sees its receipt. | Changed request, expiry, success followed by timeout, inconclusive lookup and replay. |
+| S6.1 | A phone watches a sealed worksheet and an authenticated laptop takes control, then hands it back. | Stale controller, lost contact, private sign-in, cleanup and cross-device result identity. |
+| S6.2 | A user controls one isolated desktop task and reopens the artifact. | Exclusive input, stop, host loss and verified cleanup on the desktop adapter. |
+| S6.3 | A paired device stages a change to a file in a granted directory and shows the exact revision for approval. | Renamed source, link boundaries, withdrawal, interrupted apply, one receipt and unchanged neighboring files. |
+
+S3.1 uses the existing `study_suggestions` work kind, the native Practice
+schedule and the learning offer's scoped source identity. The entitlement store
+records the original request and pinned item in one transaction. This check has no model,
+memory write, standing schedule, external recipient or effect. The guardian
+can see the permission and last check time. The learner alone receives the
+suggestion. Each new grant starts with a separate learner decision.
+
+OD-4 and OD-11 in the November 26 owner record remain deferred. The native
+learning-policy band alone cannot establish verified age. The consent reader
+must confirm the exact learner, workspace, relationship, purpose, band,
+consent revision, status and expiry. The shipping application has no approved
+reader. Real use needs the institution's authoritative age and consent source,
+rules for unknown age and ages 16–17, disposition on withdrawal and the
+review/correction authority for learner memory. No fixture supplies those decisions.
+
 - **S1 now.** Qualify the exact candidate on Linux and resolve the release gates in the [verification record](./implementation/S1_VERIFICATION_RECORD.md). The configured UCI Codex Cloud environment is a runner candidate. A native Linux VM with a supported local volume is another candidate. Record the linked CPython and SQLite versions, filesystem, lock and WAL evidence, actual process-kill behavior, and browser runtime before accepting either. S1 rollout stays off until the existing gates pass.
 - **G3 then S2.1.** Approve the narrow fold, the participant manifest, current-authority journal custody, the rollback loss semantics, and measured recovery expectations. Record OD-19 for the review-ready state. Decide OD-8, OD-12 and OD-13 as their respective product clock, branch evidence and source-withdrawal work becomes eligible. Any later Mastery retention write needs the exact native item and deterministic grade under OD-18.
 - **G4.** Record OD-4 for age and consent authority, including unknown age and 16–17 policy. Resolve OD-10 teacher fields and institutional roster authority, OD-11 governed learner-memory proposals and correction, and OD-23 cross-workspace and cross-course identity. Current adult Practice evidence and teacher evidence serve different roles.

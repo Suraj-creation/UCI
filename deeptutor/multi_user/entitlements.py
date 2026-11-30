@@ -48,6 +48,26 @@ CREATE TABLE IF NOT EXISTS learner_entitlements (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS learner_entitlement_live
   ON learner_entitlements(account_id, workspace_id, work_kind) WHERE revoked_at IS NULL;
+CREATE TABLE IF NOT EXISTS entitlement_guardian_links (
+  entitlement_id TEXT PRIMARY KEY REFERENCES learner_entitlements(entitlement_id),
+  relationship_id TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS study_permission_choices (
+  entitlement_id TEXT PRIMARY KEY REFERENCES learner_entitlements(entitlement_id),
+  consent_revision TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state IN ('proposed','accepted','paused','declined','stopped','revoked')),
+  last_checked REAL
+) STRICT;
+CREATE TABLE IF NOT EXISTS study_permission_decisions (
+  entitlement_id TEXT NOT NULL REFERENCES learner_entitlements(entitlement_id),
+  version INTEGER NOT NULL, action TEXT NOT NULL, actor TEXT NOT NULL,
+  at REAL NOT NULL, shortened_until REAL, PRIMARY KEY(entitlement_id,version)
+) STRICT;
+CREATE TABLE IF NOT EXISTS study_suggestion_checks (
+  entitlement_id TEXT NOT NULL REFERENCES learner_entitlements(entitlement_id),
+  request_id TEXT NOT NULL, permission_version INTEGER NOT NULL, checked_at REAL NOT NULL,
+  item_id TEXT, source_digest TEXT, PRIMARY KEY(entitlement_id,request_id)
+) STRICT;
 CREATE TABLE IF NOT EXISTS entitlement_events (
   entitlement_id TEXT NOT NULL REFERENCES learner_entitlements(entitlement_id),
   version INTEGER NOT NULL,
@@ -94,21 +114,37 @@ def default_path() -> Path:
     return paths.SYSTEM_ROOT / _FILENAME
 
 
-def _grantor_holds_authority(grantor_id: str, role: str, account_id: str) -> bool:
+def _grantor_witness(grantor_id: str, role: str, account_id: str) -> str | None:
     """Authority is re-checked at use: the guardian link with ``manage_restrictions``, or an
     enabled admin account. S1 has no institution roster, so the admin role is the whole check."""
     from . import guardians, identity
 
     try:
         if role == "guardian":
-            return guardians.guardian_can_access(grantor_id, account_id, "manage_restrictions")
+            return guardians.authorized_relationship_id(grantor_id, account_id, "manage_restrictions")
         found = identity.get_user_by_id(grantor_id)
     except Exception:
-        return False
+        return None
     if found is None:
-        return False
+        return None
     record = found[1]
-    return str(record.get("role") or "user") == "admin" and not record.get("disabled")
+    return grantor_id if record.get("role") == "admin" and not record.get("disabled") else None
+
+
+def _current_authority(connection: sqlite3.Connection, item: Entitlement) -> bool:
+    witness = _grantor_witness(item.granted_by, item.grantor_role, item.account_id)
+    if witness is None or item.grantor_role != "guardian":
+        return witness is not None
+    # S1 rows have no original relationship witness. A new relationship must
+    # never adopt an old permission, including on the first read after upgrade.
+    if not connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='entitlement_guardian_links'"
+    ).fetchone():
+        return False
+    return connection.execute(
+        "SELECT 1 FROM entitlement_guardian_links WHERE entitlement_id=? AND relationship_id=?",
+        (item.entitlement_id, witness),
+    ).fetchone() is not None
 
 
 def _row(row: sqlite3.Row | tuple) -> Entitlement:
@@ -138,6 +174,7 @@ class EntitlementStore:
         model_profile_id: str,
         expires_at: float,
         issued_at: float | None = None,
+        study_consent: tuple[str, str] | None = None,
     ) -> Entitlement:
         now = self._clock() if issued_at is None else float(issued_at)
         if work_kind not in WORK_KINDS:
@@ -157,8 +194,14 @@ class EntitlementStore:
             or expires_at <= now
         ):
             raise EntitlementError("finite_future_expiry_required")
-        if not _grantor_holds_authority(granted_by, grantor_role, account_id):
+        witness = _grantor_witness(granted_by, grantor_role, account_id)
+        if witness is None:
             raise EntitlementError("grantor_authority_required")
+        if study_consent is not None and (
+            work_kind != "study_suggestions" or grantor_role != "guardian"
+            or study_consent[0] != witness or not study_consent[1]
+        ):
+            raise EntitlementError("consent_scope_changed")
         entitlement_id = f"ent_{uuid4().hex}"
         connection = self._open_for_write()
         try:
@@ -166,24 +209,25 @@ class EntitlementStore:
             try:
                 # A partial index cannot compare with ``now``, so the owner enforces
                 # "one live entitlement per (account, workspace, kind)" here.
-                for live_id, live_version, live_by, live_role, live_at in connection.execute(
-                    "SELECT entitlement_id, version, granted_by, grantor_role, issued_at "
+                for row in connection.execute(
+                    f"SELECT {_COLUMNS} "
                     "FROM learner_entitlements WHERE account_id=? AND workspace_id=? "
                     "AND work_kind=? AND revoked_at IS NULL AND expires_at>?",
                     (account_id, workspace_id, work_kind, now),
                 ).fetchall():
-                    if _grantor_holds_authority(live_by, live_role, account_id):
+                    live = _row(row)
+                    if _current_authority(connection, live):
                         raise EntitlementError("live_entitlement_exists")
                     # Inactive since its grantor lost authority: a current grantor re-issues it,
                     # which supersedes the old row (ARCHITECTURE.md 5.6, grantor authority at use).
                     connection.execute(
                         "UPDATE learner_entitlements SET revoked_at=?, version=? "
                         "WHERE entitlement_id=?",
-                        (max(now, live_at), live_version + 1, live_id),
+                        (max(now, live.issued_at), live.version + 1, live.entitlement_id),
                     )
                     connection.execute(
                         "INSERT INTO entitlement_events VALUES (?,?,'revoke',?,?)",
-                        (live_id, live_version + 1, granted_by, now),
+                        (live.entitlement_id, live.version + 1, granted_by, now),
                     )
                 connection.execute(
                     f"INSERT INTO learner_entitlements ({_COLUMNS}) "
@@ -205,6 +249,16 @@ class EntitlementStore:
                     "INSERT INTO entitlement_events VALUES (?,1,'issue',?,?)",
                     (entitlement_id, granted_by, now),
                 )
+                if grantor_role == "guardian":
+                    connection.execute(
+                        "INSERT INTO entitlement_guardian_links VALUES (?,?)",
+                        (entitlement_id, witness),
+                    )
+                if study_consent is not None:
+                    connection.execute(
+                        "INSERT INTO study_permission_choices VALUES (?,?,'proposed',NULL)",
+                        (entitlement_id, study_consent[1]),
+                    )
                 connection.execute("COMMIT")
             except BaseException:
                 connection.execute("ROLLBACK")
@@ -286,16 +340,12 @@ class EntitlementStore:
                 "ORDER BY version DESC LIMIT 1",
                 (account_id, workspace_id, work_kind, stamp, stamp),
             ).fetchone()
+            if row is None:
+                return None
+            item = _row(row)
+            return item if _current_authority(connection, item) else None
         finally:
             connection.close()
-        if row is None:
-            return None
-        entitlement = _row(row)
-        if not _grantor_holds_authority(
-            entitlement.granted_by, entitlement.grantor_role, entitlement.account_id
-        ):
-            return None
-        return entitlement
 
     # -- helpers --------------------------------------------------------------------
 

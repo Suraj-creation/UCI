@@ -10,6 +10,13 @@ Coworker identifies the shared Chat. Responsibilities gives scope, activity, out
 
 ## Verified delivery
 
+**November 30 · S3.1 synthetic guardian permission.** A verified guardian can
+propose a private due-Practice check, narrow its end time and revoke it. The
+learner can decline, accept, pause, resume, stop and reopen a pinned result.
+The guardian sees the last check time. Only the learner sees the item.
+The owner selected synthetic G4 policy only. Real learner rollout is pending.
+[Scope, commands and packaged browser proof](../../../spec/egm/personal-learning-agent/implementation/S3_1_GUARDIAN_PRACTICE.md)
+
 | Scope | Evidence |
 | --- | --- |
 | Native Coworker chat, voice input and playback, and responsibility drafts | [Coworker walkthrough](../aven-coworker-implemented-capabilities.md) |

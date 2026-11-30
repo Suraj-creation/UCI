@@ -632,6 +632,7 @@ from deeptutor.api.routers import (
     skills,
     space_cli_apps,
     space_mcp,
+    study_permissions,
     study_reviews,
     subagents,
     system,
@@ -658,6 +659,7 @@ app.include_router(responsibility_u2.router)
 app.include_router(study_reviews.router)
 app.include_router(continue_targets.router)
 app.include_router(learning_offers.router)
+app.include_router(study_permissions.router)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(outputs.router, prefix="/files/outputs", tags=["outputs"])
 app.include_router(

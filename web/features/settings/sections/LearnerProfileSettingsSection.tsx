@@ -4,6 +4,7 @@ import { useSettings } from "@/features/settings/store/SettingsStore";
 import { useStagedSettings } from "@/features/settings/store/useStagedSettings";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PracticePermission } from "./PracticePermission";
 
 import {
   getOwnLearnerProfile,
@@ -78,6 +79,7 @@ export default function LearnerProfileSettingsPage() {
           </span>
         )}
       </div>
+      <PracticePermission />
     </main>
   );
 }

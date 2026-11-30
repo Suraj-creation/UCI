@@ -4,6 +4,7 @@ import asyncio
 from contextlib import contextmanager, suppress
 from datetime import datetime
 from hashlib import sha256
+import json
 import logging
 from pathlib import Path
 import sqlite3
@@ -275,6 +276,77 @@ class LearningOfferService:
         with self._actor(proof) as (phase, store):
             return self._view(phase, store, summary=summary)
 
+    def learner_practice(self, proof, permissions, permission_id, version, request_id, *, prepare):
+        """Freeze one native item reference for this request. Resolve its title only at read."""
+        from deeptutor.multi_user.entitlements import EntitlementError
+        from deeptutor.multi_user.study_permissions import KIND
+
+        account, workspace = proof.principal_id, proof.workspace_id
+
+        def digest(signal):
+            return sha256(
+                json.dumps(
+                    [signal.revision, signal.evidence_id, signal.title, signal.source_title],
+                    ensure_ascii=False,
+                ).encode()
+            ).hexdigest()
+
+        def result(row):
+            if prepare and row["permission_version"] != version:
+                raise EntitlementError("permission_changed")
+            if row["item_id"] is None:
+                return []
+            signal = find_signal("practice", "", row["item_id"], now=self._clock())
+            if signal is None or digest(signal) != row["source_digest"]:
+                raise EntitlementError("source_withdrawn")
+            return [
+                LearningOfferItem(
+                    id=self._store(account, workspace).signal_id(signal),
+                    kind="practice",
+                    status="available",
+                    version=1,
+                    title=signal.title,
+                    source_title=signal.source_title,
+                    due_at=signal.due_at,
+                    checked_at=row["checked_at"],
+                    evidence_at=signal.evidence_at,
+                    wake_at=None,
+                )
+            ]
+
+        with self._access.current(proof, write=prepare, work_kind=KIND) as scope:
+            if scope.archived:
+                raise LearningOffersUnavailable
+            with permissions.use(account, workspace, permission_id, version) as db:
+                receipt = permissions.check_receipt(db, permission_id, request_id)
+                if receipt is not None:
+                    answer = result(receipt)
+                    self._access.verified_native_account(proof)
+                    return answer
+                if not prepare:
+                    raise EntitlementError("check_not_found")
+            now = self._clock()
+            signal = min(
+                scan_signals("practice", now=now), key=lambda s: (s.due_at, s.item_id), default=None
+            )
+            with self._access.current(proof, write=True, work_kind=KIND):
+                with permissions.use(account, workspace, permission_id, version) as db:
+                    receipt = permissions.check_receipt(db, permission_id, request_id)
+                    if receipt is None:
+                        permissions.record_check(
+                            db,
+                            permission_id,
+                            request_id,
+                            version,
+                            now,
+                            signal.item_id if signal else None,
+                            digest(signal) if signal else None,
+                        )
+                        receipt = permissions.check_receipt(db, permission_id, request_id)
+                    answer = result(receipt)
+                    self._access.verified_native_account(proof)
+                    return answer
+
     def save_preferences(self, proof, preferences) -> LearningOfferView:
         with self._actor(proof, write=True) as (phase, store):
             store.save_preferences(preferences, phase)
@@ -298,7 +370,9 @@ class LearningOfferService:
                     raise LearningOfferConflict("The source changed")
             store.act(offer_id, command.version, command.action, now, preferences, signal)
             href = (
-                learning_source_href(signal.kind, signal.resource_id, signal.item_id, proof.workspace_id)
+                learning_source_href(
+                    signal.kind, signal.resource_id, signal.item_id, proof.workspace_id
+                )
                 if signal is not None and command.action == "open"
                 else None
             )

@@ -99,18 +99,14 @@ class NativeResponsibilityAccess:
             trusted_scope=_NativeScope(user, workspace),
         )
 
-    @contextlib.contextmanager
-    def current(self, proof, *, write, work_kind=None):
+    def verified_native_account(self, proof):
+        """Recheck the original native login without granting access to any work."""
         from jose import JWTError, jwt
 
-        from deeptutor.multi_user import grants, identity
-        from deeptutor.multi_user.paths import scope_for_user, user_context
+        from deeptutor.multi_user import identity
+        from deeptutor.multi_user.paths import scope_for_user
         from deeptutor.services import auth
         from deeptutor.services.responsibility.access import AccessError
-        from deeptutor.services.workspace.activity import data_activity
-        from deeptutor.services.workspace.context import workspace_context
-        from deeptutor.services.workspace.data_migration import assert_no_pending_recovery
-        from deeptutor.services.workspace.models import WorkspaceError
 
         scope = proof.trusted_scope
         if not self.enabled() or not isinstance(scope, _NativeScope):
@@ -146,12 +142,30 @@ class NativeResponsibilityAccess:
                 or user.scope != scope_for_user(user.id, is_admin=user.is_admin)
             ):
                 raise AccessError("access_denied")
+            return existing[1]
+        except (identity.NativeIdentityStorageError, OSError, ValueError):
+            raise AccessError("native_source_unavailable") from None
+
+    @contextlib.contextmanager
+    def current(self, proof, *, write, work_kind=None):
+        from deeptutor.multi_user import grants
+        from deeptutor.multi_user.paths import user_context
+        from deeptutor.services.responsibility.access import AccessError
+        from deeptutor.services.workspace.activity import data_activity
+        from deeptutor.services.workspace.context import workspace_context
+        from deeptutor.services.workspace.data_migration import assert_no_pending_recovery
+        from deeptutor.services.workspace.models import WorkspaceError
+
+        record = self.verified_native_account(proof)
+        scope = proof.trusted_scope
+        user = scope.user
+        try:
             if (
-                existing[1]["preset"] == "learner"
+                record["preset"] == "learner"
                 or grants.load_grant(user.id)["learning_policy"] is not None
             ) and not self._entitled(user.id, proof.workspace_id, work_kind):
                 raise AccessError("access_denied")
-        except (identity.NativeIdentityStorageError, grants.GrantStorageError, OSError, ValueError):
+        except (grants.GrantStorageError, OSError, ValueError):
             raise AccessError("native_source_unavailable") from None
         try:
             with (
@@ -370,13 +384,16 @@ class ApplicationContainer:
 
         system = system_settings if system_settings is not None else {}
         entitlements_enabled = system.get("learner_entitlements_enabled") is True
+        from deeptutor.multi_user.study_permissions import StudyPermissions
+
+        self.study_permissions = StudyPermissions()
         if entitlements_enabled:
             logger.warning(
                 "entitlements.flag",
                 extra={"event": "entitlements.flag", "enabled": True},
             )
         self.responsibility_access = NativeResponsibilityAccess(
-            entitlements_enabled=entitlements_enabled
+            entitlements_enabled=entitlements_enabled, entitlements=self.study_permissions
         )
         # Keep the original runtime home spelling for symlink/junction checks.
         configured_home = os.environ.get("DEEPTUTOR_HOME")
