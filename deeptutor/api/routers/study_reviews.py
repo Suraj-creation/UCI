@@ -30,6 +30,7 @@ from deeptutor.app.study_review import (
     LEARNING_SOURCE_CRITERIA,
     InvalidVerifyCursor,
     PilotUnavailable,
+    routine_practice_pin,
 )
 from deeptutor.app.study_review_checks import CheckItem, CheckOp, NativeUnavailable
 from deeptutor.app.study_review_source import StudySourceUnavailable
@@ -105,6 +106,29 @@ class LearningOfferReviewBrief(BaseModel):
     title: str
     criteria: list[str]
     source_href: str
+
+
+class _RoutineSource(_Request):
+    practice_entry_id: Annotated[int, Field(gt=0, le=_MAX_SQLITE_INTEGER, strict=True)]
+
+
+class _RoutineConfigure(_RoutineSource):
+    command_id: UUID
+    expected_revision: Annotated[int, Field(ge=0, le=_MAX_SQLITE_INTEGER, strict=True)]
+    source_revision: _SourceDigest
+    zone: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    minute_of_day: Annotated[int, Field(ge=0, le=1439, strict=True)]
+    grace_minutes: Annotated[int, Field(ge=0, le=180, strict=True)]
+    quiet_start_minute: Annotated[int, Field(ge=0, le=1439, strict=True)] | None = None
+    quiet_end_minute: Annotated[int, Field(ge=0, le=1439, strict=True)] | None = None
+    expires_at: Annotated[float, Field(gt=0, allow_inf_nan=False, strict=True)]
+    max_occurrences: Annotated[int, Field(ge=1, le=30, strict=True)]
+
+
+class _RoutineAction(_Request):
+    command_id: UUID
+    expected_revision: Annotated[int, Field(ge=1, le=_MAX_SQLITE_INTEGER, strict=True)]
+    action: Literal["pause", "resume", "revoke"]
 
 
 class _OwnerAction(_Request):
@@ -475,6 +499,86 @@ async def availability(request: Request, payload=Depends(require_auth)):
             return {"enabled": True, "can_prepare": profile.active(), "reason": ""}
     except HTTPException:
         return {"enabled": False, "can_prepare": False, "reason": "not_member"}
+
+
+@router.get("/routine", dependencies=[Depends(_private)])
+async def get_routine(request: Request, payload=Depends(require_auth)):
+    with _actor(request, payload) as (service, proof, profile, _):
+        ledger = service.routine_ledger(profile)
+        return {
+            "mode": profile.routine_mode,
+            "routine": ledger.get_routine(proof.principal_id, proof.workspace_id),
+        }
+
+
+@router.post("/routine/source", dependencies=[Depends(_private)])
+async def preview_routine_source(
+    request: Request, selection: _RoutineSource, payload=Depends(require_auth)
+):
+    with _actor(request, payload, write=True) as (service, proof, profile, _):
+        service.routine_ledger(profile)
+        pin, source = await service.routine_source(proof.workspace_id, selection.practice_entry_id)
+        with service.actor(proof, write=True) as (current, _):
+            service.routine_ledger(current)
+            return {
+                "practice_entry_id": selection.practice_entry_id,
+                "source_revision": pin["digest"],
+                "source_label": source["source_label"],
+            }
+
+
+@router.put("/routine", dependencies=[Depends(_private)])
+async def configure_routine(
+    request: Request, command: _RoutineConfigure, payload=Depends(require_auth)
+):
+    with _actor(request, payload, write=True) as (service, proof, profile, _):
+        ledger = service.routine_ledger(profile)
+        config = command.model_dump(
+            exclude={"command_id", "expected_revision", "source_revision", "practice_entry_id"}
+        )
+        config["pin"] = {
+            **routine_practice_pin(command.practice_entry_id),
+            "digest": command.source_revision,
+        }
+        args = (
+            proof.principal_id,
+            proof.workspace_id,
+            str(command.command_id),
+            command.expected_revision,
+            config,
+        )
+        try:
+            prior = ledger.routine_configuration_receipt(*args)
+            if prior is not None:
+                return {"routine": prior}
+            pin, _ = await service.routine_source(proof.workspace_id, command.practice_entry_id)
+            if config["pin"] != pin:
+                raise _learning_source_changed()
+            with service.actor(proof, write=True) as (current, _):
+                routine = service.routine_ledger(current).configure_routine(*args)
+        except ValueError as exc:
+            raise HTTPException(
+                422, "The routine schedule or limits are invalid.", headers=_CACHE_HEADERS
+            ) from exc
+        service.notify()
+        return {"routine": routine}
+
+
+@router.post("/routine/action", dependencies=[Depends(_private)])
+async def control_routine(
+    request: Request, command: _RoutineAction, payload=Depends(require_auth)
+):
+    with _actor(request, payload, write=True) as (service, proof, profile, _):
+        ledger = service.routine_ledger(profile)
+        routine = ledger.control_routine(
+            proof.principal_id,
+            proof.workspace_id,
+            str(command.command_id),
+            command.expected_revision,
+            command.action,
+        )
+        service.notify()
+        return {"routine": routine}
 
 
 @router.get("/source", dependencies=[Depends(_private)])

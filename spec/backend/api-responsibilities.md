@@ -311,3 +311,7 @@ The manual request and revision routes can return a stored
 format. The occurrence route retains the linked `intent_id` in its existing
 receipt and notice view. Scoped effect detail and original lookup still use
 their existing fields and authorization. [G3 design and evidence](../egm/persistent-personal-agent/coworker-programme/SINGLE_DISPATCH_OWNER.md)
+
+### Standing Practice routine
+
+With an active study-review membership, a canonical generation, and the separately configured routine mode, the private study-review routine routes return one work routine per account and workspace. POST /routine/source resolves the exact Practice entry and revision. PUT /routine requires a command UUID, expected revision, explicit source revision, IANA time zone, local time, expiry and maximum occurrences. POST /routine/action pauses, resumes or revokes with the same revision and command checks. A repeated identical command returns its original receipt. Ordinary review controls still cancel an exact admitted review.

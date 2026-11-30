@@ -822,6 +822,25 @@ class StudyReviewLedger:
         *,
         retention_seconds,
     ):
+        with self._transaction(write=True) as connection:
+            return self._admit(
+                connection, owner_id, workspace_id, command_id, source, title, criteria, model,
+                retention_seconds=retention_seconds,
+            )
+
+    def _admit(
+        self,
+        connection,
+        owner_id,
+        workspace_id,
+        command_id,
+        source,
+        title,
+        criteria,
+        model,
+        *,
+        retention_seconds,
+    ):
         _check_text(owner_id)
         _check_text(workspace_id, empty=True)
         _check_text(command_id)
@@ -835,48 +854,47 @@ class StudyReviewLedger:
         criteria_json = _encode([_check_text(item, limit=1000) for item in criteria])
         model_json = _document(model, limit=8192)
         fingerprint = _fingerprint(["admit", source, title, criteria, model])
-        with self._transaction(write=True) as connection:
-            now = self._clock()
-            prior = self._repeat(connection, owner_id, workspace_id, command_id, fingerprint)
-            if prior is not None:
-                original = self._render(
-                    self._lookup(connection, prior["id"], prior["revision"]), now
-                )
-                if original is None:
-                    raise StudyReviewNotFound("The saved study review expired")
-                return original
-            self._capacity(connection, owner_id, workspace_id, now)
-            review_id = str(uuid4())
-            connection.execute(
-                """INSERT INTO study_review_items
-                   (id,owner_id,workspace_id,session_id,title,source,criteria,model,created_at,expires_at,latest_revision)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,1)""",
-                (
-                    review_id,
-                    owner_id,
-                    workspace_id,
-                    session_id,
-                    title,
-                    source_json,
-                    criteria_json,
-                    model_json,
-                    now,
-                    _deadline(now, retention_seconds),
-                ),
+        now = self._clock()
+        prior = self._repeat(connection, owner_id, workspace_id, command_id, fingerprint)
+        if prior is not None:
+            original = self._render(
+                self._lookup(connection, prior["id"], prior["revision"]), now
             )
-            self._add_revision(connection, review_id, 1, now)
-            self._receipt(
-                connection,
+            if original is None:
+                raise StudyReviewNotFound("The saved study review expired")
+            return original
+        self._capacity(connection, owner_id, workspace_id, now)
+        review_id = str(uuid4())
+        connection.execute(
+            """INSERT INTO study_review_items
+               (id,owner_id,workspace_id,session_id,title,source,criteria,model,created_at,expires_at,latest_revision)
+               VALUES (?,?,?,?,?,?,?,?,?,?,1)""",
+            (
+                review_id,
                 owner_id,
                 workspace_id,
-                command_id,
-                fingerprint,
-                review_id,
-                1,
-                "admit",
+                session_id,
+                title,
+                source_json,
+                criteria_json,
+                model_json,
                 now,
-            )
-            return self._render(self._lookup(connection, review_id, 1), now)
+                _deadline(now, retention_seconds),
+            ),
+        )
+        self._add_revision(connection, review_id, 1, now)
+        self._receipt(
+            connection,
+            owner_id,
+            workspace_id,
+            command_id,
+            fingerprint,
+            review_id,
+            1,
+            "admit",
+            now,
+        )
+        return self._render(self._lookup(connection, review_id, 1), now)
 
     def get(self, owner_id, workspace_id, review_id, revision):
         if revision is not None and (
@@ -2579,13 +2597,19 @@ class StudyReviewLedger:
         """Distinct owners holding any row of this store, in a stable order, for the erasure sweep."""
         if type(limit) is not int or not 1 <= limit <= 1000:
             raise ValueError("Invalid limit")
+        from .practice_routine import has_routine_schema
+
         with self._transaction(write=False) as connection:
+            routines = (
+                "UNION SELECT owner_id FROM study_review_routines"
+                if has_routine_schema(connection) else ""
+            )
             rows = connection.execute(
-                """SELECT owner_id FROM (
+                f"""SELECT owner_id FROM (
                        SELECT owner_id FROM study_review_items
                        UNION SELECT owner_id FROM study_review_check_outcomes
                        UNION SELECT owner_id FROM study_review_notices
-                       UNION SELECT owner_id FROM study_review_shadow_notices)
+                       UNION SELECT owner_id FROM study_review_shadow_notices {routines})
                    WHERE owner_id>? ORDER BY owner_id LIMIT ?""",
                 (after or "", limit),
             ).fetchall()
@@ -2638,6 +2662,11 @@ class StudyReviewLedger:
                 ("candidates", "DELETE FROM study_review_erasure_candidates WHERE owner_id=?"),
             ):
                 counts[name] = connection.execute(sql, (owner_id,)).rowcount
+            from .practice_routine import erase_routine_account
+
+            routines = erase_routine_account(connection, owner_id)
+            if routines:
+                counts["routines"] = routines
         return {**counts, "rows": sum(counts.values())}
 
     def notice_open_counts(self, since, until) -> dict:

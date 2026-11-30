@@ -1228,6 +1228,8 @@ def _stage_fenced_canonical_restore(cut, live, manifest, authority, read_authori
             raise Refused("authority_unavailable")
         if original.generation != current.generation:
             raise Refused("inventory_mismatch")
+        if current.routine_state_retained() or original.routine_state_retained():
+            raise Refused("routine_custody_unavailable")
         current_rows, original_rows = current.restore_snapshot(), original.restore_snapshot()
     except (StudyReviewConflict, sqlite3.Error, OSError):
         raise Refused("authority_unavailable") from None

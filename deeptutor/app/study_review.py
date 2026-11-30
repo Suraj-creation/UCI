@@ -189,6 +189,7 @@ class _Pilot(_Strict):
     retention_days: Annotated[int, Field(ge=1, le=30)]
     native_check: bool = False
     due_notices: Literal["shadow", "visible"] = "shadow"
+    routine_mode: Literal["off", "shadow", "enabled"] = "off"
     members: Annotated[list[_Member], Field(max_length=100)]
 
     def active(self) -> bool:
@@ -265,6 +266,10 @@ class _Verification(_Strict):
             {"criterion": criterion, "status": by_index[i].status, "detail": by_index[i].detail}
             for i, criterion in enumerate(criteria)
         ]
+
+
+def routine_practice_pin(entry_id: int) -> dict[str, str]:
+    return {"kind": "practice", "resource_id": "", "item_id": str(entry_id), "evidence_id": ""}
 
 
 class StudyReviewService:
@@ -441,6 +446,22 @@ class StudyReviewService:
     def ledger(self):
         return self.owner.study_review_ledger()
 
+    def routine_ledger(self, profile: _Pilot):
+        if profile.routine_mode == "off" or not profile.active():
+            raise PilotUnavailable()
+        try:
+            ledger = self.ledger()
+        except StudyReviewConflict as exc:
+            raise ProfileError("store_incompatible") from exc
+        if getattr(ledger, "supports_practice_routines", False) is not True:
+            raise PilotUnavailable()
+        return ledger
+
+    async def routine_source(self, workspace_id: str, entry_id: int) -> tuple[dict, dict]:
+        pin = routine_practice_pin(entry_id)
+        source = await self.learning_source(workspace_id, pin)
+        return {**pin, "digest": source["digest"]}, source
+
     async def source(
         self, workspace_id: str, session_id: str, *, branch_id=None, message_ids=None
     ) -> dict:
@@ -496,7 +517,7 @@ class StudyReviewService:
             "revision": record["revision"],
             "title": record["title"],
             "session_id": source.get("session_id"),
-            "source_title": "" if withdrawn else source["source_title"],
+            "source_title": "" if withdrawn else source.get("source_title", current.get("source_title", "")),
             "status": "withdrawn" if withdrawn else record["status"],
             "phase": "" if withdrawn else record["phase"],
             "reason": "source_withdrawn" if withdrawn else record["reason"],
@@ -768,12 +789,79 @@ class StudyReviewService:
             await self._step("native_sweep", self.native_sweep, ledger, allowed)
             await self._step("erasure_sweep", self.erasure_sweep, ledger)
             await self._step("revocation_check", self.revocation_check, ledger)
+        if (
+            active
+            and self._incarnation is not None
+            and getattr(ledger, "supports_practice_routines", False) is True
+            and profile.routine_mode != "off"
+            and self.native_write_owner() is not None
+        ):
+            await self._step("standing_routines", self._tick_routines, ledger, allowed)
         if self._running is None and active and self._incarnation is not None:
             record = ledger.claim(
                 allowed, lease_seconds=_LEASE_SECONDS, incarnation=self._incarnation
             )
             if record:
                 self._running = asyncio.create_task(self._work(record, ledger))
+
+    async def _tick_routines(self, ledger, allowed: set) -> None:
+        from deeptutor.app.study_review_source import StudySourceUnavailable
+
+        for owner, workspace in sorted(allowed):
+            try:
+                await self._evaluate_routine(ledger, owner, workspace)
+            except (AccessError, PilotUnavailable, StudyReviewConflict, StudySourceUnavailable):
+                continue
+
+    def _routine_practice_due(self, entry_id: int) -> bool:
+        from deeptutor.services.path_service import get_path_service
+        from deeptutor.services.practice.storage import PracticeStore
+
+        practice = PracticeStore(get_path_service().get_chat_history_db())
+        return bool(practice.read_due_mistakes(now=self._clock(), entry_id=entry_id, limit=1))
+
+    async def _evaluate_routine(self, ledger, owner: str, workspace: str) -> None:
+        native_owner = self.native_write_owner()
+        if native_owner is None:
+            return
+        routine = ledger.get_routine(owner, workspace)
+        if routine is None or routine["state"] != "active" or routine["expires_at"] <= self._clock():
+            return
+        pin = routine["pin"]
+        with self.access.current_account(owner, workspace, write=True) as scope:
+            if scope.archived or not await asyncio.to_thread(
+                self._routine_practice_due, int(pin["item_id"])
+            ):
+                return
+            source = await self.learning_source(workspace, pin)
+        if pin["digest"] != source["digest"] or self.native_write_owner() is not native_owner:
+            return
+
+        profile = self.profile()
+        member = profile.member(owner, workspace) if profile else None
+        if (
+            member is None
+            or not profile.active()
+            or profile.routine_mode == "off"
+            or self._age_refused(owner)
+        ):
+            return
+        with self.access.current_account(owner, workspace, write=True) as scope:
+            if scope.archived:
+                return
+            model = member.selection()
+            self.assert_model(model)
+            ledger.admit_routine(
+                owner,
+                workspace,
+                routine["revision"],
+                pin=pin,
+                title=("Review " + source["source_label"])[:120].rstrip(),
+                criteria=LEARNING_SOURCE_CRITERIA,
+                model=model,
+                retention_seconds=profile.retention_days * 86400,
+                shadow=profile.routine_mode == "shadow",
+            )
 
     # -- member access recheck (F13) --
 
@@ -1379,6 +1467,12 @@ class StudyReviewService:
         ):
             raise PilotUnavailable()
         with self.access.current_account(owner, workspace, write=True):
+            source = record["source"]
+            if "routine_id" in source or "routine_authority" in source:
+                if profile.routine_mode != "enabled":
+                    raise PilotUnavailable()
+                if not self.routine_ledger(profile).routine_authorizes(owner, workspace, source):
+                    raise PilotUnavailable()
             self.assert_model(record["model"])
             yield
 

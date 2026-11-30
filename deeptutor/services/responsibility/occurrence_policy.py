@@ -40,18 +40,20 @@ def parse_stamp(value: str) -> datetime:
     return stamp.astimezone(UTC)
 
 
-def latest_slot(schedule: Schedule, now: datetime) -> datetime | None:
+def latest_slot(schedule: Schedule, now: datetime, *, weekdays=None) -> datetime | None:
     """Return the latest daily slot as a UTC instant, skipping missing wall times."""
     now = _as_utc(now)
     zone = ZoneInfo(schedule.zone)
     day = now.astimezone(zone).date()
     hour, minute = divmod(schedule.minute_of_day, 60)
     wall_time = time(hour, minute, tzinfo=zone, fold=0)
-    for _ in range(4):
+    for _ in range(8 if weekdays is not None else 4):
         candidate = datetime.combine(day, wall_time)
         slot = candidate.astimezone(UTC)
-        if slot <= now and slot.astimezone(zone).replace(tzinfo=None) == candidate.replace(
-            tzinfo=None
+        if (
+            (weekdays is None or day.weekday() in weekdays)
+            and slot <= now
+            and slot.astimezone(zone).replace(tzinfo=None) == candidate.replace(tzinfo=None)
         ):
             return slot
         if day == date.min:
