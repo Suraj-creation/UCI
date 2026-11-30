@@ -1,6 +1,8 @@
 import { scopedUrl } from '@/lib/workspace-scope'
 import type { ReviewSection } from '@/features/continue/model'
 import { offerDestination, type OfferSource } from '@/features/learning-offers/model'
+import type { PracticeRating } from '@/lib/practice-api'
+import { normalizeInternalReturnPath } from '@/shared/auth/return-url'
 
 export type ReviewTarget = { id: string; revision: number }
 export type ReviewScope = { principal: string; workspace: string }
@@ -54,15 +56,111 @@ export type ReviewResult = {
   worked_example: CitedText
   checks: { criterion: string; status: 'met' | 'not_met' | 'unchecked'; detail: string }[]
 }
-export type ReviewDetail = ReviewMetadata & { result: ReviewResult | null; latest_revision?: number }
+export type ReviewDetail = ReviewMetadata & {
+  result: ReviewResult | null; latest_revision?: number
+  /** 1 while a private check question is withheld from the result until the check is done. */
+  held_back?: 0 | 1
+}
 export type ReviewCustodyState = 'source_withdrawn' | 'expired_cleanup_pending' | 'expired_removed'
 export type ReviewCustodyView = { state: 'available'; expiresAt: Date; review: ReviewDetail } |
   { state: ReviewCustodyState; expiresAt: Date; review: null }
+
+export const guidedReviewPhases = ['question', 'comparison', 'scheduled', 'due', 'submitted', 'checked', 'finished'] as const
+export type GuidedReviewPhase = typeof guidedReviewPhases[number]
+export type GuidedReviewAction = 'help' | 'reveal' | 'answer' | 'advance' | 'check' | 'rate' | 'self_assess' | 'remind'
+export type GuidedWindow = { tz: string; start: number; end: number }
+export type GuidedSelfAssessment = 'got_it' | 'partly' | 'not_yet'
+export type GuidedOutcome = {
+  state: 'pending' | 'recorded' | 'refused'
+  refusal: 'native_conflict' | 'native_source_unavailable' | 'access_lost' | null
+  rating: PracticeRating
+  correct: boolean | null
+  self_report: boolean
+  recorded_at: number | null
+  native_due_at: number | null
+  preceded_by_native: boolean
+}
+export type GuidedNotice = {
+  state: 'pending' | 'deferred' | 'available' | 'acknowledged' | 'suppressed'
+  reason: string | null
+  available_at: number | null
+}
+export type GuidedCheckItem = { kind: 'objective' | 'prose'; options: Record<string, string> | null; multi: boolean }
+export type GuidedReview = ReviewTarget & {
+  version: number
+  phase: GuidedReviewPhase
+  source_kind: 'chat' | OfferSource
+  position: number
+  total: number
+  used_help: boolean
+  title: string | null
+  source_title: string | null
+  source_label: string | null
+  source_href: string | null
+  question: string | null
+  hint: string | null
+  answer: string | null
+  reference: string | null
+  due_at: number | null
+  answered: number
+  assisted: number
+  can_write: boolean
+  binding: 'private' | 'practice'
+  check: GuidedCheckItem | null
+  outcome: GuidedOutcome | null
+  needs_rating: boolean
+  notice: GuidedNotice | null
+  remind: boolean
+  can_remind: boolean
+  window: GuidedWindow | null
+  scheduled_at: number | null
+  submitted_at: number | null
+  self_assessment: GuidedSelfAssessment | null
+  practised_at: number | null
+}
+export type GuidedCommand = {
+  command_id?: string
+  revision: number
+  version: number
+  action: GuidedReviewAction
+  answer?: string
+  confidence?: 1 | 2 | 3 | 4
+  rating?: PracticeRating
+  self_assessment?: GuidedSelfAssessment
+  remind?: boolean
+  window?: GuidedWindow
+}
+export type CheckOpenEntry = 'due_checks' | 'continue' | 'direct'
+export type CheckOpenCommand = { command_id: string; revision: number; entry: CheckOpenEntry }
+export type DueNotice = {
+  notice_id: string
+  review_id: string
+  revision: number
+  due_at: number
+  available_at: number
+  href: string
+  why: Record<string, unknown>
+}
+/** What `GET /commands/{id}` says about a guided or notice command (FIRST_SLICE.md 6.1.3). */
+export type CommandReceipt = {
+  command_id: string
+  action: string
+  review_id: string
+  revision: number
+  accepted_at: number
+  available: boolean
+}
+/** The truth about a command id: committed and live, committed but gone, or never committed. */
+export type CommandLookup = { state: 'saved'; receipt: CommandReceipt } | { state: 'unavailable' } | { state: 'missing' }
 
 export function reviewHref(target: ReviewTarget, workspace: string, section?: ReviewSection): string {
   const params = new URLSearchParams({ study_review: target.id, revision: String(target.revision), dt_workspace: workspace })
   if (section && section !== 'overview') params.set('section', section)
   return scopedUrl('/responsibilities?' + params.toString(), workspace)
+}
+
+export function guidedReviewHref(target: ReviewTarget, workspace: string, entry?: Exclude<CheckOpenEntry, 'direct'>) {
+  return reviewHref(target, workspace) + '&guided=1' + (entry ? '&entry=' + entry : '')
 }
 
 export function reviewTarget(query: Pick<URLSearchParams, 'get'>): ReviewTarget | null {
@@ -100,6 +198,17 @@ export function studyLearningSourceHref(href: unknown, kind: unknown, workspace:
   if (kind === 'mastery' && path?.startsWith('/learning/mastery/')) return path
   if (kind === 'practice' && path?.startsWith('/learning/practice?')) return path
   return null
+}
+
+export function guidedSourceHref(review: GuidedReview, workspace: string) {
+  if (review.phase === 'due' || !review.source_href) return null
+  if (review.source_kind !== 'chat') return studyLearningSourceHref(review.source_href, review.source_kind, workspace)
+  const href = normalizeInternalReturnPath(review.source_href, '')
+  if (!href) return null
+  const target = new URL(href, 'https://deeptutor.invalid')
+  const scopes = target.searchParams.getAll('dt_workspace')
+  return /^\/chat\/[\w-]+\/?$/.test(target.pathname) && scopes.length === 1 && scopes[0] === workspace &&
+    !target.searchParams.has('workspace') ? href : null
 }
 
 export function studyConversationHref(sessionId: string, workspace: string, messageId?: number, branchId?: number | null) {

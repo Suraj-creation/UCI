@@ -36,6 +36,27 @@ class LearningOffersUnavailable(RuntimeError):
     """This enrollment or authorized workspace is no longer available."""
 
 
+def recorded_age_refused(account_id: str) -> bool:
+    """OD-22: refuse a pilot member whose recorded `learner_profile.age` is below 18.
+
+    No recorded age is not a refusal: the operator attests adulthood before enrollment (E10),
+    and the self-editable field proves nothing about adults. A present but malformed value is
+    refused. An unreadable account record is not read as an age; the native access check that
+    runs with every member check fails closed on the same record.
+    """
+    from deeptutor.multi_user import identity
+
+    try:
+        found = identity.read_current_native_record(account_id)
+    except identity.NativeIdentityStorageError:
+        return False
+    profile = found[1].get("learner_profile") if found else None
+    if not isinstance(profile, dict) or "age" not in profile or profile["age"] is None:
+        return False
+    age = profile["age"]
+    return type(age) is not int or age < 18
+
+
 class _OfferPilotMember(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -121,10 +142,11 @@ class LearningOfferDisposition(BaseModel):
 
 
 class LearningOfferService:
-    def __init__(self, home: Path, access, *, clock=time.time):
+    def __init__(self, home: Path, access, *, clock=time.time, age_refused=recorded_age_refused):
         self._profile_path = home / "data" / "system" / "aven" / "learning-offers-pilot.json"
         self._access = access
         self._clock = clock
+        self._age_refused = age_refused
         self._worker: asyncio.Task | None = None
         self._wake = asyncio.Event()
 
@@ -155,13 +177,13 @@ class LearningOfferService:
     def _actor(self, proof, *, write=False):
         profile = self._profile()
         phase = profile.phase(proof.principal_id, proof.workspace_id) if profile else None
-        if phase is None:
+        if phase is None or self._age_refused(proof.principal_id):
             raise LearningOffersUnavailable
         with self._access.current(proof, write=write) as scope:
             if scope.archived:
                 raise LearningOffersUnavailable
             yield phase, self._store(proof.principal_id, proof.workspace_id)
-        if self._profile() != profile:
+        if self._profile() != profile or self._age_refused(proof.principal_id):
             raise LearningOffersUnavailable
         with self._access.current(proof, write=False) as scope:
             if scope.archived:
@@ -200,6 +222,8 @@ class LearningOfferService:
         if profile is None:
             return
         for member in profile.members:
+            if self._age_refused(member.account_id):
+                continue  # OD-22: a recorded minor is never evaluated
             try:
                 with self._access.current_account(
                     member.account_id, member.workspace_id, write=True

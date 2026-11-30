@@ -326,7 +326,12 @@ export function useCompanionAccess(): {
         ])
       : null;
   const required = capabilityForPath(pathname);
+  const guidedReview =
+    pathname === "/responsibilities" &&
+    query.has("study_review") &&
+    query.get("guided") === "1";
   const capable =
+    !guidedReview &&
     has("llm") &&
     (!required || has(required)) &&
     settingsPathAllowed(pathname, settingsOwner);

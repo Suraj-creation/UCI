@@ -107,7 +107,7 @@ export default function LearningOffersPage({
       {nativeInbox && <Link className={tabClass} href={scopedUrl(home, workspace)} prefetch={false}>{t('responsibilitiesInbox.decisions')}</Link>}
       {(nativeInbox || reviewInbox) && <>
         <Link className={tabClass} href={scopedUrl(home + '&filter=results', workspace)} prefetch={false}>
-          {t(reviewInbox ? 'studyReview.ready' : 'responsibilitiesInbox.results')}
+          {t(nativeInbox ? 'responsibilitiesInbox.results' : 'studyReview.ready')}
         </Link>
         <Link className={tabClass} href={scopedUrl(home + '&filter=reconciliation', workspace)} prefetch={false}>{t('responsibilitiesInbox.reconciliation')}</Link>
       </>}

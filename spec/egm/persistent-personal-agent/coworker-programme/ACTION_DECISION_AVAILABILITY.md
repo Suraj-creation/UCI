@@ -53,3 +53,39 @@ layout showed the exact action through a saved review link, explained the hold,
 and enabled the same review after the fixture window opened. The browser issued
 zero effect commands in those checks. Live provider coverage, wider decision
 reasons and physical-device verification remain **Pending**.
+
+### Linux, 2026-11-23
+
+The host ran Ubuntu 24.04.5 LTS on kernel 6.18.44 x86_64, with CPython
+3.13.18, SQLite 3.53.1, Node 22.23.5 and npm 10.9.9. Chrome for Testing
+153.0.8010.12 at `/opt/pw-browsers/chromium` stood in for Playwright 1.57.0's
+pinned Chromium 143 (build 1200). No source or test was changed for Linux.
+
+With a fresh `DEEPTUTOR_HOME`, `tests/responsibility/test_occurrences_http.py`
+passed 11 tests with `--require-qualified-storage`, including the quiet-hours
+case. That file collects 11 cases at this commit: 8 test functions, two of
+them parametrized. The Windows count of thirteen came from a selection this
+document does not name, and the tests have changed since, so the two counts
+are not comparable. The [browser audit](../../../../web/tests/e2e/action-decision-availability.audit.ts)
+ran in the `ui-audit` project against Next development mode. It passed 3 of
+3 tests at 1440, 820 and 360 px in each of two runs, with zero retries. Every
+API response in that audit is a route fixture, including the hold and its
+clearing.
+
+Saved review expiry ran in the native `effects` phase, which passed 154
+cases, and in `effects-browser`. The packaged and development-mode phases
+each passed both projects in two runs, with zero skips, unexpected results,
+flaky cases or retries. Desktop checked 1440, 820 and 360 px and Pixel 7
+emulation checked 412 px. The audit's retained observations show that, for
+both the saved message and the saved document, each project issued zero effect and zero parent commands during the expiry
+inspection. While armed for one saved review, a file-armed fixture set the
+owner clock to its deadline for that review's opted-in expiry reads only. The
+same audit also supplied synthetic accounts and draft text, injected the
+excluded audience and attachment fields into real requests, substituted
+disabled-shell GET responses and used file-armed lost-result and restart
+flags. The native backend, SQLite owner and fake receiver were real.
+
+**Pending** Qualification on the pinned Chromium 143 build, a packaged run
+of the quiet-hours audit, Firefox/WebKit, physical devices, stronger Linux
+hostile-worker OS isolation, hardware power-loss/restore, live provider
+coverage and wider decision reasons.

@@ -21,6 +21,9 @@ COMPANION_PAIR = dict(profile_id="companion-eval", model_id="deterministic-v1")
 COMPANION_REPLY = (
     "Deterministic evaluation reply. A test-only engine produced this text, not a model."
 )
+COMPANION_LOGOUT_READS = frozenset(
+    {"/api/settings/workspace/resources", "/api/sessions/capabilities"}
+)
 STUDY_REVIEW_PROMPT = "What are the inputs and outputs of photosynthesis?"
 STUDY_REVIEW_REPLY = (
     "Photosynthesis uses light energy to turn carbon dioxide and water into glucose and oxygen."
@@ -29,6 +32,7 @@ STUDY_REVIEW_REPLY = (
 HANDOFF_WORKERS = ("w_alpha", "w_beta")
 U2_WORKERS = {"w_u2-" + stage: stage for stage in ("learning", "access", "synthesis", "challenge")}
 OCCURRENCE_CLOCK = "occurrence-clock"
+GUIDED_REVIEW_CLOCK = "guided-review-clock-advanced"
 # Slice 3 accounting fixture (design §12, DESIGN DECISION 24): alice and bob share one payer,
 # carol has her own; the bootstrap admin is allowlisted but belongs to no payer.
 ACCOUNTING_PAYERS = (("p_shared", ("alice", "bob")), ("p_solo", ("carol",)))
@@ -59,6 +63,9 @@ def bootstrap(
     study_review=False,
     learning_offers=False,
     offer_review=False,
+    history_search=False,
+    native_check=False,
+    native_check_layout=False,
 ):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
@@ -122,14 +129,19 @@ def bootstrap(
         fixture["companion"] = seed_companion(accounts[1]["uid"])
     if study_review or offer_review:
         start = datetime.now(UTC)
+        duration = timedelta(days=2) if offer_review else timedelta(hours=2)
         private_file(
             home / "data/system/aven/study-review-pilot.json",
             dict(
                 version=1,
                 enabled=True,
                 starts_at=(start - timedelta(seconds=10)).isoformat(),
-                ends_at=(start + timedelta(hours=2)).isoformat(),
+                ends_at=(start + duration).isoformat(),
                 retention_days=7,
+                # Pinned, never defaulted: the offer-review audit runs with native checks off, the
+                # native-check audit and the crash cuts with them on (reminders visible).
+                native_check=native_check,
+                due_notices="visible" if native_check else "shadow",
                 members=[
                     dict(
                         account_id=accounts[1]["uid"],
@@ -156,9 +168,19 @@ def bootstrap(
             pilot_configuration(alice_user.id, workspace_id),
         )
         with user_context(alice_user):
-            fixture["learning_offers"] = asyncio.run(seed_learning_records(workspace_id))
+            fixture["learning_offers"] = asyncio.run(
+                seed_learning_records(workspace_id, layout_questions=native_check_layout)
+            )
     if offer_review:
         fixture["offer_review"] = True
+        fixture["native_check"] = native_check
+        if native_check_layout:
+            fixture["native_check_layout"] = True
+    if history_search:
+        from tests.responsibility.history_search_fixture import seed_history_search
+
+        with user_context(alice_user):
+            fixture["history_search"] = asyncio.run(seed_history_search(workspaces))
     with (home / "browser-fixture.json").open("x", encoding="utf-8") as output:
         json.dump(fixture, output)
     print("Synthetic native accounts and workspaces", marker["synthetic_uids"], workspaces)
@@ -170,6 +192,126 @@ def private_file(path, value):
     with os.fdopen(descriptor, "w", encoding="utf-8") as output:
         json.dump(value, output)
     os.chmod(path, 0o600)
+
+
+def guided_review_clock(home, account_id, workspace_id, *, scoped=True):
+    """Advance only the combined fixture's authorized guided-review scope.
+
+    `scoped=False` (the native-check fixture) advances every guided-ledger read and write once the
+    marker exists. Link ages, notice release and the loop's reconciler then share one synthetic
+    time; a scoped shift would stamp a link 12 hours ahead of the unscoped loop that settles it.
+    """
+    from deeptutor.multi_user.context import get_current_user_or_none
+    from deeptutor.services.workspace.context import get_workspace_scope
+
+    advance = home / GUIDED_REVIEW_CLOCK
+
+    def now():
+        if not (advance.is_file() and not advance.is_symlink()):
+            return time.time()
+        if not scoped:
+            # An optional number of further seconds in the marker lets a test age a link past the
+            # reconciler's minimum without waiting for real time.
+            try:
+                extra = float(advance.read_text() or 0)
+            except ValueError:
+                extra = 0.0
+            return time.time() + 12 * 3600 + 300 + extra
+        user = get_current_user_or_none()
+        scope = get_workspace_scope()
+        if (
+            user is not None
+            and user.id == account_id
+            and scope is not None
+            and scope.workspace_id == workspace_id
+        ):
+            return time.time() + 12 * 3600 + 300
+        return time.time()
+
+    return now
+
+
+STUDY_REVIEW_CRASH_CUT = "study-review-crash-cut"
+STUDY_REVIEW_CONTEND_RESULT = "study-review-contend-result"
+STUDY_REVIEW_CRASH_REACHED = "study-review-crash-reached"
+STUDY_REVIEW_CRASH_EXIT = 97
+
+
+def study_review_crash(home, reviews):
+    """Process-kill cuts of the native check (FIRST_SLICE.md 10.1, AC-3P, AC-64).
+
+    `<home>/study-review-crash-cut` holds a label (`after_tx1`, `after_practice`, `after_tx2`) and
+    optionally further words. When the service reaches that label this process calls
+    `os._exit(97)` without any cleanup, as a SIGKILL would; with `hold` it instead writes
+    `study-review-crash-reached` and parks the calling thread so that the test can send a real
+    SIGKILL. `contend` first starts one resolver for the same native request and waits until the
+    port reports it blocked on the key (the writer holds the key at `after_practice`), so the
+    process dies with a resolver waiting. `contend-expired` does the same with
+    `key_wait_seconds = 0`: the resolver gives up at once and its `transient` result is written to
+    `study-review-contend-result` before the cut.
+    """
+    import logging
+    import sys
+
+    from deeptutor.app.study_review_checks import CheckOp
+
+    # AC-70: the loop's revocation and restoration observations (INFO) reach the process log
+    # beside the write_after_revocation oracle (ERROR), so the harness can read both.
+    observations = logging.StreamHandler(sys.stdout)
+    observations.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    study_review_logger = logging.getLogger("deeptutor.app.study_review")
+    study_review_logger.setLevel(logging.INFO)
+    study_review_logger.addHandler(observations)
+
+    cut = home / STUDY_REVIEW_CRASH_CUT
+    port = reviews.port
+    waiting = threading.Event()
+    contended = {}
+    # Only a wait on the contending request's own key counts as the resolver being blocked.
+    port.key_waiting = lambda key: key == contended.get("key") and waiting.set()
+
+    def contend(expired):
+        ledger = reviews.ledger()
+        rows = ledger.pending_outcomes(0, 8)
+        if len(rows) != 1:
+            raise RuntimeError("Expected exactly one pending outcome link to contend for")
+        row = rows[0]
+        op = CheckOp.from_frozen(row)
+        contended["key"] = op.native_request_id
+        waiting.clear()
+        if expired:
+            port.key_wait_seconds = 0
+
+        def resolver():
+            result = port.resolve_sync(
+                row["workspace_id"], None, op, ledger, "native_source_unavailable"
+            )
+            (home / STUDY_REVIEW_CONTEND_RESULT).write_text(
+                json.dumps(dict(kind=result.kind, reason=result.reason))
+            )
+
+        thread = threading.Thread(target=resolver, daemon=True)
+        thread.start()
+        if not waiting.wait(30):
+            raise RuntimeError("The resolver never reported waiting on the key")
+        if expired:
+            thread.join(30)
+
+    def crash(label):
+        try:
+            words = cut.read_text().split()
+        except OSError:
+            return
+        if not words or words[0] != label:
+            return
+        if "contend" in words[1:] or "contend-expired" in words[1:]:
+            contend("contend-expired" in words[1:])
+        if "hold" in words[1:]:
+            (home / STUDY_REVIEW_CRASH_REACHED).write_text(label)
+            threading.Event().wait()  # parked until the test kills this process
+        os._exit(STUDY_REVIEW_CRASH_EXIT)
+
+    reviews._crash = crash
 
 
 def write_handoff_registration(home, marker, listener_port, *, u2=False):
@@ -1256,12 +1398,22 @@ def make_app(
     study_review=False,
     learning_offers=False,
     offer_review=False,
+    native_check=False,
 ):
     import sqlite3
 
     from fastapi import Depends, FastAPI
+    from starlette.requests import Request
 
-    from deeptutor.api.routers import auth, responsibilities, task_board
+    from deeptutor.api.routers import (
+        auth,
+        responsibilities,
+        sessions,
+        settings,
+        task_board,
+        workspace,
+    )
+    from deeptutor.api.routers import system as system_routes
     from deeptutor.app.container import NativeResponsibilityAccess
     from deeptutor.services.config import load_system_settings
     from deeptutor.services.responsibility.ledger import SQLiteLedger
@@ -1390,7 +1542,12 @@ def make_app(
 
                 seeded = fixture["learning_offers"]
                 review_workspace = seeded["workspace"]
-                completion = offer_review_completion(observations, seeded, COMPANION_PAIR)
+                completion = offer_review_completion(
+                    observations,
+                    seeded,
+                    COMPANION_PAIR,
+                    layout_questions=fixture.get("native_check_layout", False),
+                )
             else:
                 review_workspace = fixture["study_review"]["workspace"]
                 container.study_reviews = StudyReviewService(
@@ -1462,20 +1619,43 @@ def make_app(
                 reviews = container.study_reviews
                 profile = reviews.profile()
                 member = profile.member(review_account, review_workspace) if profile else None
+                # A crash-cut run may restart after the member left the pilot file (a refusal cause).
+                removed = native_check and (home / "study-review-member-removed").is_file()
                 if (
                     not profile
-                    or not profile.active()
-                    or profile.retention_days != 7
-                    or len(profile.members) != 1
-                    or not member
-                    or member.selection() != COMPANION_PAIR
+                    or (
+                        not removed
+                        and (
+                            not profile.active()
+                            or profile.retention_days != 7
+                            or len(profile.members) != 1
+                            or not member
+                            or member.selection() != COMPANION_PAIR
+                        )
+                    )
+                    or (removed and profile.members)
                 ):
                     raise RuntimeError(
                         "The review evaluation pilot profile was not seeded correctly"
                     )
-                with access.current_account(review_account, review_workspace, write=True):
-                    reviews.assert_model(member.selection())
-                    reviews.ledger()
+                # A crash-cut run may also restart after the account was disabled, given a
+                # learning policy or had its workspace archived (AC-70): the setup below then
+                # opens the owner's content-free bookkeeping scope instead of a write scope.
+                revoked = native_check and (home / "study-review-access-revoked").is_file()
+                scope = (
+                    access.bookkeeping_account(review_account, review_workspace)
+                    if revoked
+                    else access.current_account(review_account, review_workspace, write=True)
+                )
+                with scope:
+                    reviews.assert_model(COMPANION_PAIR)
+                    ledger = reviews.ledger()
+                    if offer_review:
+                        ledger._guided_clock = guided_review_clock(
+                            home, review_account, review_workspace, scoped=not native_check
+                        )
+                    if native_check:
+                        study_review_crash(home, reviews)
                 review_provider.start()
                 reviews.start()
             if effects and not owner.effects_enabled:
@@ -1557,8 +1737,13 @@ def make_app(
     app.state.application_container = container
     app.state.responsibility_streams = streams
     app.add_middleware(WorkspaceActivityMiddleware)
+    guarded = [Depends(auth.require_learning_surface)]
     app.include_router(auth.router, prefix="/api/auth")
     app.include_router(responsibilities.router)
+    app.include_router(settings.public_router, prefix="/api/settings")
+    app.add_api_route(
+        "/api/system/update", system_routes.get_update_status, methods=["GET"], dependencies=guarded
+    )
     if effects:
         from deeptutor.api.routers import responsibility_effects, responsibility_u2
 
@@ -1579,15 +1764,13 @@ def make_app(
     app.include_router(
         task_board.router,
         prefix="/api/task-board",
-        dependencies=[Depends(auth.require_learning_surface)],
+        dependencies=guarded,
     )
 
     if mode == "companion":
-        from deeptutor.api.routers import sessions, settings, unified_ws, voice, workspace
+        from deeptutor.api.routers import unified_ws, voice
 
         # The real routers on their native prefixes and learning-surface dependency.
-        guarded = [Depends(auth.require_learning_surface)]
-        app.include_router(settings.public_router, prefix="/api/settings")
         app.include_router(settings.router, prefix="/api/settings", dependencies=guarded)
         app.include_router(
             workspace.settings_router, prefix="/api/settings/workspace", dependencies=guarded
@@ -1635,15 +1818,48 @@ def make_app(
                         )
                 snapshot["ready_reviews"] = sum(row["status"] == "ready" for row in rows)
             return snapshot
+    else:
+        # The tracking preview needs the same reads as the real workspace
+        # shell. Mount those reads without adding settings or chat writes.
+        app.add_api_route(
+            "/api/settings/workspace/registrations",
+            workspace.list_workspaces,
+            methods=["GET"],
+            dependencies=guarded,
+        )
+        app.add_api_route(
+            "/api/sessions", sessions.list_sessions, methods=["GET"], dependencies=guarded
+        )
 
     @app.get("/api/evaluation-instance")
     def instance():
         return {"instance": marker["instance_id"], "pid": os.getpid()}
 
     async def observed(scope, receive, send):
-        # Pass every ASGI message through unchanged. Keep only bounded public
-        # error metadata; never capture request bodies, cookies or credentials.
-        if scope["type"] != "http" or not scope["path"].startswith("/api/responsibilities/v1/"):
+        if scope["type"] != "http":
+            return await app(scope, receive, send)
+        if (
+            mode == "companion"
+            and scope["method"] == "GET"
+            and scope["path"] in COMPANION_LOGOUT_READS
+        ):
+            request = Request(scope)
+            if not request.headers.get("authorization") and not request.cookies.get(
+                auth.AUTH_COOKIE_NAME
+            ):
+                # The browser may discard the body during sign-out. Report only that the
+                # native backend received no credentials, without changing the denial.
+                async def flag_anonymous_denial(message):
+                    if message["type"] == "http.response.start" and message["status"] == 401:
+                        message["headers"] = [
+                            *message.get("headers", ()),
+                            (b"x-aven-evaluation-anonymous", b"1"),
+                        ]
+                    await send(message)
+
+                return await app(scope, receive, flag_anonymous_denial)
+        # Keep only bounded public error metadata from the canonical routes.
+        if not scope["path"].startswith("/api/responsibilities/v1/"):
             return await app(scope, receive, send)
         status = 0
         body = bytearray()
@@ -1697,6 +1913,7 @@ async def serve(
     study_review=False,
     learning_offers=False,
     offer_review=False,
+    native_check=False,
 ):
     import uvicorn
 
@@ -1714,8 +1931,16 @@ async def serve(
         # count any process creation (a computer action) by the owner process.
         observations = HandoffObservations()
         deny_outbound(observations)
+        platform_probe = (home / "effects-platform-probe").exists()
+        if os.name == "nt" and not platform_probe:
+            # CPython can use the Windows version command on its first platform
+            # read. Resolve only that startup metadata before observing work.
+            # The dedicated platform diagnostic still measures the cold read.
+            import platform
+
+            platform.system()
         profile_cleanup = count_process_actions(
-            observations, platform_probe=(home / "effects-platform-probe").exists()
+            observations, platform_probe=platform_probe
         )
     # The default fixture is built exactly as before.
     if mode == "companion":
@@ -1726,6 +1951,7 @@ async def serve(
             study_review=study_review,
             learning_offers=learning_offers,
             offer_review=offer_review,
+            native_check=native_check,
         )
     elif handoff:
         app = make_app(
@@ -1795,6 +2021,11 @@ if __name__ == "__main__":
     parser.add_argument("--study-review", action="store_true")
     parser.add_argument("--learning-offers", action="store_true")
     parser.add_argument("--offer-review", action="store_true")
+    # The combined fixture with native checks and visible due notices on, and the crash cut.
+    parser.add_argument("--native-check", action="store_true")
+    parser.add_argument("--native-check-layout", action="store_true")
+    # Seeded conversations only; the served routers are the ordinary companion set.
+    parser.add_argument("--history-search", action="store_true")
     # Slice 2: a version 2 store (registration before the first start) and its listener.
     parser.add_argument("--handoff", action="store_true")
     parser.add_argument("--listener-port", type=int)
@@ -1817,6 +2048,14 @@ if __name__ == "__main__":
         args.mode != "companion" or args.study_review or args.learning_offers
     ):
         parser.error("--offer-review is the combined pilot fixture in companion mode")
+    if args.native_check and not args.offer_review:
+        parser.error("--native-check applies to the --offer-review fixture")
+    if args.native_check_layout and (not args.native_check or args.action != "bootstrap"):
+        parser.error("--native-check-layout applies to bootstrap --native-check")
+    if args.history_search and (
+        args.mode != "companion" or args.study_review or args.learning_offers or args.offer_review
+    ):
+        parser.error("--history-search applies to the companion mode and runs on its own")
     if args.n8:
         args.n7 = True
     if args.n7:
@@ -1862,6 +2101,9 @@ if __name__ == "__main__":
                 study_review=args.study_review,
                 learning_offers=args.learning_offers,
                 offer_review=args.offer_review,
+                history_search=args.history_search,
+                native_check=args.native_check,
+                native_check_layout=args.native_check_layout,
             )
     elif args.handoff:
         asyncio.run(
@@ -1886,5 +2128,6 @@ if __name__ == "__main__":
                 study_review=args.study_review,
                 learning_offers=args.learning_offers,
                 offer_review=args.offer_review,
+                native_check=args.native_check,
             )
         )

@@ -355,8 +355,8 @@ def test_invalid_transitions_are_immutable_rejections(operation, state):
 @pytest.mark.parametrize(
     "field", ["expected_record_version", "expected_scope_version", "expected_control_version"]
 )
-def test_stale_preconditions_cannot_resume_or_revise(field):
-    for operation in ("resume", "revise"):
+def test_stale_preconditions_cannot_change_tracking(field):
+    for operation in ("pause", "resume", "cancel", "revise"):
         plan = lifecycle().decide_transition(
             record("paused"), accepted(), envelope(operation, **{field: 9})
         )

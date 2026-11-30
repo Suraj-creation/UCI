@@ -64,6 +64,20 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _owner_has_learning_policy() -> bool:
+    """Whether the turn's own owner has a learning policy; any failure, and a turn with no
+    bound user (which `get_current_user()` would read as the local admin), count as yes (OD-7)."""
+    try:
+        from deeptutor.multi_user.context import get_current_user_or_none
+        from deeptutor.multi_user.learning_access import current_learning_policy
+
+        if get_current_user_or_none() is None:
+            return True
+        return current_learning_policy() is not None
+    except Exception:
+        return True
+
+
 class TurnExecutor:
     if TYPE_CHECKING:
         store: SessionStoreProtocol
@@ -1008,6 +1022,12 @@ class TurnExecutor:
                     "history_budget": history_result.budget,
                     "reply_language_fixed": bool(payload.get("_reply_language_fixed")),
                     "turn_id": turn_id,
+                    # Recorded here, from the turn's own owner, so tool composition never
+                    # asks the ambient user context (OD-7, FIRST_SLICE.md T11).
+                    "origin_surface": "coworker"
+                    if payload.get("_origin_surface") == "coworker"
+                    else "",
+                    "learning_policy": _owner_has_learning_policy(),
                     "question_followup_context": followup_question_context or {},
                     "selection_tutor_context": selection_tutor_context or {},
                     "lesson": {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import logging
@@ -336,7 +337,13 @@ class NativeIdentityStorageError(RuntimeError):
     """Current canonical identities could not be verified without repair."""
 
 
-def read_current_native_record(user_id: str) -> tuple[str, dict[str, Any]] | None:
+def _read_native_records_locked() -> dict[str, dict[str, Any]]:
+    """Strictly parse the stored records of ``users.json`` (username to record).
+
+    A missing file, a parse or shape error, a duplicate field or a duplicate id raises
+    ``NativeIdentityStorageError``. The caller holds the identity locks.
+    """
+
     def unique(pairs):
         result = {}
         for key, value in pairs:
@@ -345,33 +352,69 @@ def read_current_native_record(user_id: str) -> tuple[str, dict[str, Any]] | Non
             result[key] = value
         return result
 
+    try:
+        users = json.loads(USERS_FILE.read_text(encoding="utf-8"), object_pairs_hook=unique)
+        if not isinstance(users, dict):
+            raise ValueError("invalid accounts")
+        ids = set()
+        for username, record in users.items():
+            if (
+                not username
+                or not isinstance(record, dict)
+                or not isinstance(record.get("id"), str)
+                or not record["id"]
+                or record["id"] in ids
+                or record.get("role") not in VALID_ROLES
+                or record.get("preset") not in {"standard", "learner", "custom"}
+                or type(record.get("disabled")) is not bool
+                or not isinstance(record.get("hash"), str)
+                or not record["hash"]
+            ):
+                raise ValueError("invalid account")
+            ids.add(record["id"])
+        return users
+    except (OSError, ValueError, TypeError):
+        raise NativeIdentityStorageError("native_identity_unavailable") from None
+
+
+def read_current_native_record(user_id: str) -> tuple[str, dict[str, Any]] | None:
     with CONTROL.source_update(), _USERS_WRITE_LOCK:
-        try:
-            users = json.loads(USERS_FILE.read_text(encoding="utf-8"), object_pairs_hook=unique)
-            if not isinstance(users, dict):
-                raise ValueError("invalid accounts")
-            found = None
-            ids = set()
-            for username, record in users.items():
-                if (
-                    not username
-                    or not isinstance(record, dict)
-                    or not isinstance(record.get("id"), str)
-                    or not record["id"]
-                    or record["id"] in ids
-                    or record.get("role") not in VALID_ROLES
-                    or record.get("preset") not in {"standard", "learner", "custom"}
-                    or type(record.get("disabled")) is not bool
-                    or not isinstance(record.get("hash"), str)
-                    or not record["hash"]
-                ):
-                    raise ValueError("invalid account")
-                ids.add(record["id"])
-                if record["id"] == user_id:
-                    found = username, record
-            return found
-        except (OSError, ValueError, TypeError):
-            raise NativeIdentityStorageError("native_identity_unavailable") from None
+        for username, record in _read_native_records_locked().items():
+            if record["id"] == user_id:
+                return username, record
+        return None
+
+
+@dataclass(frozen=True)
+class NativeIdentitySource:
+    """The deployment's identity source as the restore tools verify it (OD-5, T18).
+
+    ``records`` are the stored records of ``users.json``, parsed strictly. The configured
+    bootstrap admin is merged in memory only and never written to that file, so a legitimate
+    deployment whose only remaining account is the bootstrap admin has no stored record.
+    """
+
+    records: tuple[tuple[str, dict[str, Any]], ...]
+    bootstrap_admin: bool
+
+    @property
+    def ids(self) -> frozenset[str]:
+        return frozenset(record["id"] for _, record in self.records)
+
+    @property
+    def has_admin(self) -> bool:
+        return self.bootstrap_admin or any(record["role"] == "admin" for _, record in self.records)
+
+
+def read_native_identity_source() -> NativeIdentitySource:
+    """Read every stored native record strictly, plus whether a bootstrap admin is configured.
+
+    Raises ``NativeIdentityStorageError`` as ``read_current_native_record`` does.
+    """
+    with CONTROL.source_update(), _USERS_WRITE_LOCK:
+        records = tuple(_read_native_records_locked().items())
+    username, password_hash = _env_bootstrap_admin()
+    return NativeIdentitySource(records, bool(username and password_hash))
 
 
 def get_user(username: str) -> dict[str, Any] | None:

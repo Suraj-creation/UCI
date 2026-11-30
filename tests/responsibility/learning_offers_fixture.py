@@ -31,7 +31,16 @@ def pilot_configuration(account_id, workspace_id):
     }
 
 
-async def seed_learning_records(workspace_id):
+def _layout_question(question):
+    return (
+        question + "\n\n"
+        "Read the **whole prompt** before answering. Let $n = 1$ for this example.\n\n"
+        "- Use your own understanding.\n"
+        "- The item label is `photosynthesisPracticeQuestionWithAnUnbrokenLayoutTestIdentifier`."
+    )
+
+
+async def seed_learning_records(workspace_id, *, layout_questions=False):
     from deeptutor.learning.assessment import AssessmentRecord, record_assessment
     from deeptutor.learning.models import (
         KnowledgePoint,
@@ -60,6 +69,9 @@ async def seed_learning_records(workspace_id):
         ("gas", "Which gas is released during photosynthesis?", "Oxygen"),
         ("inputs", "Which molecule supplies carbon for photosynthesis?", "Carbon dioxide"),
     ]
+    if layout_questions:
+        key, question, answer = questions[0]
+        questions[0] = (key, _layout_question(question), answer)
     with workspace_context(workspace_id):
         learning = LearningStore()
         path = LearningService(learning).create_topic(
@@ -164,12 +176,16 @@ async def seed_learning_records(workspace_id):
     }
 
 
-def offer_review_completion(observations, seeded, model_pair):
+def offer_review_completion(observations, seeded, model_pair, *, layout_questions=False):
     """Stub the provider while keeping the worker, citation checker, and ledger real."""
     from deeptutor.services.llm.factory import CompletionReceipt
 
-    labels = {kind: seeded[kind][0]["title"] for kind in ("mastery", "practice")}
+    labels = {kind: seeded[kind][0]["title"].splitlines()[0] for kind in ("mastery", "practice")}
     other_labels = {seeded[kind][1]["title"] for kind in labels}
+    recall = {
+        "mastery": ("Which colors of visible light does chlorophyll absorb strongly?", "Red and blue"),
+        "practice": ("What gas do plants release during photosynthesis?", "Oxygen"),
+    }
 
     async def complete(_engine, selection, content, instructions):
         try:
@@ -204,15 +220,30 @@ def offer_review_completion(observations, seeded, model_pair):
             kind, label = matches[0]
             passage = next(row for row in messages if label in row["text"])
             citations = [dict(message_id=passage["id"], quote=label)]
+            question, answer = recall[kind]
+            reference = next(row for row in messages if answer in row["text"])
+            guided_questions = [
+                dict(
+                    question=question,
+                    answer=answer,
+                    citations=[dict(message_id=reference["id"], quote=answer)],
+                )
+            ]
+            if layout_questions and kind == "practice":
+                guided_questions[0] = {
+                    **guided_questions[0],
+                    "question": _layout_question(question),
+                    "answer": f"**{answer}**",
+                }
+                guided_questions.append(
+                    {
+                        **guided_questions[0],
+                        "question": "What answer did you choose for the gas released by plants?",
+                    }
+                )
             draft = {
                 "recap": [dict(text="Pinned study source: " + label, citations=citations)],
-                "questions": [
-                    dict(
-                        question="What should you recall from this selected source?",
-                        answer=label,
-                        citations=citations,
-                    )
-                ],
+                "questions": guided_questions,
                 "worked_example": dict(text="Start by restating: " + label, citations=citations),
             }
             if verifying and (

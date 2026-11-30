@@ -3,7 +3,9 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import json
+import sqlite3
 from types import SimpleNamespace
+from typing import get_args
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -11,14 +13,18 @@ from fastapi.testclient import TestClient
 import pytest
 
 from deeptutor.api.routers import learning_offers as router
-from deeptutor.api.routers import study_reviews
+from deeptutor.api.routers import practice, study_reviews
 from deeptutor.app import learning_offers
 from deeptutor.app.learning_offer_signals import OfferSignal, OfferSourceUnavailable
 from deeptutor.app.study_review import StudyReviewService
 from deeptutor.app.study_review_source import StudySourceUnavailable
-from deeptutor.services.learning_offer_store import LearningOfferStore
+from deeptutor.services.learning_offer_store import LearningOfferStore, OfferAction
+from deeptutor.services.practice.scheduler import schedule
+from deeptutor.services.practice.storage import PracticeStore
 from deeptutor.services.responsibility.access import AccessError
 from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
+from deeptutor.services.session.sqlite_store import SQLiteSessionStore
+from tests.api.test_practice import seed
 
 NOW = datetime(2026, 11, 23, 10, tzinfo=UTC)
 
@@ -225,6 +231,31 @@ def test_unavailable_sources_hide_titles_and_reject_actions(setup):
     assert state["history"][0]["title"] is None
 
 
+def test_a_recorded_minor_is_neither_shown_acted_on_nor_evaluated(setup):
+    """OD-22 (AC-50, offer scan part): a recorded age below 18 is refused in route and scan."""
+    client, owner, native, _, _ = setup
+    opt_in(client)
+    owner.evaluate_once()
+    (offer,) = client.get("/api/learning-offers").json()["items"]
+    owner._age_refused = lambda account: account == "alice"
+    assert client.get("/api/learning-offers").status_code == 404
+    assert (
+        client.post(
+            f"/api/learning-offers/{offer['id']}/action",
+            json={"action": "dismiss", "version": offer["version"]},
+        ).status_code
+        == 404
+    )
+    native["scans"].clear()
+    owner.evaluate_once()
+    assert native["scans"] == []  # a recorded minor is never evaluated
+    # With the recorded age removed the member is admitted again (attestation is operator-side).
+    owner._age_refused = lambda account: False
+    owner.evaluate_once()
+    assert native["scans"] == ["mastery", "practice"]
+    assert len(client.get("/api/learning-offers").json()["items"]) == 1
+
+
 def test_shadow_permission_does_not_enable_the_visible_pilot(setup):
     client, owner, _, write_profile, _ = setup
     write_profile("shadow")
@@ -313,6 +344,74 @@ def offer_reviews(setup, tmp_path, monkeypatch):
     client.app.include_router(study_reviews.router)
     monkeypatch.setattr(study_reviews, "_capture", router._capture)
     return ledger, profile_path, profile, revision
+
+
+def test_holdout_can_review_in_practice_without_offer_derived_work(
+    setup, offer_reviews, tmp_path, monkeypatch
+):
+    """AC-16: withholding suggestions does not change native Practice."""
+    client, owner, native, write_profile, _ = setup
+    ledger, _, _, _ = offer_reviews
+    store = SQLiteSessionStore(tmp_path / "practice.sqlite3")
+    item = seed(store)
+    practice_store = PracticeStore(store.db_path)
+    monkeypatch.setattr(practice, "get_sqlite_session_store", lambda: store)
+    client.app.include_router(practice.router, prefix="/practice")
+    native["signal"] = replace(
+        native["signal"], kind="practice", resource_id="", item_id=str(item["id"])
+    )
+    write_profile("visible", holdout=True)
+    opt_in(client)
+    owner.evaluate_once()
+    offer_store = owner._store("alice", "biology")
+    (held,) = offer_store.entries()
+    offers = client.get("/api/learning-offers").json()
+    assert offers["phase"] == "holdout" and offers["items"] == []
+    assert client.get(
+        f"/api/study-reviews/offers/{held['id']}", params={"version": held["version"]}
+    ).status_code == 404
+    for action in get_args(OfferAction):
+        assert client.post(
+            f"/api/learning-offers/{held['id']}/action",
+            json={"action": action, "version": held["version"]},
+        ).status_code == 404
+    assert client.post(
+        f"/api/study-reviews/offers/{held['id']}",
+        json={
+            "command_id": str(uuid4()),
+            "offer_version": held["version"],
+            "source_revision": "a" * 64,
+            "title": "A withheld review",
+            "criteria": ["Use the selected question"],
+        },
+    ).status_code == 404
+
+    before = practice_store.state(item["id"])
+    response = client.post(
+        f"/practice/questions/{item['id']}/review",
+        json={
+            "request_id": "holdout-native-review",
+            "version": before["version"],
+            "rating": "good",
+            "answer": "B",
+        },
+    )
+    assert response.status_code == 200, response.text
+    after = practice_store.state(item["id"])
+    assert after["version"] == before["version"] + 1
+    assert after["review_count"] == before["review_count"] + 1
+    event = practice_store.read_event("holdout-native-review")
+    assert event["outcome"]["correct"] is True and "origin" not in event["outcome"]
+    expected = schedule(before, "good", event["reviewed_at"])
+    assert {key: after[key] for key in expected} == expected
+    assert event["outcome"]["due_at"] == expected["due_at"]
+    assert ledger.list("alice", "biology") == []
+    with sqlite3.connect(ledger.path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM study_review_guidance").fetchone() == (0,)
+        assert connection.execute("SELECT COUNT(*) FROM study_review_notices").fetchone() == (0,)
+        assert connection.execute("SELECT COUNT(*) FROM study_review_usage").fetchone() == (0,)
+    with sqlite3.connect(offer_store.path) as connection:
+        assert connection.execute("SELECT phase FROM daily_reservations").fetchall() == [("holdout",)]
 
 
 @pytest.mark.parametrize("kind", ["mastery", "practice"])

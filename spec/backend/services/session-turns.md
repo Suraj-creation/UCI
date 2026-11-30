@@ -233,3 +233,7 @@ Creates/cancels asyncio tasks, reply/subscriber queues, flush locks/timers, coor
 
 - Static evidence: owned Python sources were parsed with the standard-library AST; package selectors and file ownership are checked without importing application modules. Runtime behavior and optional-provider compatibility still require executable checks.
 - Focused verification target exists: `pytest tests/services/session`. This command was not run for this documentation task.
+
+## S1 turn metadata for the `cron` policy (OD-7, 2026-11-26)
+
+`request_preparer` pops `config.origin_surface` next to `linked_task_ids` and keeps only `"coworker"`; any other value is ignored, and a top-level `_origin_surface` in the request is rejected by the request contract (`deeptutor/services/session/turns/request_preparer.py:207`, `:426`). The executor writes `origin_surface` and `learning_policy` into `UnifiedContext.metadata`: `learning_policy` is `current_learning_policy() is not None`, and a failed lookup, or a turn with no bound user, counts as `True` (`deeptutor/services/session/turns/executor.py:67-76`, `:1027-1030`). The web Coworker panel sends `config.origin_surface = "coworker"` for its reviewed submission only, so the start-turn frame and a retried submission carry it ([web contract](../../web/features-responsibilities.md)).

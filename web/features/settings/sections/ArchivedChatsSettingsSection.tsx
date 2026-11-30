@@ -26,6 +26,7 @@ import {
 } from "@/lib/session-api";
 import {
   archiveCount,
+  archivedRowKey,
   collectArchivedConversations,
   type ArchiveBuckets,
   type ArchiveKind,
@@ -117,9 +118,9 @@ export default function ArchivedChatsSettingsSection() {
     }
   };
 
-  const remove = async (sessionId: string) => {
-    await deleteSession(sessionId, sessionWorkspaceId(sessions.find(item => item.session_id === sessionId)));
-    if (activeSessionId === sessionId) setActiveSessionId(null);
+  const remove = async (session: SessionSummary) => {
+    await deleteSession(session.session_id, sessionWorkspaceId(session));
+    if (activeSessionId === session.session_id) setActiveSessionId(null);
   };
 
   return (
@@ -139,14 +140,14 @@ export default function ArchivedChatsSettingsSection() {
               )
             )
               return;
-            const ids = Object.values(buckets)
+            const rows = Object.values(buckets)
               .flat()
-              .map(({ session }) => session.session_id);
+              .map(({ session }) => session);
             void mutate("all", async () => {
               let failed = false;
-              for (let start = 0; start < ids.length; start += 4) {
+              for (let start = 0; start < rows.length; start += 4) {
                 const results = await Promise.allSettled(
-                  ids.slice(start, start + 4).map(remove),
+                  rows.slice(start, start + 4).map(remove),
                 );
                 failed ||= results.some(
                   (result) => result.status === "rejected",
@@ -225,21 +226,18 @@ export default function ArchivedChatsSettingsSection() {
         <ArchivedConversations
           buckets={visible}
           disabled={!!busy}
-          restoringId={busy?.startsWith("restore:") ? busy.slice(8) : null}
-          deletingId={busy?.startsWith("delete:") ? busy.slice(7) : null}
-          onOpen={(id) => {
-            const session = sessions.find((row) => row.session_id === id);
-            if (session) {
-              setActiveSessionId(id);
-              navigateTask(sessionRoute(session), router.push);
-            }
+          restoringKey={busy?.startsWith("restore:") ? busy.slice(8) : null}
+          deletingKey={busy?.startsWith("delete:") ? busy.slice(7) : null}
+          onOpen={(id, session) => {
+            setActiveSessionId(id);
+            navigateTask(sessionRoute(session), router.push);
           }}
-          onRestore={(id) =>
-            void mutate(`restore:${id}`, async () => {
-              await updateSessionOrganization(id, { archived: false }, sessionWorkspaceId(sessions.find(item => item.session_id === id)));
+          onRestore={(id, session) =>
+            void mutate(`restore:${archivedRowKey(session)}`, async () => {
+              await updateSessionOrganization(id, { archived: false }, sessionWorkspaceId(session));
             })
           }
-          onDelete={(id) => {
+          onDelete={(_id, session) => {
             if (
               !window.confirm(
                 t(
@@ -248,7 +246,7 @@ export default function ArchivedChatsSettingsSection() {
               )
             )
               return;
-            void mutate(`delete:${id}`, () => remove(id));
+            void mutate(`delete:${archivedRowKey(session)}`, () => remove(session));
           }}
         />
       ) : null}

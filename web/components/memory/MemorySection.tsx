@@ -847,10 +847,10 @@ export function L1View({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <ModeStrip mode={mode} setMode={setMode} surface={surface} t={t} />
         {compact && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {pendingCount > 0 && (
               <Tooltip
                 label={t(
@@ -954,7 +954,7 @@ function ModeStrip({ mode, setMode, surface, t }: ModeStripProps) {
     { key: "queries", label: t("Queries"), hidden: surface !== "kb" },
   ];
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5 text-[12px]">
+    <div className="inline-flex flex-wrap items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5 text-[12px]">
       {tabs
         .filter((x) => !x.hidden)
         .map(({ key, label }) => {

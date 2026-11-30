@@ -26,7 +26,10 @@ import {
   fetchReadingCollectionIndex,
   type ReadingCollectionLabel,
 } from "@/lib/reading-workspace-api";
-import { collectArchivedConversations } from "@/lib/session-archive";
+import {
+  archivedRowKey,
+  collectArchivedConversations,
+} from "@/lib/session-archive";
 import { notifySessionsChanged } from "@/lib/session-events";
 import {
   deleteSession,
@@ -68,7 +71,7 @@ export default function ChatHistorySection({
     ReadingCollectionLabel[]
   >([]);
   const [loading, setLoading] = useState(true);
-  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [restoringKey, setRestoringKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SessionSearchResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -234,25 +237,23 @@ export default function ChatHistorySection({
   );
 
   const handleRestore = useCallback(
-    async (sessionId: string) => {
-      setRestoringId(sessionId);
+    async (sessionId: string, selected: SessionSummary) => {
+      setRestoringKey(archivedRowKey(selected));
       try {
         await updateSessionOrganization(
           sessionId,
           { archived: false },
-          sessionWorkspaceId(
-            filteredSessions.find((item) => item.session_id === sessionId),
-          ),
+          sessionWorkspaceId(selected),
         );
         // Restoring cascades to the tutor threads under the conversation, so
         // the server's own list is what says which rows are left.
         await reload(true, true);
         notifySessionsChanged();
       } finally {
-        setRestoringId(null);
+        setRestoringKey(null);
       }
     },
-    [filteredSessions, reload],
+    [reload],
   );
 
   const handleOrganize = useCallback(
@@ -389,7 +390,7 @@ export default function ChatHistorySection({
           ) : archiveFilter === "archived" ? (
             <ArchivedConversations
               buckets={archiveBuckets}
-              restoringId={restoringId}
+              restoringKey={restoringKey}
               onOpen={handleSelect}
               onRestore={handleRestore}
             />

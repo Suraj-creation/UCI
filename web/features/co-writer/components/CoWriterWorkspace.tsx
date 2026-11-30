@@ -1699,13 +1699,13 @@ export default function CoWriterWorkspace({ docId }: CoWriterWorkspaceProps) {
   return (
     <div className="flex h-full min-h-full flex-col overflow-hidden bg-[var(--background)]">
       {/* ── Top bar ── */}
-      <header className="flex shrink-0 items-center justify-between border-b border-[var(--border)] px-4 py-1.5">
-        <div className="flex min-w-0 items-center gap-3 text-sm text-[var(--muted-foreground)]">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-[var(--border)] px-3 py-1.5 sm:px-4">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-2 text-sm text-[var(--muted-foreground)] sm:gap-3">
           <Tooltip label={t("Back to documents")}>
             <button
               type="button"
               onClick={() => router.push("/co-writer")}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] sm:min-h-0"
               aria-label={t("Back to documents")}
             >
               <ChevronLeft size={14} strokeWidth={1.7} />
@@ -1749,7 +1749,7 @@ export default function CoWriterWorkspace({ docId }: CoWriterWorkspaceProps) {
                   type="button"
                   onClick={startEditingTitle}
                   aria-label={t("Rename")}
-                  className="shrink-0 rounded-md p-1 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)]/60 hover:text-[var(--foreground)]"
+                  className="inline-grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md p-1 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)]/60 hover:text-[var(--foreground)] sm:min-h-0 sm:min-w-0"
                 >
                   <PenLine size={12} strokeWidth={1.7} />
                 </button>
@@ -1770,7 +1770,7 @@ export default function CoWriterWorkspace({ docId }: CoWriterWorkspaceProps) {
             </span>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-1 sm:gap-2">
           <ToolbarIconBtn
             title={t("Clear")}
             onClick={requestClearDocument}
@@ -1807,28 +1807,31 @@ export default function CoWriterWorkspace({ docId }: CoWriterWorkspaceProps) {
           >
             <FileText size={17} strokeWidth={1.7} />
           </ToolbarIconBtn>
-          <a
-            href="https://litewrite.ai/"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
-          >
-            <span>{t("Pro Vide Writing")}</span>
-            <ArrowUpRight size={12} strokeWidth={1.8} aria-hidden="true" />
-          </a>
-          <div className="mx-1 h-5 w-px bg-[var(--border)]" />
-          <button
-            onClick={() => setIsEditModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--primary-foreground)] transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.97]"
-          >
-            <WandSparkles size={13} />
-            {t("Full Draft")}
-          </button>
+          <div className="flex max-w-full flex-wrap items-center gap-1 sm:gap-2">
+            <a
+              href="https://litewrite.ai/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] sm:min-h-0"
+            >
+              <span>{t("Pro Vide Writing")}</span>
+              <ArrowUpRight size={12} strokeWidth={1.8} aria-hidden="true" />
+            </a>
+            <div aria-hidden="true" className="mx-1 hidden h-5 w-px bg-[var(--border)] sm:block" />
+            <button
+              type="button"
+              onClick={() => setIsEditModalOpen(true)}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--primary-foreground)] transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.97] sm:min-h-0"
+            >
+              <WandSparkles size={13} />
+              {t("Full Draft")}
+            </button>
+          </div>
         </div>
       </header>
 
       {/* ── Toolbar ── */}
-      <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-[var(--border)] px-3 py-1">
+      <div className="relative flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-[var(--border)] px-3 py-1">
         {TOOLBAR.map((item) => {
           if (item.type === "separator") {
             return (
@@ -2552,7 +2555,7 @@ function ToolbarIconBtn({
         aria-label={title}
         onClick={onClick}
         disabled={disabled}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted-foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/35 disabled:opacity-50 ${toneClass}`}
+        className={`inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--muted-foreground)] transition-colors focus-visible:outline-none sm:h-8 sm:w-8 focus-visible:ring-2 focus-visible:ring-[var(--primary)]/35 disabled:opacity-50 ${toneClass}`}
       >
         {children}
       </button>

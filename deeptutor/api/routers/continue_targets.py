@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from deeptutor.api.routers.auth import require_auth, require_learning_surface
 from deeptutor.api.routers.responsibilities import _capture, _container
 from deeptutor.api.routers.study_reviews import _actor as _review_actor
+from deeptutor.api.routers.study_reviews import _ledger
 from deeptutor.app.study_review_source import StudySourceUnavailable
 from deeptutor.services.path_service import get_path_service
 from deeptutor.services.session import get_session_store
@@ -28,6 +29,7 @@ _SAFE_ID = Annotated[str, StringConstraints(min_length=1, max_length=128, patter
 _POSITIVE = Annotated[int, Field(gt=0, le=9_007_199_254_740_991, strict=True)]
 _REVIEW_SECTIONS = Literal["overview", "recap", "example", "practice", "checks"]
 _RESULT_STATES = {"ready", "partial", "completed", "accepted_partial"}
+_CHECK_PHASES = {"due", "submitted"}
 
 
 class _Place(BaseModel):
@@ -62,6 +64,13 @@ class ContinueTarget(BaseModel):
     kept: bool = False
     place_changed: bool = False
     older_source: bool = False
+    guided: Literal["in_progress", "due", "submitted"] | None = None
+    check_notice: Literal["pending", "deferred", "available", "acknowledged", "suppressed"] | None = (
+        None
+    )
+    check_notice_reason: str | None = None
+    check_outcome: Literal["pending", "recorded", "refused"] | None = None
+    practised_at: float | None = None
 
 
 class ContinueList(BaseModel):
@@ -166,18 +175,46 @@ async def _conversations(workspace, kept: list[ResumePlace]):
     return items
 
 
+async def _check_state(service, ledger, scope, record: dict) -> dict:
+    """The check's notice and Practice outcome as they are now (FIRST_SLICE.md 6.4, AC-67).
+
+    The link's true state, never a guess: a pending link stays "pending" until tx2.
+    """
+    guide = ledger.guided(*scope, record["id"], record["revision"])
+    fields: dict = {}
+    notice, outcome = guide.get("notice"), guide.get("outcome")
+    if notice:
+        fields["check_notice"] = notice["state"]
+        fields["check_notice_reason"] = notice["reason"]
+    if outcome:
+        fields["check_outcome"] = outcome["state"]
+    if guide.get("binding") == "practice" and guide["phase"] == "due":
+        practised = await service.port.practised_at(
+            record["workspace_id"],
+            record["source"],
+            guide["scheduled_at"],
+            exclude=(record["id"], record["revision"]),
+        )
+        if practised is not None:
+            fields["practised_at"] = practised
+    return fields
+
+
 async def _reviews(request, payload, workspace, kept: list[ResumePlace]):
     service = _container(request).study_reviews
     if service.profile() is None:
         return []
     items = []
     try:
-        with _review_actor(request, payload) as (service, proof, _, _):
-            ledger = service.ledger()
+        with _review_actor(request, payload) as (service, proof, profile, _):
+            ledger = _ledger(service)
             scope = proof.principal_id, workspace
             records = {(r["id"], r["revision"]): r for r in ledger.list(*scope)[:12]}
             bookmarks = {(r.object_id, r.revision): r for r in kept if r.kind == "review"}
-            for key in bookmarks:
+            normal_keys = records.keys() | bookmarks.keys()
+            can_guide = profile is not None and profile.active()
+            guided_keys = ledger.guided_targets(*scope) if can_guide else []
+            for key in (*bookmarks, *guided_keys):
                 if key not in records:
                     records[key] = ledger.get(*scope, *key)
             for key, record in records.items():
@@ -190,7 +227,31 @@ async def _reviews(request, payload, workspace, kept: list[ResumePlace]):
                 item = bookmarks.get(key)
                 status = row["status"]
                 section = item.section if item and status in _RESULT_STATES else None
+                title = row["title"]
+                source_title = row["source_title"]
+                updated = max(_seconds(row["updated_at"]), item.kept_at if item else 0)
                 params = {"study_review": key[0], "revision": key[1], "dt_workspace": workspace}
+                guidance = {}
+                if status in _RESULT_STATES and can_guide:
+                    progress = ledger.guided_status(*scope, *key)
+                    if progress and (
+                        progress["phase"] in _CHECK_PHASES
+                        or (
+                            progress["phase"] == "in_progress"
+                            and (item is None or progress["updated_at"] > item.kept_at)
+                        )
+                    ):
+                        params["guided"] = 1
+                        guidance["guided"] = progress["phase"]
+                        updated = max(updated, progress["updated_at"])
+                        section = None
+                        if progress["phase"] == "due":
+                            # The learner's editable title can itself give away an answer.
+                            title = source_title = None
+                        if progress["phase"] in _CHECK_PHASES:
+                            guidance.update(await _check_state(service, ledger, scope, record))
+                if key not in normal_keys and not guidance:
+                    continue
                 if section and section != "overview":
                     params["section"] = section
                 items.append(
@@ -198,19 +259,21 @@ async def _reviews(request, payload, workspace, kept: list[ResumePlace]):
                         "kind": "review",
                         "id": key[0],
                         "revision": key[1],
-                        "title": row["title"],
-                        "source_title": row["source_title"],
+                        "title": title,
+                        "source_title": source_title,
                         "status": status,
                         "older_source": row["older_source"],
                         "section": section,
                         "href": _href("/responsibilities", **params),
-                        "updated_at": max(_seconds(row["updated_at"]), item.kept_at if item else 0),
+                        "updated_at": updated,
                         "kept": bool(section),
+                        **guidance,
                     }
                 )
     except HTTPException:
         return []
-    return items
+    checks = {item["id"] for item in items if item.get("guided") in _CHECK_PHASES}
+    return [item for item in items if item["id"] not in checks or item.get("guided") in _CHECK_PHASES]
 
 
 async def _work(request, payload, workspace):
@@ -282,7 +345,7 @@ async def list_targets(request: Request, response: Response, payload=Depends(req
     if reviews:
         try:
             with _review_actor(request, payload) as (service, proof, _, _):
-                live = service.ledger().live_revisions(
+                live = _ledger(service).live_revisions(
                     proof.principal_id,
                     proof.workspace_id,
                     ((review["id"], review["revision"]) for review in reviews),
@@ -291,7 +354,9 @@ async def list_targets(request: Request, response: Response, payload=Depends(req
             live = set()
         items.extend(review for review in reviews if (review["id"], review["revision"]) in live)
     items.extend(work)
-    items.sort(key=lambda item: item["updated_at"], reverse=True)
+    items.sort(
+        key=lambda item: (item.get("guided") in _CHECK_PHASES, item["updated_at"]), reverse=True
+    )
     return {"items": items[:3]}
 
 
@@ -323,7 +388,7 @@ async def keep_place(
         )
     else:
         with _review_actor(request, payload) as (service, proof, _, _):
-            record = service.ledger().get(
+            record = _ledger(service).get(
                 proof.principal_id,
                 proof.workspace_id,
                 str(body.id),

@@ -1,3 +1,4 @@
+import { openEvaluationTool } from './fixtures/evaluation-navigation'
 import { expect as baseExpect, test, type APIRequestContext, type Locator } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -139,6 +140,8 @@ test('responsibility accounting shows used, in use, uncertain and remaining thro
     '/api/courses': { courses: [] },
     '/api/mastery-paths/topics/index': { topics: [] },
     '/api/reading/workspaces/index': { collections: [] },
+    // Sidebar study-review availability probe (SidebarNav): disabled shell, GET only.
+    '/api/study-reviews/availability': { enabled: false, can_prepare: false },
   }
   await context.route(url => url.origin === baseURL && Object.hasOwn(shellOnly, url.pathname), route => {
     if (route.request().method() !== 'GET') throw Error('Unexpected shell mutation')
@@ -362,6 +365,7 @@ test('responsibility accounting shows used, in use, uncertain and remaining thro
       baseline = accepted.record!.record_version
       await ready(page.getByRole('heading', { name: title }), false)
       await ready(button('Pause tracking'))
+      await openEvaluationTool(page, 'Usage and limits')
       assignmentId = (await handoff()).assignments[0].assignment_id
       expect(baseline).toBeGreaterThan(0)
     })

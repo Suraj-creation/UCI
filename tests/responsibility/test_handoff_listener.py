@@ -266,7 +266,17 @@ def container_for(owner, order, **extra):
         order.append("container")
         await owner.close()
 
-    return SimpleNamespace(responsibility_owner=owner, start=owner.start, close=close, **extra)
+    async def close_pilot():
+        return None
+
+    return SimpleNamespace(
+        responsibility_owner=owner,
+        start=owner.start,
+        close=close,
+        learning_offers=SimpleNamespace(close=close_pilot),
+        study_reviews=SimpleNamespace(close=close_pilot),
+        **extra,
+    )
 
 
 @pytest.mark.asyncio

@@ -9,16 +9,18 @@ Returned values are detached; the lifetime connection never crosses threads.
 from __future__ import annotations
 
 import base64
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager, nullcontext
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import platform
 import re
 import shutil
 import sqlite3
+import stat
 import struct
 import threading
 import time
@@ -116,9 +118,425 @@ from .occurrence_schema import (
     occurrence_statements,
 )
 from .occurrence_store import OccurrenceStore
+from .review_maintenance import is_indirect_review_path, review_maintenance
+from .study_review_errors import StudyReviewMaintenanceError
+from .study_review_ledger import (
+    _GUIDANCE_SCHEMA_V3,
+    StudyReviewConflict,
+    StudyReviewLedger,
+)
+from .study_review_ledger import (
+    _SCHEMA as _LEGACY_REVIEW_SCHEMA,
+)
+from .study_review_ledger import (
+    _V3_STATEMENTS as _REVIEW_V3_STATEMENTS,
+)
 from .u2_config import U2Binding
 from .u2_schema import U2_PAYLOADS, U2_RECORDS, u2_anchor_statements, u2_statements
 from .u2_store import U2Store
+
+_REVIEW_SCHEMA = (*_LEGACY_REVIEW_SCHEMA, _GUIDANCE_SCHEMA_V3, *_REVIEW_V3_STATEMENTS)
+_REVIEW_APPLICATION_ID = 0x41565243
+_REVIEW_SEALED_VERSION = 4
+_REVIEW_FILE = "responsibilities.sqlite3"
+_LEGACY_REVIEW_FILE = "study-reviews-v1.sqlite3"
+_REVIEW_ACTIVATION = """CREATE TABLE study_review_activation (
+    generation TEXT PRIMARY KEY CHECK(length(generation)=32),
+    owner_epoch INTEGER NOT NULL CHECK(owner_epoch > 0),
+    imported_counts TEXT NOT NULL
+) STRICT"""
+
+
+@dataclass(frozen=True)
+class StudyReviewActivation:
+    generation: str
+    owner_epoch: int
+    imported_counts: tuple[tuple[str, int], ...]
+
+
+def _review_storage_failure(error):
+    code = (getattr(error, "sqlite_errorcode", 0) or 0) & 0xFF
+    busy = code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+    return StudyReviewMaintenanceError(
+        "participant_busy" if busy else "participant_unavailable"
+    )
+
+
+def _verify_cold_review_database(path):
+    for suffix in ("-wal", "-journal"):
+        sidecar = path.with_name(path.name + suffix)
+        if is_indirect_review_path(sidecar):
+            raise StudyReviewMaintenanceError("participant_unavailable")
+        if sidecar.exists() and (suffix == "-journal" or sidecar.stat().st_size):
+            raise StudyReviewMaintenanceError("participant_busy")
+
+
+@contextmanager
+def fence_review_participants(paths, *, practice=False):
+    """Reserve each current database's writer slot without changing its rows."""
+    with ExitStack() as stack:
+        seen = set()
+        try:
+            for member in paths:
+                path = Path(member).absolute()
+                info = path.lstat()
+                file_id = (info.st_dev, info.st_ino)
+                if (
+                    not stat.S_ISREG(info.st_mode)
+                    or info.st_nlink != 1
+                    or getattr(info, "st_file_attributes", 0) & 0x400
+                    or file_id in seen
+                    or any(is_indirect_review_path(parent) for parent in path.parents)
+                ):
+                    raise StudyReviewMaintenanceError("participant_unavailable")
+                seen.add(file_id)
+                _verify_cold_review_database(path)
+                connection = stack.enter_context(
+                    closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=0))
+                )
+                connection.execute("BEGIN IMMEDIATE")
+                _verify_cold_review_database(path)
+                if practice:
+                    tables = set(
+                        connection.execute(
+                            "SELECT name FROM sqlite_schema WHERE type='table' "
+                            "AND name IN ('notebook_entries','practice_review_events')"
+                        )
+                    )
+                    if tables != {("notebook_entries",), ("practice_review_events",)}:
+                        raise StudyReviewMaintenanceError("participant_unavailable")
+        except (sqlite3.Error, OSError, TypeError, ValueError) as error:
+            raise _review_storage_failure(error) from None
+        yield
+
+
+class CanonicalStudyReviewLedger(StudyReviewLedger):
+    """Typed review rows in the narrow Responsibilities store."""
+
+    strict_native_evidence = True
+
+    def __init__(self, path, generation, *, clock=time.time, writer_scope=None):
+        self.path = path
+        self._generation = generation
+        self._clock = self._guided_clock = clock
+        self._writer_scope = writer_scope
+
+    @property
+    def generation(self):
+        return self._generation
+
+    @contextmanager
+    def _transaction(self, *, write: bool):
+        scope = self._writer_scope() if write and self._writer_scope is not None else nullcontext()
+        with scope, super()._transaction(write=write) as connection:
+            yield connection
+
+    def _connect_transaction(self):
+        return sqlite3.connect(
+            self.path.as_uri() + "?mode=rw", uri=True, isolation_level=None, timeout=0.25
+        )
+
+    def _assert_generation(self, connection):
+        receipt = self._activation(connection)
+        if receipt is None or receipt.generation != self._generation:
+            raise StudyReviewConflict("Study review generation changed")
+
+    @staticmethod
+    def _activation(connection, schema="main"):
+        if connection.execute(f"PRAGMA {schema}.application_id").fetchone()[0] != (
+            _REVIEW_APPLICATION_ID
+        ):
+            return None
+        if connection.execute(f"PRAGMA {schema}.user_version").fetchone()[0] != 1:
+            raise StudyReviewConflict("Incompatible canonical review schema")
+        rows = connection.execute(
+            f"SELECT generation, owner_epoch, imported_counts FROM {schema}.study_review_activation"
+        ).fetchall()
+        if len(rows) != 1:
+            raise StudyReviewConflict("Invalid study review activation receipt")
+        generation, epoch, counts = rows[0]
+        return StudyReviewActivation(generation, epoch, tuple(sorted(json.loads(counts).items())))
+
+    @staticmethod
+    def _check_seal(connection, receipt):
+        if connection.execute("PRAGMA main.user_version").fetchone()[
+            0
+        ] != _REVIEW_SEALED_VERSION or connection.execute(
+            "SELECT generation FROM canonical_review_seal"
+        ).fetchall() != [(receipt.generation,)]:
+            raise StudyReviewConflict("Study review activation seal does not match")
+
+    @classmethod
+    def open_active(cls, directory, *, clock=time.time, writer_scope=None):
+        directory = Path(directory).absolute()
+        path = directory / _REVIEW_FILE
+        if not path.exists():
+            return None
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as canonical:
+            receipt = cls._activation(canonical)
+        if receipt is None:
+            return None
+        legacy = directory / _LEGACY_REVIEW_FILE
+        with closing(sqlite3.connect(legacy.as_uri() + "?mode=ro", uri=True)) as seal:
+            cls._check_seal(seal, receipt)
+        return cls(path, receipt.generation, clock=clock, writer_scope=writer_scope)
+
+    @classmethod
+    def activate(cls, directory, *, practice=None, clock=time.time, before_commit=None):
+        """Fold a v3 generation that has no retained Practice scopes."""
+        if practice:
+            raise StudyReviewMaintenanceError("participant_unavailable")
+        return cls._activate_with_resolved_members(directory, dict, clock, before_commit)
+
+    @classmethod
+    def _activate_with_resolved_members(cls, directory, read_members, clock, before_commit):
+        directory = Path(directory).absolute()
+        with review_maintenance(directory):
+            current = read_members()
+            with fence_review_participants(current.values(), practice=True):
+                try:
+                    return cls._activate(directory, current, clock, before_commit)
+                except sqlite3.Error as error:
+                    raise _review_storage_failure(error) from None
+
+    @staticmethod
+    def _require_practice_members(connection, practice):
+        scopes = set(
+            connection.execute(
+                """SELECT owner_id,workspace_id FROM study_review_items
+                   WHERE json_extract(source,'$.kind')='practice'
+                   UNION SELECT owner_id,workspace_id FROM study_review_check_outcomes"""
+            )
+        )
+        if not scopes <= practice.keys():
+            raise StudyReviewMaintenanceError("participant_unavailable")
+
+    @classmethod
+    def _activate(cls, directory, practice, clock, before_commit):
+        path, legacy = directory / _REVIEW_FILE, directory / _LEGACY_REVIEW_FILE
+        if not legacy.is_file() or any(is_indirect_review_path(p) for p in (path, legacy)):
+            raise StudyReviewConflict("Unsafe study review activation paths")
+        for member in (path, legacy):
+            if not member.exists():
+                continue
+            if not member.is_file() or member.stat().st_nlink != 1:
+                raise StudyReviewConflict("Unsafe study review activation paths")
+        if not path.exists():
+            with closing(sqlite3.connect(legacy.as_uri() + "?mode=ro", uri=True)) as proof:
+                if cls._classify(proof) != "v3":
+                    raise StudyReviewConflict("Study review activation requires a stopped v3 store")
+                cls._require_practice_members(proof, practice)
+            try:
+                descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                raise StudyReviewConflict("Canonical store appeared during activation") from None
+            os.close(descriptor)
+        with closing(
+            sqlite3.connect(legacy.as_uri() + "?mode=rw", uri=True, isolation_level=None, timeout=0)
+        ) as connection:
+            connection.execute("ATTACH DATABASE ? AS canonical", (path.as_uri() + "?mode=rw",))
+            receipt = cls._activation(connection, "canonical")
+            if receipt is not None:
+                cls._check_seal(connection, receipt)
+                return receipt
+            if (
+                connection.execute("SELECT name FROM canonical.sqlite_schema").fetchone()
+                or connection.execute("PRAGMA canonical.application_id").fetchone() != (0,)
+                or connection.execute("PRAGMA canonical.user_version").fetchone() != (0,)
+                or cls._classify(connection) != "v3"
+            ):
+                raise StudyReviewConflict(
+                    "Study review activation requires a stopped v3 store and empty canonical store"
+                )
+            # SQLite uses a super-journal for this transaction. WAL cannot commit
+            # the two attached files atomically if the process dies.
+            for schema in ("main", "canonical"):
+                mode = connection.execute(f"PRAGMA {schema}.journal_mode=DELETE").fetchone()
+                if mode != ("delete",):
+                    raise StudyReviewConflict("Study review activation requires rollback journals")
+                connection.execute(f"PRAGMA {schema}.synchronous=FULL")
+                connection.execute(f"PRAGMA {schema}.secure_delete=ON")
+            connection.execute("BEGIN EXCLUSIVE")
+            try:
+                cls._require_practice_members(connection, practice)
+                receipt = cls._fold(connection, path, clock)
+                if before_commit is not None:
+                    before_commit()
+                connection.commit()
+            except BaseException:
+                connection.rollback()
+                raise
+        return receipt
+
+    @classmethod
+    def _fold(cls, connection, path, clock):
+        for statement in _REVIEW_SCHEMA:
+            # Both stores have the same table names. Qualify DDL with the
+            # destination so references inside its schema stay local.
+            parts = statement.split(maxsplit=3 if statement.startswith("CREATE UNIQUE") else 2)
+            *prefix, name_and_rest = parts
+            connection.execute(" ".join((*prefix, f"canonical.{name_and_rest}")))
+        catalog = "SELECT type,name FROM {}.sqlite_schema WHERE name NOT LIKE 'sqlite_%'"
+        source = set(connection.execute(catalog.format("main")))
+        target = set(connection.execute(catalog.format("canonical")))
+        if source != target or connection.execute("PRAGMA main.quick_check").fetchall() != [
+            ("ok",)
+        ]:
+            raise StudyReviewConflict("Legacy review schema is incomplete or unknown")
+        counts = {}
+        tables = sorted(name for kind, name in target if kind == "table")
+        for table in tables:
+            source_columns = [
+                row[1] for row in connection.execute(f"PRAGMA main.table_info({table})")
+            ]
+            dest_columns = [
+                row[1] for row in connection.execute(f"PRAGMA canonical.table_info({table})")
+            ]
+            if source_columns != dest_columns:
+                raise StudyReviewConflict("Legacy review columns are incomplete or unknown")
+            if table == "study_review_incarnations":
+                # The INTEGER PRIMARY KEY is already the rowid.
+                counts[table] = connection.execute(
+                    f"INSERT INTO canonical.{table} SELECT * FROM main.{table}"
+                ).rowcount
+            else:
+                counts[table] = connection.execute(
+                    f"INSERT INTO canonical.{table}(rowid,{','.join(dest_columns)}) "
+                    f"SELECT rowid,* FROM main.{table}"
+                ).rowcount
+        if connection.execute("PRAGMA canonical.foreign_key_check").fetchone():
+            raise StudyReviewConflict("Imported review references do not match")
+
+        generation = uuid4().hex
+        # Column names are used by the shared epoch transition; temporary views
+        # are unnecessary after removing the moved legacy tables.
+        for table in tables:
+            connection.execute(f"DROP TABLE main.{table}")
+        connection.execute(
+            "CREATE TABLE main.canonical_review_seal (generation TEXT PRIMARY KEY) STRICT"
+        )
+        connection.execute("INSERT INTO main.canonical_review_seal VALUES (?)", (generation,))
+        connection.execute(f"PRAGMA main.user_version={_REVIEW_SEALED_VERSION}")
+        connection.row_factory = sqlite3.Row
+        epoch, *_ = cls(path, generation, clock=clock)._start_incarnation(connection, clock())
+        connection.execute(
+            _REVIEW_ACTIVATION.replace("CREATE TABLE ", "CREATE TABLE canonical.", 1)
+        )
+        connection.execute(
+            "INSERT INTO canonical.study_review_activation VALUES (?,?,?)",
+            (generation, epoch, json.dumps(counts, sort_keys=True)),
+        )
+        connection.execute(f"PRAGMA canonical.application_id={_REVIEW_APPLICATION_ID}")
+        connection.execute("PRAGMA canonical.user_version=1")
+        return StudyReviewActivation(generation, epoch, tuple(sorted(counts.items())))
+
+    def restore_snapshot(self):
+        """Read every retained review and native link from a stopped generation."""
+        with self._transaction(write=False) as connection:
+            if [row[0] for row in connection.execute("PRAGMA quick_check")] != ["ok"] or (
+                connection.execute("PRAGMA foreign_key_check").fetchone()
+            ):
+                raise StudyReviewConflict("Study review restore integrity check failed")
+            return {
+                "epoch": connection.execute(
+                    "SELECT max(incarnation) FROM study_review_incarnations"
+                ).fetchone()[0],
+                "revisions": [
+                    dict(row)
+                    for row in connection.execute(
+                        """SELECT i.owner_id, i.workspace_id, i.source, i.retired_at AS item_retired_at,
+                              r.id, r.revision, r.status, r.stop_target, r.retired_at, r.result
+                       FROM study_review_items i JOIN study_review_revisions r USING (id)
+                       ORDER BY i.id, r.revision"""
+                    )
+                ],
+                "commands": set(
+                    map(
+                        tuple,
+                        connection.execute(
+                            """SELECT owner_id, workspace_id, command_id, fingerprint, id, revision,
+                              action, created_at FROM study_review_receipts"""
+                        ),
+                    )
+                ),
+                "usage": set(
+                    map(
+                        tuple,
+                        connection.execute(
+                            """SELECT i.owner_id, u.* FROM study_review_usage u
+                       JOIN study_review_attempts a USING (lease_id)
+                       JOIN study_review_items i ON i.id=a.id"""
+                        ),
+                    )
+                ),
+                "links": [
+                    dict(row)
+                    for row in connection.execute(
+                        """SELECT * FROM study_review_check_outcomes
+                       ORDER BY created_at,id,revision"""
+                    )
+                ],
+            }
+
+    def fence_staged_restore(self, cancelled, cancellations, allowed, *, now, prior_epoch):
+        """Rotate a private copy only, after its evidence and current authority are checked."""
+        legacy = self.path.with_name(_LEGACY_REVIEW_FILE)
+        with closing(self._connect_transaction()) as connection:
+            connection.execute("ATTACH DATABASE ? AS seal", (legacy.as_uri() + "?mode=rw",))
+            for schema in ("main", "seal"):
+                if connection.execute(f"PRAGMA {schema}.journal_mode=DELETE").fetchone() != (
+                    "delete",
+                ):
+                    raise StudyReviewConflict("Study review restore requires rollback journals")
+                connection.execute(f"PRAGMA {schema}.synchronous=FULL")
+                connection.execute(f"PRAGMA {schema}.secure_delete=ON")
+            connection.execute("PRAGMA foreign_keys=ON")
+            connection.execute("BEGIN EXCLUSIVE")
+            try:
+                self._assert_generation(connection)
+                connection.row_factory = sqlite3.Row
+                connection.executemany(
+                    """INSERT INTO study_review_receipts
+                       (owner_id,workspace_id,command_id,fingerprint,id,revision,action,created_at)
+                       VALUES (?,?,?,?,?,?,?,?)""",
+                    cancellations,
+                )
+                epoch, *_ = self._start_incarnation(connection, now, prior_epoch=prior_epoch)
+                queued = connection.execute(
+                    """SELECT i.owner_id,i.workspace_id,r.id,r.revision,r.lease_id
+                       FROM study_review_revisions r JOIN study_review_items i USING (id)
+                       WHERE r.retired_at IS NULL AND i.retired_at IS NULL
+                       AND (
+                           r.status IN ('queued','working','stopping','stop_not_confirmed')
+                           OR (r.id,r.revision) IN (
+                               SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]')
+                               FROM json_each(?)
+                           )
+                       )""",
+                    (json.dumps(sorted(cancelled)),),
+                )
+                for row in queued.fetchall():
+                    if (row["id"], row["revision"]) in cancelled:
+                        self._fence(connection, row, now, "cancelled")
+                    elif (row["owner_id"], row["workspace_id"]) not in allowed:
+                        self._fence(connection, row, now, "blocked")
+                    else:
+                        # Only a new explicit command can resume restored model work.
+                        self._fence(connection, row, now, "cancelled")
+                generation = uuid4().hex
+                connection.execute(
+                    "UPDATE study_review_activation SET generation=?,owner_epoch=?",
+                    (generation, epoch),
+                )
+                connection.execute(
+                    "UPDATE seal.canonical_review_seal SET generation=?", (generation,)
+                )
+                connection.commit()
+                return generation, epoch
+            except BaseException:
+                connection.rollback()
+                raise
+
 
 _CURSOR_UID = TypeAdapter(NativeUID)
 _CURSOR_WORKSPACE = TypeAdapter(WorkspaceID)
@@ -4413,9 +4831,9 @@ class SQLiteLedger:
         action_id=None,
         approval_id=None,
         include_cost=False,
+        include_review_expiry=False,
         *,
         include_availability=False,
-        include_review_expiry=False,
     ):
         self._effect_check(actor=actor)
         with self._transaction(write=False):

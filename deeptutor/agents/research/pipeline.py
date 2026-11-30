@@ -42,6 +42,7 @@ from typing import Any
 
 from deeptutor.agents._shared.capability_result import emit_capability_result
 from deeptutor.agents._shared.tool_composition import (
+    OwnerToolPolicy,
     ToolMountFlags,
     compose_enabled_tools,
     default_optional_tools,
@@ -2138,6 +2139,9 @@ class ResearchPipeline:
                 has_notebooks=user_has_notebooks(),
                 has_exec=exec_capability_available(),
             ),
+            # The block loop has no turn context and its allow-list never includes ``cron``;
+            # composing as an unknown owner keeps it suppressed here too (OD-7).
+            owner_policy=OwnerToolPolicy.unknown(),
         )
         names = [
             name

@@ -92,6 +92,8 @@ BROWSER_KEYS = [
     "DEEPTUTOR_EVAL_STUDY_REVIEW_BROWSER_TIMEOUT_SECONDS",
     "DEEPTUTOR_EVAL_LEARNING_OFFERS_BROWSER_TIMEOUT_SECONDS",
     "DEEPTUTOR_EVAL_OFFER_REVIEW_BROWSER_TIMEOUT_SECONDS",
+    "DEEPTUTOR_EVAL_NATIVE_CHECK_BROWSER_TIMEOUT_SECONDS",
+    "DEEPTUTOR_EVAL_HISTORY_SEARCH_BROWSER_TIMEOUT_SECONDS",
 ]
 # Turn protocol from origin/work f23fa3e7e before this AVEN integration.
 TURN_HASHES = {
@@ -1250,8 +1252,11 @@ def browser(
     study_review=False,
     learning_offers=False,
     offer_review=False,
+    history_search=False,
     companion_dev=False,
     packaged_browser=False,
+    native_check=False,
+    canonical_review=False,
 ):
     browser_cache = None
     packaged = packaged_browser or (companion and not companion_dev)
@@ -1293,8 +1298,18 @@ def browser(
         fixture_args.append("--learning-offers")
     if offer_review:
         fixture_args.append("--offer-review")
+    if native_check:
+        fixture_args.append("--native-check")
+    if history_search:
+        fixture_args.append("--history-search")
     projects = (
-        ("offer-review-browser",)
+        ("history-search-desktop", "history-search-mobile")
+        if history_search
+        else ("canonical-study-review-browser",)
+        if canonical_review
+        else ("native-check-browser",)
+        if native_check
+        else ("offer-review-browser",)
         if offer_review
         else ("learning-offers-browser",)
         if learning_offers
@@ -1326,6 +1341,8 @@ def browser(
     while frontend_port == backend_port:
         frontend_port = port()
     bootstrap_args, serve_args = fixture_args, fixture_args
+    if native_check:
+        bootstrap_args = [*bootstrap_args, "--native-check-layout"]
     if handoff:
         # A version 2 store: the registration is the operator act before the first start.
         listener_port = port()
@@ -1353,7 +1370,11 @@ def browser(
     (settings / "system.json").write_text(
         json.dumps(
             dict(
-                responsibility_lifecycle=dict(mode="evaluation", profile="evaluation-v1"),
+                responsibility_lifecycle=(
+                    dict(mode="off", profile=None)
+                    if canonical_review
+                    else dict(mode="evaluation", profile="evaluation-v1")
+                ),
                 version_check_enabled=False,
                 backend_port=backend_port,
                 backend_workers=1,
@@ -1364,6 +1385,28 @@ def browser(
     )
     (settings / "auth.json").write_text(json.dumps({"enabled": True, "cookie_secure": False}))
     run([python, APP, "bootstrap", *bootstrap_args], env)
+    if canonical_review:
+        run(
+            [
+                python,
+                "-c",
+                """
+from dataclasses import asdict
+import json
+from pathlib import Path
+import sys
+from deeptutor.services.responsibility.ledger import CanonicalStudyReviewLedger
+from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
+directory = Path(sys.argv[1]) / "data" / "system" / "aven"
+StudyReviewLedger(directory / "study-reviews-v1.sqlite3")
+receipt = CanonicalStudyReviewLedger.activate(directory)
+Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
+""",
+                home,
+                evidence / "canonical-activation.json",
+            ],
+            env,
+        )
     fixture = json.loads((home / "browser-fixture.json").read_text())
     marker = home / "data/system/aven/evaluation.json"
     original = json.loads(marker.read_text())
@@ -1431,7 +1474,8 @@ def browser(
                 python, home, evidence, signal_pattern="effects-start-n6-*"
             )
             stack.callback(occurrence_preparer.close)
-        if json.loads(marker.read_text()) != {**original, "initialization": "ready"}:
+        expected_marker = original if canonical_review else {**original, "initialization": "ready"}
+        if json.loads(marker.read_text()) != expected_marker:
             raise RuntimeError("Owner changed the declared profile or failed to initialize")
         (evidence / "profile-ready.json").write_bytes(marker.read_bytes())
         ready = digest(marker)
@@ -1601,23 +1645,25 @@ def browser(
         report = json.loads(result.read_text(encoding="utf-8"))
         stats = report["stats"]
         print("Playwright", stats, "ready marker SHA256", ready, flush=True)
+
+        def audit_lines(suite, prefix):
+            # Per-project JSON lines the audit prints to stdout after the given prefix.
+            for spec in suite.get("specs", []):
+                for case in spec["tests"]:
+                    for outcome in case["results"]:
+                        for line in outcome.get("stdout", []):
+                            if line.get("text", "").startswith(prefix):
+                                yield (
+                                    case["projectName"],
+                                    json.loads(line["text"][len(prefix) :]),
+                                )
+            for child in suite.get("suites", []):
+                yield from audit_lines(child, prefix)
+
         if companion and not study_review and not offer_review:
             # Per-project counters the audit prints (never hidden): reloads, projection 503s, console errors.
-            def counters(suite):
-                for spec in suite.get("specs", []):
-                    for case in spec["tests"]:
-                        for outcome in case["results"]:
-                            for line in outcome.get("stdout", []):
-                                if line.get("text", "").startswith("COMPANION_COUNTS "):
-                                    yield (
-                                        case["projectName"],
-                                        json.loads(line["text"][len("COMPANION_COUNTS ") :]),
-                                    )
-                for child in suite.get("suites", []):
-                    yield from counters(child)
-
             for top in report["suites"]:
-                for name, values in counters(top):
+                for name, values in audit_lines(top, "COMPANION_COUNTS "):
                     print("Companion counters", name, json.dumps(values), flush=True)
         required_journeys = (
             1 if continuity or study_review or learning_offers or offer_review else 2
@@ -1628,6 +1674,40 @@ def browser(
             or any(stats[k] for k in ("flaky", "skipped", "unexpected"))
         ):
             raise RuntimeError(f"Browser acceptance failed. Inspect {result}")
+        if history_search:
+            # Each project restores its own archived same-ID twin through the
+            # Archived filter and proves the other twin stayed archived.
+            summaries = {
+                name: values
+                for top in report["suites"]
+                for name, values in audit_lines(top, "HISTORY_SEARCH ")
+            }
+            print("History search summaries", json.dumps(summaries), flush=True)
+            # Each project also took one owned session store offline for real.
+            if sorted(summaries) != sorted(projects) or any(
+                values.get("restored") != "exact-same-id-row"
+                or values.get("partialRetry") != "real-store-failure"
+                for values in summaries.values()
+            ):
+                raise RuntimeError(f"History search audit summary rejected. Inspect {result}")
+            # The server itself failed to open that one store, and the audit put it back.
+            offline = fixture["history_search"]["offline_store"]
+            backend_log = (evidence / "backend-1.log").read_text(errors="replace")
+            if (
+                f"Workspace navigation index unavailable: {offline['workspace']}" not in backend_log
+                or "sqlite3.OperationalError: unable to open database file" not in backend_log
+                or not Path(offline["path"]).is_file()
+                or Path(offline["path"] + ".audit-offline").exists()
+            ):
+                raise RuntimeError(
+                    f"History search store failure was not real or not restored. Inspect {evidence}"
+                )
+            print(
+                "History search offline store",
+                offline["workspace"],
+                "failed on open and was restored",
+                flush=True,
+            )
         if controls:
             controls.verify()
         if occurrence_preparer:
@@ -1712,12 +1792,14 @@ def browser(
         )
         print("Companion fixture summary", summary, flush=True)
         expected_turns = 2 if study_review else COMPANION_TURNS_PER_PROJECT * len(projects)
-        if learning_offers or offer_review:
+        if learning_offers or offer_review or history_search:
+            # These audits read stored records only: no model turn may start.
             expected_turns = 0
         if offer_review:
+            # The native-check audit accepts only the Practice suggestion.
             review_stages = [
                 f"{kind}:{stage}"
-                for kind in ("mastery", "practice")
+                for kind in (("practice",) if native_check else ("mastery", "practice"))
                 for stage in ("draft", "verifying", "verified")
             ]
             if (
@@ -1949,6 +2031,9 @@ def main():
             "study-review-browser",
             "learning-offers-browser",
             "offer-review-browser",
+            "native-check-browser",
+            "canonical-study-review-browser",
+            "history-search-browser",
             "handoff-browser",
             "accounting-browser",
             *HANDOFF_PHASES,
@@ -1972,19 +2057,28 @@ def main():
         action="store_true",
         help="Use Next development mode instead of the packaged companion or study-review runtime",
     )
+    packaged_phases = ("effects-browser", "u2-browser", "n6-browser", "continuity-browser")
     p.add_argument(
         "--packaged-browser",
         action="store_true",
-        help="Use the packaged frontend in effects-browser, u2-browser or n6-browser",
+        help="Use the packaged frontend in " + ", ".join(packaged_phases),
     )
     a = p.parse_args()
     if a.check and a.phase != "contracts":
         p.error("--check applies to the contracts phase")
     if a.companion_dev and a.phase not in ("companion-browser", "study-review-browser"):
         p.error("--companion-dev applies to companion-browser and study-review-browser")
-    if a.packaged_browser and a.phase not in ("effects-browser", "u2-browser", "n6-browser"):
-        p.error("--packaged-browser applies to effects-browser, u2-browser and n6-browser")
+    if a.packaged_browser and a.phase not in packaged_phases:
+        p.error("--packaged-browser applies to " + ", ".join(packaged_phases))
     python = qualified_interpreter(a.qualified_python)
+    if a.phase.startswith("n8-") and os.name != "nt":
+        # The closed worksheet runs only in the Windows AppContainer sandbox;
+        # the Linux route is the separate KVM guest qualification.
+        print(
+            f"{a.phase}: NOT RUN: the N8 AppContainer worksheet requires Windows 11 x64 (host {sys.platform})",
+            flush=True,
+        )
+        raise SystemExit(2)
     if a.phase == "handoff" or a.phase in HANDOFF_PHASES:
         # `handoff` runs every Slice 2 group in order, each in its own fresh home.
         for phase in HANDOFF_PHASES if a.phase == "handoff" else (a.phase,):
@@ -2014,6 +2108,9 @@ def main():
             "study-review-browser",
             "learning-offers-browser",
             "offer-review-browser",
+            "native-check-browser",
+            "canonical-study-review-browser",
+            "history-search-browser",
             "handoff-browser",
             "accounting-browser",
             "effects-browser",
@@ -2102,7 +2199,7 @@ def main():
         elif a.phase == "n8-browser":
             browser(python, env, home, n8=True)
         elif a.phase == "continuity-browser":
-            browser(python, env, home, continuity=True)
+            browser(python, env, home, continuity=True, packaged_browser=a.packaged_browser)
         elif a.phase == "study-review-browser":
             browser(
                 python, env, home, companion=True, study_review=True, companion_dev=a.companion_dev
@@ -2111,6 +2208,20 @@ def main():
             browser(python, env, home, companion=True, learning_offers=True)
         elif a.phase == "offer-review-browser":
             browser(python, env, home, companion=True, offer_review=True)
+        elif a.phase == "native-check-browser":
+            browser(python, env, home, companion=True, offer_review=True, native_check=True)
+        elif a.phase == "canonical-study-review-browser":
+            browser(
+                python,
+                env,
+                home,
+                companion=True,
+                offer_review=True,
+                native_check=True,
+                canonical_review=True,
+            )
+        elif a.phase == "history-search-browser":
+            browser(python, env, home, companion=True, history_search=True)
         else:
             browser(
                 python, env, home, a.phase == "companion-browser", companion_dev=a.companion_dev

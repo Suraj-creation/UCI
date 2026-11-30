@@ -20,7 +20,11 @@ from typing import Any
 
 import pytest
 
-from deeptutor.agents._shared.tool_composition import ToolMountFlags, compose_enabled_tools
+from deeptutor.agents._shared.tool_composition import (
+    OwnerToolPolicy,
+    ToolMountFlags,
+    compose_enabled_tools,
+)
 from deeptutor.capabilities import any_exclusive_capability_active
 from deeptutor.capabilities.ima import IMA_TOOL_NAMES, ImaCapability
 from deeptutor.capabilities.ima import binding as ima_binding
@@ -212,6 +216,7 @@ class TestCapability:
         assert any_exclusive_capability_active(context) is False
 
         composed = compose_enabled_tools(
+            owner_policy=OwnerToolPolicy.standard(),
             registry=get_tool_registry(),
             requested_tools=["web_search"],
             optional_whitelist=["web_search"],

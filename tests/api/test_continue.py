@@ -1,8 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.testclient import TestClient
 import pytest
 
@@ -178,3 +179,269 @@ async def test_review_projection_keeps_an_exact_revision_and_hides_a_revocation(
         None,
     )
     assert "section=" not in withdrawn["href"]
+
+
+@pytest.mark.asyncio
+async def test_continue_reopens_guided_progress_and_a_due_check_without_clues(tmp_path, monkeypatch):
+    review = {
+        "id": "review-a", "revision": 2, "title": "Answer in the title", "status": "ready",
+        "workspace_id": "biology", "source": {"kind": "practice", "item_id": "42"},
+    }
+    latest = [review]
+    progress = {"phase": "in_progress", "updated_at": 1234}
+    profile = SimpleNamespace(active=lambda: True)
+    proof = SimpleNamespace(principal_id="alice")
+
+    def guided_status(owner, workspace, review_id, revision):
+        assert (owner, workspace, review_id) == ("alice", "biology", "review-a")
+        return progress if revision == review["revision"] else None
+
+    def get(owner, workspace, review_id, revision):
+        assert (owner, workspace, review_id, revision) == ("alice", "biology", "review-a", 2)
+        return review
+
+    async def project(record):
+        return {**record, "source_title": "Another answer cue", "older_source": False, "updated_at": 123}
+
+    state = {
+        "binding": "practice",
+        "phase": "due",
+        "scheduled_at": 100.0,
+        "notice": {"state": "available", "reason": None, "available_at": 43300.0},
+        "outcome": None,
+    }
+    practised = {"at": None}
+
+    async def practised_at(workspace, pin, since, *, exclude):
+        assert (workspace, pin["item_id"], since, exclude) == ("biology", "42", 100.0, ("review-a", 2))
+        return practised["at"]
+
+    def guided(owner, workspace, review_id, revision, binding="private"):
+        assert (owner, workspace, review_id, revision) == ("alice", "biology", "review-a", 2)
+        return {**state, "phase": progress["phase"]}
+
+    service = SimpleNamespace(
+        profile=lambda: profile,
+        project=project,
+        port=SimpleNamespace(practised_at=practised_at),
+        ledger=lambda: SimpleNamespace(
+            list=lambda *_: latest, get=get, guided_status=guided_status, guided=guided,
+            guided_targets=lambda *_: (
+                [("review-a", 2)] if progress["phase"] in {"due", "submitted"} else []
+            ),
+        ),
+    )
+
+    @contextmanager
+    def actor(request, payload):
+        yield service, proof, profile, None
+
+    monkeypatch.setattr(targets, "_container", lambda request: SimpleNamespace(study_reviews=service))
+    monkeypatch.setattr(targets, "_review_actor", actor)
+    (in_progress,) = await targets._reviews(None, None, "biology", [])
+    assert in_progress["guided"] == "in_progress"
+    assert in_progress["title"] == review["title"]
+    assert in_progress["updated_at"] == 1234
+    assert parse_qs(urlsplit(in_progress["href"]).query) == {
+        "study_review": ["review-a"], "revision": ["2"], "dt_workspace": ["biology"], "guided": ["1"],
+    }
+
+    places = ResumePlaces(tmp_path / "places.sqlite3")
+    places.keep("review", "review-a", revision=2, section="recap", now=1300)
+    kept = places.recent(now=1300)
+    (kept_review,) = await targets._reviews(None, None, "biology", kept)
+    assert "guided=" not in kept_review["href"]
+    assert kept_review["section"] == "recap"
+
+    progress["updated_at"] = 1400
+    (resumed,) = await targets._reviews(None, None, "biology", kept)
+    assert resumed["guided"] == "in_progress" and resumed["section"] is None
+
+    progress.update(phase="due", updated_at=43200)
+    (due,) = await targets._reviews(None, None, "biology", kept)
+    assert due["guided"] == "due"
+    assert due["title"] is None and due["source_title"] is None
+    assert due["section"] is None and due["updated_at"] == 43200
+    assert parse_qs(urlsplit(due["href"]).query)["guided"] == ["1"]
+    # The notice's true state and no outcome yet; nothing about Practice until it happened.
+    assert (due["check_notice"], due["check_notice_reason"]) == ("available", None)
+    assert "check_outcome" not in due and "practised_at" not in due
+
+    # The learner practised the item natively: the notice yields and Continue says so (AC-5).
+    state["notice"] = {"state": "suppressed", "reason": "superseded_by_native", "available_at": None}
+    practised["at"] = 50000.0
+    (superseded,) = await targets._reviews(None, None, "biology", kept)
+    assert superseded["guided"] == "due"
+    assert (superseded["check_notice"], superseded["check_notice_reason"]) == (
+        "suppressed", "superseded_by_native",
+    )
+    assert superseded["practised_at"] == 50000.0
+    practised["at"] = None
+    state["notice"] = {"state": "available", "reason": None, "available_at": 43300.0}
+
+    # A submitted check still saving to Practice stays first, with the link's true state.
+    progress.update(phase="submitted", updated_at=43300)
+    state.update(notice={"state": "acknowledged", "reason": None, "available_at": 43300.0},
+                 outcome={"state": "pending"})
+    (saving,) = await targets._reviews(None, None, "biology", kept)
+    assert saving["guided"] == "submitted" and saving["check_outcome"] == "pending"
+    assert saving["check_notice"] == "acknowledged" and "practised_at" not in saving
+    assert saving["title"] == review["title"]  # only a due check hides what could cue the answer
+    assert parse_qs(urlsplit(saving["href"]).query)["guided"] == ["1"]
+    state["outcome"] = {"state": "refused"}
+    (refused,) = await targets._reviews(None, None, "biology", kept)
+    assert refused["check_outcome"] == "refused"
+    progress.update(phase="due", updated_at=43200)
+    state.update(notice={"state": "available", "reason": None, "available_at": 43300.0}, outcome=None)
+
+    review["status"] = "withdrawn"
+    (withdrawn,) = await targets._reviews(None, None, "biology", kept)
+    assert "guided" not in withdrawn and "guided=" not in withdrawn["href"]
+
+    review["status"] = "ready"
+    progress["phase"] = "checked"
+    (checked,) = await targets._reviews(None, None, "biology", kept)
+    assert checked["section"] == "recap" and "guided=" not in checked["href"]
+
+    latest[0] = {**review, "revision": 3, "title": "A newer review"}
+    progress["phase"] = "due"
+    items = await targets._reviews(None, None, "biology", [])
+    assert [(item["revision"], item.get("guided")) for item in items] == [(2, "due")]
+    assert parse_qs(urlsplit(items[0]["href"]).query)["revision"] == ["2"]
+
+
+@pytest.mark.asyncio
+async def test_due_check_stays_in_continue_when_other_items_have_newer_activity(monkeypatch):
+    async def conversations(workspace, kept):
+        return [
+            {"id": str(index), "kind": "conversation", "updated_at": 100 + index}
+            for index in range(4)
+        ]
+
+    async def reviews(request, payload, workspace, kept):
+        return [{"id": "due", "revision": 1, "kind": "review", "guided": "due", "updated_at": 20}]
+
+    async def work(request, payload, workspace):
+        return []
+
+    @contextmanager
+    def review_actor(request, payload):
+        def live_revisions(owner, workspace, keys):
+            assert (owner, workspace) == ("adult", "biology")
+            assert set(keys) == {("due", 1)}
+            return {("due", 1)}
+
+        yield (
+            SimpleNamespace(ledger=lambda: SimpleNamespace(live_revisions=live_revisions)),
+            SimpleNamespace(principal_id="adult", workspace_id="biology"),
+            None,
+            None,
+        )
+
+    monkeypatch.setattr(targets, "_review_actor", review_actor)
+    monkeypatch.setattr(targets, "get_workspace_scope", lambda: None)
+    monkeypatch.setattr(targets, "current_workspace_id", lambda: "biology")
+    monkeypatch.setattr(targets, "_places", lambda: SimpleNamespace(recent=lambda: []))
+    monkeypatch.setattr(targets, "_conversations", conversations)
+    monkeypatch.setattr(targets, "_reviews", reviews)
+    monkeypatch.setattr(targets, "_work", work)
+    response = Response()
+    result = await targets.list_targets(None, response, SimpleNamespace(device_credential_id=None))
+    assert [item["id"] for item in result["items"]] == ["due", "3", "2"]
+
+
+@pytest.mark.asyncio
+async def test_a_submitted_check_stays_in_continue_and_replaces_older_revisions_of_its_review(
+    monkeypatch,
+):
+    async def conversations(workspace, kept):
+        return [
+            {"id": str(index), "kind": "conversation", "updated_at": 100 + index}
+            for index in range(4)
+        ]
+
+    async def reviews(request, payload, workspace, kept):
+        return [
+            {"id": "saving", "revision": 2, "kind": "review", "guided": "submitted", "updated_at": 20},
+            {"id": "saving", "revision": 1, "kind": "review", "updated_at": 500},
+        ]
+
+    async def work(request, payload, workspace):
+        return []
+
+    @contextmanager
+    def review_actor(request, payload):
+        keys = {("saving", 1), ("saving", 2)}
+        yield (
+            SimpleNamespace(
+                ledger=lambda: SimpleNamespace(live_revisions=lambda owner, ws, wanted: keys)
+            ),
+            SimpleNamespace(principal_id="adult", workspace_id="biology"),
+            None,
+            None,
+        )
+
+    monkeypatch.setattr(targets, "_review_actor", review_actor)
+    monkeypatch.setattr(targets, "get_workspace_scope", lambda: None)
+    monkeypatch.setattr(targets, "current_workspace_id", lambda: "biology")
+    monkeypatch.setattr(targets, "_places", lambda: SimpleNamespace(recent=lambda: []))
+    monkeypatch.setattr(targets, "_conversations", conversations)
+    monkeypatch.setattr(targets, "_reviews", reviews)
+    monkeypatch.setattr(targets, "_work", work)
+    result = await targets.list_targets(
+        None, Response(), SimpleNamespace(device_credential_id=None)
+    )
+    assert [(item["id"], item.get("guided")) for item in result["items"]][0] == (
+        "saving", "submitted",
+    )
+    assert len(result["items"]) == 3
+
+
+@pytest.mark.asyncio
+async def test_the_check_projection_of_continue_filters_older_revisions_of_a_submitted_check(
+    monkeypatch,
+):
+    review = {"id": "r", "revision": 2, "title": "T", "status": "ready",
+              "workspace_id": "biology", "source": {"kind": "chat"}}
+    older = {**review, "revision": 1}
+    rows = {1: older, 2: review}
+    profile = SimpleNamespace(active=lambda: True)
+
+    async def project(record):
+        return {**record, "source_title": "S", "older_source": False, "updated_at": 5}
+
+    ledger = SimpleNamespace(
+        list=lambda *_: [older],
+        get=lambda owner, workspace, rid, revision: rows[revision],
+        guided_status=lambda owner, ws, rid, revision: (
+            {"phase": "submitted", "updated_at": 9} if revision == 2 else {"phase": "checked", "updated_at": 4}
+        ),
+        guided_targets=lambda *_: [("r", 2)],
+        guided=lambda *a, **k: {"binding": "private", "phase": "submitted", "notice": None,
+                                "outcome": None, "scheduled_at": 1.0},
+    )
+    service = SimpleNamespace(profile=lambda: profile, project=project, ledger=lambda: ledger)
+
+    @contextmanager
+    def actor(request, payload):
+        yield service, SimpleNamespace(principal_id="alice"), profile, None
+
+    monkeypatch.setattr(targets, "_container", lambda request: SimpleNamespace(study_reviews=service))
+    monkeypatch.setattr(targets, "_review_actor", actor)
+    items = await targets._reviews(None, None, "biology", [])
+    assert [(item["revision"], item.get("guided")) for item in items] == [(2, "submitted")]
+
+
+@pytest.mark.asyncio
+async def test_continue_lists_nothing_for_an_archived_workspace(monkeypatch):
+    called = []
+
+    async def conversations(*_):
+        called.append("conversations")
+        return []
+
+    monkeypatch.setattr(targets, "get_workspace_scope", lambda: SimpleNamespace(archived=True))
+    monkeypatch.setattr(targets, "_conversations", conversations)
+    with pytest.raises(HTTPException) as refused:
+        await targets.list_targets(None, Response(), SimpleNamespace(device_credential_id=None))
+    assert refused.value.status_code == 404 and called == []

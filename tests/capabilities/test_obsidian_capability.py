@@ -7,7 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from deeptutor.agents._shared.tool_composition import ToolMountFlags, compose_enabled_tools
+from deeptutor.agents._shared.tool_composition import (
+    OwnerToolPolicy,
+    ToolMountFlags,
+    compose_enabled_tools,
+)
 from deeptutor.capabilities import any_exclusive_capability_active
 from deeptutor.capabilities.obsidian import OBSIDIAN_TOOL_NAMES, ObsidianCapability
 from deeptutor.capabilities.obsidian import binding as obsidian_binding
@@ -218,6 +222,7 @@ def test_exclusive_compose_drops_builtins_but_keeps_coexisting_rag() -> None:
     # LlamaIndex KBs the capability does not own stay searchable, enumerable,
     # and frontier-expandable. Other flags (code/memory) stay dropped.
     composed = compose_enabled_tools(
+        owner_policy=OwnerToolPolicy.standard(),
         registry=get_tool_registry(),
         requested_tools=["web_search", "reason"],
         optional_whitelist=["web_search", "reason"],
@@ -242,6 +247,7 @@ def test_exclusive_compose_drops_builtins_but_keeps_coexisting_rag() -> None:
 def test_exclusive_compose_pure_vault_mounts_no_rag() -> None:
     # No coexisting KBs (has_kb=False) → pure vault turn, rag stays off.
     composed = compose_enabled_tools(
+        owner_policy=OwnerToolPolicy.standard(),
         registry=get_tool_registry(),
         requested_tools=["web_search"],
         optional_whitelist=["web_search"],

@@ -241,6 +241,23 @@ it("legacy mode needs resolved auth-off proof", async () => {
   render(shell());
   await waitFor(() => expect(launcher()).toBeVisible());
 });
+it("closes Coworker while a saved review is open in guided mode", async () => {
+  const summary = "/responsibilities?study_review=review-a&revision=1&dt_workspace=ws_a";
+  location(summary);
+  const { rerender } = render(<CompanionHost mode="handoff" />);
+  await waitFor(() => expect(launcher()).toBeVisible());
+  fireEvent.click(launcher()!);
+  expect(await screen.findByRole("dialog")).toBeVisible();
+
+  location(summary + "&guided=1");
+  rerender(<CompanionHost mode="handoff" />);
+  await waitFor(() => expect(launcher()).toBeNull());
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  location(summary);
+  rerender(<CompanionHost mode="handoff" />);
+  await waitFor(() => expect(launcher()).toBeVisible());
+});
 it("resolves an initially unknown principal from fresh auth without trusting optimistic shell state", async () => {
   updateRecoveryPrincipal(null);
   render(shell());

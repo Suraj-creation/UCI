@@ -22,6 +22,25 @@ class ReviewConflict(ValueError):
     """A different tab or source changed this question since it was opened."""
 
 
+_ORIGIN_KEYS = ("kind", "aid", "reference_access", "delay_s")
+
+
+def _last_review(row: sqlite3.Row | None) -> dict | None:
+    """Reduce the newest event to what a learner-facing caption may show."""
+    if row is None:
+        return None
+    outcome = json.loads(row["outcome_json"])
+    origin = outcome.get("origin")
+    return {
+        "reviewed_at": row["reviewed_at"],
+        "rating": row["rating"],
+        "self_report": bool(outcome.get("self_report")),
+        "origin": (
+            {key: origin.get(key) for key in _ORIGIN_KEYS} if isinstance(origin, dict) else None
+        ),
+    }
+
+
 def initialize_practice(conn: sqlite3.Connection) -> None:
     existing = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE name='practice_review_state'"
@@ -196,10 +215,16 @@ class PracticeStore:
 
     def state(self, entry_id: int) -> dict:
         with self.connect() as conn:
+            conn.execute("BEGIN")  # one snapshot for the state row and the newest event
             row = conn.execute(
                 "SELECT * FROM practice_review_state WHERE entry_id=?", (entry_id,)
             ).fetchone()
-        return (
+            latest = conn.execute(
+                """SELECT rating, reviewed_at, outcome_json FROM practice_review_events
+                WHERE entry_id=? ORDER BY reviewed_at DESC, rowid DESC LIMIT 1""",
+                (entry_id,),
+            ).fetchone()
+        state = (
             dict(row)
             if row
             else {
@@ -211,6 +236,8 @@ class PracticeStore:
                 "due_at": None,
             }
         )
+        state["last_review"] = _last_review(latest)
+        return state
 
     def read_due_mistakes(
         self, *, now: float, entry_id: int | None = None, limit: int = 64
@@ -320,6 +347,103 @@ class PracticeStore:
                 "receipt": dict(receipt) if receipt is not None else None,
             }
 
+    @staticmethod
+    def _connect_readonly(path: Path) -> sqlite3.Connection:
+        conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def read_check_item(self, entry_id: int) -> dict | None:
+        """Read the question a guided check re-attempts, without writing the notebook.
+
+        ``None`` when the entry does not exist; an unreadable store raises ``sqlite3.Error``.
+        ``version`` is the current Practice version (0 before the first review).
+        """
+        with closing(self._connect_readonly(self.db_path)) as conn:
+            row = conn.execute(
+                """
+                SELECT n.question, n.question_type, n.options_json, n.correct_answer,
+                       n.explanation,
+                       (n.result = 'voided' OR s.deleted_at IS NOT NULL OR
+                        (n.origin_type = 'conversation' AND s.id IS NULL)) AS withdrawn,
+                       json_extract(s.preferences_json, '$.workspace_id') AS session_workspace,
+                       COALESCE(r.version, 0) AS version, r.last_review_at
+                FROM notebook_entries n LEFT JOIN sessions s ON s.id = n.session_id
+                LEFT JOIN practice_review_state r ON r.entry_id = n.id
+                WHERE n.id = ?
+                """,
+                (entry_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {**dict(row), "withdrawn": bool(row["withdrawn"])}
+
+    def read_native_reviews_since(
+        self, entry_id: int, since: float, *, exclude_origin: tuple[str, int]
+    ) -> float | None:
+        """Latest review time after ``since`` that supersedes a guided check, or ``None``.
+
+        Counts events with no origin (native Practice) and events whose origin belongs to a
+        different ``(review_id, revision)`` than ``exclude_origin``. ``exclude_origin`` is
+        required so a check's own guided event can never count as superseding activity.
+        """
+        review_id, revision = exclude_origin
+        with closing(self._connect_readonly(self.db_path)) as conn:
+            row = conn.execute(
+                """
+                SELECT MAX(reviewed_at) FROM practice_review_events
+                WHERE entry_id = :entry_id AND reviewed_at > :since
+                  AND (json_extract(outcome_json, '$.origin') IS NULL
+                       OR json_extract(outcome_json, '$.origin.review_id') IS NOT :review_id
+                       OR json_extract(outcome_json, '$.origin.revision') IS NOT :revision)
+                """,
+                {
+                    "entry_id": entry_id,
+                    "since": since,
+                    "review_id": review_id,
+                    "revision": revision,
+                },
+            ).fetchone()
+        return row[0]
+
+    def read_first_native_review_after(self, entry_id: int, after: float) -> dict | None:
+        """First native (origin-free) review after ``after``, for the operator summary."""
+        with closing(self._connect_readonly(self.db_path)) as conn:
+            row = conn.execute(
+                """
+                SELECT reviewed_at, rating, json_extract(outcome_json, '$.correct') AS correct
+                FROM practice_review_events
+                WHERE entry_id = ? AND reviewed_at > ?
+                  AND json_extract(outcome_json, '$.origin') IS NULL
+                ORDER BY reviewed_at, rowid LIMIT 1
+                """,
+                (entry_id, after),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "reviewed_at": row["reviewed_at"],
+            "rating": row["rating"],
+            "correct": None if row["correct"] is None else bool(row["correct"]),
+        }
+
+    def read_event(self, request_id: str) -> dict | None:
+        """Read one review event by its idempotency key (reconciliation and verification)."""
+        with closing(self._connect_readonly(self.db_path)) as conn:
+            row = conn.execute(
+                "SELECT * FROM practice_review_events WHERE request_id = ?", (request_id,)
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "request_id": row["request_id"],
+            "entry_id": row["entry_id"],
+            "rating": row["rating"],
+            "answer": row["answer"],
+            "reviewed_at": row["reviewed_at"],
+            "outcome": json.loads(row["outcome_json"]),
+        }
+
     def is_visible(self, entry_id: int) -> bool:
         with self.connect() as conn:
             return (
@@ -341,6 +465,7 @@ class PracticeStore:
         now: float | None = None,
         *,
         self_report: bool = False,
+        origin: dict | None = None,
     ) -> dict:
         now = time.time() if now is None else now
         with self.connect() as conn:
@@ -354,6 +479,7 @@ class PracticeStore:
                     or previous["rating"] != rating
                     or previous["answer"] != answer
                     or bool(json.loads(previous["outcome_json"]).get("self_report")) != self_report
+                    or json.loads(previous["outcome_json"]).get("origin") != origin
                 ):
                     raise ReviewConflict(
                         "This submission ID was already used for a different answer"
@@ -424,6 +550,8 @@ class PracticeStore:
                 "self_report": self_report,
                 "mastered": rating in {"good", "easy"},
             }
+            if origin is not None:
+                outcome["origin"] = origin
             conn.execute(
                 "INSERT INTO practice_review_events VALUES(?, ?, ?, ?, ?, ?)",
                 (request_id, entry_id, rating, answer, now, json.dumps(outcome)),

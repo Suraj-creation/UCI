@@ -1,3 +1,4 @@
+import { openEvaluationTool } from './fixtures/evaluation-navigation'
 import { expect as baseExpect, test, type APIRequestContext, type Locator, type Response } from '@playwright/test'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -257,6 +258,7 @@ test('exact test review survives lost completion and restart without resending',
         if (!(await unknown.isVisible())) {
           const title = page.getByRole('heading', { name: ownedRecord.record.title, exact: true })
           if (!(await title.isVisible())) await page.getByRole('link', { name: 'View ' + ownedRecord.record.title, exact: true }).click()
+          if (!(await effects.isVisible())) await openEvaluationTool(page, 'Test actions')
           const current = effects.getByRole('button', { name: 'Return to current action and review', exact: true })
           if (await current.isVisible()) await current.click()
         }
@@ -442,6 +444,7 @@ test('exact test review survives lost completion and restart without resending',
     }
     await restoreParentDetail(result.record!, heading)
     await expect(heading).toBeVisible()
+    await openEvaluationTool(page, 'Test actions')
     await expect(effects.getByRole('button', { name: 'Prepare a test action', exact: true })).toBeEnabled()
     return result.record!.responsibility_id
   }
@@ -520,6 +523,7 @@ test('exact test review survives lost completion and restart without resending',
     await action.click()
   }
   async function control(label: 'Pause tracking' | 'Resume tracking') {
+    await page.getByRole('link', { name: 'Overview', exact: true }).click()
     await expect(button(label)).toBeEnabled()
     await button(label).click()
     const response = page.waitForResponse(reply => new URL(reply.url()).pathname === prefix + '/commands' && reply.request().method() === 'POST')
@@ -527,6 +531,7 @@ test('exact test review survives lost completion and restart without resending',
     const result = await settleParent(await response, parentPosts.at(-1)!, page.getByRole('dialog'))
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await restoreParentDetail(result.record!, button(label === 'Pause tracking' ? 'Resume tracking' : 'Pause tracking'))
+    await openEvaluationTool(page, 'Test actions')
   }
   async function historicalReadOnly() {
     await expect(effects.getByText('Historical action and review — inspection only. Commands are unavailable here.', { exact: true })).toBeVisible()
@@ -714,11 +719,13 @@ test('exact test review survives lost completion and restart without resending',
       await expect(cost.getByText('278,528', { exact: true })).toBeVisible()
       await expect(amount(messageUnits, 'Maximum')).toHaveText('16')
       await expect(amount(cost, 'Test units protected for recovery')).toHaveText('8')
-      await expect(amount(totalTestUnits, 'Unspent and unheld recovery protection')).toHaveText('8')
       expect(await cost.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
-      expect(await accounting.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
       await capture('h4-review-' + width, cost)
+      await openEvaluationTool(page, 'Usage and limits')
+      await expect(amount(totalTestUnits, 'Unspent and unheld recovery protection')).toHaveText('8')
+      expect(await accounting.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
       await capture('h4-accounting-' + width, totalTestUnits)
+      await openEvaluationTool(page, 'Test actions')
     }
     expect(effectPosts).toHaveLength(inspection.effects)
     expect(parentPosts).toHaveLength(inspection.parent)
@@ -839,7 +846,9 @@ test('exact test review survives lost completion and restart without resending',
     expect(heldCost.attempt_id).toBe(unknown.attempt!.attempt_id)
     expect(heldCost.test_units.held).toBe('16')
     await expect(amount(messageUnits, 'Held, unconfirmed')).toHaveText('16')
+    await openEvaluationTool(page, 'Usage and limits')
     await expect(amount(totalTestUnits, 'Uncertain')).toHaveText('16')
+    await openEvaluationTool(page, 'Test actions')
     await capture('h4-held-test-message', cost)
     await capture('lost-completion-unknown', effects.getByRole('region', { name: 'Original test operation outcome', exact: true }))
     const before = await read<{ pid: number }>(api, '/api/evaluation-instance')
@@ -856,7 +865,7 @@ test('exact test review survives lost completion and restart without resending',
     expect((await readCost(messageParent, messageIntent)).work_cost).toEqual(heldCost)
     await page.getByRole('link', { name: 'Inbox', exact: true }).click()
     const inbox = page.getByRole('region', { name: 'Inbox', exact: true })
-    await inbox.getByRole('button', { name: 'Needs reconciliation', exact: true }).click()
+    await inbox.getByRole('button', { name: 'Needs a check', exact: true }).click()
     const originalRow = inbox.getByRole('listitem').filter({ hasText: 'Exact message · ' + info.project.name })
     const originalOperation = originalRow.getByRole('link', { name: 'View original operation', exact: true })
     await expect(originalRow.getByText('Outcome unknown', { exact: true })).toBeVisible()

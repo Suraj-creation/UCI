@@ -35,11 +35,13 @@ const EXPECTED_MUTATIONS = new Set([
 ])
 // Paths served by routers the fixture really mounts. Anything else under /api is a legacy shell
 // read the fixture does not serve: FastAPI answers it with exactly {"detail":"Not Found"}.
+const UPDATE_STATUS_PATH = '/api/system/update'
 const MOUNTED = /^\/api\/(auth|settings|sessions|voice|responsibilities|task-board|evaluation-)/
-type Failure = { phase: string; method: string; path: string; status: number; detail: string; auditedCapability?: true }
+type Failure = { phase: string; method: string; path: string; status: number; detail: string; auditedCapability?: true; auditedLogoutDenial?: true }
 const key = (f: Failure) => `${f.phase}: ${f.method} ${f.path} ${f.status}${f.detail ? ' ' + f.detail : ''}`
 // Candidate only: it is proven unrouted below by probing the path (FastAPI's exact unrouted body).
-const isLegacyUnrouted = (f: Failure) => f.method === 'GET' && !MOUNTED.test(f.path) && f.status === 404
+const isLegacyUnrouted = (f: Failure) => f.method === 'GET' && !MOUNTED.test(f.path) &&
+  f.path !== UPDATE_STATUS_PATH && f.status === 404
 const isProjection503 = (f: Failure) => f.method === 'GET' && f.path === '/api/settings/llm-options' && f.status === 503
 const isResources400 = (f: Failure) => f.method === 'GET' && f.path === '/api/settings/workspace/resources' && f.status === 400
 // Denials the scenario itself provokes (account switch step), by exact path and status only.
@@ -47,11 +49,15 @@ const isResources400 = (f: Failure) => f.method === 'GET' && f.path === '/api/se
 // the 404 additionally carries the native reason.
 const EXPECTED_DENIALS = new Set<string>(['bob: GET /api/sessions 404'])
 const MAX_RESOURCES_400 = 4
-// Expected unrouted legacy shell reads (the 13 paths observed in every run). A new unmounted call fails.
+// Expected unrouted shell reads, including the three pilot reads below.
+// A new unmounted call fails.
 const EXPECTED_LEGACY = new Set([
   '/api/capabilities/registered', '/api/courses', '/api/dashboard/suggestions', '/api/knowledge-bases/list',
   '/api/mastery-paths/topics/index', '/api/partner-groups', '/api/partners', '/api/reading/workspaces/index',
-  '/api/subagents/connections', '/api/subagents/settings', '/api/system/status', '/api/system/update', '/api/tools',
+  '/api/subagents/connections', '/api/subagents/settings', '/api/system/status', '/api/tools',
+  // Pilot reads the companion fixture leaves unmounted: the Inbox study suggestions (d372af2), Chat home
+  // Continue (43c5ead) and the sidebar study-review availability (4ce974e). Each is still probed below.
+  '/api/learning-offers', '/api/continue', '/api/study-reviews/availability',
 ])
 // The projection 503 and Bob's denials are not quality thresholds. The gate is functional: every wait for
 // the launcher or panel must succeed without a reload, so a read that exhausts the page's own retries
@@ -60,6 +66,10 @@ const EXPECTED_LEGACY = new Set([
 const RUNAWAY_GUARD = 50
 const BOB_REASON = 'The workspace is no longer registered for this user.'
 const SESSION_CAPABILITIES_PATH = '/api/sessions/capabilities'
+const WORKSPACE_RESOURCES_PATH = '/api/settings/workspace/resources'
+const LOGOUT_DENIAL_PATHS = new Set([WORKSPACE_RESOURCES_PATH, SESSION_CAPABILITIES_PATH])
+const LOGGED_OUT_REASON = 'Not authenticated'
+const ANONYMOUS_DENIAL_HEADER = 'x-aven-evaluation-anonymous'
 
 async function read<T = Json>(api: APIRequestContext, url: string): Promise<T> {
   const response = await api.get(url, { maxRedirects: 0 })
@@ -139,6 +149,10 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   const probes = new Set<string>()
   const denied = (url: string) => { if (!probes.has(url)) external.push(url) }
   const auditedCapabilities = new WeakSet<BrowserRequest>()
+  const loggedOutReads = new WeakSet<BrowserRequest>()
+  let awaitingLogout = false
+  let signedOutByAudit = false
+  let logoutOracleChecked = false
   const scopedCapabilityRead = (method: string, url: URL) =>
     method === 'GET' && url.pathname === SESSION_CAPABILITIES_PATH &&
     url.searchParams.size === 1 && url.searchParams.get('dt_workspace') === ws
@@ -147,6 +161,10 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const url = new URL(req.url())
       if (['http:', 'https:'].includes(url.protocol) && url.origin !== owned.origin) denied(url.href)
       if (!url.pathname.startsWith('/api/')) return
+      // Chromium can dispatch the first credential-free read before Playwright observes the
+      // logout response. signOut still requires the native logout to succeed.
+      if (target === page && url.origin === owned.origin && (awaitingLogout || signedOutByAudit) &&
+        req.method() === 'GET' && LOGOUT_DENIAL_PATHS.has(url.pathname)) loggedOutReads.add(req)
       if (target === page && phase === 'bob' && bobNavigated && scopedCapabilityRead(req.method(), url) &&
         !req.isNavigationRequest() && req.frame().url() === new URL(chatUrl(sessionId), owned).href)
         auditedCapabilities.add(req)
@@ -159,20 +177,34 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
     })
     target.on('response', async response => {
       const url = new URL(response.url())
+      const request = response.request()
+      if (target === page && url.origin === owned.origin && request.method() === 'POST' && response.status() === 200) {
+        if (url.pathname === '/api/auth/logout' && awaitingLogout) signedOutByAudit = true
+        if (url.pathname === '/api/auth/login') signedOutByAudit = false
+      }
       if (url.pathname === '/api/settings/llm-options' && url.searchParams.has('companion_workspace'))
         projectionAnswers.push(response.status())
       if (!url.pathname.startsWith('/api/') || response.status() < 400) return
+      const responsePhase = phase
+      const auditedCapability = auditedCapabilities.has(request)
+      // The fixture reports what the backend received even if navigation discards the body.
+      const logoutRead = loggedOutReads.has(request) && response.status() === 401
+      const logoutEvidence = logoutRead ? Promise.all([
+        response.headerValue(ANONYMOUS_DENIAL_HEADER).catch(() => null),
+        response.headerValue('www-authenticate').catch(() => null),
+      ]) : null
       let detail = ''
       try {
         const body = await response.json()
         detail = String(body?.detail ?? body?.error?.code ?? '').slice(0, 80)
       } catch { /* not JSON */ }
-      const request = response.request()
-      const auditedCapability = auditedCapabilities.has(request)
+      const [anonymous, challenge] = (await logoutEvidence) ?? [null, null]
+      const auditedLogoutDenial = anonymous === '1' && challenge === 'Bearer' && (!detail || detail === LOGGED_OUT_REASON)
       failures.push({
-        phase: auditedCapability ? 'bob' : phase,
+        phase: auditedCapability ? 'bob' : responsePhase,
         method: request.method(), path: url.pathname, status: response.status(), detail,
         ...(auditedCapability ? { auditedCapability: true } : {}),
+        ...(auditedLogoutDenial ? { auditedLogoutDenial: true } : {}),
       })
     })
     target.on('pageerror', error => pageErrors.push(error.message.slice(0, 200)))
@@ -263,6 +295,11 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   const launcher = (target: Page = page) => target.getByRole('button', { name: 'Open coworker', exact: true })
   const panel = (target: Page = page) => target.locator('[data-companion-dialog-owner] [role="dialog"]')
   const draftBox = (target: Page = page) => panel(target).getByRole('textbox', { name: 'Message draft' })
+  // The panel's own live composer status. Since 43c5ead the shown reply also carries
+  // Keep my place, whose save confirmation is a second role=status region in the dialog.
+  const composerStatus = (target: Page = page) =>
+    panel(target).getByRole('status').and(panel(target).locator('[aria-live="polite"]'))
+  const keepPlace = (target: Page = page) => panel(target).getByRole('button', { name: 'Keep my place', exact: true })
   const model = (target: Page = page) => panel(target).getByLabel('Conversation model')
   const sendButton = (target: Page = page) => panel(target).getByRole('button', { name: 'Send', exact: true })
   const closeButton = (target: Page = page) => panel(target).getByRole('button', { name: 'Close coworker' }).first()
@@ -279,8 +316,33 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
   const signOut = async () => {
     const menu = page.getByRole('button', { name: 'Open navigation' })
     if (await menu.isVisible()) await menu.click()
-    await page.getByRole('button', { name: 'Sign out' }).click()
-    await expect(page).toHaveURL(/\/login/)
+    awaitingLogout = true
+    try {
+      const result = page.waitForResponse(response => {
+        const url = new URL(response.url())
+        return url.origin === owned.origin && url.pathname === '/api/auth/logout' && response.request().method() === 'POST'
+      })
+      await page.getByRole('button', { name: 'Sign out' }).click()
+      expect((await result).status()).toBe(200)
+      await expect(page).toHaveURL(/\/login/)
+    } finally {
+      awaitingLogout = false
+    }
+    if (!logoutOracleChecked) {
+      // Exercise the same mounted routes from the signed-out page. This
+      // proves both denials even when the previous shell finishes quickly.
+      for (const path of LOGOUT_DENIAL_PATHS) {
+        const params = new URLSearchParams({ dt_workspace: ws })
+        if (path === WORKSPACE_RESOURCES_PATH) params.set('workspace_id', ws)
+        const denied = await page.evaluate(async ({ url, anonymousHeader }) => {
+          const response = await fetch(url, { cache: 'no-store' })
+          return { status: response.status, challenge: response.headers.get('www-authenticate'),
+            anonymous: response.headers.get(anonymousHeader), body: await response.json() }
+        }, { url: path + '?' + params.toString(), anonymousHeader: ANONYMOUS_DENIAL_HEADER })
+        expect(denied).toEqual({ status: 401, challenge: 'Bearer', anonymous: '1', body: { detail: LOGGED_OUT_REASON } })
+      }
+      logoutOracleChecked = true
+    }
   }
   const sidebar = async (name: string, target: Page = page) => {
     const menu = target.getByRole('button', { name: 'Open navigation' })
@@ -587,7 +649,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await draftBox().press('End')
       await draftBox().pressSequentially(edit)
       await expect(draftBox()).toHaveValue(text + edit)
-      await expect(panel().getByRole('status')).toContainText('Draft ready')
+      await expect(composerStatus()).toContainText('Draft ready')
       expect(starts(sockets)).toHaveLength(0)
       const before = await counters()
       await capture('draft', panel())
@@ -613,7 +675,11 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       await expect(panel()).toHaveCount(1)
       await expect(panel().getByText(fixture.companion.reply, { exact: true })).toBeVisible()
       await expect(draftBox()).toHaveValue('')
-      await expect(panel().getByRole('status')).toContainText('Ready')
+      await expect(composerStatus()).toContainText('Ready')
+      // The promoted reply offers Keep my place; nothing is saved until it is pressed.
+      await expect(keepPlace()).toBeVisible()
+      await expect(panel().getByRole('status')).toHaveCount(2)
+      await expect(panel().getByRole('status').and(panel().locator(':not([aria-live])'))).toHaveText('')
       await expect(panel().getByText('Recording is unavailable for this account')).toBeVisible()
       await expect(panel().getByText('Speech playback is unavailable for this account')).toBeVisible()
       await capture('reply-promoted', panel().getByText(fixture.companion.reply, { exact: true }))
@@ -946,13 +1012,18 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
           await expect(panel()).toHaveCount(1)
           const fit = await panel().evaluate(el => {
             const box = el.getBoundingClientRect()
-            const over = [...el.querySelectorAll<HTMLElement>('*')].filter(child => {
+            const outside = [...el.querySelectorAll<HTMLElement>('*')].filter(child => {
               const r = child.getBoundingClientRect()
               return r.width > 0 && (r.right > box.right + 0.5 || r.left < box.left - 0.5)
-            }).length
-            return { over, scrollOverflow: el.scrollWidth > el.clientWidth + 1, right: box.right, width: box.width }
+            })
+            // Name each offender so a failure says which element left the dialog.
+            const offenders = outside.map(child => {
+              const r = child.getBoundingClientRect()
+              return `${child.tagName.toLowerCase()}.${child.className} [${Math.round(r.left)},${Math.round(r.right)}] ${(child.textContent ?? '').trim().slice(0, 40)}`
+            })
+            return { over: outside.length, offenders, scrollOverflow: el.scrollWidth > el.clientWidth + 1, right: box.right, width: box.width }
           })
-          expect(fit.over, `${code} ${size.width}: children outside the dialog`).toBe(0)
+          expect(fit.over, `${code} ${size.width}: children outside the dialog: ${fit.offenders.join(' | ')}`).toBe(0)
           expect(fit.scrollOverflow, `${code} ${size.width}: horizontal scroll inside the dialog`).toBe(false)
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
           for (const button of await panel().getByRole('button').all()) {
@@ -989,7 +1060,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         await openPanel(raced)
         await draftBox(raced).fill('Race probe message')
         await sendButton(raced).click()
-        await expect(panel(raced).getByRole('status')).toContainText('Sending message')
+        await expect(composerStatus(raced)).toContainText('Sending message')
         await expect(draftBox(raced)).toHaveValue('')
         await closeButton(raced).click()
         await expect(panel(raced)).toHaveCount(0)
@@ -1164,7 +1235,11 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(bobProjection.companion.chatAllowed).toBe(false)
       expect(bobProjection.options).toEqual([])
       // Native lock screen for an account without a model assignment: no composer, no launcher.
-      await expect(page.getByText("Your account doesn't have an LLM model assigned yet.")).toBeVisible({ timeout: 90_000 })
+      const modelLock = page.getByText(
+        'Chat and Coworker need a model assigned to your account. Ask your administrator to assign one.',
+        { exact: true },
+      )
+      await expect(modelLock).toBeVisible({ timeout: 90_000 })
       await expect(pageComposer()).toHaveCount(0)
       await expect(launcher()).toHaveCount(0)
       // Which browser-storage keys still name Alice's session after the account switch? Every one
@@ -1184,7 +1259,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       })
       // Bob's own pages asked for none of Alice's session before the audit navigated him there.
       expect(bobTrace.filter(t => t.path.includes(sessionId))).toEqual([])
-      await capture('bob-locked', page.getByText("Your account doesn't have an LLM model assigned yet."))
+      await capture('bob-locked', modelLock)
       expect((await savedDrafts()).rows).toEqual(before)
       for (const route of [`/api/sessions/${sessionId}?dt_workspace=${ws}`, `/api/sessions?dt_workspace=${ws}`]) {
         const denial = await api.get(route, { maxRedirects: 0 })
@@ -1208,11 +1283,18 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(bobAvailabilityDetail).toBe('access_denied')
       // The audit itself now navigates Bob to Alice's conversation URL; that page requests that session.
       bobNavigated = true
+      const statusResponse = page.waitForResponse(response => {
+        const url = new URL(response.url())
+        return url.origin === owned.origin && url.pathname === UPDATE_STATUS_PATH && response.request().method() === 'GET'
+      })
       await page.goto(chatUrl(sessionId), { waitUntil: 'domcontentloaded' })
-      await expect(page.getByText("Your account doesn't have an LLM model assigned yet.")).toBeVisible({ timeout: 90_000 })
+      const installationStatus = await statusResponse
+      expect(installationStatus.status()).toBe(200)
+      expect(new URL(installationStatus.url()).searchParams.get('dt_workspace')).toBe('')
+      await expect(modelLock).toBeVisible({ timeout: 90_000 })
       await expect(launcher()).toHaveCount(0)
       expect(await page.locator('body').innerText()).not.toContain(text + edit)
-      await capture('denied-private-route', page.getByText("Your account doesn't have an LLM model assigned yet."))
+      await capture('denied-private-route', modelLock)
       await signOut()
       phase = 'alice'
       await login(fixture.alice, chatUrl(sessionId))
@@ -1241,13 +1323,14 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       expect(pageErrors).toEqual([])
       expect([...new Set(mutations)].filter(m => !EXPECTED_MUTATIONS.has(m))).toEqual([])
       // Every non-2xx answer is itemised by phase, method, path, status and detail. Allowed: (a) GETs of
-      // the 13 pinned legacy paths no mounted router serves (each probed to answer exactly the unrouted
+      // the pinned unrouted paths no mounted router serves (each probed to answer exactly the unrouted
       // body); (b) the projection 503, retried by the page and gated by its longest streak (below 3); (c) a capped legacy 400;
       // (d) Bob's denials when the audit navigates him to Alice's conversation: GET /api/sessions 404,
       // GET /api/sessions/<alice's id> 404 (both with the verbatim native reason) and the availability
       // 403 (detail equal to what the real route answers him), each bounded. The session capabilities
       // denial also requires the exact foreign query, audited route initiator and native denial body.
-      // Everything else fails the run.
+      // (e) credential-free 401s from the two mounted GETs during a confirmed
+      // deliberate logout before the next successful login. Everything else fails.
       await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 300))) // plumbing: let in-flight response bodies be read
       const shellBusy = failures.filter(isResources400).length
       const bobList = (f: Failure) => EXPECTED_DENIALS.has(`${f.phase}: ${f.method} ${f.path} ${f.status}`)
@@ -1260,6 +1343,7 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
         f.detail === BOB_REASON && capabilityInitiations.length > 0
       const explained = (f: Failure) => (isLegacyUnrouted(f) && EXPECTED_LEGACY.has(f.path)) || isProjection503(f)
         || isResources400(f) || bobList(f) || bobDetail(f) || bobAvailability(f) || bobCapabilities(f)
+        || f.auditedLogoutDenial === true
       // Prove, per distinct path, that the legacy candidates are really unrouted: the exact FastAPI body.
       const legacyPaths = [...new Set(failures.filter(isLegacyUnrouted).map(f => f.path))].sort()
       const unrouted: Record<string, string> = {}
@@ -1294,7 +1378,9 @@ test('companion conversation: native auth, sessions, WebSocket, storage and layo
       const unexplained = failures.filter(f => !explained(f)).map(key)
       const itemised: Record<string, number> = {}
       for (const f of failures) itemised[key(f)] = (itemised[key(f)] ?? 0) + 1
-      log('non-2xx responses itemised', { itemised, legacyUnroutedProbe: unrouted })
+      const logoutDenials = failures.filter(f => f.auditedLogoutDenial)
+      log('non-2xx responses itemised', { itemised, legacyUnroutedProbe: unrouted, logoutDenials: logoutDenials.map(key) })
+      expect([...new Set(logoutDenials.map(f => f.path))].sort()).toEqual([...LOGOUT_DENIAL_PATHS].sort())
       expect(unexplained).toEqual([])
       expect(shellBusy).toBeLessThanOrEqual(MAX_RESOURCES_400)
       expect(projection503(), 'runaway guard').toBeLessThanOrEqual(RUNAWAY_GUARD)

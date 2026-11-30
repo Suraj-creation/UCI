@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { SchemaAvailability, SchemaResponsibilityDetail } from '@/contracts/generated/api'
 import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel'
@@ -32,6 +33,7 @@ export function ResponsibilityForm({
   onApplied: (id: string) => void
 }) {
   const { t, i18n } = useTranslation()
+  const criteriaHint = useId()
   const mounted = useRef(false)
   useEffect(() => {
     mounted.current = true
@@ -98,8 +100,9 @@ export function ResponsibilityForm({
       onClose={onClose}
       closeLabel={t('responsibilities.close')}
       busy={lifecycle.busy}
+      size="lg"
       closeOnBackdrop={false}
-      className="max-h-[calc(100dvh-2rem)]"
+      className="max-h-[calc(100dvh-2rem)] [&>header]:items-center [&>header_button]:min-h-11 [&>header_button]:min-w-11 [&>footer]:px-4 sm:[&>footer]:px-5"
       footer={
         <div className="flex w-full min-w-0 flex-wrap justify-end gap-2">
           <Button variant="secondary" className="min-h-11" disabled={lifecycle.busy} onClick={onClose}>
@@ -119,7 +122,7 @@ export function ResponsibilityForm({
     >
       <form
         id="responsibility-scope"
-        className="space-y-4"
+        className="space-y-5"
         onSubmit={e => {
           e.preventDefault()
           void save()
@@ -130,7 +133,7 @@ export function ResponsibilityForm({
             {t('responsibilities.trackingReviewDescription')}
           </InlineAlert>
         )}
-        <div className="space-y-1 rounded-lg bg-muted/45 px-3 py-2 text-sm [overflow-wrap:anywhere]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-3 text-sm [overflow-wrap:anywhere]">
           <p className="font-medium"><WorkspaceScopeLabel workspace={availability.workspace_id ?? ''} /></p>
           {ownerAccount && <p className="text-muted-foreground">{t('responsibilities.ownerAccount', { name: ownerAccount })}</p>}
         </div>
@@ -175,12 +178,13 @@ export function ResponsibilityForm({
             onChange={e => setOutcome(e.target.value)}
           />
         </Field>
-        <fieldset className="min-w-0 space-y-3">
-          <legend className="text-sm font-medium">{t('responsibilities.criteriaGroup')}</legend>
+        <fieldset className="min-w-0 space-y-3" aria-describedby={criteriaHint}>
+          <legend className="text-sm font-semibold">{t('responsibilities.criteriaGroup')}</legend>
+          <p id={criteriaHint} className="text-sm leading-5 text-muted-foreground">{t('responsibilities.criteriaHint')}</p>
           {criteria.map((criterion, index) => {
             const length = [...trimCriterionText(criterion)].length
             return (
-              <div key={index} className="space-y-1">
+              <div key={index} className="space-y-1 rounded-lg bg-muted/45 p-3">
                 <Field
                   label={t('responsibilities.criterion', { number: index + 1 })}
                   error={
@@ -213,6 +217,7 @@ export function ResponsibilityForm({
             disabled={criteria.length >= 20}
             onClick={() => setCriteria([...criteria, ''])}
           >
+            <Plus aria-hidden className="size-4 shrink-0" />
             {t('responsibilities.addCriterion')}
           </Button>
         </fieldset>

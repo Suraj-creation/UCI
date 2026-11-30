@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from deeptutor.agents._shared.tool_composition import (
+    OwnerToolPolicy,
     ToolMountFlags,
     compose_enabled_tools,
     default_optional_tools,
@@ -793,6 +794,7 @@ class AgenticLoopPipeline:
                     and not context.metadata.get("mastery_mode")
                 ),
             ),
+            owner_policy=self._owner_tool_policy(context),
             capability_owned=self._capability_owned_tools(context),
             exclusive=self._exclusive_capability_active(context),
             builtin_whitelist=(
@@ -812,6 +814,16 @@ class AgenticLoopPipeline:
         if callable(lookup_get) and lookup_get("workspace_export") is not None:
             composed.append("workspace_export")
         return list(dict.fromkeys(composed))
+
+    def _owner_tool_policy(self, context: UnifiedContext) -> OwnerToolPolicy:
+        """The owner policy recorded at admission (OD-7); a turn without the record fails closed.
+
+        A partner turn acts as its admin owner's extension, not as a person with a learning
+        policy, so it composes as an ordinary owner.
+        """
+        if self._is_partner_turn(context):
+            return OwnerToolPolicy.standard()
+        return OwnerToolPolicy.from_metadata(context.metadata)
 
     def _mastery_nav_available(self, context: UnifiedContext) -> bool:
         """Whether this turn should be able to point at a mastery topic.

@@ -107,3 +107,31 @@ test("German UI avoids the em dash", () => {
     .join("\n");
   assert.equal(text.includes("—"), false, "Found em dash in German catalog");
 });
+
+test("German study-review notices and guided copy address the learner informally (AC-79)", () => {
+  for (const [key, value] of Object.entries(catalog)) {
+    if (/^studyReview\.(notice|guided|due)\./.test(key)) {
+      assert.doesNotMatch(value, /\b(?:Sie|Ihr(?:e|en|em|er|es)?)\b/, key);
+    }
+  }
+  assert.match(catalog["studyReview.notice.failed"], /\bDu kannst\b/);
+  assert.equal(catalog["studyReview.guided.response"], "Deine Antwort");
+});
+
+test("each Coworker schedule message consistently names the scheduled chat job (AC-79)", () => {
+  const directory = path.dirname(path.dirname(findGermanCatalog()));
+  const labels = {
+    de: [/geplanter Chat-Auftrag/i, /geplante[rn]? Chat-Auftrag/i],
+    en: [/scheduled chat job/i, /scheduled chat job/i],
+    fr: [/tâche de chat planifiée/i, /tâche de chat planifiée/i],
+    pl: [/zaplanowane zadanie czatu/i, /zaplanowane zadanie czatu/i],
+    uk: [/заплановане завдання чату/i, /заплановане завдання чату/i],
+    zh: [/定时聊天任务/, /定时聊天任务/],
+  };
+  for (const [locale, [savedLabel, locationLabel]] of Object.entries(labels)) {
+    const copy = JSON.parse(fs.readFileSync(path.join(directory, locale, "app.json"), "utf8"));
+    assert.match(copy["companion.scheduleSaved"], savedLabel, locale);
+    assert.match(copy["companion.scheduleSaved"], /[（(][^）)]+[）)]/, locale);
+    assert.match(copy["companion.scheduleLocation"], locationLabel, locale);
+  }
+});

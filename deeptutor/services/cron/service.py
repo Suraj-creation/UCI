@@ -30,6 +30,9 @@ logger = logging.getLogger(__name__)
 # cheap, and it picks up externally-edited stores within a minute.
 _MAX_SLEEP_SECONDS = 60.0
 _MAX_RUN_HISTORY = 10
+_OWNER_RETRY_MS = 60_000  # a one-shot whose owner could not be verified tries again
+# Skips that keep the job's record (a one-shot included, past start-up's expired-job drop).
+_KEPT_SKIPS = frozenset({"learning_policy", "owner_unverified"})
 
 
 def _now_ms() -> int:
@@ -308,7 +311,11 @@ class CronService:
         now = _now_ms()
         changed = False
         for job in list(self._jobs.values()):
-            if job.schedule.kind == "at" and (job.schedule.at_ms or 0) <= now:
+            if (
+                job.schedule.kind == "at"
+                and (job.schedule.at_ms or 0) <= now
+                and job.state.last_error not in _KEPT_SKIPS
+            ):
                 del self._jobs[job.id]
                 self.repository.delete(job.id)
                 changed = True
@@ -358,6 +365,8 @@ class CronService:
         self._load()
         now = _now_ms()
         for job in list(self._jobs.values()):
+            if job.id not in self._jobs:
+                continue  # cancelled while an earlier job of this tick ran (OD-7, AC-20)
             if not job.enabled or not job.state.next_run_at_ms:
                 continue
             if job.state.next_run_at_ms > now:
@@ -387,7 +396,19 @@ class CronService:
         )
         job.state.run_history = job.state.run_history[-_MAX_RUN_HISTORY:]
 
-        if job.delete_after_run or job.schedule.kind == "at":
+        if error in _KEPT_SKIPS and status == "skipped":
+            # A learner's job is skipped, never run, and its record is kept (OD-7). A one-shot
+            # has nothing left to wait for, so it stops being due. A job whose owner could not
+            # be verified (a transient read failure) says so, and a one-shot tries again soon.
+            if job.schedule.kind == "at":
+                job.state.next_run_at_ms = (
+                    None if error == "learning_policy" else _now_ms() + _OWNER_RETRY_MS
+                )
+            else:
+                job.state.next_run_at_ms = compute_next_run(job.schedule, _now_ms())
+            if not self.repository.update_if_present(asdict(job)):
+                self._jobs.pop(job.id, None)
+        elif job.delete_after_run or job.schedule.kind == "at":
             self._jobs.pop(job.id, None)
             self.repository.delete(job.id)
         else:
@@ -395,8 +416,9 @@ class CronService:
             if job.state.next_run_at_ms is None:
                 self._jobs.pop(job.id, None)
                 self.repository.delete(job.id)
-            else:
-                self.repository.upsert(asdict(job))
+            elif not self.repository.update_if_present(asdict(job)):
+                # Cancelled while it ran: the row is gone and stays gone (OD-7, AC-20).
+                self._jobs.pop(job.id, None)
         self._changed()
 
 

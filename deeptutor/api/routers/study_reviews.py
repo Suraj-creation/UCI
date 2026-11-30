@@ -4,28 +4,52 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import contextmanager
+import logging
+import math
 import re
 from typing import Annotated, Literal
+from urllib.parse import urlencode
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
-from deeptutor.api.routers.auth import require_auth
+from deeptutor.api.routers.auth import require_admin, require_auth
 from deeptutor.api.routers.responsibilities import _capture, _container
 from deeptutor.app.learning_offer_signals import OfferSourceUnavailable
 from deeptutor.app.learning_offers import LearningOffersUnavailable, learning_source_href
-from deeptutor.app.study_review import DEFAULT_CRITERIA, LEARNING_SOURCE_CRITERIA, PilotUnavailable
+from deeptutor.app.study_review import (
+    DEFAULT_CRITERIA,
+    LEARNING_SOURCE_CRITERIA,
+    InvalidVerifyCursor,
+    PilotUnavailable,
+)
+from deeptutor.app.study_review_checks import CheckItem, CheckOp, NativeUnavailable
 from deeptutor.app.study_review_source import StudySourceUnavailable
 from deeptutor.services.learning_offer_store import LearningOfferConflict
 from deeptutor.services.responsibility.access import AccessError
 from deeptutor.services.responsibility.config import ProfileError
 from deeptutor.services.responsibility.owner import OwnerError
+from deeptutor.services.responsibility.study_review_checks import Window
 from deeptutor.services.responsibility.study_review_errors import (
     StudyReviewConflict,
     StudyReviewNotFound,
+    StudyReviewUnavailable,
+)
+from deeptutor.services.responsibility.study_review_guidance import (
+    ANSWER_LIMIT,
+    GuidanceAction,
+    GuidancePhase,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/study-reviews", tags=["study-reviews"])
 _SessionId = Annotated[str, StringConstraints(min_length=1, max_length=128)]
 _Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -36,6 +60,7 @@ _SourceDigest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 _CACHE_HEADERS = {"Cache-Control": "private, no-store"}
 _UNAVAILABLE = "This review is unavailable."
 _SOURCE_CHANGED = "The selected messages changed. Review the selection again."
+_MAX_SQLITE_INTEGER = (1 << 63) - 1
 
 
 class _Request(BaseModel):
@@ -103,6 +128,170 @@ class StudyReviewCustodyDetail(BaseModel):
     review: dict[str, object] | None
 
 
+class GuidedWindow(_Request):
+    tz: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    start: Annotated[int, Field(ge=0, le=1439, strict=True)]
+    end: Annotated[int, Field(ge=1, le=1440, strict=True)]
+
+    @model_validator(mode="after")
+    def loads_and_lasts_an_hour(self):
+        try:
+            Window.parse({"tz": self.tz, "start": self.start, "end": self.end})
+        except ValueError as exc:
+            raise ValueError("Choose a known time zone and hours at least an hour apart.") from exc
+        return self
+
+
+_Confidence = Annotated[int, Field(ge=1, le=4, strict=True)]
+_Rating = Literal["again", "hard", "good", "easy"]
+_SelfAssessment = Literal["got_it", "partly", "not_yet"]
+# The fields each action takes (FIRST_SLICE.md 6.1.1); any other field is a 422.
+_ACTION_FIELDS = {
+    "help": frozenset(),
+    "reveal": frozenset(),
+    "answer": frozenset({"answer"}),
+    "advance": frozenset({"remind", "window"}),
+    "check": frozenset({"answer", "confidence"}),
+    "rate": frozenset({"rating"}),
+    "self_assess": frozenset({"self_assessment"}),
+    "remind": frozenset({"remind", "window"}),
+}
+_ACTION_REQUIRES = {
+    "answer": "answer",
+    "check": "answer",
+    "rate": "rating",
+    "self_assess": "self_assessment",
+    "remind": "remind",
+}
+_OPTIONAL_FIELDS = ("answer", "confidence", "rating", "self_assessment", "remind", "window")
+
+
+class StudyReviewCheckOpen(_Request):
+    command_id: UUID
+    revision: Annotated[int, Field(ge=1, le=_MAX_SQLITE_INTEGER, strict=True)]
+    entry: Literal["due_checks", "continue", "direct"]
+
+
+class StudyReviewCheckOpenResult(BaseModel):
+    counted: bool
+
+
+class StudyReviewGuidedCommand(_Request):
+    command_id: UUID | None = None
+    revision: Annotated[int, Field(ge=1, le=_MAX_SQLITE_INTEGER, strict=True)]
+    version: Annotated[int, Field(ge=0, le=_MAX_SQLITE_INTEGER, strict=True)]
+    action: GuidanceAction
+    answer: Annotated[str, StringConstraints(max_length=ANSWER_LIMIT, strict=True)] | None = None
+    confidence: _Confidence | None = None
+    rating: _Rating | None = None
+    self_assessment: _SelfAssessment | None = None
+    remind: bool | None = None
+    window: GuidedWindow | None = None
+
+    @model_validator(mode="after")
+    def fields_belong_to_the_action(self):
+        taken = _ACTION_FIELDS[self.action]
+        for name in _OPTIONAL_FIELDS:
+            if name in self.model_fields_set and name not in taken:
+                raise ValueError(f"The {self.action} action does not take {name}.")
+        needed = _ACTION_REQUIRES.get(self.action)
+        if needed is not None and getattr(self, needed) is None:
+            raise ValueError(f"The {self.action} action needs {needed}.")
+        if self.action in {"answer", "check"}:
+            if not self.answer or not self.answer.strip() or "\0" in self.answer:
+                raise ValueError("Enter an answer for this submission.")
+        if self.action == "remind":
+            if self.remind is True and self.window is None:
+                raise ValueError("A reminder needs its hours.")
+            if self.remind is not True and self.window is not None:
+                raise ValueError("Hours belong to a reminder that is turned on.")
+        elif self.action == "advance" and self.remind is True and self.window is None:
+            raise ValueError("A reminder needs its hours.")
+        return self
+
+
+class GuidedCheckItem(BaseModel):
+    kind: Literal["objective", "prose"]
+    options: dict[str, str] | None
+    multi: bool
+
+
+class GuidedOutcome(BaseModel):
+    state: Literal["pending", "recorded", "refused"]
+    refusal: Literal["native_conflict", "native_source_unavailable", "access_lost"] | None
+    rating: _Rating
+    correct: bool | None
+    self_report: bool
+    recorded_at: float | None
+    native_due_at: float | None
+    preceded_by_native: bool
+
+
+class GuidedNotice(BaseModel):
+    state: Literal["pending", "deferred", "available", "acknowledged", "suppressed"]
+    reason: str | None
+    available_at: float | None
+
+
+class StudyReviewGuidedView(BaseModel):
+    id: str
+    revision: int
+    version: int
+    phase: GuidancePhase
+    source_kind: Literal["chat", "mastery", "practice"]
+    position: int
+    total: int
+    used_help: bool
+    title: str | None
+    source_title: str | None
+    source_label: str | None
+    source_href: str | None
+    question: str | None
+    hint: str | None
+    answer: str | None
+    reference: str | None
+    due_at: float | None
+    answered: int
+    assisted: int
+    can_write: bool
+    binding: Literal["private", "practice"] = "private"
+    check: GuidedCheckItem | None = None
+    outcome: GuidedOutcome | None = None
+    needs_rating: bool = False
+    notice: GuidedNotice | None = None
+    remind: bool = False
+    can_remind: bool = False
+    window: GuidedWindow | None = None
+    scheduled_at: float | None = None
+    submitted_at: float | None = None
+    self_assessment: _SelfAssessment | None = None
+    practised_at: float | None = None
+
+
+class _NoticeAcknowledge(_Request):
+    command_id: UUID
+    reason: Literal["opened", "not_now"]
+
+
+class _NoticeStop(_Request):
+    command_id: UUID
+
+
+class DueNotice(BaseModel):
+    notice_id: str
+    review_id: str
+    revision: int
+    due_at: float
+    available_at: float
+    href: str
+    why: dict[str, object]
+
+
+class DueNoticeList(BaseModel):
+    items: list[DueNotice]
+    count: int
+
+
 def _private(response: Response) -> None:
     response.headers.update(_CACHE_HEADERS)
 
@@ -125,10 +314,20 @@ def _actor(request: Request, payload, *, write=False):
             "The request or review version changed. Refresh and check the current status.",
             headers=_CACHE_HEADERS,
         ) from exc
-    except (ProfileError, OwnerError) as exc:
-        raise HTTPException(
-            503, "Study review is temporarily unavailable.", headers=_CACHE_HEADERS
-        ) from exc
+    except (ProfileError, OwnerError, StudyReviewUnavailable) as exc:
+        raise _store_unavailable() from exc
+
+
+def _store_unavailable() -> HTTPException:
+    return HTTPException(503, "Study review is temporarily unavailable.", headers=_CACHE_HEADERS)
+
+
+def _ledger(service):
+    """Open the store; an incompatible one is unavailable (503), never a version conflict."""
+    try:
+        return service.ledger()
+    except StudyReviewConflict as exc:
+        raise ProfileError("store_incompatible") from exc
 
 
 async def _selected(service, workspace: str, selection: _Selection) -> dict:
@@ -146,7 +345,10 @@ async def _selected(service, workspace: str, selection: _Selection) -> dict:
 def _offer_changed() -> HTTPException:
     return HTTPException(
         409,
-        {"code": "offer_changed", "message": "This suggestion changed. Open the current suggestion."},
+        {
+            "code": "offer_changed",
+            "message": "This suggestion changed. Open the current suggestion.",
+        },
         headers=_CACHE_HEADERS,
     )
 
@@ -232,7 +434,15 @@ async def _disposition(service, record: dict, operation: str) -> dict:
         return {
             **{
                 key: record[key]
-                for key in ("id", "revision", "status", "phase", "reason", "created_at", "updated_at")
+                for key in (
+                    "id",
+                    "revision",
+                    "status",
+                    "phase",
+                    "reason",
+                    "created_at",
+                    "updated_at",
+                )
             },
             "title": "Study review",
             "session_id": "",
@@ -243,12 +453,28 @@ async def _disposition(service, record: dict, operation: str) -> dict:
 
 @router.get("/availability", dependencies=[Depends(_private)])
 async def availability(request: Request, payload=Depends(require_auth)):
+    service = _container(request).study_reviews
+    if service.profile() is None:  # no pilot here: nothing to open and nothing to explain
+        return {"enabled": False, "can_prepare": False, "reason": "not_member"}
+    # Topology, storage and auth reasons are operator detail: a learner sees `unavailable`, or
+    # `not_member` when only this account is outside the pilot.
+    try:
+        detail = service.availability_reason()
+    except OwnerError:  # the owner is closing: busy, never a 500
+        detail = "store_busy"
+    if detail:
+        admin = getattr(payload, "role", None) == "admin"
+        return {
+            "enabled": False,
+            "can_prepare": False,
+            "reason": detail if admin else "unavailable",
+        }
     try:
         with _actor(request, payload) as (service, _, profile, _):
-            service.ledger()
-            return {"enabled": True, "can_prepare": profile.active()}
+            _ledger(service)
+            return {"enabled": True, "can_prepare": profile.active(), "reason": ""}
     except HTTPException:
-        return {"enabled": False, "can_prepare": False}
+        return {"enabled": False, "can_prepare": False, "reason": "not_member"}
 
 
 @router.get("/source", dependencies=[Depends(_private)])
@@ -310,7 +536,7 @@ async def admit_offer(
     payload=Depends(require_auth),
 ):
     with _actor(request, payload, write=True) as (service, proof, _, member):
-        ledger = service.ledger()
+        ledger = _ledger(service)
         owner, workspace = proof.principal_id, proof.workspace_id
         command_id = str(admission.command_id)
         receipt = ledger.command(owner, workspace, command_id)
@@ -334,13 +560,14 @@ async def admit_offer(
         if pin["digest"] != admission.source_revision:
             raise _learning_source_changed()
         record = _queue(service, ledger, proof, member, admission, pin)
+        service._crash("after_offer_admission")
         return await service.project(record)
 
 
 @router.post("", status_code=201, dependencies=[Depends(_private)])
 async def admit(request: Request, admission: _Admission, payload=Depends(require_auth)):
     with _actor(request, payload, write=True) as (service, proof, _, member):
-        ledger = service.ledger()
+        ledger = _ledger(service)
         owner, workspace = proof.principal_id, proof.workspace_id
         command_id = str(admission.command_id)
         receipt = ledger.command(owner, workspace, command_id)
@@ -364,8 +591,7 @@ async def admit(request: Request, admission: _Admission, payload=Depends(require
         if source["digest"] != admission.source_revision:
             raise HTTPException(409, _SOURCE_CHANGED, headers=_CACHE_HEADERS)
         pinned = {
-            key: source[key]
-            for key in ("session_id", "source_title", "message_ids", "digest")
+            key: source[key] for key in ("session_id", "source_title", "message_ids", "digest")
         }
         # A later, unselected branch tail can disappear without changing the brief.
         pinned["branch_id"] = source["message_ids"][-1]
@@ -382,7 +608,7 @@ async def list_reviews(
     payload=Depends(require_auth),
 ):
     with _actor(request, payload) as (service, proof, _, _):
-        ledger = service.ledger()
+        ledger = _ledger(service)
         rows = ledger.list(
             proof.principal_id,
             proof.workspace_id,
@@ -395,7 +621,7 @@ async def list_reviews(
 @router.get("/commands", dependencies=[Depends(_private)])
 async def recover_recent(request: Request, payload=Depends(require_auth)):
     with _actor(request, payload) as (service, proof, _, _):
-        ledger = service.ledger()
+        ledger = _ledger(service)
         owner, workspace = proof.principal_id, proof.workspace_id
         records = [
             record
@@ -417,18 +643,34 @@ def _receipt_missing() -> HTTPException:
     )
 
 
+def _review_unavailable() -> HTTPException:
+    return HTTPException(
+        404,
+        {"code": "review_unavailable", "message": "This check is no longer available."},
+        headers=_CACHE_HEADERS,
+    )
+
+
+_CHECK_RECEIPTS = ("guided:", "notice:", "check_open:", "check_open_uncounted:")
+
+
 @router.get("/commands/{command_id}", dependencies=[Depends(_private)])
 async def recover_command(request: Request, command_id: UUID, payload=Depends(require_auth)):
     with _actor(request, payload) as (service, proof, _, _):
-        ledger = service.ledger()
+        ledger = _ledger(service)
         owner, workspace = proof.principal_id, proof.workspace_id
         receipt = ledger.command(owner, workspace, str(command_id))
         if not receipt:
+            seen = ledger.receipt(owner, workspace, str(command_id))
+            if seen and seen["action"].startswith(_CHECK_RECEIPTS):
+                raise _review_unavailable()  # the review is retired; its receipt is no proof
             raise _receipt_missing()
         target = receipt["id"], receipt["revision"]
         record = ledger.get(owner, workspace, *target)
         if not record:
             raise _receipt_missing()
+        if receipt["action"].startswith(_CHECK_RECEIPTS):
+            return await _check_receipt(service, ledger, proof, receipt, record)
         try:
             item = await _disposition(service, record, receipt["action"])
         except StudySourceUnavailable as exc:
@@ -443,15 +685,199 @@ async def recover_command(request: Request, command_id: UUID, payload=Depends(re
         return item
 
 
+def _source_busy(service, proof) -> HTTPException:
+    """A source that cannot be read right now is a 503, unless access is gone (then a 404)."""
+    with service.actor(proof):
+        pass
+    return _store_unavailable()
+
+
+async def _check_receipt(service, ledger, proof, receipt: dict, record: dict) -> dict:
+    """A check receipt and whether its exact revision is still available."""
+    target = receipt["id"], receipt["revision"]
+    try:
+        available = await service.projection_source(record) is not None
+    except StudySourceUnavailable as exc:
+        raise _source_busy(service, proof) from exc
+    with service.actor(proof):
+        if not ledger.live_revisions(proof.principal_id, proof.workspace_id, [target]):
+            raise _review_unavailable()
+    return {
+        "command_id": receipt["command_id"],
+        "action": receipt["action"],
+        "review_id": receipt["id"],
+        "revision": receipt["revision"],
+        "accepted_at": receipt["created_at"],
+        "available": available,
+    }
+
+
+def _notice_href(review_id: str, revision: int, workspace: str) -> str:
+    query = urlencode(
+        {"study_review": review_id, "revision": revision, "guided": 1, "dt_workspace": workspace}
+    )
+    return "/responsibilities?" + query
+
+
+@router.get("/notices", dependencies=[Depends(_private)], response_model=DueNoticeList)
+async def list_notices(request: Request, payload=Depends(require_auth)):
+    with _actor(request, payload) as (service, proof, profile, _):
+        ledger = _ledger(service)
+        owner, workspace = proof.principal_id, proof.workspace_id
+        items = []
+        for row in ledger.list_notices(owner, workspace, 20):
+            record = ledger.get(owner, workspace, row["review_id"], row["revision"])
+            if record is None:
+                continue
+            try:
+                current = await service.projection_source(record)
+            except StudySourceUnavailable:
+                continue  # an unreadable source is not a withdrawal: omit it, change nothing
+            if current is None:
+                if profile.enabled:  # `enabled: false` suppresses nothing (8.4)
+                    ledger.suppress_notices(
+                        owner,
+                        workspace,
+                        "stale",
+                        review_id=row["review_id"],
+                        revision=row["revision"],
+                    )
+                continue
+            items.append(
+                DueNotice(
+                    notice_id=row["notice_id"],
+                    review_id=row["review_id"],
+                    revision=row["revision"],
+                    due_at=row["due_at"],
+                    available_at=row["available_at"],
+                    href=_notice_href(row["review_id"], row["revision"], workspace),
+                    why={
+                        "trigger": "check_due",
+                        "rule_id": "s1.check_due.v1",
+                        "scheduled_at": row["scheduled_at"],
+                        "due_at": row["due_at"],
+                        "window": row["window"],
+                    },
+                )
+            )
+        return DueNoticeList(items=items, count=len(items))
+
+
+@router.post(
+    "/notices/{notice_id}/acknowledge",
+    dependencies=[Depends(_private)],
+    response_model=GuidedNotice,
+)
+async def acknowledge_notice(
+    request: Request, notice_id: _OfferId, body: _NoticeAcknowledge, payload=Depends(require_auth)
+):
+    with _actor(request, payload, write=True) as (service, proof, _, _):
+        with service.actor(proof, write=True):
+            return _ledger(service).acknowledge_notice(
+                proof.principal_id,
+                proof.workspace_id,
+                notice_id,
+                str(body.command_id),
+                body.reason,
+            )
+
+
+@router.post(
+    "/notices/{notice_id}/stop", dependencies=[Depends(_private)], response_model=GuidedNotice
+)
+async def stop_notice(
+    request: Request, notice_id: _OfferId, body: _NoticeStop, payload=Depends(require_auth)
+):
+    with _actor(request, payload, write=True) as (service, proof, _, _):
+        with service.actor(proof, write=True):
+            return _ledger(service).stop_notice(
+                proof.principal_id, proof.workspace_id, notice_id, str(body.command_id)
+            )
+
+
+def _suppress_small_cells(value, *, minimum: int = 5):
+    """Replace every count below `minimum` with `None`. Returns the value and what was hidden."""
+    if isinstance(value, dict):
+        hidden = False
+        result = {}
+        for key, item in value.items():
+            result[key], flag = _suppress_small_cells(item, minimum=minimum)
+            hidden |= flag
+        return result, hidden
+    if isinstance(value, list):
+        pairs = [_suppress_small_cells(item, minimum=minimum) for item in value]
+        return [item for item, _ in pairs], any(flag for _, flag in pairs)
+    if type(value) is int and value < minimum:
+        return None, True
+    return value, False
+
+
+def _operator(request: Request, payload):
+    """Admin routes need a native session of their own and never return learner content."""
+    try:
+        _capture(request, payload)
+    except AccessError as exc:
+        raise HTTPException(404, _UNAVAILABLE, headers=_CACHE_HEADERS) from exc
+    return _container(request).study_reviews
+
+
+@router.get("/operator/summary", dependencies=[Depends(_private)])
+async def operator_summary(
+    request: Request,
+    days: Annotated[int, Query()] = 7,
+    since: Annotated[float | None, Query()] = None,
+    until: Annotated[float | None, Query()] = None,
+    payload=Depends(require_admin),
+):
+    if days not in (7, 30, 90):
+        raise HTTPException(422, "Choose 7, 30 or 90 days.", headers=_CACHE_HEADERS)
+    if since is not None or until is not None:
+        if (
+            since is None
+            or until is None
+            or not math.isfinite(since)
+            or not math.isfinite(until)
+            or since < 0
+            or since >= until
+        ):
+            raise HTTPException(422, "Choose a valid reporting window.", headers=_CACHE_HEADERS)
+    service = _operator(request, payload)
+    try:
+        _ledger(service)
+        summary = await service.operator_summary(days, since=since, until=until)
+    except (ProfileError, OwnerError, StudyReviewUnavailable) as exc:
+        raise _store_unavailable() from exc
+    counts = {key: value for key, value in summary.items() if key != "days"}
+    cells, suppressed = _suppress_small_cells(counts)
+    return {**cells, "days": days, "suppressed": suppressed}
+
+
+@router.get("/operator/outcome-links/verify", dependencies=[Depends(_private)])
+async def verify_outcome_links(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+    after: Annotated[str | None, Query(max_length=1024)] = None,
+    payload=Depends(require_admin),
+):
+    service = _operator(request, payload)
+    try:
+        _ledger(service)
+        return await service.verify_outcome_links(limit, after)
+    except InvalidVerifyCursor as exc:
+        raise HTTPException(422, "Invalid cursor.", headers=_CACHE_HEADERS) from exc
+    except (ProfileError, OwnerError, StudyReviewUnavailable) as exc:
+        raise _store_unavailable() from exc
+
+
 def _get(service, proof, review_id, revision):
-    record = service.ledger().get(proof.principal_id, proof.workspace_id, str(review_id), revision)
+    record = _ledger(service).get(proof.principal_id, proof.workspace_id, str(review_id), revision)
     if not record:
         raise StudyReviewNotFound()
     return record
 
 
 async def _exact_detail(service, proof, review_id, revision, *, include_custody=False):
-    ledger = service.ledger()
+    ledger = _ledger(service)
     target = (proof.principal_id, proof.workspace_id, str(review_id), revision)
     record = ledger.get(*target)
     current = None
@@ -502,10 +928,360 @@ async def detail(
     ] = False,
     payload=Depends(require_auth),
 ):
-    with _actor(request, payload) as (service, proof, _, _):
-        return await _exact_detail(
+    with _actor(request, payload) as (service, proof, profile, _):
+        found = await _exact_detail(
             service, proof, review_id, revision, include_custody=include_custody
         )
+        review = found["review"] if include_custody else found
+        if review is not None and review.get("result"):
+            held = await _held_back(service, proof, profile, review_id, revision)
+            review["held_back"] = int(held)
+            if held:
+                review["result"] = _without_held_question(review["result"])
+        return found
+
+
+async def _held_back(service, proof, profile, review_id, revision) -> bool:
+    """Whether the generated check question stays out of the result (FIRST_SLICE.md 6.3)."""
+    ledger = _ledger(service)
+    args = (proof.principal_id, proof.workspace_id, str(review_id), revision)
+    prospective = "private"
+    if ledger.guided_status(*args) is None:
+        record = ledger.get(*args)
+        if record is not None:
+            prospective, _ = await _prospective_binding(service, profile, record)
+    return ledger.held_back(*args, prospective)
+
+
+def _without_held_question(result: dict) -> dict:
+    return {**result, "questions": result["questions"][:-1]}
+
+
+async def _prospective_binding(service, profile, record: dict) -> tuple[str, str]:
+    """The binding a new guidance row would take, and why (FIRST_SLICE.md 6.1.1).
+
+    A withdrawn Practice entry is no review at all (404); an unreadable one only keeps this
+    review private. The ledger uses the answer only when it creates the row.
+    """
+    pin = record["source"]
+    if not profile.native_check:
+        return "private", "native_check_off"
+    if pin.get("kind") != "practice":
+        return "private", "not_practice"
+    reason = await service.port.bind_reason(record["workspace_id"], pin)
+    if reason == "withdrawn":
+        raise StudyReviewNotFound()
+    return ("practice", "bound") if reason == "bound" else ("private", reason)
+
+
+async def _guide_projection(service, proof, review_id, revision):
+    reviewed = await _exact_detail(service, proof, review_id, revision)
+    if not reviewed["result"] or reviewed["status"] == "withdrawn":
+        raise StudyReviewNotFound()
+    return reviewed
+
+
+def _native_unavailable() -> HTTPException:
+    return HTTPException(
+        503,
+        {
+            "code": "native_source_unavailable",
+            "message": "Practice is temporarily unavailable. Your check is still due.",
+        },
+        headers=_CACHE_HEADERS,
+    )
+
+
+def _invalid_command() -> HTTPException:
+    return HTTPException(422, "This command is not valid for this review.", headers=_CACHE_HEADERS)
+
+
+_CHOICE_SEPARATORS = re.compile(r"[,;，；\s]+")
+
+
+def _reference(item: CheckItem) -> str:
+    """The Practice answer key, with the option text for a choice item (FIRST_SLICE.md 6.1.2)."""
+    answer = item.correct_answer.strip()
+    if not item.options:
+        return answer
+    parts = {part.upper() for part in _CHOICE_SEPARATORS.split(answer) if part}
+    chosen = [
+        key
+        for key, text in item.options.items()
+        if key.upper() in parts or text.strip().casefold() == answer.casefold()
+    ]
+    return "; ".join(f"{key}. {item.options[key]}" for key in chosen) or answer
+
+
+def _write(service, proof):
+    """Authority re-validated with no await before the learner-originated ledger write.
+
+    The router awaits Practice between its first actor check and the write; a poll that observed
+    a revocation in that gap must stop tx1 (FIRST_SLICE.md 6.9, AC-8, AC-67 c).
+    """
+    return service.actor(proof, write=True)
+
+
+async def _apply(service, ledger, proof, profile, record: dict, args, command, binding: str):
+    """Run one guided command and return the guidance projection (one ledger write path each).
+
+    A practice-bound `check` or `rate` is the native path of FIRST_SLICE.md 2.4: tx1, then the
+    one Practice write through the port (which commits tx2 before it releases the key). A
+    command whose receipt exists is a replay: it writes nothing and projects the link's true
+    state.
+    """
+    owner, workspace, review_id, revision = args
+    action = command.action
+    command_id = None if command.command_id is None else str(command.command_id)
+    window = None if command.window is None else command.window.model_dump()
+    answer = command.answer.strip() if action == "check" else command.answer
+    current = ledger.guided(*args, binding)
+    practice = current["binding"] == "practice"
+    options = {
+        "pilot_ends_at": profile.ends_at.timestamp(),
+        "binding": binding,
+        "due_notices": profile.due_notices,
+    }
+    shared = {
+        "answer": answer,
+        "command_id": command_id,
+        "confidence": command.confidence,
+        "self_assessment": command.self_assessment,
+        "remind": command.remind,
+        "window": window,
+    }
+    if action == "rate" and not practice:
+        raise StudyReviewConflict("Guided review action is unavailable")
+    if not (practice and action in {"check", "rate"}):
+        with _write(service, proof):
+            return ledger.guided_action(*args, command.version, action, **shared, **options)
+    if command_id is None:
+        raise _invalid_command()
+    pin = record["source"]
+    if ledger.command(owner, workspace, command_id) is not None:
+        # Replay: the receipt exists, so nothing is written and Practice is not read.
+        with _write(service, proof):
+            if action == "check":
+                return ledger.guided_action(*args, command.version, action, **shared, **options)
+            ledger.rate(
+                *args,
+                command.version,
+                command_id=command_id,
+                rating=command.rating,
+                entry_id=int(pin["item_id"]),
+                entry_version=0,
+            )
+            return ledger.guided(*args, binding)
+    wanted = "due" if action == "check" else "submitted"
+    if current["version"] != command.version or current["phase"] != wanted:
+        raise StudyReviewConflict("Guided review version changed")
+    native_owner = service.native_write_owner()
+    if native_owner is None:
+        raise _store_unavailable()  # only the process holding the store lock writes Practice
+    try:
+        item = await service.port.check_item(workspace, pin)
+        preceded = (
+            await service.port.native_since(
+                workspace, item.entry_id, current["scheduled_at"], exclude=(review_id, revision)
+            )
+            is not None
+        )
+    except NativeUnavailable as exc:
+        raise _native_unavailable() from exc
+    if service.native_write_owner() is not native_owner:
+        raise _store_unavailable()
+    if action == "check" and item.kind == "prose":
+        if command.confidence is not None:  # the rating step, not this one, makes the link
+            raise StudyReviewConflict("Guided review action is unavailable")
+        with _write(service, proof):
+            return ledger.guided_action(*args, command.version, action, **shared, **options)
+    if (action == "check") != (item.kind == "objective"):
+        raise StudyReviewConflict("Guided review action is unavailable")
+    with _write(service, proof):  # no await from here to the end of tx1
+        if action == "check":
+            frozen = ledger.submit_check(
+                *args,
+                command.version,
+                command_id=command_id,
+                answer=answer,
+                confidence=command.confidence,
+                entry_id=item.entry_id,
+                entry_version=item.version,
+                correct=bool(item.grade(answer)),
+                preceded_by_native=preceded,
+            )
+        else:
+            frozen = ledger.rate(
+                *args,
+                command.version,
+                command_id=command_id,
+                rating=command.rating,
+                entry_id=item.entry_id,
+                entry_version=item.version,
+                preceded_by_native=preceded,
+            )
+    service._crash("after_tx1")
+    if not frozen["replayed"]:
+        op = CheckOp.from_frozen(frozen, owner_id=owner, review_id=review_id, revision=revision)
+        await service.port.record(workspace, pin, op, ledger)  # recorded, refused or pending
+    return ledger.guided(*args, binding)
+
+
+async def _native_view(service, record: dict, guide: dict) -> dict:
+    """What only Practice can supply for a practice-bound review: the item, key and practice."""
+    phase, pin, workspace = guide["phase"], record["source"], record["workspace_id"]
+    extra: dict = {"practised_at": None}
+    if phase in {"scheduled", "due"}:
+        extra["practised_at"] = await service.port.practised_at(
+            workspace,
+            pin,
+            guide["scheduled_at"],
+            exclude=(record["id"], record["revision"]),
+        )
+    if phase not in {"due", "submitted", "checked"}:
+        return extra
+    try:
+        item = await service.port.check_item(workspace, pin)
+    except NativeUnavailable as exc:
+        if phase == "due":
+            raise _native_unavailable() from exc
+        return extra  # the outcome stays readable while Practice is busy
+    extra["question"] = item.question
+    extra["check"] = GuidedCheckItem(kind=item.kind, options=item.options, multi=item.multi)
+    if phase in {"submitted", "checked"}:
+        extra["reference"] = _reference(item)
+    return extra
+
+
+async def _guide_source(service, ledger, proof, args):
+    """The exact-revision projection; an unreadable Practice source is 503 once a check exists.
+
+    A withdrawn source, a lost scope or an unknown review is the generic 404. When the review's
+    own Practice entry cannot be read at all, a due check is told it is still due (nothing is
+    written, AC-23), and a check already submitted is told the state cannot be confirmed right
+    now. Neither claims a result.
+    """
+    try:
+        await _guide_projection(service, proof, args[2], args[3])
+    except StudySourceUnavailable as exc:
+        status = ledger.guided_status(*args)
+        record = ledger.get(*args)
+        if exc.code == "unavailable" and status is not None and record is not None:
+            if record["source"].get("kind") == "practice":
+                if status["phase"] == "due":
+                    raise _native_unavailable() from exc
+                if status["phase"] in {"submitted", "checked"}:
+                    raise _store_unavailable() from exc
+        raise
+
+
+async def _guide(request, payload, review_id, revision, command=None):
+    writing = command is not None
+    with _actor(request, payload, write=writing) as (service, proof, _, _):
+        ledger = _ledger(service)
+        args = (proof.principal_id, proof.workspace_id, str(review_id), revision)
+        await _guide_source(service, ledger, proof, args)
+        record = ledger.get(*args)
+        if record is None:
+            raise StudyReviewNotFound()
+        with service.actor(proof, write=writing) as (profile, _):
+            fresh = ledger.guided_status(*args) is None
+            binding, reason = ("private", "")
+            if fresh:
+                binding, reason = await _prospective_binding(service, profile, record)
+            try:
+                if command is None:
+                    guide = ledger.guided(*args, binding)
+                else:
+                    guide = await _apply(
+                        service, ledger, proof, profile, record, args, command, binding
+                    )
+            except ValueError as exc:
+                raise _invalid_command() from exc
+            if fresh and command is not None:
+                logger.info(
+                    "study_review.guidance_bound",
+                    extra={
+                        "event": "study_review.guidance_bound",
+                        "review_id": args[2],
+                        "revision": revision,
+                        "binding": guide["binding"],
+                        # another first command may have bound the row before this one
+                        "reason": reason
+                        if guide["binding"] == binding
+                        else "bound_by_other_request",
+                    },
+                )
+            native = (
+                await _native_view(service, record, guide) if guide["binding"] == "practice" else {}
+            )
+        # The pin may be revoked while the owner's state is read or written.
+        try:
+            reviewed = await _guide_projection(service, proof, review_id, revision)
+        except StudySourceUnavailable as exc:
+            raise _source_busy(service, proof) from exc  # saved, but the reply cannot be built
+        question_only = guide["phase"] == "due"
+        return StudyReviewGuidedView(
+            id=str(review_id),
+            revision=revision,
+            source_kind=reviewed.get("source_kind", "chat"),
+            can_write=profile.active(),
+            can_remind=profile.due_notices == "visible",  # V6: `shadow` shows no remind control
+            **{
+                key: None if question_only else reviewed.get(key)
+                for key in ("title", "source_title", "source_label", "source_href")
+            },
+            **{**guide, **native},
+        )
+
+
+@router.get(
+    "/{review_id}/guided", dependencies=[Depends(_private)], response_model=StudyReviewGuidedView
+)
+async def guided(
+    request: Request,
+    review_id: UUID,
+    revision: Annotated[int, Query(ge=1, le=_MAX_SQLITE_INTEGER)],
+    payload=Depends(require_auth),
+):
+    return await _guide(request, payload, review_id, revision)
+
+
+@router.post(
+    "/{review_id}/guided", dependencies=[Depends(_private)], response_model=StudyReviewGuidedView
+)
+async def guided_action(
+    request: Request,
+    review_id: UUID,
+    command: StudyReviewGuidedCommand,
+    payload=Depends(require_auth),
+):
+    return await _guide(request, payload, review_id, command.revision, command)
+
+
+@router.post(
+    "/{review_id}/guided/open",
+    dependencies=[Depends(_private)],
+    response_model=StudyReviewCheckOpenResult,
+)
+async def guided_open(
+    request: Request,
+    review_id: UUID,
+    command: StudyReviewCheckOpen,
+    payload=Depends(require_auth),
+):
+    with _actor(request, payload, write=True) as (service, proof, _, _):
+        await _guide_projection(service, proof, review_id, command.revision)
+        with _write(service, proof):
+            counted = _ledger(service).record_check_open(
+                proof.principal_id,
+                proof.workspace_id,
+                str(review_id),
+                command.revision,
+                str(command.command_id),
+                command.entry,
+            )
+    return StudyReviewCheckOpenResult(counted=counted)
 
 
 @router.post("/{review_id}/action", dependencies=[Depends(_private)])
@@ -521,9 +1297,13 @@ async def action(
             if (await service.project(record))["status"] == "withdrawn":
                 raise StudyReviewNotFound()
         with service.actor(proof, write=True):
-            row = service.ledger().action(
-                proof.principal_id, proof.workspace_id, str(review_id),
-                operation.revision, operation.action, note=operation.note,
+            row = _ledger(service).action(
+                proof.principal_id,
+                proof.workspace_id,
+                str(review_id),
+                operation.revision,
+                operation.action,
+                note=operation.note,
                 command_id=str(operation.command_id) if operation.command_id else None,
             )
         service.notify()
@@ -537,7 +1317,9 @@ def _literal_review_block(text: str) -> str:
     return f"{fence}\n{text}\n{fence}"
 
 
-def _review_markdown(title: str, revision: int, result: dict, *, learning: bool) -> str:
+def _review_markdown(
+    title: str, revision: int, result: dict, *, learning: bool, held_back: bool = False
+) -> str:
     parts = ["# Study review", _literal_review_block(title), f"Revision {revision}", "## Recap"]
     parts.extend(_literal_review_block(row["text"]) for row in result["recap"])
     parts.extend(
@@ -554,6 +1336,8 @@ def _review_markdown(title: str, revision: int, result: dict, *, learning: bool)
                 _literal_review_block(f"{row['question']}\n\nAnswer: {row['answer']}"),
             ]
         )
+    if held_back:
+        parts.append("One question is held back for your later check.")
     sections = [*result["recap"], result["worked_example"], *result["questions"]]
     citations = {
         (item["message_id"], item["quote"]) for row in sections for item in row["citations"]
@@ -577,14 +1361,21 @@ async def download(
     revision: Annotated[int, Query(ge=1)],
     payload=Depends(require_auth),
 ):
-    with _actor(request, payload) as (service, proof, _, _):
+    with _actor(request, payload) as (service, proof, profile, _):
         reviewed = await _exact_detail(service, proof, review_id, revision)
         result = reviewed["result"]
         if not result:
             raise StudyReviewNotFound()
+        held = await _held_back(service, proof, profile, review_id, revision)
+        if held:
+            result = _without_held_question(result)
         return Response(
             _review_markdown(
-                reviewed["title"], revision, result, learning=bool(reviewed.get("source_kind"))
+                reviewed["title"],
+                revision,
+                result,
+                learning=bool(reviewed.get("source_kind")),
+                held_back=held,
             ),
             media_type="text/markdown",
             headers={

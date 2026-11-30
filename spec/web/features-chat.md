@@ -571,7 +571,9 @@ the purpose marker. Purpose isolation continues when flags are disabled.
 The accepted script remains transient. Strict speech validation checks raw and
 permitted-prepared script hashes/counts, target/narration revisions, the whole
 nontruncated receipt, matching media types, base64 bounds and decoded audio SHA-256
-before audio creation. Only the current attempt's zero-start, unskipped continuous
+before audio creation. The base64 alphabet and padding are checked without a
+stack-growing repeated pattern, including for multi-megabyte narration payloads.
+Only the current attempt's zero-start, unskipped continuous
 played ranges through natural end can complete a full Home narration. Missing
 receipt/attempt evidence, errors, seeking, gaps, implausibly short audio, recap or
 clarification cannot complete the source unit. Numeric range comparisons use a

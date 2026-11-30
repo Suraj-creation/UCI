@@ -71,6 +71,41 @@ def test_worker_recovery_budget_ends_without_remote_progress(monkeypatch):
     assert len(attempts) == 3
 
 
+def test_replacement_at_the_end_of_an_outage_has_time_to_register(monkeypatch):
+    client = Client("w_u2-access", b"s" * 32, 9001)
+    stop = Stop()
+    old, replacement = tuple((str(uuid4()), str(uuid4())) for _ in range(2))
+    holders = iter((old, replacement))
+    registrations = []
+    now = 0
+    claims = 0
+
+    def register():
+        client._holder = next(holders)
+        registrations.append(client.holder)
+
+    def claim():
+        nonlocal claims, now
+        claims += 1
+        if claims == 1:
+            raise Unavailable("claim_unavailable")
+        if claims == 2:
+            now = 59
+            raise StaleHolder("stale_incarnation")
+        stop.set()
+        return None
+
+    def wait():
+        nonlocal now
+        now += 2
+
+    monkeypatch.setattr(client, "challenge_hello", register)
+    monkeypatch.setattr(client, "claim", claim)
+    monkeypatch.setattr(client, "wait", wait)
+    assert run(client, stop=stop, monotonic=lambda: now) == 0
+    assert registrations == [old, replacement]
+
+
 def test_same_owner_retirement_is_terminal_but_new_owner_allows_hello(monkeypatch):
     client = Client("w_u2-learning", b"s" * 32, 9001)
     client._holder = (str(uuid4()), str(uuid4()))

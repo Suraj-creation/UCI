@@ -76,6 +76,8 @@ const EASE_CLASS =
 const MENU_WIDTH = 210;
 
 interface RowMenu {
+  modal: HTMLElement | null;
+  viaKeyboard: boolean;
   href: string;
   folded: boolean;
   position: FloatingMenuPosition;
@@ -115,6 +117,7 @@ export function SidebarNav({
   const [railMenu, setRailMenu] = useState<FloatingMenuPosition | null>(null);
   const menuRootRef = useRef<HTMLDivElement>(null);
   const menuAnchorRef = useRef<HTMLElement | null>(null);
+  const pendingArrangeFocus = useRef<{ modal: HTMLElement; href: string } | null>(null);
 
   // Hydrate after first paint so the server and the client agree on the
   // shipped order, then settle into this machine's arrangement.
@@ -188,7 +191,20 @@ export function SidebarNav({
   });
 
   useEffect(() => {
-    if (!menu && !railMenu) return;
+    if (!menu && !railMenu) {
+      const pending = pendingArrangeFocus.current;
+      pendingArrangeFocus.current = null;
+      if (pending) {
+        const triggers = pending.modal.querySelectorAll<HTMLButtonElement>("[data-arrange-href]");
+        Array.from(triggers).find((trigger) => trigger.dataset.arrangeHref === pending.href)?.focus();
+      }
+      return;
+    }
+    if (menu?.modal && menu.viaKeyboard) {
+      menuRootRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
+        ?.focus({ preventScroll: true });
+    }
     const closeOutside = (event: MouseEvent) => {
       const target = event.target as Node;
       if (
@@ -199,7 +215,16 @@ export function SidebarNav({
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenus();
+      if (event.key !== "Escape") return;
+      const target = event.target;
+      if (
+        !event.defaultPrevented && menu?.modal && target instanceof Node &&
+        (menuRootRef.current?.contains(target) || menuAnchorRef.current?.contains(target))
+      ) {
+        event.preventDefault();
+        menuAnchorRef.current?.focus({ preventScroll: true });
+      }
+      closeMenus();
     };
     const closeOnViewportChange = (event: Event) => {
       const target = event.target;
@@ -342,8 +367,15 @@ export function SidebarNav({
         href,
         folded,
         position: placeMenu(anchor.getBoundingClientRect(), MENU_WIDTH),
+        modal: anchor.closest<HTMLElement>('[role="dialog"][aria-modal="true"]'),
+        viaKeyboard: event.detail === 0,
       });
     };
+
+  const closeMenuAfterAction = () => {
+    if (menu?.modal) pendingArrangeFocus.current = { modal: menu.modal, href: menu.href };
+    closeMenus();
+  };
 
   const renderRow = (href: string, drag: DragSort, folded: boolean) => {
     const entry = NAV_BY_HREF.get(href);
@@ -413,6 +445,7 @@ export function SidebarNav({
           key={`${href}-arrange`}
           type="button"
           data-no-drag
+          data-arrange-href={href}
           onClick={openRowMenu(href, folded)}
           aria-label={t("Arrange {{feature}}", { feature: label })}
           aria-haspopup="menu"
@@ -517,6 +550,9 @@ export function SidebarNav({
               ref={menuRootRef}
               position={menu.position}
               label={t("Arrange sidebar")}
+              onBlur={menu.modal ? (event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) closeMenus();
+              } : undefined}
             >
               <MenuRow
                 icon={menu.folded ? ArrowUpFromLine : ArrowDownToLine}
@@ -528,7 +564,7 @@ export function SidebarNav({
                   // Folding something shows where it went; unfolding leaves the
                   // group open so the next one is one click away.
                   showMore(true);
-                  closeMenus();
+                  closeMenuAfterAction();
                 }}
               />
               {resolved.customized ? (
@@ -542,13 +578,13 @@ export function SidebarNav({
                         order: [...PRIMARY_NAV_HREFS],
                         collapsed: [...DEFAULT_COLLAPSED_NAV],
                       });
-                      closeMenus();
+                      closeMenuAfterAction();
                     }}
                   />
                 </>
               ) : null}
             </FloatingPanel>,
-            document.body,
+            menu.modal ?? document.body,
           )
         : null}
     </nav>
@@ -701,11 +737,13 @@ function FloatingPanel({
   ref,
   position,
   label,
+  onBlur,
   children,
 }: {
   ref: React.RefObject<HTMLDivElement | null>;
   position: FloatingMenuPosition;
   label: string;
+  onBlur?: React.FocusEventHandler<HTMLDivElement>;
   children: React.ReactNode;
 }) {
   return (
@@ -713,6 +751,7 @@ function FloatingPanel({
       ref={ref}
       role="menu"
       aria-label={label}
+      onBlur={onBlur}
       style={{
         left: position.left,
         top: position.top,

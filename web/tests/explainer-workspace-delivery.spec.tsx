@@ -10,6 +10,7 @@ import { lessonUnitsMetadata } from "@/lib/lesson-units";
 const caps = vi.hoisted(() => ({ explorations: true, reader: true, generation: true, grounded_exploration_anchors: true,
   explainer: true, quiet: true, atomic_retirement: true, guarded_admission: true, checkpoint_cas: true,
   explanation_narration: true, strict_narration: true }));
+const principal = vi.hoisted(() => ({ principal: "single-user", resolution: "confirmed" as const }));
 const content = "The first complete concept is displayed.";
 // Opaque here: the figures flag is off, so only the live reconcile is checked.
 const FIGURES = [{ v: "fig1", unit_id: "writer-sent" }];
@@ -30,7 +31,12 @@ vi.mock("next/dynamic", async original => {
   return { default: (loader: Parameters<typeof dynamic>[0], options: Parameters<typeof dynamic>[1]) =>
     String(loader).includes("ChatMessageList") ? dynamic(loader, options) : () => null };
 });
-vi.mock("@/lib/recovery-principal", () => ({ recoveryPrincipal: () => "single-user", recoveryAccountRevision: () => 0, RECOVERY_PRINCIPAL_CHANGED: "fixture:principal" }));
+vi.mock("@/lib/recovery-principal", () => ({
+  recoveryPrincipal: () => principal.principal,
+  recoveryPrincipalSnapshot: () => principal,
+  recoveryAccountRevision: () => 0,
+  RECOVERY_PRINCIPAL_CHANGED: "fixture:principal",
+}));
 vi.mock("@/features/capabilities/useCapabilityCatalog", () => ({ useCapabilityCatalog: () => ({
   capabilities: [{ value: "", label: "Chat", allowedTools: [], defaultTools: [] }],
   visibleCapabilities: [{ value: "", label: "Chat", allowedTools: [] }], isLoading: false,

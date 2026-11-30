@@ -594,7 +594,12 @@ async def test_test_message_cost_opt_in_keeps_tracking_store_unsupported(surface
     assert response.status_code == 200, response.text
     record = response.json()["record"]
     path = f"responsibilities/{record['responsibility_id']}/effects/{uuid4()}"
-    for query in ("", "?include_decision=true&include_cost=true"):
+    for query in (
+        "",
+        "?include_decision=true&include_cost=true",
+        "?include_decision=true&include_review_expiry=true",
+        "?include_decision=true&include_cost=true&include_review_expiry=true",
+    ):
         assert (
             error(await surface.client.get(path + query), 404, "not_applied")
             == "effects_unsupported"

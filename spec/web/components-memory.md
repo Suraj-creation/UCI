@@ -21,6 +21,7 @@ State/data flow: every component is client-side and fetches from `/api/memory/*`
 - `web/components/memory/MemoryRunPanel.tsx`.
 - `web/components/memory/MemorySection.tsx`.
 - `web/components/memory/MemoryWorkbench.tsx`.
+- `web/components/memory/MemoryWorkbench.module.css`.
 - `web/components/memory/useMemoryRun.ts`.
 
 ## Interface
@@ -35,6 +36,7 @@ State/data flow: every component is client-side and fetches from `/api/memory/*`
 - `[web/components/memory/MemoryGraph.tsx:MemoryGraph]` no props; SVG graph (pan/zoom, hover tooltip, 2-hop BFS highlight, cluster halos, layer toggles) built by `buildGraph(fetchMemorySnapshot())` from `@/lib/memory-graph`; re-exports types `GraphNode`, `GraphEdge`, `MemoryGraph`.
 
 ## Invariants
+- Workbench layout follows the content width after the AppShell sidebar. Compact L1 puts surface selectors above the snapshot. Compact L2/L3 put document selectors, preview and run controls in vertical order. At wider content widths the workbenches use side-by-side panes with independent scrolling.
 - Run lifecycle: start (`POST /api/memory/runs/start`, body `{layer,key,mode,budget,iterations,llm_selection,language}`) -> `attach(runId, since)` reads `GET /runs/{id}/events?since=N` as an SSE-like stream (frames separated by blank line); events are de-duplicated by `seq`; the terminal frame is `stage === "run_ended"` (clears the persisted run id). If the stream ends without a terminal event the hook `reconcile()`s via `GET /runs/{id}`.
 - Persistence: the active run id per `(layer,key)` is stored under `dt:memory:active-run:{layer}:{key}` (localStorage via `browserStorage`); on mount the hook re-attaches if the server still has the run, otherwise looks up `GET /runs?layer=&key=`. Switching docs resets state and re-attaches for the new doc; a ref guard prevents duplicate reconnects.
 - Reconnect after a stream error is a fixed 1000 ms `setTimeout`; aborts (`AbortError`) never reconnect.

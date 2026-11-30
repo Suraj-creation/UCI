@@ -331,3 +331,18 @@ async def test_evaluation_lifespan_shutdown_failure_rejects_generation(tmp_path,
     with pytest.raises(RuntimeError, match="shutdown"):
         await evaluation_app.serve(tmp_path, 0)
     assert not (tmp_path / "shutdown-complete").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows runs the N8 AppContainer phases")
+@pytest.mark.parametrize("phase", ["n8-native", "n8-browser"])
+def test_n8_phases_report_not_run_off_windows(monkeypatch, capsys, phase):
+    from scripts import verify_responsibility_slice as runner
+
+    monkeypatch.setattr(runner.sys, "argv", ["verify", "--phase", phase])
+    monkeypatch.setattr(runner, "fresh_home", None)  # never reached
+    with pytest.raises(SystemExit) as stopped:
+        runner.main()
+    assert stopped.value.code == 2
+    assert f"{phase}: NOT RUN: the N8 AppContainer worksheet requires Windows 11 x64" in (
+        capsys.readouterr().out
+    )

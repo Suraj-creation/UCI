@@ -131,11 +131,12 @@ function LoginPageContent() {
           </div>
 
           {/* Error message */}
-          {error && (
-            <p className="text-sm text-red-500 bg-red-500/10 rounded-lg px-3 py-2">
-              {error}
-            </p>
-          )}
+          <p
+            role="alert"
+            className={error ? "rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500" : "sr-only"}
+          >
+            {error}
+          </p>
 
           {/* Submit */}
           <button

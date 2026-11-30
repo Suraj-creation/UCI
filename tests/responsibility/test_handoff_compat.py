@@ -163,10 +163,23 @@ COMPUTER_PATHS = {
 }
 BASELINE_COMPUTER_READ = "aba480aff81198954495ffaf12cd3235546793f67cd170282d6429b5ed64ab81"
 BASELINE_COMPUTER_VIEW = "1443536322ed9319244431ebe643c9bba63a79b2fef8ee2077cdefdbdd672685"
-# Canonical OpenAPI after projecting out later responsibility additions. This combines
-# main at 3768f9e4 with the original Slice 1 contract and the additive Coworker model
-# options and speech selection metadata from f25cd9627.
-BASELINE_OPENAPI = "1ce3e2d43431f555b8b42bcf9868ce398467ed9373cec9dd6b91da85b9ab0fbc"
+# The legacy tracking and Inbox cut at ee344ab60. Other product routes can grow
+# independently. The complete generated document still matches the checked-in export.
+LEGACY_PATHS = {
+    "/api/responsibilities/v1/" + suffix
+    for suffix in (
+        "availability", "commands", "commands/{command_id}", "events",
+        "responsibilities/{id}", "snapshot",
+    )
+} | {INBOX_PATH}
+LEGACY_SCHEMAS = {
+    "AcceptedScope", "Admit", "Availability", "Cancel", "CommandEnvelope", "CommandResult",
+    "CurrentVersions", "HistoryEntry", "InboxDecision", "InboxPage", "InboxReconciliation",
+    "InboxResult", "InboxView", "OccurrenceReport", "Pause", "ResponsibilityDetail",
+    "ResponsibilityErrorDetail", "ResponsibilityState", "ResponsibilitySummary",
+    "ResponsibilityTransportError", "Resume", "Revise", "ScopeInput", "Snapshot",
+}
+BASELINE_LEGACY_RESPONSIBILITIES = "6b5e424dfc07c9344c85bbcd38e61c63a7cec165ffe8d26497b451da4dfa0e84"
 BASELINE_PROTOCOL = "2905b4c165f9580ca68b25e085835ab3f83a1ff2fd5c33d90f33faa4c37d7f1e"
 
 
@@ -345,52 +358,38 @@ def rendered_openapi():
     return json.loads(render_contracts()["openapi.json"])
 
 
-def test_openapi_existing_paths_and_components_unchanged():
+def test_openapi_existing_responsibility_paths_and_components_unchanged():
     committed_text = (ROOT / "web/contracts/schema/openapi.json").read_text(encoding="utf-8")
     from deeptutor.api.contracts.export import render_contracts
 
     assert render_contracts()["openapi.json"] == committed_text
-    for document in (json.loads(committed_text), rendered_openapi()):
-        schemas = document["components"]["schemas"]
-        assert canonical_digest(document["paths"][COMPUTER_PATH]) == BASELINE_COMPUTER_READ
-        assert canonical_digest(schemas["ComputerView"]) == BASELINE_COMPUTER_VIEW
-        assert {NEW_PATH, ACCOUNTING_PATH} <= document[
-            "paths"
-        ].keys() and NEW_COMPONENTS <= schemas.keys()
-        for path, operation_id, view in (
-            (NEW_PATH, "responsibility_v1_planning_handoff_get", "PlanningHandoffView"),
-            (ACCOUNTING_PATH, "responsibility_v1_accounting_get", "ResponsibilityAccountingView"),
-        ):
-            operation = document["paths"][path]["get"]
-            assert operation["operationId"] == operation_id
-            response_schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
-            if path == ACCOUNTING_PATH:
-                assert response_schema == {
-                    "anyOf": [
-                        {"$ref": "#/components/schemas/ResponsibilityAccountingView"},
-                        {"$ref": "#/components/schemas/CombinedAccountingView"},
-                    ],
-                    "title": "Response Responsibility V1 Accounting Get",
-                }
-            else:
-                assert response_schema["$ref"].endswith("/" + view)
-            del document["paths"][path]
-        additive_paths = (
-            EFFECT_PATHS
-            | U2_PATHS
-            | OCCURRENCE_PATHS
-            | MEMORY_PATHS
-            | COMPUTER_PATHS
-            | {INBOX_PATH}
-        )
-        assert additive_paths <= document["paths"].keys()
-        for path in additive_paths:
-            del document["paths"][path]
-        for name in NEW_COMPONENTS:
-            del schemas[name]
-        # All pre-existing paths and components must match the reviewed baseline.
-        assert (len(document["paths"]), len(schemas)) == (571, 398)
-        assert canonical_digest(document) == BASELINE_OPENAPI
+    document = json.loads(committed_text)
+    paths, schemas = document["paths"], document["components"]["schemas"]
+    assert canonical_digest(paths[COMPUTER_PATH]) == BASELINE_COMPUTER_READ
+    assert canonical_digest(schemas["ComputerView"]) == BASELINE_COMPUTER_VIEW
+    assert NEW_COMPONENTS <= schemas.keys()
+    assert (
+        EFFECT_PATHS | U2_PATHS | OCCURRENCE_PATHS | MEMORY_PATHS | COMPUTER_PATHS
+        | {NEW_PATH, ACCOUNTING_PATH}
+    ) <= paths.keys()
+    assert canonical_digest([
+        {path: paths[path] for path in LEGACY_PATHS},
+        {name: schemas[name] for name in LEGACY_SCHEMAS},
+    ]) == BASELINE_LEGACY_RESPONSIBILITIES
+    handoff = paths[NEW_PATH]["get"]
+    assert handoff["operationId"] == "responsibility_v1_planning_handoff_get"
+    assert handoff["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/PlanningHandoffView",
+    }
+    accounting = paths[ACCOUNTING_PATH]["get"]
+    assert accounting["operationId"] == "responsibility_v1_accounting_get"
+    assert accounting["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "anyOf": [
+            {"$ref": "#/components/schemas/ResponsibilityAccountingView"},
+            {"$ref": "#/components/schemas/CombinedAccountingView"},
+        ],
+        "title": "Response Responsibility V1 Accounting Get",
+    }
 
 
 def test_effect_cost_and_expiry_are_opt_in_and_additive_to_existing_exact_review():

@@ -488,3 +488,9 @@ Independent review: owner-fix-review.md returned NEEDS FIXES with 1 Important fi
 - Some unit-test gaps (retry timer cleanup on unmount, the lazy fallback chain).
 
 The ruling ledger in the private evidence now has two more `Ruling:` lines, which record the decisions above.
+
+## Linux replay, 2026-11-23
+
+This is still not the Windows qualification. The host ran Ubuntu 24.04.5 LTS (kernel 6.18.44 x86_64) with CPython 3.13.18, SQLite 3.53.1, Node 22.23.5 and Playwright 1.57.0. Chrome for Testing 153.0.8010.12 stood in for the pinned Chromium 143, so qualification on the pinned build remains Pending. Fonts were the runner's local fixture fallbacks.
+
+At base `fc14458`, packaged `--phase companion-browser` failed both projects on an ambiguous composer status locator. After that was scoped, a second packaged run failed `companion-desktop` on unrouted pilot reads and `companion-mobile` on the German draft button at 206 px. The first two causes are stale audit expectations after `43c5ead`, `d372af2` and `4ce974e`; the third is a product defect. Each correction is in [web tests](../../../web/tests.md#companion-audit-linux-replay--2026-11-23). After them, `companion-browser` passed both projects in each of two packaged runs (standalone builds `gzMh7fRcTBQAARWnQlJjB` and `cdj6WrCPm91lTw-k7oN_k`), with 2 expected and zero skipped, unexpected or flaky results per run. The model leaf remained the deterministic fixture and off-origin requests stayed blocked. A physical keyboard, microphone, speech providers and devices remain outside this evidence.

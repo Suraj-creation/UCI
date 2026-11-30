@@ -2,6 +2,8 @@
 
 **Branch** `work` · **Reviewed** November 21, 2026 · **Revision** `b16f374f78972e348d2e5270d06f994eee3b07d7`
 
+For current navigation, availability, and the private learning pilots, see the [November 25 product walkthrough](../../spec/egm/persistent-personal-agent/implementation/coworker_personal_agent_product_state_2026-11-25.md).
+
 **Coworker** is a web panel for talking to AVEN in the current conversation. **Responsibilities** is where an eligible user saves an outcome for tracking, reviews decisions and results, and uses the work tools available for that record. A separate review connects the two. [Coworker delivery](../../spec/egm/persistent-personal-agent/implementation/companion_interaction_delivery_2026-11-14.md) · [Responsibilities UI](../../spec/web/features-responsibilities.md).
 
 ## Where the features are available

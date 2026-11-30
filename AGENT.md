@@ -2,6 +2,10 @@
 
 Agent-native learning platform: Python backend (`deeptutor/`), Next.js web app (`web/`), Typer CLI (`deeptutor_cli/`). No native mobile app; the web app is responsive.
 
+## Engineering workflow
+
+Invoke `$engineering-workflow` in Codex, `/engineering-workflow` in Claude Code, or say “Use WORKFLOW.md” with your brief. Follow [WORKFLOW.md](WORKFLOW.md) for the route, ownership, review and completion gates. For a small, explicit change, give the user a brief reason and the planned check before continuing in the same chat. For substantial work or an explicit full-route request, a fresh named Plan chat writes the spec and launches standalone Implement and Review chats in order. Scope, project approvals and the requested Git destination still apply.
+
 ## Map
 - Architecture and contracts: `spec/README.md` (start here), per-package contracts under `spec/backend`, `spec/web`, `spec/cli-infra`, `spec/tests`. Reports: `spec/VERIFICATION_REPORT.md`, `spec/DRIFT_REPORT.md`.
 - Upstream design notes: `AGENTS.md`. CLI usage: `SKILL.md`.

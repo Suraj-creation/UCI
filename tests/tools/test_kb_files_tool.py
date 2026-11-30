@@ -15,6 +15,7 @@ import pytest
 
 from deeptutor.agents._shared.tool_composition import (
     AUTO_MOUNTED_TOOLS,
+    OwnerToolPolicy,
     ToolMountFlags,
     compose_enabled_tools,
 )
@@ -72,6 +73,7 @@ class TestRegistration:
 class TestMountGate:
     def test_mounts_with_a_knowledge_base_attached(self) -> None:
         tools = compose_enabled_tools(
+            owner_policy=OwnerToolPolicy.standard(),
             registry=_EmptyRegistry(),
             requested_tools=[],
             optional_whitelist=[],
@@ -81,6 +83,7 @@ class TestMountGate:
 
     def test_absent_without_a_knowledge_base(self) -> None:
         tools = compose_enabled_tools(
+            owner_policy=OwnerToolPolicy.standard(),
             registry=_EmptyRegistry(),
             requested_tools=[],
             optional_whitelist=[],
@@ -91,6 +94,7 @@ class TestMountGate:
     def test_coexists_with_an_exclusive_knowledge_capability(self) -> None:
         """An Obsidian vault owns the turn; co-selected KBs stay enumerable (#650)."""
         tools = compose_enabled_tools(
+            owner_policy=OwnerToolPolicy.standard(),
             registry=_EmptyRegistry(),
             requested_tools=[],
             optional_whitelist=[],
@@ -112,6 +116,7 @@ class TestMountGate:
 
     def test_a_partner_can_deny_it(self) -> None:
         tools = compose_enabled_tools(
+            owner_policy=OwnerToolPolicy.standard(),
             registry=_EmptyRegistry(),
             requested_tools=[],
             optional_whitelist=[],

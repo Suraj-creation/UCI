@@ -1,3 +1,4 @@
+import { openEvaluationTool } from './fixtures/evaluation-navigation'
 import { expect, test, type Response, type Route } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -231,7 +232,7 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
 
   const destination =
     '/responsibilities?' +
-    new URLSearchParams({ responsibility: record.responsibility_id, dt_workspace: workspace })
+    new URLSearchParams({ responsibility: record.responsibility_id, dt_workspace: workspace, view: 'tools', tool: 'memory' })
   await page.goto(destination, { waitUntil: 'domcontentloaded' })
   const panel = page.getByRole('region', { name: 'Governed memory', exact: true })
   const control = (name: string) => panel.getByRole('button', { name, exact: true })
@@ -405,7 +406,7 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
     expect((await native(sourcesPath)).status()).toBe(404)
     await expect(button('Download comparison.csv')).toBeEnabled()
     await expect(button('Download sources.jsonl')).toHaveCount(0)
-    await page.getByRole('link', { name: 'Work tools', exact: true }).click()
+    await openEvaluationTool(page, 'Reviewed memory')
     await syncPanel()
   }
 
@@ -500,7 +501,8 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
     subject_id: rejectedReviewId,
   })
   await expect(panel.getByText('Memory change confirmed.', { exact: true })).toBeVisible()
-  expect((await memoryView()).reviews).toEqual([])
+  const finalMemory = await memoryView()
+  expect(finalMemory.reviews).toEqual([])
 
   const outsider = await playwright.request.newContext({ baseURL: backend })
   try {
@@ -540,7 +542,7 @@ test('owner reviews exact evidence, recovers a lost receipt, and removes the mem
         recoveredPreview: true,
         lostRejectReceipt: true,
         sourcePreviewWithdrawal: !mobile,
-        finalStates: (await memoryView()).memories.map(entry => entry.state),
+        finalStates: finalMemory.memories.map(entry => entry.state),
         browserExternalRequests: outside.length,
       },
       null,

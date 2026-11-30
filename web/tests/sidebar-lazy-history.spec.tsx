@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { SidebarShell } from "@/components/sidebar/SidebarShell";
 
@@ -144,4 +145,64 @@ it("resizes with the keyboard, persists across mounts, and resets on double clic
   );
   fireEvent.doubleClick(restored);
   expect(restored).toHaveAttribute("aria-valuenow", "220");
+});
+
+it("keeps Escape with the focused menu and follows a feature moved under More", async () => {
+  const user = userEvent.setup();
+  const dismissDrawer = vi.fn();
+  function handleDrawerEscape(event: KeyboardEvent) {
+    if (event.key === "Escape" && !event.defaultPrevented) dismissDrawer();
+  }
+
+  render(
+    <div role="dialog" aria-modal="true" aria-label="Navigation">
+      <SidebarShell
+        showSessions
+        sessions={[
+          {
+            id: "session-1",
+            session_id: "session-1",
+            title: "Retained session",
+            created_at: 1,
+            updated_at: 1,
+            message_count: 1,
+            last_message: "Hello",
+          },
+        ]}
+        onSelectSession={vi.fn()}
+        onRenameSession={vi.fn()}
+        onDeleteSession={vi.fn()}
+        onOrganizeSession={vi.fn()}
+      />
+    </div>,
+  );
+  const drawer = within(screen.getByRole("dialog", { name: "Navigation" }));
+  const partners = drawer.getByRole("link", { name: "Partners" });
+  const trigger = within(partners.parentElement!).getByRole("button", { name: /Arrange/ });
+  const conversation = await drawer.findByRole("button", { name: "Conversation actions" });
+  window.addEventListener("keydown", handleDrawerEscape);
+  try {
+    await user.click(conversation);
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(drawer.getAllByRole("menu")).toHaveLength(2);
+    const menu = within(drawer.getByRole("menu", { name: "Arrange sidebar" }));
+    expect(menu.getByRole("menuitem", { name: "Move to More" })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(drawer.queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
+    expect(dismissDrawer).not.toHaveBeenCalled();
+
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Enter}");
+    expect(drawer.getByRole("button", { name: "More" })).toHaveAttribute("aria-expanded", "true");
+    const moved = drawer.getByRole("link", { name: "Partners" });
+    expect(within(moved.parentElement!).getByRole("button", { name: /Arrange/ })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(dismissDrawer).toHaveBeenCalledOnce();
+  } finally {
+    window.removeEventListener("keydown", handleDrawerEscape);
+  }
 });

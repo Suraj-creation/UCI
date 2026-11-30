@@ -1,17 +1,18 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import ChatHistorySection from "@/components/space/ChatHistorySection";
-import { searchSessionHistory, updateSessionOrganization } from "@/lib/session-api";
+import { listAllSessions, searchSessionHistory, updateSessionOrganization, type SessionDetail } from "@/lib/session-api";
 import { navigateTask } from "@/lib/workspace-scope";
 
 const searchMock = vi.mocked(searchSessionHistory);
+const listMock = vi.mocked(listAllSessions);
 
 const fixture = vi.hoisted(() => ({
   calls: [] as Array<{ query: string; signal?: AbortSignal }>,
 }));
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -32,19 +33,11 @@ vi.mock("@/lib/learning-api", () => ({
 vi.mock("@/lib/reading-workspace-api", () => ({
   fetchReadingCollectionIndex: vi.fn(async () => []),
 }));
-vi.mock("@/lib/session-archive", () => ({
-  collectArchivedConversations: vi.fn(() => ({ groups: [] })),
-}));
 vi.mock("@/lib/session-events", () => ({
   notifySessionsChanged: vi.fn(),
 }));
 vi.mock("@/components/space/SpaceSectionHeader", () => ({
   default: ({ title }: { title: string }) => <h1>{title}</h1>,
-}));
-vi.mock("@/components/space/ArchivedConversations", () => ({
-  default: ({ onRestore }: { onRestore: (id: string) => void }) => (
-    <button onClick={() => onRestore("older")}>Unarchive</button>
-  ),
 }));
 vi.mock("@/lib/task-board-store", () => ({ useTaskBoard: () => ({ board: null }) }));
 vi.mock("@/lib/session-api", () => ({
@@ -224,4 +217,34 @@ it("shows a partial search, opens the right same-ID workspace and retries the sa
   expect(searchMock).toHaveBeenLastCalledWith("Bayes", expect.any(AbortSignal), { allWorkspaces: true });
   expect(screen.getByText("Older conversation")).toBeInTheDocument();
   expect(screen.queryByText("Some workspaces could not be loaded. Available content is shown.")).toBeNull();
+});
+
+it("restores and opens exactly the archived same-ID row that was clicked", async () => {
+  const twin = {
+    id: "twin", session_id: "twin", created_at: 1, message_count: 2, last_message: "",
+    preferences: { archived: true },
+  };
+  listMock.mockResolvedValue([
+    { ...twin, title: "Math twin", updated_at: 3, content_workspace_id: "math" },
+    { ...twin, title: "Study twin", updated_at: 2, content_workspace_id: "study" },
+  ]);
+  let finish = () => {};
+  vi.mocked(updateSessionOrganization).mockImplementationOnce(
+    () => new Promise((resolve) => { finish = () => resolve({} as SessionDetail); }),
+  );
+  render(<ChatHistorySection />);
+  await act(async () => { await Promise.resolve(); });
+  fireEvent.change(screen.getByLabelText("Filter by archive status"), { target: { value: "archived" } });
+
+  fireEvent.click(screen.getByRole("button", { name: /Study twin/ }));
+  expect(navigateTask).toHaveBeenLastCalledWith("/chat/twin?dt_workspace=study", expect.any(Function));
+
+  const [mathRestore, studyRestore] = screen.getAllByRole("button", { name: "Unarchive" });
+  await act(async () => { fireEvent.click(studyRestore); });
+  expect(updateSessionOrganization).toHaveBeenCalledTimes(1);
+  expect(updateSessionOrganization).toHaveBeenCalledWith("twin", { archived: false }, "study");
+  expect(studyRestore).toBeDisabled();
+  expect(mathRestore).toBeEnabled();
+  await act(async () => { finish(); });
+  listMock.mockReset();
 });

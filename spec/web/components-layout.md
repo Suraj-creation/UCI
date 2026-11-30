@@ -3,7 +3,7 @@
 ## Overview
 The app frame and the standard feature-page scaffolding.
 
-- `AppShell` is the shared frame of the `(workspace)` and `(utility)` route groups: sidebar + `<main>`. At >= 768px the sidebar is a flex sibling; below 768px it becomes an overlay drawer behind a scrim with a compact top bar owning the toggle. The split is CSS (`max-md:` / `md:`) so server-rendered first paint is correct on phones; JS (`useDevice().isMobile`) only owns the `inert` attribute and the open/closed state.
+- `AppShell` is the shared frame of the `(workspace)` and `(utility)` route groups: sidebar + `<main>`. At >= 768px the sidebar is a flex sibling; below 768px it becomes an overlay drawer behind a scrim with a compact top bar owning the toggle. The split is CSS (`max-md:` / `md:`) so server-rendered first paint is correct on phones; JS (`useDevice().isMobile`) manages the open/closed state, inertness and keyboard focus.
 - `FeaturePage` / `PageContainer` / `PageHeader` implement the "feature page standard" (1180px centered box, 24/36px gutters, serif h1, 12.5px description, one h1 per page, shared grid breakpoints via `dt-page-grid-*` CSS classes defined in `app/globals.css`).
 
 Used by pages: `app/(workspace)/layout.tsx` and `app/(utility)/layout.tsx` (AppShell); `FeaturePage*` is imported by nearly every feature page and component (`components/space/*`, `components/settings/*`, `components/knowledge/KnowledgeHome.tsx`, `components/courses/CoursesShelf.tsx`, `components/learning/*`, `components/agents/ConnectedAgents.tsx`, `components/memory/MemoryHub.tsx`, `components/reading/library/*`, `app/(workspace)/partners/*`, `app/(workspace)/co-writer`, `app/(workspace)/kanban`, `app/(utility)/{agents,memory,profile,courses}`, etc.).
@@ -31,12 +31,13 @@ Depends on: `@/hooks/useDevice`, `next/image` (`/logo.png`, `/banner.png`), `nex
 - Exactly one `h1` per feature page (PageHeader `level=1`); secondary sections use `level={2}`.
 - Child components must not add their own page gutters inside `FeaturePage`/`PageContainer`.
 - Shell uses `h-dvh` (not `vh`) so the composer is not pushed under the iOS Safari address bar.
-- Closed drawer on mobile gets `inert`; drawer closes on route change (pathname compared during render, not in an effect), on scrim click, and on Escape.
+- The closed mobile drawer is inert. While open it is a named modal dialog, the background is inert, focus starts on the Close button, and Tab and Shift+Tab cycle within the drawer.
+- Close, Escape and a scrim click restore focus to the launcher. In-app navigation dismisses the drawer. On resizing to desktop, the sidebar becomes nonmodal and provides a visible focus target if the focused drawer control disappears.
 - `useSidebarDrawer` must tolerate a missing provider (returns `null`).
 - `pageGridClass` names must stay in sync with `dt-page-grid-*` rules in `app/globals.css`.
 
 ## Side Effects
-- `window` `keydown` listener (Escape) registered only while the drawer is open.
+- The drawer registers a `window` `keydown` listener for Escape and Tab while open.
 - No network, no storage.
 
 ## Verification

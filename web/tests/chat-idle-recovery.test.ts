@@ -87,7 +87,7 @@ test("a running row older than the idle window is not a live turn", () => {
 test("only running is ever second-guessed", () => {
   const now = NOW;
   const ancient = now - 4 * 24 * 60 * MINUTE;
-  for (const status of ["idle", "completed", "failed", "cancelled"] as const) {
+  for (const status of ["idle", "waiting_input", "completed", "failed", "cancelled"] as const) {
     assert.equal(resolveLoadedRunStatus(status, ancient, now, 180_000), status);
   }
 });
@@ -120,7 +120,7 @@ test("the loader vets the stored status and skips subscribing to a stale turn", 
   // actively parked turn opens a socket for its stream.
   assert.match(
     adapter,
-    /else if \(activeTurnId && String\(session\.status \|\| ""\) === "waiting_input"\)/,
+    /else if \(activeTurnId && loadedStatus === "waiting_input"\)/,
   );
 
   // And a row with nothing in it is not a message. One such row used to be

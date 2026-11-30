@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from dataclasses import dataclass
+import logging
 import os
 from pathlib import Path
 import socket
@@ -32,6 +33,8 @@ from .learning_offers import LearningOfferService
 from .service import TurnApplicationService
 from .study_review import StudyReviewService
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True, repr=False)
 class _NativeScope:
@@ -41,6 +44,25 @@ class _NativeScope:
 
 class NativeResponsibilityAccess:
     """Local native adapters. No HTTP request, credential, or context crosses the wire."""
+
+    def __init__(self, *, entitlements_enabled: bool = False, entitlements=None) -> None:
+        # The learner branch is a denial unless this flag is on, a caller names a ``work_kind``
+        # and a live entitlement exists (FIRST_SLICE.md 12.2). No product caller names one in S1.
+        self._entitlements_enabled = entitlements_enabled is True
+        self._entitlements = entitlements
+
+    def _entitled(self, account_id, workspace_id, work_kind) -> bool:
+        if not self._entitlements_enabled or work_kind is None:
+            return False
+        try:
+            entitlements = self._entitlements
+            if entitlements is None:
+                from deeptutor.multi_user.entitlements import EntitlementStore
+
+                entitlements = self._entitlements = EntitlementStore()
+            return entitlements.current(account_id, workspace_id, work_kind) is not None
+        except Exception:
+            return False  # an unreadable store is a denial, never an allowance
 
     @staticmethod
     def enabled():
@@ -78,7 +100,7 @@ class NativeResponsibilityAccess:
         )
 
     @contextlib.contextmanager
-    def current(self, proof, *, write):
+    def current(self, proof, *, write, work_kind=None):
         from jose import JWTError, jwt
 
         from deeptutor.multi_user import grants, identity
@@ -121,10 +143,13 @@ class NativeResponsibilityAccess:
                 or existing[0] != user.username
                 or existing[1]["disabled"]
                 or existing[1]["role"] != user.role
-                or existing[1]["preset"] == "learner"
-                or grants.load_grant(user.id)["learning_policy"] is not None
                 or user.scope != scope_for_user(user.id, is_admin=user.is_admin)
             ):
+                raise AccessError("access_denied")
+            if (
+                existing[1]["preset"] == "learner"
+                or grants.load_grant(user.id)["learning_policy"] is not None
+            ) and not self._entitled(user.id, proof.workspace_id, work_kind):
                 raise AccessError("access_denied")
         except (identity.NativeIdentityStorageError, grants.GrantStorageError, OSError, ValueError):
             raise AccessError("native_source_unavailable") from None
@@ -183,7 +208,7 @@ class NativeResponsibilityAccess:
             yield ApprovalSession(scope, session_hash, stamp.isoformat().replace("+00:00", "Z"))
 
     @contextlib.contextmanager
-    def current_account(self, account_id, workspace_id, *, write):
+    def current_account(self, account_id, workspace_id, *, write, work_kind=None):
         """Token-free recheck for planner handoff: no JWT is read, so an expired
         browser session does not stop planning; a disabled or removed account does."""
         from deeptutor.multi_user import grants, identity
@@ -200,12 +225,12 @@ class NativeResponsibilityAccess:
             raise AccessError("native_source_unavailable")
         try:
             existing = identity.read_current_native_record(account_id)
+            if not existing or existing[1]["disabled"]:
+                raise AccessError("access_denied")
             if (
-                not existing
-                or existing[1]["disabled"]
-                or existing[1]["preset"] == "learner"
+                existing[1]["preset"] == "learner"
                 or grants.load_grant(account_id)["learning_policy"] is not None
-            ):
+            ) and not self._entitled(account_id, workspace_id, work_kind):
                 raise AccessError("access_denied")
             role = existing[1]["role"]
             user = CurrentUser(
@@ -226,6 +251,59 @@ class NativeResponsibilityAccess:
                 with workspace_context(workspace_id) as current:
                     assert_no_pending_recovery(reject_unreadable=True)
                     if current.workspace_id != workspace_id or (write and current.archived):
+                        raise AccessError("access_denied")
+                    yield current
+        except (WorkspaceError, OSError):
+            raise AccessError("workspace_unavailable") from None
+
+    @contextlib.contextmanager
+    def bookkeeping_account(self, account_id, workspace_id, *, write=False):
+        """Read-only scope in the owner's own workspace for content-free bookkeeping.
+
+        It carries no authority: a disabled account, a learner preset, a learning policy or an
+        archived workspace still opens, so a refusal can ask Practice whether the event under a
+        key exists before it is refused (FIRST_SLICE.md 6.9, AC-67). A missing account record
+        or workspace is a definite denial, but never proof that no event exists. A workspace with
+        a migration in progress or needing recovery is `workspace_unavailable` (transient). The
+        caller reads identifiers, rating, correctness and due date only, and never returns
+        learner content.
+        """
+        from deeptutor.multi_user import identity
+        from deeptutor.multi_user.models import CurrentUser
+        from deeptutor.multi_user.paths import scope_for_user, user_context
+        from deeptutor.services.responsibility.access import AccessError
+        from deeptutor.services.workspace import get_content_workspace_service
+        from deeptutor.services.workspace.activity import data_activity
+        from deeptutor.services.workspace.context import workspace_context
+        from deeptutor.services.workspace.data_migration import assert_no_pending_recovery
+        from deeptutor.services.workspace.models import WorkspaceError
+
+        if write or not self.enabled():
+            raise AccessError("native_source_unavailable")
+        try:
+            existing = identity.read_current_native_record(account_id)
+            if not existing:
+                raise AccessError("access_denied")
+            role = existing[1]["role"]
+            user = CurrentUser(
+                id=account_id,
+                username=existing[0],
+                role=role,
+                scope=scope_for_user(account_id, is_admin=role == "admin"),
+            )
+        except (identity.NativeIdentityStorageError, OSError, ValueError):
+            raise AccessError("native_source_unavailable") from None
+        try:
+            with user_context(user), data_activity():
+                if workspace_id and not any(
+                    row["workspace_id"] == workspace_id and row.get("kind") == "workspace"
+                    for row in get_content_workspace_service()._catalog()
+                ):
+                    raise AccessError("access_denied")
+                with workspace_context(workspace_id) as current:
+                    # A store under migration or recovery is not evidence that no event exists.
+                    assert_no_pending_recovery(reject_unreadable=True)
+                    if current.workspace_id != workspace_id:
                         raise AccessError("access_denied")
                     yield current
         except (WorkspaceError, OSError):
@@ -291,7 +369,15 @@ class ApplicationContainer:
         from deeptutor.services.responsibility.owner import ResponsibilityOwner
 
         system = system_settings if system_settings is not None else {}
-        self.responsibility_access = NativeResponsibilityAccess()
+        entitlements_enabled = system.get("learner_entitlements_enabled") is True
+        if entitlements_enabled:
+            logger.warning(
+                "entitlements.flag",
+                extra={"event": "entitlements.flag", "enabled": True},
+            )
+        self.responsibility_access = NativeResponsibilityAccess(
+            entitlements_enabled=entitlements_enabled
+        )
         # Keep the original runtime home spelling for symlink/junction checks.
         configured_home = os.environ.get("DEEPTUTOR_HOME")
         home = Path(configured_home).absolute() if configured_home else get_runtime_home()
@@ -320,6 +406,7 @@ class ApplicationContainer:
             self.store_provider,
             self.turn_engine,
         )
+        self.responsibility_owner.bind_study_review_writer(self.study_reviews.writer_scope)
         self.learning_offers = LearningOfferService(home, self.responsibility_access)
         self.runtime_registry = RuntimeRegistry(coordinator, worker_id, self.turn_engine)
         self.turns = TurnApplicationService(

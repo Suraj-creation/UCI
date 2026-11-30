@@ -6,7 +6,6 @@ import { Button, Field, InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
 import { EffectRequestForm } from './EffectRequestForm'
 import { EffectReview } from './EffectReview'
 import { EffectRevisionDiff } from './EffectRevisionDiff'
-import U2Section from './U2Section'
 import { isOutboundHold, parentMatches } from './effectsModel'
 import { useEffectsStrings } from './effectsStrings'
 import { isDraftRefusal, useEffects, type EffectFocus } from './useEffects'
@@ -303,20 +302,5 @@ export function EffectsSection({
         </>
       )}
     </section>
-  )
-}
-
-export default function ReviewedEffectsSections({ gate, record, readCurrent, startDisabled, initialIntent }: {
-  gate: Qualified
-  record: Summary
-  readCurrent: boolean
-  startDisabled: boolean
-  initialIntent?: string
-}) {
-  return (
-    <>
-      <EffectsSection gate={gate} record={record} readCurrent={readCurrent} initialIntent={initialIntent} />
-      <U2Section gate={gate} record={record} readCurrent={readCurrent} startDisabled={startDisabled} />
-    </>
   )
 }

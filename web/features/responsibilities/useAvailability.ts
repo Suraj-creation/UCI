@@ -33,6 +33,7 @@ type Answer = {
   qualified?: Qualified
   expired?: boolean
   workspaceUnavailable?: boolean
+  evaluationRuntimeRequired?: boolean
 }
 export function useAvailability(auth: AuthStatusState, workspace = activeWorkspaceId()) {
   const identity = useSyncExternalStore(subscribePrincipal, recoveryPrincipalSnapshot, () => serverPrincipal)
@@ -102,6 +103,7 @@ export function useAvailability(auth: AuthStatusState, workspace = activeWorkspa
             status: refused ? 'denied' : 'off',
             expired: a.reason === 'inspection_expired' || a.reason === 'evaluation_expired',
             workspaceUnavailable: a.reason === 'workspace_unavailable',
+            evaluationRuntimeRequired: a.reason === 'occurrence_clock_unavailable',
           })
           return
         }
@@ -167,6 +169,7 @@ export function useAvailability(auth: AuthStatusState, workspace = activeWorkspa
     retry,
     expired: answer?.key === key && answer.expired,
     workspaceUnavailable: answer?.key === key && answer.workspaceUnavailable,
+    evaluationRuntimeRequired: answer?.key === key && answer.evaluationRuntimeRequired,
     status: visible
       ? 'ready'
       : identity.resolution === 'unavailable' || (!statusAvailable && !auth.loading && !principal)

@@ -325,6 +325,8 @@ Observed direct importers: `web/features/co-writer/components/CoWriterWorkspace.
 
 ## Invariants
 
+- `/login` and `/register` keep an alert region within each form. A failed submission updates the alert with the same error shown inline.
+
 - `[web/app/layout.tsx:RootLayout]` installs app-shell state, workspace navigation, motion/i18n bridges and toast viewport around children.
 - `[web/proxy.ts:proxy]` handles Codex callback rewrite, retired-page 404 and backend forwarding before page auth. Backend requests rely on backend authentication.
 - `[web/proxy.ts:config]` excludes knowledge-base create/upload paths from Proxy so dedicated Node route handlers can stream bodies.

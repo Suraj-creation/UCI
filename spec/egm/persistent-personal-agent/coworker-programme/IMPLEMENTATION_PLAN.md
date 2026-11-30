@@ -101,9 +101,27 @@ and completed the allowed action and original-outcome recovery. The refusal
 copy used the available width and its action focused the destination selector
 without issuing another command. [Browser audit](../../../../web/tests/e2e/responsibility-effects.audit.ts)
 
-**Pending** Physical device and Firefox/WebKit checks, Linux platform
-qualification and live provider coverage. This increment uses the qualified
-native fake receiver.
+On 2026-11-23 the same phases ran on Linux: Ubuntu 24.04.5 LTS, kernel
+6.18.44 x86_64, CPython 3.13.18, SQLite 3.53.1, Node 22.23.5 and npm 10.9.9.
+`effects` passed 154 cases and `effects-process` passed 17 cases with Linux
+native process groups. `effects-browser --packaged-browser` and the default
+development-mode `effects-browser` each passed both projects in two runs,
+with zero skips, unexpected results, flaky cases or retries. Chrome for
+Testing 153.0.8010.12 at `/opt/pw-browsers/chromium` stood in for Playwright
+1.57.0's pinned Chromium 143 (build 1200). Desktop checked 1440, 820 and
+360 px and Pixel 7 emulation checked 412 px. In every project the audit's
+retained observations show the injected excluded audience refused with HTTP
+409 `unsupported_target` and zero receiver invocations. The allowed message
+recorded one call and one effect. The fixtures were the synthetic accounts
+and draft text, the injected audience and attachment fields, substituted
+disabled-shell GET responses, and file-armed lost-result, restart and
+review-expiry flags. The native backend, SQLite owner, preparers and fake
+receiver were real. [Linux evidence](OUTBOUND_DATA_REVIEW.md#linux-2026-11-23)
+
+**Pending** Physical device and Firefox/WebKit checks, qualification on the
+pinned Chromium 143 build, stronger Linux hostile-worker OS isolation,
+hardware power-loss/restore and live provider coverage. This increment uses
+the qualified native fake receiver.
 
 ## Slice 06 · G5 outbound test-message review
 

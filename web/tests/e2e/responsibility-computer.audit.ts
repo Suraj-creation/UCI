@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -83,13 +83,11 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   expect(signIn.ok()).toBeTruthy()
   await page.goto(scoped('/responsibilities'), { waitUntil: 'domcontentloaded' })
   const retryLoading = page.getByRole('button', { name: 'Retry loading', exact: true })
-  const checkTracking = async () => {
+  const waitForControl = (control: Locator) => expect(async () => {
     if (await retryLoading.isVisible()) await retryLoading.click()
-    await expect(page.getByRole('button', { name: 'Accept a responsibility' })).toBeEnabled({
-      timeout: 2_000,
-    })
-  }
-  await expect(checkTracking).toPass({ timeout: 60_000 })
+    await expect(control).toBeEnabled({ timeout: 2_000 })
+  }).toPass({ timeout: 60_000 })
+  await waitForControl(page.getByRole('button', { name: 'Accept a responsibility', exact: true }))
 
   const authority = await context.request.get(backend + scoped(prefix + '/availability'))
   expect(await authority.json()).toMatchObject({
@@ -332,8 +330,7 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   writeFileSync(restart, '', { flag: 'wx' })
   await expect.poll(() => existsSync(restart), { timeout: 50_000 }).toBe(false)
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(checkTracking).toPass({ timeout: 60_000 })
-  await expect(control('Download report')).toBeEnabled({ timeout: 25_000 })
+  await waitForControl(control('Download report'))
   await control('Withdraw report access').click()
   await expect(control('Download report')).toHaveCount(0, { timeout: 25_000 })
   expect((await context.request.get(backend + scoped(asset), { headers })).status()).toBe(404)

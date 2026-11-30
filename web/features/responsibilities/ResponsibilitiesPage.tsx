@@ -6,6 +6,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
+import { ArrowLeft, ArrowUpRight, ChevronRight, CirclePause, ClipboardCheck, FileCheck2, Plus } from 'lucide-react'
 import type { SchemaResponsibilityDetail, SchemaSnapshot } from '@/contracts/generated/api'
 import { FeaturePage, PageHeader, PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel'
@@ -20,11 +21,11 @@ import { ConfirmControl, ResponsibilityControls, type Confirmation } from './Res
 import { AccountingSection } from './AccountingSection'
 import { PlanningHandoffSection } from './PlanningHandoffSection'
 import { ResponsibilityForm } from './ResponsibilityForm'
+import { EmptyEvaluationTools, EvaluationTool, isEvaluationTool, type EvaluationToolKind } from './EvaluationTool'
 import { useAvailability, type Qualified } from './useAvailability'
 import { admissionPhaseLabel, canReadOriginalReceipt, useLifecycle } from './useLifecycle'
 import { uuid, type Summary } from './model'
 
-const EffectsSection = dynamic(() => import('./EffectsSection'))
 const ExactReview = dynamic(() => import('./EffectsSection').then(module => module.EffectsSection))
 const OccurrencesSection = dynamic(() => import('./OccurrencesSection'))
 const MemorySection = dynamic(() => import('./MemorySection'))
@@ -34,6 +35,7 @@ const Inbox = dynamic(() => import('./Inbox'))
 const LearningOffersPage = dynamic(() => import('@/features/learning-offers/LearningOffersPage'))
 const StudyReviewInboxPage = dynamic(() => import('@/features/study-review/StudyReviewInbox').then(module => module.StudyReviewInboxPage))
 const StudyReviewResultPage = dynamic(() => import('@/features/study-review/StudyReviewResultPage'))
+const GuidedReviewPage = dynamic(() => import('@/features/study-review/GuidedReviewPage'))
 const detailViews = ['overview', 'activity', 'outputs', 'tools'] as const
 type DetailView = (typeof detailViews)[number] | 'computer'
 const viewNames = {
@@ -42,6 +44,7 @@ const viewNames = {
   outputs: 'responsibilities.outputsView',
   tools: 'responsibilities.toolsView',
 } as const
+const detailLinkClass = 'inline-flex min-h-11 min-w-0 items-center justify-center rounded-lg px-2 text-center text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm'
 
 const historyKeys: Record<string, string> = {
   tracking_accepted: 'accepted',
@@ -90,14 +93,18 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
     selected = query.get('responsibility'),
     draftHint = query.get('draft')
   const view = query.get('view')
+  const toolParam = query.get('tool')
+  const requestedTool = isEvaluationTool(toolParam) ? toolParam : undefined
   const computerFocus = view === 'computer'
   const inboxOpen = !selected && view === 'inbox'
   const reviewFocus = view === 'review'
   const resultFocus = view === 'result'
   const recoveryFocus = view === 'reconcile'
   const fromInbox = reviewFocus || resultFocus || recoveryFocus
-  const overview = view !== 'activity' && view !== 'outputs' && !fromInbox
-  const tools = overview && view !== 'overview'
+  const detailView = !view && uuid(query.get('intent')) ? 'tools'
+    : view === 'activity' || view === 'outputs' || view === 'tools' ? view : 'overview'
+  const overview = detailView === 'overview' && !fromInbox
+  const tools = detailView === 'tools'
   const inboxFrom = query.get('inbox_from')
   const inboxFilter = query.get('filter') === 'results' ? 'results' : query.get('filter') === 'reconciliation' ? 'reconciliation' : 'decisions'
   const acknowledged = inboxFilter === 'results' && query.get('acknowledged') === '1'
@@ -131,9 +138,9 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
   if (confirm && confirm.route !== route) setConfirm(null)
   const closeEditor = useCallback(() => setEditor(null), [])
   const closeConfirm = useCallback(() => setConfirm(null), [])
-  const href = (id: string | null, selectedView?: DetailView) =>
+  const href = (id: string | null, selectedView?: DetailView, tool?: EvaluationToolKind) =>
     scopedUrl(
-      id ? '/responsibilities?responsibility=' + encodeURIComponent(id) + (selectedView ? '&view=' + selectedView : '') : '/responsibilities',
+      id ? '/responsibilities?responsibility=' + encodeURIComponent(id) + (selectedView ? '&view=' + selectedView : '') + (tool ? '&tool=' + tool : '') : '/responsibilities',
       gate.owner.workspace
     )
   const detail = lifecycle.detail?.record.responsibility_id === selected ? lifecycle.detail : null
@@ -147,13 +154,24 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
   const controlDisabled =
     baseDisabled || lifecycle.loadingDetail || lifecycle.pending.some(p => p.target_id === selected)
   const admitDisabled = baseDisabled || lifecycle.pending.some(p => p.operation === 'admit')
+  function chooseTool(tool: EvaluationToolKind) {
+    if (!gate.current()) return
+    const location = new URL(window.location.href)
+    const currentView = location.searchParams.get('view')
+    if (location.pathname !== '/responsibilities' || location.searchParams.get('responsibility') !== selected ||
+      (currentView !== 'tools' && !(currentView === null && uuid(location.searchParams.get('intent')))) ||
+      location.searchParams.get('tool') === tool) return
+    location.searchParams.set('view', 'tools')
+    location.searchParams.set('tool', tool)
+    window.history.replaceState(null, '', location.pathname + location.search)
+  }
   useEffect(() => () => {
     sourceRead.current?.abort()
     sourceRead.current = null
-  }, [route])
+  }, [gate.owner.workspace, selected])
   async function returnToConversation(event: MouseEvent<HTMLAnchorElement>, conversation: string) {
     const current = () => gate.current() && window.location.pathname === '/responsibilities' &&
-      editorRoute(window.location.search) === route
+      new URLSearchParams(window.location.search).get('responsibility') === selected
     if (!current() || !lifecycle.readCurrent || lifecycle.loadingDetail) {
       event.preventDefault()
       return
@@ -231,28 +249,32 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
   }, [admitDisabled, draftHint, gate, inboxOpen, selected])
   return (
     <FeaturePage>
+      <div className={selected ? 'sr-only sm:not-sr-only' : undefined}>
       <PageHeader
-        title={t('responsibilities.title')}
-        description={t('responsibilities.intro')}
-        meta={<span className="max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]"><WorkspaceScopeLabel workspace={gate.owner.workspace} /></span>}
+        title={t(inboxOpen ? 'responsibilitiesInbox.title' : 'responsibilities.title')}
+        description={!selected && t(inboxOpen ? 'responsibilitiesInbox.intro' : 'responsibilities.intro')}
+        meta={<span className="max-w-full rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]"><WorkspaceScopeLabel workspace={gate.owner.workspace} /></span>}
         action={
-          !gate.availability.read_only && !inboxOpen && (
+          !gate.availability.read_only && !inboxOpen && !selected && (
             <Button
+              className="min-h-11 max-w-full whitespace-normal"
               disabled={admitDisabled}
               onClick={() => setEditor({ base: null, route })}
             >
+              <Plus aria-hidden className="size-4 shrink-0" />
               {t('responsibilities.new')}
             </Button>
           )
         }
       />
-      <nav aria-label={t('responsibilitiesInbox.navigation')} className="mb-4 flex min-w-0 flex-wrap gap-x-4 border-b border-border">
+      </div>
+      <nav aria-label={t('responsibilitiesInbox.navigation')} className="mb-5 flex min-w-0 flex-wrap gap-x-5 border-b border-border">
         {[
           { label: t('responsibilities.title'), target: href(null), active: !inboxOpen && !fromInbox },
           { label: t('responsibilitiesInbox.title'), target: inboxHref, active: inboxOpen || fromInbox },
         ].map(entry => (
           <Link key={entry.target} href={entry.target} prefetch={false} aria-current={entry.active ? 'page' : undefined}
-            className="inline-flex min-h-11 items-center border-b-2 border-transparent text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-primary aria-[current=page]:text-foreground">
+            className="inline-flex min-h-11 items-center border-b-2 border-transparent px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none aria-[current=page]:border-primary aria-[current=page]:text-foreground">
             {entry.label}
           </Link>
         ))}
@@ -304,9 +326,11 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
           <InlineAlert
             key={p.command_id}
             tone="warning"
+            className="max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:[&>div:last-child]:col-start-2"
             action={
               <Button
                 variant="secondary"
+                className="min-h-11 max-w-full whitespace-normal"
                 disabled={lifecycle.busy}
                 onClick={() => void lifecycle.recover(p.command_id)}
               >
@@ -314,8 +338,8 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
               </Button>
             }
           >
-            {t((p.operation === 'admit' && admissionStatus) || 'responsibilities.receiptPending')}{' '}
-            <span className="break-all text-xs">{p.command_id}</span>
+            {t((p.operation === 'admit' && admissionStatus) || 'responsibilities.receiptPending')}
+            <span className="mt-1 block break-all font-mono text-xs">{p.command_id}</span>
             {p.legacy && <p className="text-xs">{t('responsibilities.legacyReceipt')}</p>}
           </InlineAlert>
         ))}
@@ -331,17 +355,18 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
       {!inboxOpen && cut && (
         <div
           className={
-            selected ? 'grid min-w-0 gap-6 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]' : ''
+            selected ? 'grid min-w-0 gap-6 xl:grid-cols-[minmax(12rem,15.5rem)_minmax(0,1fr)] xl:gap-9' : ''
           }
         >
-          <div ref={listRoot} className={selected ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
+          <div ref={listRoot} className={selected ? 'hidden min-w-0 xl:block' : 'min-w-0'}>
             {!cut.records.length && (
               <EmptyState
                 title={t('responsibilities.emptyTitle')}
                 description={t('responsibilities.emptyDescription')}
+                icon={<ClipboardCheck aria-hidden className="size-5" />}
               />
             )}
-            <ul className="divide-y divide-border">
+            <ul className={cut.records.length ? 'divide-y divide-border overflow-hidden rounded-xl border border-border' : undefined}>
               {cut.records.map(record => (
                 <li key={record.responsibility_id}>
                   <Link
@@ -359,15 +384,18 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                     }}
                     aria-current={record.responsibility_id === selected ? 'page' : undefined}
                     aria-label={t('responsibilities.openDetail', { title: record.title })}
-                      className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-3 py-3 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted"
+                      className="group flex min-h-16 min-w-0 items-center gap-3 px-3 py-3 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none aria-[current=page]:bg-muted sm:px-4"
                   >
-                    <span className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-                      <span className="block font-medium">{record.title}</span>
-                      <time className="block text-xs text-muted-foreground" dateTime={record.updated_at}>
+                    <span className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-2 [overflow-wrap:anywhere]">
+                      <span className="min-w-0 space-y-1">
+                        <span className="block font-semibold">{record.title}</span>
+                        <time className="block text-xs text-muted-foreground" dateTime={record.updated_at}>
                         {t('responsibilities.updatedAt', { date: new Date(record.updated_at).toLocaleDateString(i18n.language) })}
-                      </time>
+                        </time>
+                      </span>
+                      <StatusChip tone={record.state === 'waiting' || record.state === 'paused' ? 'warning' : 'neutral'} className="max-w-full leading-4">{t('responsibilities.' + stateKey(record))}</StatusChip>
                     </span>
-                    <StatusChip>{t('responsibilities.' + stateKey(record))}</StatusChip>
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground rtl:rotate-180" />
                   </Link>
                 </li>
               ))}
@@ -375,13 +403,19 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
           </div>
           {selected && (
             <section className="min-w-0 space-y-5" aria-label={t('responsibilities.currentScope')}>
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
               <Link
                 href={fromInbox ? inboxHref : href(null)}
                 prefetch={false}
-                className="inline-block py-2 text-sm underline underline-offset-4"
+                className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
+                <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
                 {t(fromInbox ? 'responsibilitiesInbox.backToInbox' : 'responsibilities.backToList')}
               </Link>
+              <span className="max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere] sm:hidden">
+                <WorkspaceScopeLabel workspace={gate.owner.workspace} />
+              </span>
+              </div>
               {lifecycle.detailError && (
                 <InlineAlert
                   tone="warning"
@@ -398,7 +432,7 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
               {detail && (
                 <>
                   <header>
-                    <h2 className="break-words font-serif text-2xl font-semibold leading-tight [overflow-wrap:anywhere]">
+                    <h2 className="max-w-[34ch] break-words font-serif text-2xl font-semibold leading-tight tracking-tight sm:text-3xl [overflow-wrap:anywhere]">
                       {detail.scope.title}
                     </h2>
                     <p className="mt-2 text-xs text-muted-foreground">
@@ -413,10 +447,11 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                         <Link
                         href={scopedUrl('/chat/' + encodeURIComponent(source.conversation), gate.owner.workspace)}
                         prefetch={false}
-                        className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+                        className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:underline"
                         onClick={event => void returnToConversation(event, source.conversation)}
                       >
                         {t('responsibilities.returnConversation')}
+                        <ArrowUpRight aria-hidden className="size-4 shrink-0" />
                         </Link>
                         {sourceReadFailed === source.conversation && (
                           <p role="status" className="text-sm text-muted-foreground">{t('responsibilities.sourceReadFailed')}</p>
@@ -424,16 +459,17 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                       </>
                     )}
                   </header>
-                  {!fromInbox && <nav aria-label={t('responsibilities.detailNavigation')} className="flex flex-wrap gap-x-4 border-b border-border">
+                  {!fromInbox && <nav aria-label={t('responsibilities.detailNavigation')} className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-muted/70 p-1 sm:grid-cols-4">
                     {detailViews.map(section => {
-                      const active = (tools ? 'tools' : view) === section
+                      const active = (computerFocus ? 'tools' : detailView) === section
                       return (
                         <Link
                           key={section}
-                          href={href(selected, section === 'tools' ? undefined : section)}
+                          href={href(selected, section === 'overview' ? undefined : section,
+                            requestedTool ?? (computerFocus ? 'computer' : tools && uuid(intent) ? 'actions' : undefined))}
                           prefetch={false}
                           aria-current={active ? 'page' : undefined}
-                          className="inline-flex min-h-11 items-center border-b-2 border-transparent text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-primary aria-[current=page]:text-foreground"
+                          className={detailLinkClass}
                         >
                           {t(viewNames[section])}
                         </Link>
@@ -448,39 +484,15 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                       {t(status === 'stale' ? 'responsibilities.stale' : 'responsibilities.reconciling')}
                     </InlineAlert>
                   )}
-                  <InlineAlert title={t('responsibilities.' + stateKey(detail.record))}>
-                    {t(
-                      detail.record.state === 'waiting'
-                        ? computerFocus
-                          ? 'responsibilitiesComputer.parentTracking'
-                          : 'responsibilities.waitingExplanation'
-                        : 'responsibilities.noExecution'
-                    )}
-                    {overview && !controlDisabled && detail.record.state === 'waiting' &&
-                      detail.record.allowed_commands.includes('revise') && (
-                        <p className="mt-1">{t('responsibilities.nextTrackingAction')}</p>
-                    )}
-                  </InlineAlert>
-                  {overview && <>
-                  <div className="space-y-2">
-                    <h3 className={PAGE_SECTION_TITLE_CLASS}>
-                      {t('responsibilities.outcomeLabel')}
-                    </h3>
-                    <p className="max-w-[70ch] whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
-                      {detail.scope.outcome}
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className={PAGE_SECTION_TITLE_CLASS}>
-                      {t('responsibilities.criteriaGroup')}
-                    </h3>
-                    <ul className="list-disc space-y-1 pl-5 text-sm">
-                      {detail.scope.completion_criteria.map((criterion, i) => (
-                        <li className="whitespace-pre-wrap [overflow-wrap:anywhere]" key={i}>
-                          {criterion}
-                        </li>
-                      ))}
-                    </ul>
+                  {overview && <div className="space-y-5">
+                  <div role="status" className={`flex min-w-0 items-start gap-3 rounded-xl border px-4 py-3.5 ${detail.record.state === 'waiting' ? 'border-warning/20 bg-warning-surface text-warning-foreground' : 'border-border bg-muted/40'}`}>
+                    <CirclePause aria-hidden className="mt-0.5 size-5 shrink-0 opacity-75" />
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-sm font-semibold">{t('responsibilities.' + stateKey(detail.record))}</p>
+                      <p className="max-w-[66ch] text-sm leading-5 opacity-90">{t(computerFocus
+                        ? 'responsibilitiesComputer.parentTracking'
+                        : detail.record.state === 'waiting' ? 'responsibilities.waitingExplanation' : 'responsibilities.noExecution')}</p>
+                    </div>
                   </div>
                   {!gate.availability.read_only && (
                     <ResponsibilityControls
@@ -493,30 +505,71 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                       }
                     />
                   )}
-                  {tools && <ComputerSection
+                  <div className="space-y-5 rounded-xl border border-border px-4 py-4 sm:px-5">
+                  <div className="space-y-2">
+                    <h3 className={PAGE_SECTION_TITLE_CLASS}>
+                      {t('responsibilities.outcomeLabel')}
+                    </h3>
+                    <p className="max-w-[70ch] whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
+                      {detail.scope.outcome}
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <h3 className={PAGE_SECTION_TITLE_CLASS}>
+                      {t('responsibilities.criteriaGroup')}
+                    </h3>
+                    <ul className="divide-y divide-border rounded-lg bg-muted/40 text-sm">
+                      {detail.scope.completion_criteria.map((criterion, i) => (
+                        <li className="flex min-w-0 items-start gap-2.5 whitespace-pre-wrap px-3 py-2.5 leading-5 [overflow-wrap:anywhere]" key={i}>
+                          <FileCheck2 aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                          {criterion}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  </div>
+                  </div>}
+                  {computerFocus && <ComputerSection
                     gate={gate}
                     record={detail.record}
                     writeDisabled={controlDisabled}
-                    viewHref={computerFocus ? href(selected) : href(selected, 'computer')}
-                    focused={computerFocus}
+                    viewHref={href(selected)}
+                    focused
                   />}
-                  {tools && !computerFocus && (
-                    <>
-                      <PlanningHandoffSection gate={gate} record={detail.record} />
-                      <AccountingSection gate={gate} record={detail.record} />
-                      <EffectsSection
+                  {tools && (
+                    <section aria-label={t('responsibilities.toolsView')} className="space-y-4">
+                      <div className="space-y-1">
+                        <h3 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.evaluationToolsTitle')}</h3>
+                        <p className="max-w-[66ch] text-sm leading-5 text-muted-foreground">{t('responsibilities.evaluationToolsDescription')}</p>
+                      </div>
+                      <div className="space-y-2">
+                      <EvaluationTool kind="study" open={requestedTool === 'study'} onChoose={chooseTool}>
+                        <U2Section gate={gate} record={detail.record}
+                          readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail} startDisabled={controlDisabled} />
+                      </EvaluationTool>
+                      <EvaluationTool kind="planning" open={requestedTool === 'planning'} onChoose={chooseTool}>
+                        <PlanningHandoffSection gate={gate} record={detail.record} />
+                      </EvaluationTool>
+                      <EvaluationTool kind="usage" open={requestedTool === 'usage'} onChoose={chooseTool}>
+                        <AccountingSection gate={gate} record={detail.record} />
+                      </EvaluationTool>
+                      <EvaluationTool kind="actions" open={requestedTool === 'actions' || (!requestedTool && uuid(intent))} onChoose={chooseTool}>
+                      <ExactReview
                         gate={gate}
                         record={detail.record}
                         readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
-                        startDisabled={controlDisabled}
                         initialIntent={uuid(intent) ? intent : undefined}
                       />
+                      </EvaluationTool>
+                      <EvaluationTool kind="routines" open={requestedTool === 'routines'} onChoose={chooseTool}>
                       <OccurrencesSection
                         gate={gate}
                         record={detail.record}
                         readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
                         writeDisabled={controlDisabled}
                       />
+                      </EvaluationTool>
+                      <EvaluationTool kind="memory" open={requestedTool === 'memory'} onChoose={chooseTool}>
                       <MemorySection
                         gate={gate}
                         record={detail.record}
@@ -524,10 +577,17 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                           lifecycle.loadingDetail || lifecycle.busy || gate.availability.read_only
                         }
                       />
-                    </>
+                      </EvaluationTool>
+                      <EvaluationTool kind="computer" open={requestedTool === 'computer'} onChoose={chooseTool}>
+                        <ComputerSection gate={gate} record={detail.record} writeDisabled={controlDisabled} viewHref={href(selected, 'computer')} />
+                      </EvaluationTool>
+                      <EmptyEvaluationTools />
+                      </div>
+                    </section>
                   )}
-                  </>}
                   {view === 'outputs' && (
+                    <section className="space-y-3" aria-label={t('responsibilities.outputsView')}>
+                    <p className="text-sm leading-5 text-muted-foreground">{t('responsibilities.evaluationOutputsDescription')}</p>
                     <U2Section
                       gate={gate}
                       record={detail.record}
@@ -536,6 +596,7 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                       startDisabled
                       showUnavailable
                     />
+                    </section>
                   )}
                   {reviewFocus && (review ? (
                     <ExactReview gate={gate} record={detail.record} readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail} review={review} />
@@ -547,8 +608,8 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                     <OccurrencesSection gate={gate} record={detail.record} readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail}
                       writeDisabled={controlDisabled} focus={result} />
                   ) : <InlineAlert tone="warning">{t('responsibilitiesInbox.selectedResultUnavailable')}</InlineAlert>)}
-                  {!fromInbox && view !== 'outputs' && view !== 'overview' && (
-                  <section className="space-y-2">
+                  {view === 'activity' && (
+                  <section className="space-y-2 rounded-xl border border-border px-4 py-4 sm:px-5">
                     <h3 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.history')}</h3>
                     {!detail.history.length && (
                       <p className="text-sm">{t('responsibilities.historyEmpty')}</p>
@@ -644,8 +705,11 @@ export default function ResponsibilitiesPage() {
   const workspace = query.get('dt_workspace') ?? query.get('workspace') ?? ''
   const scope = useStudyReviewScope(workspace, auth)
   const target = reviewTarget(query)
-  const resultAccess = useStudyReviewAvailability(workspace, auth, target !== null)
+  const guided = query.get('guided') === '1'
+  const resultAccess = useStudyReviewAvailability(workspace, auth, target !== null && !guided)
   if (query.has('study_review')) {
+    if (guided) return <GuidedReviewPage key={JSON.stringify([target, workspace, scope?.principal])}
+      scope={scope} target={target} workspace={workspace} checking={auth.loading} />
     return <StudyReviewResultPage key={JSON.stringify([target, workspace, scope?.principal])} scope={scope} target={target}
       workspace={workspace} section={reviewSection(query.get('section'))} checking={auth.loading} canWrite={resultAccess?.canPrepare === true} />
   }
@@ -694,7 +758,9 @@ function ResponsibilitiesHome({ auth, workspace, inbox, filter }: { auth: AuthSt
             access.workspaceUnavailable ? 'Workspace unavailable' : 'responsibilities.unavailableTitle'
           )}
           description={t(
-            access.expired
+            access.evaluationRuntimeRequired
+              ? 'responsibilities.evaluationRuntimeRequired'
+              : access.expired
               ? 'responsibilities.expiredProfile'
               : access.status === 'unknown'
                 ? 'responsibilities.availabilityUnknown'

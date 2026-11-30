@@ -231,6 +231,7 @@ async def test_live_provider_review_survives_reopen_in_chat_and_inbox(review_own
         assert await _json(client, "GET", REVIEWS + "/availability") == {
             "enabled": True,
             "can_prepare": True,
+            "reason": "",
         }
         selected = await _source(container, user)
         preview = await _json(client, "POST", REVIEWS + "/preview", json=selected)

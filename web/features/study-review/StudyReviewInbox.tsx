@@ -7,6 +7,7 @@ import { FeaturePage, PageHeader } from '@/components/layout/FeaturePage'
 import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel'
 import { offersInboxHref } from '@/features/learning-offers/model'
 import { listStudyReviews } from './api'
+import DueChecks from './DueChecks'
 import { ReviewCards, ReviewLoadState } from './ReviewCards'
 import { reviewInboxHref, type ReviewScope } from './model'
 import { useStudyReviewRead } from './useStudyReview'
@@ -43,7 +44,10 @@ export function StudyReviewInboxPage({ scope, filter, showOffers }: { scope: Rev
           {t('learningOffers.tab')}
         </Link>}
       </nav>
-      <StudyReviewInbox filter={filter} scope={scope} showHeading={filter === 'commands'} />
+      <div className="space-y-4">
+        {filter === 'ready' && <DueChecks key={scope.principal + ':' + scope.workspace} scope={scope} />}
+        <StudyReviewInbox filter={filter} scope={scope} showHeading={filter === 'commands'} />
+      </div>
     </FeaturePage>
   )
 }

@@ -134,7 +134,44 @@ the clean serial reruns. An extra web selection found two failures in
 public device sign-in tests outside the G3 paths. Those cases
 are excluded from the focused count.
 
+### Linux, 2026-11-23
+
+The host ran Ubuntu 24.04.5 LTS on kernel 6.18.44 x86_64, with CPython
+3.13.18, SQLite 3.53.1, Node 22.23.5 and npm 10.9.9. Each runner phase used
+its own fresh synthetic home. Chrome for Testing 153.0.8010.12 at
+`/opt/pw-browsers/chromium` stood in for Playwright 1.57.0's pinned
+Chromium 143 (build 1200). No source or test was changed for Linux.
+
+`effects` passed 154 cases with zero skips. `effects-process` passed all 17
+cases using Linux native process groups in place of Windows kernel jobs. The
+runner printed NOT RUN for stronger Linux hostile-worker OS isolation and
+hardware power-loss/restore.
+
+The effects browser audit passed both projects in each of two runs on the
+private Next development server, and in each of two packaged runs. All four
+runs reported zero skips, unexpected results, flaky cases or retries.
+Desktop checked 1440, 820 and 360 px and Pixel 7 emulation checked 412 px.
+The audit's retained observations show, per account, one receiver
+operation with one call and one committed effect for the approved message,
+and one operation with one call and zero effects for the document action.
+The native backend restarted twice in each run, and the original-outcome
+lookup issued no second call. The browser supplied synthetic accounts and
+draft text, injected the excluded audience and attachment field into real
+requests, and substituted responses for disabled shell GETs. File-armed
+flags withheld one completion, restarted the owner and, while armed for one
+saved review, set the owner clock to its deadline for that review's
+opted-in expiry reads.
+
+The packaged `n6-browser` occurrence phase passed both projects in each of
+two runs, in 87.74 and 86.26 seconds of Playwright time, with zero skips,
+unexpected results, flaky cases or retries. The runner confirmed the level 6
+store, two separately run preparers, three owner generations and, across the
+two accounts, two distinct receiver operations with one invocation and one
+committed effect each. Desktop used the fixture event signal and Pixel 7
+used the fixture schedule, both on the synthetic occurrence clock.
+
 **Pending** Approval and qualification of a live adapter, provider-specific
 idempotency and recovery retention, E1 mailbox adoption, physical devices,
-Firefox/WebKit, Linux, stronger process isolation and hardware power-loss
-qualification.
+Firefox/WebKit, qualification on the pinned Chromium 143 build, stronger
+Linux hostile-worker OS isolation, stronger process isolation on other hosts
+and hardware power-loss qualification.

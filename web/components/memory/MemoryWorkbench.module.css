@@ -1,0 +1,89 @@
+.workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  min-height: 0;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.selectors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.125rem;
+}
+
+.selectors button {
+  min-height: 2.75rem;
+}
+
+.preview {
+  max-height: min(26rem, 50dvh);
+}
+
+.emptyDocument {
+  min-height: 9rem;
+}
+
+@container memory-workbench (min-width: 36rem) {
+  .selectors {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container memory-workbench (min-width: 42rem) {
+  .snapshot {
+    padding-inline: 2.5rem;
+    overflow: hidden;
+  }
+
+  .snapshot .columns {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+
+  .snapshot .selectors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .snapshot .selectors button {
+    min-height: 0;
+  }
+}
+
+@container memory-workbench (min-width: 60rem) {
+  .workbench {
+    padding-inline: 2.5rem;
+    overflow: hidden;
+  }
+
+  .documentColumns {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: 180px minmax(0, 1fr) 360px;
+  }
+
+  .selectors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .selectors button {
+    min-height: 0;
+  }
+
+  .preview {
+    max-height: none;
+  }
+
+  .emptyDocument {
+    min-height: 300px;
+  }
+}

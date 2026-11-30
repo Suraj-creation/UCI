@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Inbox from '@/features/responsibilities/Inbox'
 import { artifactAccessChanged } from '@/features/responsibilities/stream'
 import type { Lifecycle } from '@/features/responsibilities/useLifecycle'
+import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
 import { availability, owner, parentId, summary, snapshot } from './fixtures/responsibilities'
 
 const uuid = (n: number) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
@@ -14,10 +15,11 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-function page(pending: Lifecycle['pending'] = [], initialFilter: 'decisions' | 'results' | 'reconciliation' = 'decisions') {
+function page(pending: Lifecycle['pending'] = [], initialFilter: 'decisions' | 'results' | 'reconciliation' = 'decisions', pilots = false) {
   const gate = { owner, availability, current: () => true }
   const lifecycle = { cut: { ...snapshot(1), records: [summary(1)] }, readCurrent: true, pending, recover, busy: false, storageFailed: false }
-  render(<Inbox gate={gate} lifecycle={lifecycle} initialFilter={initialFilter} />)
+  render(<Inbox gate={gate} lifecycle={lifecycle} initialFilter={initialFilter}
+    studyReviewScope={pilots ? { principal: owner.principal, workspace: owner.workspace } : null} showOffers={pilots} />)
 }
 
 beforeEach(() => {
@@ -29,6 +31,17 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+it('keeps the native Results filter and offers a separate suggestions link when both pilots are available', async () => {
+  fetch.mockResolvedValue(Response.json({ read_only: false, has_more: false, next_after: null, items: [] }))
+  page([], 'decisions', true)
+  expect(screen.getByRole('button', { name: 'responsibilitiesInbox.results' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'studyReview.ready' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'learningOffers.tab' })).toHaveAttribute(
+    'href', '/responsibilities?view=inbox&filter=offers&dt_workspace=ws_test'
+  )
+  expect(await screen.findByText('responsibilitiesInbox.noDecisions')).toBeVisible()
 })
 
 it('links two decisions on the same parent to their exact opaque action and review without writing', async () => {
@@ -133,4 +146,48 @@ it('restores the revalidated page and opened row focus when returning from a rev
   expect(returned).toHaveAttribute('href', expect.stringContaining('approval=' + uuid(92)))
   await waitFor(() => expect(returned).toHaveFocus())
   expect(fetch.mock.calls.at(-1)?.[0]).toContain('after=original-page-anchor')
+})
+
+it('shows Due checks above Ready results in the Results filter, with no title or source text (AC-46)', async () => {
+  updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: 'alice' })
+  const review = '0fd57293-1f5e-478d-ad6c-d217a9315fe4'
+  fetch.mockImplementation(async (input: string) => {
+    if (input.includes('/api/study-reviews/notices')) {
+      return Response.json({ count: 1, items: [{
+        notice_id: 'c'.repeat(32), review_id: review, revision: 1, due_at: 1_700_000_000, available_at: 1_700_000_100,
+        href: '/responsibilities?study_review=' + review, why: { trigger: 'check_due', scheduled_at: 1_699_950_000 },
+        title: 'Derivative of ln x', source_title: 'Calculus',
+      }] })
+    }
+    if (input.includes('/api/study-reviews')) return Response.json({ items: [] })
+    return Response.json({ read_only: false, has_more: false, next_after: null, items: [] })
+  })
+  try {
+    page([], 'results', true)
+    const due = await screen.findByRole('region', { name: 'studyReview.due.title' })
+    const ready = screen.getByRole('region', { name: 'studyReview.readyRegion' })
+    expect(due.compareDocumentPosition(ready) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const name of ['studyReview.due.open', 'studyReview.due.notNow', 'studyReview.due.stop']) {
+      expect(within(due).getByRole(name === 'studyReview.due.open' ? 'link' : 'button', { name }).className).toContain('min-h-11')
+    }
+    expect(due.textContent).not.toMatch(/ln x|Calculus/)
+    expect(fetch.mock.calls.every(call => call[1]?.method === 'GET' || call[1]?.method === undefined)).toBe(true)
+  } finally {
+    updateRecoveryPrincipal(null)
+  }
+})
+
+it('shows no Due checks outside the Results filter or without a study-review pilot scope', async () => {
+  updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: 'alice' })
+  fetch.mockImplementation(async () => Response.json({ read_only: false, has_more: false, next_after: null, items: [] }))
+  try {
+    page([], 'decisions', true)
+    expect(await screen.findByText('responsibilitiesInbox.noDecisions')).toBeVisible()
+    cleanup()
+    page([], 'results', false)
+    expect(await screen.findByText('responsibilitiesInbox.noResults')).toBeVisible()
+    expect(fetch.mock.calls.some(call => String(call[0]).includes('/api/study-reviews/notices'))).toBe(false)
+  } finally {
+    updateRecoveryPrincipal(null)
+  }
 })

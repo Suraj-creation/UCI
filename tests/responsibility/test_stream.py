@@ -86,13 +86,18 @@ async def admit_one(surface):
 @pytest.mark.asyncio
 async def test_idle_transport_pulse_does_not_advance_the_cursor():
     from deeptutor.api.routers.responsibilities import _event_frames
+    from deeptutor.services.responsibility.models import ChangeBatch
 
     class Idle:
         async def batches(self, owner, first):
             yield None
 
-    chunks = [frame async for frame in _event_frames(None, Idle(), None)]
-    assert chunks == [": heartbeat\n\nevent: stream_heartbeat\ndata: {}\n\n"]
+    first = ChangeBatch(events=(), next_cursor="unused", head_seq=0, has_more=False)
+    chunks = [frame async for frame in _event_frames(None, Idle(), first)]
+    assert chunks == [
+        ": connected\n\n",
+        ": heartbeat\n\nevent: stream_heartbeat\ndata: {}\n\n",
+    ]
 
 
 @pytest.mark.asyncio
@@ -252,6 +257,7 @@ async def test_idle_disconnect_before_heartbeat_releases_capacity(surface, spec)
     cursor = snapshot["cursor"]
     async with stream(surface, cursor, spec=spec):
         async with stream(surface, cursor, spec=spec) as lost:
+            assert (await lost.next())["body"] == b": connected\n\n"
             lost.disconnect.set()
             await asyncio.wait_for(asyncio.shield(lost.task), 1)
             assert lost.out.empty()

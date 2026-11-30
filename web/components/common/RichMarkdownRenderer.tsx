@@ -110,6 +110,7 @@ export default function RichMarkdownRenderer({
   enableCode = false,
   enableMermaid = false,
   enableImages = true,
+  enableLinks = true,
   allowHtml = false,
   trackSourceLines = false,
 }: MarkdownRendererProps) {
@@ -523,6 +524,7 @@ export default function RichMarkdownRenderer({
       );
     },
     a: ({ node, href, children, title, ...props }: any) => {
+      if (!enableLinks) return <span>{children}</span>;
       const attachmentName = parseAttachmentHref(href);
       if (attachmentName) {
         return <InlineFileCard name={attachmentName} fallback={children} />;
@@ -601,7 +603,7 @@ export default function RichMarkdownRenderer({
       );
     },
     img: ({ node, src, alt, ...props }: any) => {
-      if (!enableImages) return null;
+      if (!enableImages) return alt ? <span>{alt}</span> : null;
       const attachmentName = parseAttachmentHref(src);
       const className = `${gap} inline-block max-w-full rounded-lg border border-[var(--border)]`;
       if (attachmentName) {
@@ -683,6 +685,7 @@ export default function RichMarkdownRenderer({
       enableMermaid,
       enableCode,
       enableImages,
+      enableLinks,
       trackSourceLines,
     ],
   );

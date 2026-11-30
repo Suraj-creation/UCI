@@ -38,6 +38,8 @@ Observed direct importers: `web/app/(utility)/avatar-preview/page.tsx`, `web/app
 
 ## Invariants
 
+- Sidebar arrangement and conversation action menus open inside the mobile navigation dialog. Keyboard activation focuses the first menu action. Escape dismisses the active menu and restores focus to its trigger before a later Escape can dismiss the drawer.
+
 - `[web/components/sidebar/SidebarNav.tsx:SidebarNav]` hydrates local arrangement after first paint, filters modules by learning policy and capability availability, and edits resolved order so newly shipped nav entries remain present. Collapsed rail mode disables drag ordering.
 - Stored arrangement folds features into More rather than removing them. Menu listeners are installed only while a row/rail menu exists, and outside click/Escape/resize/capture-scroll close the menu.
 

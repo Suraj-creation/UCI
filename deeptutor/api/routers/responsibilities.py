@@ -457,6 +457,10 @@ async def accounting(request: Request, id: UUID4String, actor=Depends(_actor)):
 
 async def _event_frames(owner, subscription, first):
     try:
+        if not first.events:
+            # Flush the admitted idle response through proxies that wait for
+            # a body chunk. This comment carries neither a cursor nor a pulse.
+            yield ": connected\n\n"
         async for batch in subscription.batches(owner, first):
             if batch is COMPUTER_CHANGED:
                 yield "event: computer_changed\ndata: {}\n\n"

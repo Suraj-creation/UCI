@@ -13,8 +13,39 @@ from deeptutor.services.cron.service import CronJob
 logger = logging.getLogger(__name__)
 
 
+LEARNING_POLICY_SKIP = "learning_policy"
+OWNER_UNVERIFIED_SKIP = "owner_unverified"
+
+
+def _owner_has_learning_policy(job: CronJob) -> bool | None:
+    """Whether the job's account is a learner-preset or learning-policy account (OD-7).
+
+    Only chat jobs have an account. ``None`` means the account could not be verified (a
+    transient identity or grant read failure): the job is skipped rather than run, under its
+    own reason, so the record stays and the next due time tries again.
+    """
+    owner = job.owner
+    if owner.kind != "chat" or owner.is_admin:
+        return False
+    try:
+        from deeptutor.multi_user.identity import get_user_by_id
+        from deeptutor.multi_user.learning_access import learning_policy_for_user
+
+        found = get_user_by_id(owner.user_id)
+        if found is not None and str(found[1].get("preset") or "standard") == "learner":
+            return True
+        return learning_policy_for_user(owner.user_id) is not None
+    except Exception:
+        return None
+
+
 async def execute_job(job: CronJob) -> tuple[str, str | None]:
     """Returns ``(status, error)`` — status is ok/error/skipped."""
+    policy = _owner_has_learning_policy(job)
+    if policy is None:
+        return "skipped", OWNER_UNVERIFIED_SKIP
+    if policy:
+        return "skipped", LEARNING_POLICY_SKIP
     if job.owner.kind == "partner":
         return await _execute_partner_job(job)
     return await _execute_chat_job(job)
@@ -162,6 +193,8 @@ async def _execute_chat_job(job: CronJob) -> tuple[str, str | None]:
                 "turn_id": f"cron-{job.id}-{uuid.uuid4().hex[:8]}",
                 "source": "cron",
                 "cron_job_id": job.id,
+                # The skip above proved the owner has no learning policy (OD-7).
+                "learning_policy": False,
             },
         )
 
