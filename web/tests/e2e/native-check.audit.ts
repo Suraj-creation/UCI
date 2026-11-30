@@ -1,4 +1,5 @@
 import { expect as baseExpect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
@@ -147,6 +148,7 @@ test.use({ locale: 'en-US', serviceWorkers: 'block' })
 test('journey steps 4 to 9: schedule, due notice, objective check, Practice record and caption on a 412 px phone', async ({
   baseURL, browser, request,
 }, info) => {
+  const canonical = info.project.name === 'canonical-study-review-browser'
   const seconds = Number(process.env.DEEPTUTOR_EVAL_NATIVE_CHECK_BROWSER_TIMEOUT_SECONDS ?? 360)
   if (!Number.isSafeInteger(seconds) || seconds <= 0) throw Error('The native check browser timeout must be a positive number of seconds')
   test.setTimeout(seconds * 1000)
@@ -178,9 +180,12 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
     baseURL, viewport: { width: WIDTH, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     locale: 'en-US', timezoneId: 'Europe/London', reducedMotion: 'reduce', serviceWorkers: 'block',
   })
+  const desktop = canonical ? await browser.newContext({ baseURL, locale: 'en-US', serviceWorkers: 'block' }) : null
   try {
     await isolate(mobile, origin, outside)
+    if (desktop) await isolate(desktop, origin, outside)
     const phone = await mobile.newPage()
+    const laptop = await desktop?.newPage()
     const live = phone.locator('[data-guided-review-phase] [role="status"][aria-live="polite"]')
     const guidedPath = (review: Review) => scoped(`${REVIEWS}/${review.id}/guided?revision=${review.revision}`, workspace)
     let review!: Review
@@ -199,17 +204,59 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
         return offer?.title ?? ''
       }).toMatch(/^Which gas is released during photosynthesis\?/)
       const brief = await read<Brief>(api, scoped(`${REVIEWS}/offers/${offer!.id}?version=${offer!.version}`, workspace))
-      const admitted = await api.post(scoped(`${REVIEWS}/offers/${offer!.id}`, workspace), {
-        data: {
-          offer_version: offer!.version, source_revision: brief.source_revision,
-          command_id: crypto.randomUUID(), title: brief.title, criteria: brief.criteria,
-        },
-      })
+      const admission = scoped(`${REVIEWS}/offers/${offer!.id}`, workspace)
+      const data = {
+        offer_version: offer!.version, source_revision: brief.source_revision,
+        command_id: crypto.randomUUID(), title: brief.title, criteria: brief.criteria,
+      }
+      const admitted = await api.post(admission, { data })
       expect(admitted.status()).toBe(201)
       review = await admitted.json()
       await expect.poll(async () => (await observe()).ready_reviews).toBe(1)
       expect(await observe()).toMatchObject({ engine_turns: 0, outbound_attempts: 0, review_count: 1 })
+      if (laptop) {
+        await login(laptop, fixture.alice, inbox)
+        const replay = await laptop.request.post(admission, { data })
+        expect([200, 201]).toContain(replay.status())
+        expect(await replay.json()).toMatchObject({ id: review.id, revision: review.revision })
+        const changed = await laptop.request.post(admission, { data: { ...data, title: 'Different title' } })
+        expect(changed.status()).toBe(409)
+      }
     })
+
+    if (desktop && laptop) {
+      await test.step('Open the exact Practice review through Inbox and Continue after reconnect', async () => {
+        const detail = scoped(`${REVIEWS}/${review.id}?revision=${review.revision}`, workspace)
+        const opened = scoped(`/responsibilities?study_review=${review.id}&revision=${review.revision}`, workspace)
+        const result = await read<Review & { result: object }>(phone.request, detail)
+        const digest = createHash('sha256').update(JSON.stringify(result.result)).digest('hex')
+        const card = laptop.locator(`[data-study-review-id="${review.id}"]`)
+        await expect(card).toHaveAttribute('data-study-review-revision', String(review.revision))
+        await card.getByRole('link', { name: 'Open review', exact: true }).click()
+        await expect(laptop).toHaveURL(new URL(opened, origin).href)
+        await desktop.setOffline(true)
+        try {
+          const offline = await laptop.reload().then(() => false, () => true)
+          expect(offline).toBe(true)
+        } finally {
+          await desktop.setOffline(false)
+        }
+        await laptop.goto(chat)
+        const continued = laptop.getByRole('region', { name: 'Continue', exact: true })
+          .getByRole('link', { name: 'Open review — ' + review.title, exact: true })
+        await continued.click()
+        await expect(laptop).toHaveURL(new URL(opened, origin).href)
+        const reopened = await read<typeof result>(laptop.request, detail)
+        expect(reopened).toEqual(result)
+        expect(createHash('sha256').update(JSON.stringify(reopened.result)).digest('hex')).toBe(digest)
+
+        const denied = await laptop.request.get(detail.replace(
+          /dt_workspace=[^&]*/, 'dt_workspace=' + encodeURIComponent(fixture.workspaces[1]),
+        ), { maxRedirects: 0 })
+        expect([403, 404]).toContain(denied.status())
+        expect(await denied.text()).not.toContain(review.title)
+      })
+    }
 
     const before = (await read<Practice>(phone.request, practicePath)).state
     expect(before).toMatchObject({ review_count: 2, last_review: { origin: null } })
@@ -279,8 +326,8 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       expect((await read<Guided>(phone.request, guidedPath(review))).notice).toMatchObject({ state: 'available' })
       await phone.goto(inbox)
       await expect(phone.getByRole('heading', { name: 'Due checks (1)' })).toBeVisible()
-      // The qualified native Inbox takes precedence when its store is available.
-      await expect(phone.getByRole('link', { name: 'Ready', exact: true })).toHaveCount(0)
+      // The review-only Inbox has its own Ready filter.
+      await expect(phone.getByRole('link', { name: 'Ready', exact: true })).toHaveCount(canonical ? 1 : 0)
       const due = phone.getByRole('region', { name: 'Due checks (1)' })
       await expect(due.getByText(/^Check from guided review · scheduled .* · due since /)).toBeVisible()
       await expect(due).not.toContainText(QUESTION)
@@ -455,6 +502,14 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
         origin: { kind: 'guided_check', aid: 'none_offered', reference_access: 'retrievable' },
       })
       expect(after.last_review!.origin!.delay_s).toBeGreaterThanOrEqual(12 * 3600)
+      if (laptop) {
+        const stale = await laptop.request.post(guidedPath(review), {
+          data: { ...command, command_id: crypto.randomUUID() },
+        })
+        expect(stale.status()).toBe(409)
+        expect((await read<Guided>(laptop.request, guidedPath(review))).outcome).toEqual(outcome)
+        expect((await read<Practice>(laptop.request, practicePath)).state).toEqual(after)
+      }
       await expect.poll(async () => (await read<{ count: number }>(phone.request, scoped(`${REVIEWS}/notices`, workspace))).count).toBe(0)
       await phone.goto(inbox)
       await expect(phone.getByRole('heading', { name: /^Due checks/ })).toHaveCount(0)
@@ -469,7 +524,26 @@ test('journey steps 4 to 9: schedule, due notice, objective check, Practice reco
       await narrow(phone, [])
       await capture(phone, 'phone-native-check-practice-caption')
     })
+    if (laptop) {
+      await test.step('Withdraw the Practice source and deny the saved artifact in both browsers', async () => {
+        const removed = await phone.request.delete(
+          scoped(`/api/question-notebook/entries/${entry.id}`, workspace),
+          { maxRedirects: 0 },
+        )
+        expect(removed.status()).toBe(200)
+        const detail = scoped(`${REVIEWS}/${review.id}?revision=${review.revision}`, workspace)
+        for (const client of [phone, laptop]) {
+          expect(await read(client.request, detail)).toMatchObject({ status: 'withdrawn', result: null })
+          const guided = await client.request.get(guidedPath(review), { maxRedirects: 0 })
+          expect([403, 404, 410]).toContain(guided.status())
+          expect(await guided.text()).not.toContain(RECALL)
+        }
+        await laptop.reload()
+        await expect(laptop.getByText(/The source changed or was removed/)).toBeVisible()
+      })
+    }
   } finally {
+    await desktop?.close()
     await mobile.close()
   }
 

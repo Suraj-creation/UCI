@@ -560,6 +560,7 @@ async def admit_offer(
         if pin["digest"] != admission.source_revision:
             raise _learning_source_changed()
         record = _queue(service, ledger, proof, member, admission, pin)
+        service._crash("after_offer_admission")
         return await service.project(record)
 
 

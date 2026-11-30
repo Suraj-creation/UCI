@@ -190,9 +190,8 @@ export default defineConfig({
         ...browserLaunch,
       },
     },
-    {
-      // Run by `verify_responsibility_slice.py --phase native-check-browser` (X2, FIRST_SLICE.md 3.2).
-      name: "native-check-browser",
+    ...["native-check-browser", "canonical-study-review-browser"].map((name) => ({
+      name,
       testMatch: "**/e2e/native-check.audit.ts",
       use: {
         ...devices["Desktop Chrome"],
@@ -200,7 +199,7 @@ export default defineConfig({
         contextOptions: { reducedMotion: "reduce" },
         ...browserLaunch,
       },
-    },
+    })),
     {
       // Run by `verify_responsibility_slice.py --phase history-search-browser`.
       name: "history-search-desktop",

@@ -12,6 +12,7 @@ dispositions only: no learner content, and accounts only as keyed ``owner_hash``
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
@@ -23,8 +24,10 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import sqlite3
 import stat
+import tempfile
 import time
 from typing import Any
 
@@ -1013,6 +1016,288 @@ def _check_recovery_set(copy: _Copy, erasure: set[str], record: _OperatorRecord 
         if (entry["cut_at"], listed) not in confirmed:
             raise Refused("disposition_unconfirmed")
     return verified
+
+
+@dataclass(frozen=True)
+class RestoreManifest:
+    files: dict[str, str]
+    practice: dict[tuple[str, str], str]
+
+
+@dataclass(frozen=True)
+class RestoreAuthority:
+    generation: str
+    allowed: frozenset[tuple[str, str]]
+    erased: frozenset[str]
+    practice: dict[tuple[str, str], Path]
+
+
+@dataclass(frozen=True)
+class RestoreInspection:
+    generation: str
+    owner_epoch: int
+    covered: int
+    matched: int
+    pending: int
+    eligible: bool
+
+
+def _review_restore_members(cut: Path, manifest: RestoreManifest, authority: RestoreAuthority):
+    core = {_STORE_NAME, "responsibilities.sqlite3"}
+    pairs = set(manifest.practice.values())
+    if (
+        manifest.practice.keys() != authority.practice.keys()
+        or len(pairs) != len(manifest.practice)
+        or pairs & core
+        or set(manifest.files) != core | pairs
+    ):
+        raise Refused("inventory_mismatch")
+    if any(owner in authority.erased for owner, _ in manifest.practice):
+        raise Refused("practice_backup_of_erased_owner")
+    for name, expected in manifest.files.items():
+        member = cut / name
+        if (
+            member.parent != cut
+            or member.name != name
+            or member.is_symlink()
+            or not member.is_file()
+            or member.stat().st_nlink != 1
+            or not _HEX64.fullmatch(expected)
+        ):
+            raise Refused("inventory_mismatch")
+        _require_cold(member)
+        if _sha256(member) != expected:
+            raise Refused("inventory_mismatch")
+
+
+def _review_restore_links(links, stores):
+    from deeptutor.app.study_review_checks import PracticeCheckPort
+
+    matched, resolved = 0, []
+    for link in links:
+        pair = (link["owner_id"], link["workspace_id"])
+        if pair not in stores:
+            raise Refused("inventory_mismatch")
+        try:
+            event = stores[pair].read_event(link["native_request_id"])
+            if link["state"] == "refused" and event is None:
+                continue
+            if event is None or link["state"] == "refused":
+                raise Refused("native_audit_incomplete")
+            self_report = bool(link["self_report"])
+            outcome = PracticeCheckPort.event_view(event, self_report=self_report)
+            assert outcome is not None
+            outcome["correct"] = None if self_report else outcome["correct"]
+            if (
+                event["entry_id"] != link["entry_id"]
+                or event["outcome"].get("self_report", False) != self_report
+                or event["outcome"].get("origin") != json.loads(link["origin_json"])
+                or outcome["rating"] != link["rating"]
+            ):
+                raise Refused("native_audit_mismatch")
+            if link["state"] == "pending":
+                if event["answer"] != link["pending_answer"]:
+                    raise Refused("native_audit_mismatch")
+                resolved.append(link)
+            elif any(link[key] != value for key, value in outcome.items()):
+                raise Refused("native_audit_mismatch")
+            matched += 1
+        except (OSError, sqlite3.Error, ValueError, LookupError):
+            raise Refused("native_audit_incomplete") from None
+    if matched == 0:
+        raise Refused("native_audit_incomplete")
+    return matched, resolved
+
+
+def _review_restore_sources(revisions, original_stores, current_stores, authority):
+    from deeptutor.app.study_review_learning_source import practice_review_copy_digest
+    from deeptutor.app.study_review_source import StudySourceUnavailable
+
+    for row in revisions:
+        pair = (row["owner_id"], row["workspace_id"])
+        if pair[0] in authority.erased:
+            raise Refused("recovery_set_marked_for_deletion")
+        if row["retired_at"] is not None or row["item_retired_at"] is not None:
+            continue
+        if pair not in authority.allowed:
+            raise Refused("authority_unavailable")
+        try:
+            pin = json.loads(row["source"])
+            for stores in (original_stores, current_stores):
+                if practice_review_copy_digest(*pair, pin, store=stores[pair]) != pin["digest"]:
+                    raise Refused("source_custody_unavailable")
+            if row["result"] is not None and not isinstance(json.loads(row["result"]), dict):
+                raise Refused("source_custody_unavailable")
+        except (StudySourceUnavailable, sqlite3.Error, OSError, ValueError, LookupError):
+            raise Refused("source_custody_unavailable") from None
+
+
+def _read_restore_authority(read_authority):
+    if not callable(read_authority):
+        raise Refused("authority_unavailable")
+    try:
+        evidence = read_authority()
+        if not isinstance(evidence, RestoreAuthority):
+            raise Refused("authority_unavailable")
+        authority = RestoreAuthority(
+            evidence.generation,
+            frozenset(evidence.allowed),
+            frozenset(evidence.erased),
+            {scope: Path(path).absolute() for scope, path in evidence.practice.items()},
+        )
+    except (OSError, ValueError, TypeError, AttributeError, LookupError):
+        raise Refused("authority_unavailable") from None
+    if authority.allowed - authority.practice.keys() or any(
+        owner in authority.erased for owner, _ in authority.allowed
+    ):
+        raise Refused("authority_unavailable")
+    return authority
+
+
+def stage_canonical_restore(
+    cut: Path,
+    live: Path,
+    manifest: RestoreManifest,
+    read_authority: Callable[[], RestoreAuthority],
+    staging: Path,
+) -> RestoreInspection:
+    """Stage a synthetic cut with a fresh, independently read control snapshot.
+
+    The reader resolves the current grant, erasure and scoped Practice inventory
+    independently of the cut. It is called while maintenance holds the owners
+    and the native control arbiter, and rechecked under the database writer
+    fences through staging. This operation exposes no live installation path.
+    """
+    from deeptutor.app.study_review_learning_source import current_practice_members
+    from deeptutor.services.responsibility.owner import ResponsibilityOwner
+    from deeptutor.services.responsibility.review_maintenance import (
+        is_indirect_review_path,
+        review_maintenance,
+    )
+    from deeptutor.services.responsibility.study_review_errors import StudyReviewMaintenanceError
+
+    cut, live, staging = (Path(arg).absolute() for arg in (cut, live, staging))
+    if (
+        len({cut.resolve(), live.resolve(), staging.resolve()}) != 3
+        or not cut.is_dir()
+        or not live.is_dir()
+        or not staging.parent.is_dir()
+        or staging.exists()
+        or any(
+            is_indirect_review_path(parent)
+            for root in (cut, live, staging)
+            for parent in (root, *root.parents)
+        )
+    ):
+        raise Refused("authority_unavailable")
+    try:
+        with review_maintenance(live):
+            authority = _read_restore_authority(read_authority)
+            _review_restore_members(cut, manifest, authority)
+            cut_root = cut.resolve()
+            if any(path.resolve().is_relative_to(cut_root) for path in authority.practice.values()):
+                raise Refused("authority_unavailable")
+            current = current_practice_members(authority.practice)
+            with (
+                ResponsibilityOwner.fence_review_participants(
+                    (live / _STORE_NAME, live / "responsibilities.sqlite3")
+                ),
+                ResponsibilityOwner.fence_review_participants(
+                    current.values(), practice=True
+                ),
+            ):
+                if _read_restore_authority(read_authority) != authority:
+                    raise Refused("authority_unavailable")
+                return _stage_fenced_canonical_restore(
+                    cut, live, manifest, authority, read_authority, staging
+                )
+    except StudyReviewMaintenanceError as error:
+        raise Refused(error.reason) from None
+
+
+def _stage_fenced_canonical_restore(cut, live, manifest, authority, read_authority, staging):
+    from deeptutor.app.study_review_checks import PracticeCheckPort
+    from deeptutor.services.practice.storage import PracticeStore
+    from deeptutor.services.responsibility.owner import ResponsibilityOwner
+    from deeptutor.services.responsibility.study_review_errors import StudyReviewConflict
+
+    try:
+        current = ResponsibilityOwner.stopped_canonical_review(live)
+        original = ResponsibilityOwner.stopped_canonical_review(cut)
+        if not current or not original or current.generation != authority.generation:
+            raise Refused("authority_unavailable")
+        if original.generation != current.generation:
+            raise Refused("inventory_mismatch")
+        current_rows, original_rows = current.restore_snapshot(), original.restore_snapshot()
+    except (StudyReviewConflict, sqlite3.Error, OSError):
+        raise Refused("authority_unavailable") from None
+
+    # A rollback that drops accepted commands or cost requires an explicit loss policy.
+    revisions = {
+        (row["owner_id"], row["workspace_id"], row["id"], row["revision"])
+        for row in original_rows["revisions"]
+    }
+    cancellations = current_rows["commands"] - original_rows["commands"]
+    original_command_keys = {row[:3] for row in original_rows["commands"]}
+    if (
+        not current_rows["usage"] <= original_rows["usage"]
+        or any(
+            action != "cancel" or (owner, workspace, review, revision) not in revisions
+            for owner, workspace, _, _, review, revision, action, _ in cancellations
+        )
+        or any(row[:3] in original_command_keys for row in cancellations)
+    ):
+        raise Refused("post_cut_evidence_unavailable")
+    original_native = {(row["native_request_id"], row["state"]) for row in original_rows["links"]}
+    if any(
+        (row["native_request_id"], row["state"]) not in original_native
+        for row in current_rows["links"]
+        if row["state"] != "pending"
+    ):
+        raise Refused("post_cut_evidence_unavailable")
+    cancelled = {
+        (row["id"], row["revision"])
+        for row in current_rows["revisions"]
+        if row["status"] == "cancelled" or row["stop_target"] == "cancelled"
+    }
+    stores = {pair: PracticeStore(cut / name) for pair, name in manifest.practice.items()}
+    current_stores = {pair: PracticeStore(path) for pair, path in authority.practice.items()}
+    _review_restore_sources(original_rows["revisions"], stores, current_stores, authority)
+    matched, resolved = _review_restore_links(original_rows["links"], stores)
+    if any(
+        _sha256(authority.practice[pair]) != manifest.files[name]
+        for pair, name in manifest.practice.items()
+    ):
+        raise Refused("post_cut_evidence_unavailable")
+    with tempfile.TemporaryDirectory(dir=staging.parent, prefix=".review-restore-") as work:
+        payload = Path(work) / "participants"
+        payload.mkdir(mode=0o700)
+        for name, expected in manifest.files.items():
+            dest = payload / name
+            shutil.copyfile(cut / name, dest)
+            if _sha256(dest) != expected:
+                raise Refused("inventory_mismatch")
+        staged = ResponsibilityOwner.stopped_canonical_review(payload)
+        if staged is None:
+            raise Refused("inventory_mismatch")
+        for link in resolved:
+            pair = (link["owner_id"], link["workspace_id"])
+            result = PracticeCheckPort.reconcile_stopped_copy(
+                staged, link, PracticeStore(payload / manifest.practice[pair])
+            )
+            if result.kind != "recorded" or result.integrity is not None:
+                raise Refused("native_audit_incomplete")
+        generation, epoch = staged.fence_staged_restore(
+            cancelled,
+            cancellations,
+            authority.allowed,
+            now=time.time(),
+            prior_epoch=current_rows["epoch"],
+        )
+        if _read_restore_authority(read_authority) != authority:
+            raise Refused("authority_unavailable")
+        payload.rename(staging)
+    return RestoreInspection(generation, epoch, len(original_rows["links"]), matched, 0, True)
 
 
 # -- commands -------------------------------------------------------------------------------------

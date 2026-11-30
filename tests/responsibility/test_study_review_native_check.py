@@ -32,7 +32,10 @@ from deeptutor.app.study_review_checks import (
     NativeUnavailable,
     PracticeCheckPort,
 )
-from deeptutor.app.study_review_learning_source import resolve_learning_review_source
+from deeptutor.app.study_review_learning_source import (
+    activate_practice_review,
+    resolve_learning_review_source,
+)
 from deeptutor.app.study_review_source import StudySourceUnavailable
 from deeptutor.services.path_service import get_path_service
 from deeptutor.services.practice.storage import PracticeStore, ReviewConflict
@@ -423,6 +426,32 @@ async def test_port_a_native_review_before_the_check_uses_the_current_version(po
     assert len(_events(env, check.entry_id)) == 3
 
 
+async def test_port_recovers_existing_event_when_source_is_temporarily_unreadable(
+    port_env, monkeypatch
+):
+    env = port_env
+    check = await _due_check(env)
+    store = _store(env)
+    store.review(
+        check.entry_id,
+        check.key,
+        0,
+        check.op.rating,
+        check.op.answer,
+        self_report=check.op.self_report,
+        origin=check.op.origin,
+    )
+
+    def unavailable(*_):
+        raise StudySourceUnavailable("source_unavailable")
+
+    monkeypatch.setattr("deeptutor.app.study_review_learning_source._resolve", unavailable)
+    result = await _record(env, check)
+    assert (result.kind, result.replayed) == ("recorded", True)
+    assert len(_events(env, check.entry_id)) == 1
+    assert _link(env, check)["state"] == "recorded"
+
+
 async def test_port_a_version_race_without_an_event_rereads_and_retries_twice(
     port_env, monkeypatch
 ):
@@ -604,6 +633,33 @@ async def test_port_a_payload_mismatch_under_the_key_is_recorded_late_and_logged
     ]
     assert logged and logged[0].kind == "payload_mismatch"
     assert logged[0].native_request_id == check.key
+
+
+async def test_canonical_link_does_not_record_a_mismatched_native_event(port_env):
+    from deeptutor.services.responsibility.ledger import CanonicalStudyReviewLedger
+
+    env = port_env
+
+    def clock():
+        return env.clock.now
+
+    env.ledger = StudyReviewLedger(env.tmp_path / "study-reviews-v1.sqlite3", clock=clock)
+    check = await _due_check(env)
+    _store(env).review(
+        check.entry_id,
+        check.key,
+        0,
+        "again",
+        "A",
+        self_report=check.op.self_report,
+        origin=check.op.origin,
+    )
+    activate_practice_review(env.tmp_path, {env.scope: _store(env).db_path}, clock=clock)
+    env.ledger = CanonicalStudyReviewLedger.open_active(env.tmp_path, clock=clock)
+    result = await _record(env, check)
+    assert (result.kind, result.integrity) == ("transient", "payload_mismatch")
+    assert _link(env, check)["state"] == "pending"
+    assert len(_events(env, check.entry_id)) == 1
 
 
 async def test_port_a_late_rating_that_differs_from_the_frozen_one_is_logged_as_integrity(

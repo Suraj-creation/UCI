@@ -1256,6 +1256,7 @@ def browser(
     companion_dev=False,
     packaged_browser=False,
     native_check=False,
+    canonical_review=False,
 ):
     browser_cache = None
     packaged = packaged_browser or (companion and not companion_dev)
@@ -1304,6 +1305,8 @@ def browser(
     projects = (
         ("history-search-desktop", "history-search-mobile")
         if history_search
+        else ("canonical-study-review-browser",)
+        if canonical_review
         else ("native-check-browser",)
         if native_check
         else ("offer-review-browser",)
@@ -1367,7 +1370,11 @@ def browser(
     (settings / "system.json").write_text(
         json.dumps(
             dict(
-                responsibility_lifecycle=dict(mode="evaluation", profile="evaluation-v1"),
+                responsibility_lifecycle=(
+                    dict(mode="off", profile=None)
+                    if canonical_review
+                    else dict(mode="evaluation", profile="evaluation-v1")
+                ),
                 version_check_enabled=False,
                 backend_port=backend_port,
                 backend_workers=1,
@@ -1378,6 +1385,28 @@ def browser(
     )
     (settings / "auth.json").write_text(json.dumps({"enabled": True, "cookie_secure": False}))
     run([python, APP, "bootstrap", *bootstrap_args], env)
+    if canonical_review:
+        run(
+            [
+                python,
+                "-c",
+                """
+from dataclasses import asdict
+import json
+from pathlib import Path
+import sys
+from deeptutor.services.responsibility.ledger import CanonicalStudyReviewLedger
+from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
+directory = Path(sys.argv[1]) / "data" / "system" / "aven"
+StudyReviewLedger(directory / "study-reviews-v1.sqlite3")
+receipt = CanonicalStudyReviewLedger.activate(directory)
+Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
+""",
+                home,
+                evidence / "canonical-activation.json",
+            ],
+            env,
+        )
     fixture = json.loads((home / "browser-fixture.json").read_text())
     marker = home / "data/system/aven/evaluation.json"
     original = json.loads(marker.read_text())
@@ -1445,7 +1474,8 @@ def browser(
                 python, home, evidence, signal_pattern="effects-start-n6-*"
             )
             stack.callback(occurrence_preparer.close)
-        if json.loads(marker.read_text()) != {**original, "initialization": "ready"}:
+        expected_marker = original if canonical_review else {**original, "initialization": "ready"}
+        if json.loads(marker.read_text()) != expected_marker:
             raise RuntimeError("Owner changed the declared profile or failed to initialize")
         (evidence / "profile-ready.json").write_bytes(marker.read_bytes())
         ready = digest(marker)
@@ -2002,6 +2032,7 @@ def main():
             "learning-offers-browser",
             "offer-review-browser",
             "native-check-browser",
+            "canonical-study-review-browser",
             "history-search-browser",
             "handoff-browser",
             "accounting-browser",
@@ -2078,6 +2109,7 @@ def main():
             "learning-offers-browser",
             "offer-review-browser",
             "native-check-browser",
+            "canonical-study-review-browser",
             "history-search-browser",
             "handoff-browser",
             "accounting-browser",
@@ -2178,6 +2210,16 @@ def main():
             browser(python, env, home, companion=True, offer_review=True)
         elif a.phase == "native-check-browser":
             browser(python, env, home, companion=True, offer_review=True, native_check=True)
+        elif a.phase == "canonical-study-review-browser":
+            browser(
+                python,
+                env,
+                home,
+                companion=True,
+                offer_review=True,
+                native_check=True,
+                canonical_review=True,
+            )
         elif a.phase == "history-search-browser":
             browser(python, env, home, companion=True, history_search=True)
         else:

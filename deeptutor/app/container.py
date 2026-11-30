@@ -406,6 +406,7 @@ class ApplicationContainer:
             self.store_provider,
             self.turn_engine,
         )
+        self.responsibility_owner.bind_study_review_writer(self.study_reviews.writer_scope)
         self.learning_offers = LearningOfferService(home, self.responsibility_access)
         self.runtime_registry = RuntimeRegistry(coordinator, worker_id, self.turn_engine)
         self.turns = TurnApplicationService(

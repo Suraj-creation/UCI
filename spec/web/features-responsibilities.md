@@ -40,6 +40,8 @@ flowchart LR
 
 ## Private study review
 
+The S2.1 packaged audit uses two independent sign-ins against the same deployment. The desktop reopens the phone's exact Practice review from Inbox and from Continue in Chat after reconnecting. The prepared result and later Practice outcome retain their identities across the two sign-ins. Current source and workspace checks govern each read.
+
 Eligible Chat presents a scoped message picker and a private brief. The accepted command stays associated with its original ID through interrupted transport. The conversation card and Inbox **Ready** use the same workspace URL with the exact study review ID and result revision. The result view rechecks access before showing the recap, worked example, practice answers, citations, or owner actions. The pilot Ready view can open independently of the historical tracking profile.
 
 The authorized result owns its open citation. Account, workspace, result

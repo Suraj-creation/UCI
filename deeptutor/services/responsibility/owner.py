@@ -47,10 +47,19 @@ from .handoff_models import (
     WorkerProof,
 )
 from .leases import LeaseRefused, LeaseTable
-from .ledger import LedgerError, LedgerOpenCleanupError, SQLiteLedger, inspect_sqlite_runtime
+from .ledger import (
+    CanonicalStudyReviewLedger,
+    LedgerError,
+    LedgerOpenCleanupError,
+    SQLiteLedger,
+    fence_review_participants,
+    inspect_sqlite_runtime,
+)
 from .memory_config import read_memory
 from .models import ActorProof, Availability, CheckedActor
 from .occurrence_config import qualify_occurrences, read_occurrences
+from .review_maintenance import lock_owner_file
+from .study_review_errors import StudyReviewUnavailable
 from .u2_config import qualify_u2, read_u2
 
 
@@ -78,16 +87,7 @@ class _Lifetime:
                 raise OwnerError("owner_busy")
             _registry[self.key] = self
         try:
-            self.handle = self.path.open("a+b", buffering=0)
-            if os.name == "nt":
-                import msvcrt
-
-                self.handle.seek(0)
-                msvcrt.locking(self.handle.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-
-                fcntl.flock(self.handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.handle = lock_owner_file(self.path)
         except BaseException as exc:
             self.release()
             if isinstance(exc, OSError):
@@ -222,6 +222,7 @@ class ResponsibilityOwner:
         self._workers, self._reload = workers, reload
         self._mutex = threading.Lock()
         self._study_review_ledger = None
+        self._study_review_writer = None
         self._queue = queue.SimpleQueue()
         self._control_queue = queue.SimpleQueue()
         self._control_wake_queued = False
@@ -289,8 +290,16 @@ class ResponsibilityOwner:
     def u2_worker_incarnation(self):
         return self._incarnation if self._u2_binding is not None else None
 
+    def bind_study_review_writer(self, writer_scope):
+        self._study_review_writer = writer_scope
+
+    def _study_review_writer_scope(self):
+        if self._study_review_writer is None:
+            raise StudyReviewUnavailable("study_review_writer_unavailable")
+        return self._study_review_writer()
+
     def study_review_ledger(self):
-        """Own the fresh pilot store independently of historical fixture schemas."""
+        """Open the review writer selected by the stopped generation switch."""
         from .config import ProfileError, qualify_storage
         from .ledger import inspect_sqlite_runtime
         from .study_review_ledger import StudyReviewLedger
@@ -315,8 +324,29 @@ class ResponsibilityOwner:
                     for path in paths
                 ):
                     raise ProfileError("unsupported_storage_path")
-                self._study_review_ledger = StudyReviewLedger(database)
+                canonical = CanonicalStudyReviewLedger.open_active(
+                    directory, writer_scope=self._study_review_writer_scope
+                )
+                self._study_review_ledger = (
+                    canonical if canonical is not None else StudyReviewLedger(database)
+                )
             return self._study_review_ledger
+
+    @staticmethod
+    def stopped_canonical_review(directory):
+        """Open an already-fenced, isolated review copy for an operator drill."""
+        return CanonicalStudyReviewLedger.open_active(directory)
+
+    @staticmethod
+    def fence_review_participants(paths, *, practice=False):
+        return fence_review_participants(paths, practice=practice)
+
+    @staticmethod
+    def _activate_scoped_review(directory, read_members, *, clock=time.time, before_commit=None):
+        """Internal app adapter port for resolving Practice membership under the cutover fences."""
+        return CanonicalStudyReviewLedger._activate_with_resolved_members(
+            directory, read_members, clock, before_commit
+        )
 
     async def start(self):
         with self._mutex:

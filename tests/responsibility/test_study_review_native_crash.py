@@ -79,7 +79,8 @@ def wait_until(predicate, timeout, message):
 class Run:
     """One owned evaluation home and the app process on it."""
 
-    def __init__(self):
+    def __init__(self, *, canonical=False):
+        self.canonical = canonical
         self.home = Path(tempfile.mkdtemp(prefix="aven-evaluation-")).resolve()
         (self.home / ".evaluation-owner").write_text(self.home.name)
         self.port = free_port()
@@ -88,7 +89,11 @@ class Run:
         (settings / "system.json").write_text(
             json.dumps(
                 dict(
-                    responsibility_lifecycle=dict(mode="evaluation", profile="evaluation-v1"),
+                    responsibility_lifecycle=(
+                        dict(mode="off", profile=None)
+                        if canonical
+                        else dict(mode="evaluation", profile="evaluation-v1")
+                    ),
                     version_check_enabled=False,
                     backend_port=self.port,
                     backend_workers=1,
@@ -106,6 +111,7 @@ class Run:
             PYTHONDONTWRITEBYTECODE="1",
         )
         self.proc = None
+        self.client = None
         self.generation = 0
         self.removed_at = None
         subprocess.run(
@@ -122,6 +128,13 @@ class Run:
         self.entry = self.fixture["learning_offers"]["practice"][0]["id"]
         self.owner = self.fixture["alice"]["uid"]
         self.params = {"dt_workspace": self.workspace}
+        if canonical:
+            from deeptutor.services.responsibility.ledger import CanonicalStudyReviewLedger
+            from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
+
+            directory = self.ledger_path.parent
+            StudyReviewLedger(directory / "study-reviews-v1.sqlite3")
+            CanonicalStudyReviewLedger.activate(directory)
 
     @property
     def base(self):
@@ -129,7 +142,8 @@ class Run:
 
     @property
     def ledger_path(self):
-        return self.home / "data/system/aven/study-reviews-v1.sqlite3"
+        name = "responsibilities.sqlite3" if self.canonical else "study-reviews-v1.sqlite3"
+        return self.home / "data/system/aven" / name
 
     @property
     def practice_path(self):
@@ -176,7 +190,8 @@ class Run:
             self.proc.send_signal(signal.SIGKILL)
         if self.proc:
             self.proc.wait(30)
-        self.client.close()
+        if self.client is not None:
+            self.client.close()
 
     def close(self):
         try:
@@ -193,7 +208,7 @@ class Run:
         assert reply.status_code == status, (method, path, reply.status_code, reply.text[:300])
         return reply.json()
 
-    def prepare(self):
+    def offer_command(self):
         offers = self.json("GET", "/api/learning-offers")
         self.json(
             "PUT",
@@ -217,18 +232,17 @@ class Run:
             f"{REVIEWS}/offers/{offer['id']}",
             params={**self.params, "version": offer["version"]},
         )
-        review = self.json(
-            "POST",
-            f"{REVIEWS}/offers/{offer['id']}",
-            status=201,
-            json=dict(
-                offer_version=offer["version"],
-                source_revision=brief["source_revision"],
-                command_id=str(uuid4()),
-                title=brief["title"],
-                criteria=brief["criteria"],
-            ),
+        return f"{REVIEWS}/offers/{offer['id']}", dict(
+            offer_version=offer["version"],
+            source_revision=brief["source_revision"],
+            command_id=str(uuid4()),
+            title=brief["title"],
+            criteria=brief["criteria"],
         )
+
+    def prepare(self):
+        path, command = self.offer_command()
+        review = self.json("POST", path, status=201, json=command)
         self.review_id, self.revision = review["id"], review["revision"]
         wait_until(
             lambda: self.detail()["status"] == "ready", 60, "the private review to become ready"
@@ -641,6 +655,57 @@ def test_a_process_killed_after_tx1_recovers_the_original_request(run, cause):
         if cause in {"account_disabled", "learning_policy", "workspace_archived"}:
             # AC-70: the restarted loop observed the revocation before it refused the link.
             assert b"study_review.revocation_observed" in run.log()
+
+
+@pytest.mark.parametrize("cut", ["after_tx1", "after_practice"])
+def test_canonical_practice_settlement_survives_process_loss(cut):
+    run = Run(canonical=True)
+    try:
+        run.start()
+        due = run.prepare()
+        body = run.check_body(due["version"])
+        assert run.cut(cut, body) == EXIT
+        frozen, receipts = run.frozen(), run.receipts()
+        assert run.link()["state"] == "pending"
+        assert len(run.checks()) == (cut == "after_practice")
+        restart(run, None)
+        assert_one_event_one_link(run, frozen, receipts, late=0)
+        assert_replay(run, body)
+    finally:
+        run.close()
+
+
+def test_canonical_offer_admission_replays_after_lost_http_acknowledgement():
+    run = Run(canonical=True)
+    try:
+        run.start()
+        path, command = run.offer_command()
+        (run.home / "study-review-crash-cut").write_text("after_offer_admission")
+        with pytest.raises(httpx.TransportError):
+            run.client.post(path, json=command)
+        assert run.proc.wait(timeout=30) == EXIT
+        run.client.close()
+        (receipt,) = run.rows(
+            run.ledger_path,
+            "SELECT command_id, id, revision FROM study_review_receipts WHERE action='admit'",
+        )
+        (run.home / "study-review-crash-cut").unlink()
+        run.start()
+        saved = run.json("POST", path, status=201, json=command)
+        assert (receipt["command_id"], saved["id"], saved["revision"]) == (
+            command["command_id"],
+            receipt["id"],
+            receipt["revision"],
+        )
+        assert (
+            run.client.post(path, json={**command, "title": "Conflicting title"}).status_code == 409
+        )
+        assert run.rows(
+            run.ledger_path,
+            "SELECT command_id, id, revision FROM study_review_receipts WHERE action='admit'",
+        ) == [receipt]
+    finally:
+        run.close()
 
 
 @pytest.mark.parametrize(

@@ -306,6 +306,7 @@ class StudyReviewService:
         self._worker: asyncio.Task | None = None
         self._running: asyncio.Task | None = None
         self._lock = None
+        self._writer_mutex = threading.Lock()
         self._lock_closing = False
         self._locked_out = False
         self._log_key: bytes | None = None
@@ -428,6 +429,14 @@ class StudyReviewService:
     def native_write_owner(self) -> object | None:
         """Identify the current open ownership period across an awaited Practice read."""
         return None if self._lock_closing else self._lock
+
+    @contextmanager
+    def writer_scope(self):
+        """Keep the native lease until this canonical transaction ends."""
+        with self._writer_mutex:
+            if self._lock is None:
+                raise StudyReviewUnavailable("study_review_writer_unavailable")
+            yield
 
     def ledger(self):
         return self.owner.study_review_ledger()
@@ -600,6 +609,10 @@ class StudyReviewService:
         self.port.stop_resolving(self._close_lock_handle)
 
     def _close_lock_handle(self) -> None:
+        with self._writer_mutex:
+            self._close_lock_handle_locked()
+
+    def _close_lock_handle_locked(self) -> None:
         handle = self._lock
         if handle is None:
             return

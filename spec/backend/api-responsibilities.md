@@ -4,6 +4,8 @@ Implementation contract, 2026-11-12. Owns `deeptutor/api/routers/responsibilitie
 
 ## Private study review pilot
 
+For a folded S2.1 review, the same scoped endpoints carry the original command, review revision and Practice outcome. The Practice port re-resolves the source and current access before each new native attempt. A committed matching Practice event can settle its pending link using the original key even if its source is now unreadable. A contradictory native event leaves the canonical link pending and reports an integrity finding to the operator.
+
 `/api/study-reviews` uses the existing native actor proof and workspace selector. An operator-confirmed adult account/workspace pair and an approved model are required. All responses that project protected review data use private, no-store caching. A read repeats source access and the pinned selection check. A confirmed withdrawal returns its limited title and status. An unknown or revoked scope withholds the item.
 
 `GET /api/study-reviews/{id}/guided?revision=N` rechecks the exact saved review and its source before returning the current guided state. `POST` to the same path accepts a revision, state version, and one action. Answer and check submissions take 3,000 characters at most. A due check exposes the question with identity and timing metadata. Comparison exposes only the saved reference for that question. Withdrawn, expired, and out-of-scope reviews return 404. A stale command returns 409 unless it exactly repeats the immediately preceding accepted action.

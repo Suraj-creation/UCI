@@ -199,8 +199,8 @@ class PracticeCheckPort:
     observed since the mark. The owner takes both under its revoked-interval mutex, which covers
     in-memory state only. Without them (a port built alone) every mark passes.
 
-    Test hooks (no-ops by default): `before_final_admission(key)` runs after the link read or
-    replay and the source validation, before each final admission; `after_version_rollback(key)`
+    Test hooks (no-ops by default): `before_final_admission(key)` runs before the source
+    validation and each final admission; `after_version_rollback(key)`
     after a version-conflict rollback, before the retry's admission; `before_practice_commit(key)`
     after the admission and its persisted `access_checked_at`, immediately before the Practice
     transaction; `key_waiting(key)` in a resolver that found the key held, just before it waits.
@@ -552,7 +552,14 @@ class PracticeCheckPort:
         return result
 
     def resolve_sync(
-        self, workspace_id: str, pin: Mapping[str, Any] | None, op: CheckOp, ledger, settle_as=None
+        self,
+        workspace_id: str,
+        pin: Mapping[str, Any] | None,
+        op: CheckOp,
+        ledger,
+        settle_as=None,
+        *,
+        stopped_store: PracticeStore | None = None,
     ) -> NativeResult:
         """The whole resolution in one worker thread, holding the key of `native_request_id`.
 
@@ -567,13 +574,15 @@ class PracticeCheckPort:
                 if not entry.lock.acquire(timeout=self.key_wait_seconds):
                     return NativeResult("transient", reason="key_wait")
             try:
-                return self._under_key(workspace_id, pin, op, ledger, settle_as)
+                return self._under_key(
+                    workspace_id, pin, op, ledger, settle_as, stopped_store=stopped_store
+                )
             finally:
                 entry.lock.release()
         finally:
             self._leave(key, entry)
 
-    def _under_key(self, workspace_id, pin, op: CheckOp, ledger, settle_as) -> NativeResult:
+    def _under_key(self, workspace_id, pin, op: CheckOp, ledger, settle_as, *, stopped_store=None):
         try:
             link = ledger.outcome_link(op.review_id, op.revision, op.native_request_id)
         except Exception as exc:
@@ -583,6 +592,14 @@ class PracticeCheckPort:
         if link["state"] != "pending":
             return self._terminal(ledger, link)  # another resolver already settled it
         op = CheckOp.from_frozen(link)  # the payload comes from the outcome row only
+        if stopped_store is not None:
+            try:
+                event = stopped_store.read_event(op.native_request_id)
+            except (sqlite3.Error, OSError):
+                return NativeResult("transient", reason="practice")
+            if event is None:
+                return NativeResult("transient", reason="event_missing")
+            return self._record_from_event(ledger, op, link, event, late=True)
         if settle_as is not None:
             return self._refuse(workspace_id, op, link, ledger, settle_as)
         try:
@@ -598,6 +615,18 @@ class PracticeCheckPort:
         if isinstance(step, _Refuse):
             return self._refuse(workspace_id, op, link, ledger, step.refusal)
         return step
+
+    @classmethod
+    def reconcile_stopped_copy(cls, ledger, reference, store: PracticeStore) -> NativeResult:
+        """Settle from a validated paired copy behind the same key and tx2 path."""
+        review, revision, key = reference["id"], reference["revision"], reference["native_request_id"]
+        link = ledger.outcome_link(review, revision, key)
+        if link is None or link["state"] != "pending":
+            return NativeResult("transient", reason="no_pending_link")
+        port = cls(None, lambda *_: False)
+        return port.resolve_sync(
+            reference["workspace_id"], None, CheckOp.from_frozen(link), ledger, stopped_store=store
+        )
 
     @staticmethod
     def _ledger_down(what: str, exc: Exception) -> NativeResult:
@@ -667,17 +696,19 @@ class PracticeCheckPort:
                 return NativeResult("transient", reason="pilot_unavailable")
             if allowed is False:
                 return _Refuse("access_lost")
-            item = self._fresh_item(store, workspace_id, pin, op)
-            if not isinstance(item, dict):
-                return item
             event = store.read_event(op.native_request_id)
             if event is not None:
                 # Committed earlier (a cut between the Practice commit and tx2): no new write,
                 # and the witness persisted for that commit is kept, never replaced.
+                source_is_current = isinstance(self._fresh_item(store, workspace_id, pin, op), dict)
                 return self._record_from_event(
-                    ledger, op, link, event, late=link["access_checked_at"] is None
+                    ledger,
+                    op,
+                    link,
+                    event,
+                    late=link["access_checked_at"] is None or not source_is_current,
                 )
-            return self._practice_review(store, workspace_id, pin, op, link, ledger, item)
+            return self._practice_review(store, workspace_id, pin, op, link, ledger)
         except NativeUnavailable:
             return NativeResult("transient", reason="practice")
         except (sqlite3.Error, OSError):
@@ -713,7 +744,6 @@ class PracticeCheckPort:
         path (the event read first), anything else leaves the link pending.
         """
         key = op.native_request_id
-        self.before_final_admission(key)
         denied = self._authority(op.owner_id, workspace_id)
         if denied is not None:
             return denied
@@ -735,9 +765,13 @@ class PracticeCheckPort:
             )
         return None
 
-    def _practice_review(self, store, workspace_id, pin, op: CheckOp, link, ledger, item):
+    def _practice_review(self, store, workspace_id, pin, op: CheckOp, link, ledger):
         for attempt in range(1, _VERSION_RETRIES + 2):
             # An admission belongs to one Practice transaction: each retry earns its own.
+            self.before_final_admission(op.native_request_id)
+            item = self._fresh_item(store, workspace_id, pin, op)
+            if not isinstance(item, dict):
+                return item
             refused = self._admit(workspace_id, op, ledger)
             if refused is not None:
                 return refused
@@ -757,11 +791,6 @@ class PracticeCheckPort:
                 event = store.read_event(op.native_request_id)
                 if event is not None:
                     return self._record_from_event(ledger, op, link, event, late=True)
-                # Another tab reviewed natively, or the entry was edited: re-read the version and
-                # recheck the digest against it before the retry's admission.
-                item = self._fresh_item(store, workspace_id, pin, op)
-                if not isinstance(item, dict):
-                    return item
                 continue
             except (LookupError, ValueError):
                 return _Refuse("native_conflict")
@@ -830,6 +859,10 @@ class PracticeCheckPort:
             return NativeResult("transient", reason="malformed_event", integrity="payload_mismatch")
         if mismatch:
             self._log_integrity(op.native_request_id, "payload_mismatch")
+            if getattr(ledger, "strict_native_evidence", False):
+                return NativeResult(
+                    "transient", reason="conflicting_event", integrity="payload_mismatch"
+                )
         result = self._commit(
             ledger,
             op,

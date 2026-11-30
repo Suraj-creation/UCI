@@ -5,6 +5,14 @@ class StudyReviewConflict(RuntimeError):
     """A command or result revision cannot be applied."""
 
 
+class StudyReviewMaintenanceError(StudyReviewConflict):
+    """The current maintenance cut could not be fenced or verified."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
 class StudyReviewNotFound(RuntimeError):
     """The requested review is not available to this actor."""
 

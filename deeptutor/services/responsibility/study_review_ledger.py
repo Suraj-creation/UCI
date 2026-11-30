@@ -702,7 +702,7 @@ class StudyReviewLedger:
 
     @contextmanager
     def _transaction(self, *, write: bool):
-        with closing(sqlite3.connect(self.path, isolation_level=None, timeout=0.25)) as connection:
+        with closing(self._connect_transaction()) as connection:
             connection.row_factory = sqlite3.Row
             connection.execute("PRAGMA foreign_keys=ON")
             connection.execute("PRAGMA synchronous=FULL")
@@ -710,6 +710,7 @@ class StudyReviewLedger:
             connection.set_progress_handler(lambda: int(time.monotonic() >= deadline), 500)
             connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             try:
+                self._assert_generation(connection)
                 yield connection
                 if time.monotonic() >= deadline:
                     raise sqlite3.OperationalError("Study review transaction timed out")
@@ -718,6 +719,13 @@ class StudyReviewLedger:
                 connection.set_progress_handler(None, 0)
                 connection.rollback()
                 raise
+
+    def _connect_transaction(self):
+        return sqlite3.connect(self.path, isolation_level=None, timeout=0.25)
+
+    def _assert_generation(self, connection):
+        if connection.execute("PRAGMA user_version").fetchone()[0] != _SCHEMA_VERSION:
+            raise StudyReviewConflict("Study review generation changed")
 
     @staticmethod
     def _lookup(connection, review_id, revision=None):
@@ -3006,74 +3014,83 @@ class StudyReviewLedger:
         """Record a new owner start and close what the previous owners left open."""
         with self._transaction(write=True) as connection:
             now = self._clock()
-            incarnation = (
-                connection.execute(
-                    "SELECT coalesce(max(incarnation), 0) FROM study_review_incarnations"
-                ).fetchone()[0]
-                + 1
+            incarnation, closed_attempts, requeued, unconfirmed = self._start_incarnation(
+                connection, now
             )
-            connection.execute(
-                "INSERT INTO study_review_incarnations (incarnation, started_at) VALUES (?,?)",
-                (incarnation, now),
-            )
-            open_attempts: dict[tuple[str, int], list[str]] = {}
-            for attempt in connection.execute(
-                """SELECT lease_id, id, revision FROM study_review_attempts
-                   WHERE ended_at IS NULL AND (owner_incarnation IS NULL OR owner_incarnation < ?)
-                   ORDER BY started_at, rowid""",
-                (incarnation,),
-            ):
-                open_attempts.setdefault((attempt["id"], attempt["revision"]), []).append(
-                    attempt["lease_id"]
-                )
-            requeued = 0
-            for (review_id, revision), leases in open_attempts.items():
-                row = self._lookup(connection, review_id, revision)
-                stopping = row is not None and row["status"] == "stopping"
-                connection.executemany(
-                    "UPDATE study_review_attempts SET ended_at=?, close_basis=? WHERE lease_id=?",
-                    (
-                        (now, "fenced_no_effect" if stopping else "owner_restart", lease)
-                        for lease in leases
-                    ),
-                )
-                if row is None or row["lease_id"] not in leases:
-                    continue
-                if stopping:
-                    # The in-process call died with its owner. Every write of the attempt is
-                    # fenced, so the only possible effect is spend, which stays reserved.
-                    self._fence(connection, row, now, row["stop_target"] or "cancelled")
-                elif row["status"] == "working":
-                    exhausted = row["attempts"] >= _MAX_ATTEMPTS
-                    requeued += not exhausted
-                    connection.execute(
-                        """UPDATE study_review_revisions SET status=?, phase=?, reason=?,
-                           lease_id=NULL, lease_expires_at=NULL, updated_at=?
-                           WHERE id=? AND revision=?""",
-                        (
-                            "failed" if exhausted else "queued",
-                            _resume_phase(row["draft"]),
-                            "attempts_exhausted" if exhausted else "owner_restart",
-                            now,
-                            review_id,
-                            revision,
-                        ),
-                    )
-            unconfirmed = connection.execute(
-                """SELECT count(*) FROM study_review_revisions
-                   WHERE status='stop_not_confirmed' AND retired_at IS NULL"""
-            ).fetchone()[0]
         logger.info(
             "study_review.incarnation",
             extra={
                 "event": "study_review.incarnation",
                 "incarnation": incarnation,
-                "closed_attempts": sum(len(leases) for leases in open_attempts.values()),
+                "closed_attempts": closed_attempts,
                 "requeued": requeued,
                 "stop_not_confirmed": unconfirmed,
             },
         )
         return incarnation
+
+    def _start_incarnation(self, connection, now, *, prior_epoch=0):
+        incarnation = (
+            max(
+                prior_epoch,
+                connection.execute(
+                    "SELECT coalesce(max(incarnation), 0) FROM study_review_incarnations"
+                ).fetchone()[0],
+            )
+            + 1
+        )
+        connection.execute(
+            "INSERT INTO study_review_incarnations (incarnation, started_at) VALUES (?,?)",
+            (incarnation, now),
+        )
+        open_attempts: dict[tuple[str, int], list[str]] = {}
+        for attempt in connection.execute(
+            """SELECT lease_id, id, revision FROM study_review_attempts
+               WHERE ended_at IS NULL AND (owner_incarnation IS NULL OR owner_incarnation < ?)
+               ORDER BY started_at, rowid""",
+            (incarnation,),
+        ):
+            open_attempts.setdefault((attempt["id"], attempt["revision"]), []).append(
+                attempt["lease_id"]
+            )
+        requeued = 0
+        for (review_id, revision), leases in open_attempts.items():
+            row = self._lookup(connection, review_id, revision)
+            stopping = row is not None and row["status"] == "stopping"
+            connection.executemany(
+                "UPDATE study_review_attempts SET ended_at=?, close_basis=? WHERE lease_id=?",
+                (
+                    (now, "fenced_no_effect" if stopping else "owner_restart", lease)
+                    for lease in leases
+                ),
+            )
+            if row is None or row["lease_id"] not in leases:
+                continue
+            if stopping:
+                # The in-process call died with its owner. Every write of the attempt is
+                # fenced, so the only possible effect is spend, which stays reserved.
+                self._fence(connection, row, now, row["stop_target"] or "cancelled")
+            elif row["status"] == "working":
+                exhausted = row["attempts"] >= _MAX_ATTEMPTS
+                requeued += not exhausted
+                connection.execute(
+                    """UPDATE study_review_revisions SET status=?, phase=?, reason=?,
+                       lease_id=NULL, lease_expires_at=NULL, updated_at=?
+                       WHERE id=? AND revision=?""",
+                    (
+                        "failed" if exhausted else "queued",
+                        _resume_phase(row["draft"]),
+                        "attempts_exhausted" if exhausted else "owner_restart",
+                        now,
+                        review_id,
+                        revision,
+                    ),
+                )
+        unconfirmed = connection.execute(
+            """SELECT count(*) FROM study_review_revisions
+               WHERE status='stop_not_confirmed' AND retired_at IS NULL"""
+        ).fetchone()[0]
+        return incarnation, sum(map(len, open_attempts.values())), requeued, unconfirmed
 
     def checkpoint(self, review_id, revision, lease_id, *, phase, draft=None):
         if phase not in _PHASES[1:]:

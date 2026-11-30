@@ -58,7 +58,7 @@ async def test_private_completion_resolves_pinned_model_without_chat_tools(monke
 
 
 @pytest.fixture
-def execution(tmp_path, monkeypatch):
+def execution(tmp_path, monkeypatch, request):
     from deeptutor.app.study_review import StudyReviewService
     from deeptutor.services.responsibility.study_review_ledger import StudyReviewLedger
 
@@ -82,7 +82,14 @@ def execution(tmp_path, monkeypatch):
         ],
     }
     profile_path.write_text(json.dumps(profile), encoding="utf-8")
-    ledger = StudyReviewLedger(profile_path.with_suffix(".sqlite3"))
+    if getattr(request, "param", "legacy") == "canonical":
+        from deeptutor.services.responsibility.ledger import CanonicalStudyReviewLedger
+
+        StudyReviewLedger(profile_path.with_name("study-reviews-v1.sqlite3"))
+        CanonicalStudyReviewLedger.activate(profile_path.parent)
+        ledger = CanonicalStudyReviewLedger.open_active(profile_path.parent)
+    else:
+        ledger = StudyReviewLedger(profile_path.with_suffix(".sqlite3"))
 
     class Access:
         @contextmanager
@@ -1918,6 +1925,7 @@ async def test_a_stop_after_a_timeout_bars_the_next_attempt(execution, monkeypat
     assert [u["settled_at"] for u in _usage(ledger)] == [None]  # held stays held
 
 
+@pytest.mark.parametrize("execution", ["legacy", "canonical"], indirect=True)
 async def test_a_denial_after_a_timeout_fences_without_a_new_attempt_row(execution, monkeypatch):
     """AC-48 (b), denial: the poll's access recheck fences before any claim."""
     service, ledger, review, *_ = execution
@@ -1931,6 +1939,7 @@ async def test_a_denial_after_a_timeout_fences_without_a_new_attempt_row(executi
     assert [u["settled_at"] for u in _usage(ledger)] == [None]
 
 
+@pytest.mark.parametrize("execution", ["legacy", "canonical"], indirect=True)
 async def test_a_withdrawn_source_after_a_timeout_starts_no_provider_attempt(
     execution, monkeypatch
 ):
