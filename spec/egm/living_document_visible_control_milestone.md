@@ -432,3 +432,12 @@ Implemented by an agent; reviewed here.
 - **Spares:** this uses the two spares; the cap stays at 14.
 - **Scope:** the browser half (the chip, the request fields, no cross-session leak) is checked in the harness with `[[e2e:ask-echo]]`, not with live turns.
 - **Same isolated-home setup as run 1:** a settings copy, deleted after.
+
+### B2 live (4 of 4 remaining turns, 2026-12-01): the answer starts from the selected passage
+
+`10_ask_about_this` ×2. Setup as before: `gpt-4.1-mini`, the in-process transport, an isolated home (deleted after), 4 turns, 4 LLM requests, ledgers 4/4.
+- Both passed. Each answer opened by quoting the selected sentence ("The statement 'Semantic memory is general knowledge about the world that is not tied to the occasion on which it was learned' is true because…") and gave an everyday example, although the question named no topic.
+- No tool calls were needed.
+- This checks the backend half of criterion 10: the selection, sent as `reading_viewport` with the explicit material, starts the answer. The browser half is in the harness.
+
+Live turns in milestone 2: **14 of 14** (run 1: 10; run 2: 4).
