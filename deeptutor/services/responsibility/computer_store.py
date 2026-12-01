@@ -144,7 +144,13 @@ class ComputerStore:
 
     def active(self):
         row = self._one(f"{_RUNS} WHERE r.{_ACTIVE}")
-        return self._run_value(row) if row else None
+        if row is None:
+            return None
+        run = self._run_value(row)
+        if self.session_control and run["mode"] == "owner":
+            interval = self._interval(run["key"], run["run_id"])
+            run["controller_contact_until"] = interval[3] if interval and interval[2] else None
+        return run
 
     def _event(self, key, run_id, sequence, status, stage, action, now, reason):
         self._run(

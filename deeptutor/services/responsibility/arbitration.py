@@ -14,8 +14,8 @@ class ControlArbiter:
         self._local = threading.local()
 
     @contextmanager
-    def source_update(self, *, blocking=True):
-        if not self._lock.acquire(blocking=blocking):
+    def source_update(self, *, blocking=True, timeout=-1):
+        if not self._lock.acquire(blocking=blocking, timeout=timeout):
             raise ControlBusy("control_busy")
         try:
             yield

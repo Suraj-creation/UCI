@@ -21,7 +21,13 @@ def main():
 
     settings = get_runtime_settings_service()
     settings.save_auth({"enabled": True})
-    settings.save_system({**settings.load_system(), "learner_entitlements_enabled": True})
+    settings.save_system(
+        {
+            **settings.load_system(),
+            "learner_entitlements_enabled": True,
+            "version_check_enabled": False,
+        }
+    )
     from deeptutor.multi_user import grants, guardians
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context

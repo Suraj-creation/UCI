@@ -1,15 +1,20 @@
 """Focused transactional tests for the closed N8 computer fixture."""
 
-from contextlib import closing, contextmanager
+from concurrent.futures import Future
+from contextlib import closing, contextmanager, nullcontext
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import sqlite3
+from threading import Event, Thread
 from types import SimpleNamespace
 from uuid import uuid4
 
 from pydantic import ValidationError
 import pytest
 
+from deeptutor.services.responsibility.arbitration import ControlArbiter, ControlBusy
 from deeptutor.services.responsibility.computer_models import ComputerEnvelope, ComputerHeartbeat
+from deeptutor.services.responsibility.computer_owner import ComputerOwner
 from deeptutor.services.responsibility.computer_schema import (
     computer_statements,
     session_control_statements,
@@ -630,6 +635,9 @@ def test_lost_controller_cannot_renew_or_resume(control_owner):
     laptop = "c" * 64
     run_id = owner.command("start").run_id
     claim = owner.command("takeover", run_id=run_id, expected_revision=1, session=laptop)
+    assert datetime.fromisoformat(owner.store.active()["controller_contact_until"]) == (
+        datetime.fromisoformat(NOW) + timedelta(seconds=15)
+    )
     owner.now = "2026-11-19T00:00:16Z"
     heartbeat = ComputerHeartbeat(run_id=run_id, interval_id=claim.command_id)
     with pytest.raises(Refused, match="computer_conflict"):
@@ -639,6 +647,74 @@ def test_lost_controller_cannot_renew_or_resume(control_owner):
     assert owner.view().reason == "controller_contact_lost"
     assert owner.store.receipt(PARENT, claim.command_id).run_id == run_id
     owner.new_store().verify()
+
+
+def test_running_controller_uses_read_only_ticks_until_contact_ends(monkeypatch):
+    from deeptutor.services.responsibility import computer_owner
+
+    now = datetime.now(UTC)
+    active = {
+        "job_id": "one",
+        "status": "executing",
+        "mode": "owner",
+        "key": PARENT,
+        "expires_at": (now + timedelta(minutes=1)).isoformat(),
+        "controller_contact_until": (now + timedelta(seconds=15)).isoformat(),
+    }
+    qualified = []
+    profile = SimpleNamespace(authority="current", read_only=lambda _: False)
+    monkeypatch.setattr(computer_owner, "qualify_storage", lambda _: qualified.append(True))
+    monkeypatch.setattr(computer_owner, "read_profile", lambda _: (profile, None))
+    holder = SimpleNamespace(job_id="one", result=Future(), cancelled=Event())
+    ledger = SimpleNamespace(
+        computer_active=lambda: active,
+        computer_advance=lambda *_args, **_kwargs: None,
+    )
+    owner = ComputerOwner.__new__(ComputerOwner)
+    owner.owner = SimpleNamespace(
+        _closing=False,
+        _terminal=False,
+        _ledger=ledger,
+        _ledger_context=nullcontext,
+        _home=None,
+        profile=profile,
+        mode="evaluation",
+        _check_registration=lambda _: None,
+        _with_account=lambda _key, drive: drive(False),
+    )
+    owner.runtime = SimpleNamespace(available=True)
+    owner.session_control, owner.task, owner.next_tick = True, holder, 0
+    owner.fence_if_needed = holder.cancelled.set
+
+    owner.tick()
+    assert not qualified and not holder.cancelled.is_set()
+
+    active["controller_contact_until"] = now.isoformat()
+    owner.next_tick = 0
+    owner.tick()
+    assert qualified == [True] and holder.cancelled.is_set()
+
+
+def test_timed_authority_waiter_refuses_a_held_lock_and_proceeds_after_release():
+    arbiter = ControlArbiter()
+    timed_out, acquired = Event(), Event()
+
+    def wait_for_turn():
+        try:
+            with arbiter.source_update(timeout=0.05):
+                return
+        except ControlBusy:
+            timed_out.set()
+        with arbiter.source_update(timeout=1):
+            acquired.set()
+
+    holder = Thread(target=wait_for_turn)
+    with arbiter.source_update():
+        holder.start()
+        assert timed_out.wait(1)
+        assert not acquired.is_set()
+    holder.join(timeout=2)
+    assert acquired.is_set()
 
 
 def test_contact_renewal_never_outlives_original_login(control_owner):

@@ -15,12 +15,13 @@ type Fixture = {
 
 const prefix = '/api/responsibilities/v1'
 
-async function submitOriginal(send: () => Promise<APIResponse>) {
+async function submitOriginal(commandId: string, send: () => Promise<APIResponse>) {
   for (let attempt = 1; ; attempt++) {
     const response = await send()
     if (response.status() !== 503 || attempt === 3) return response
     const error = (await response.json().catch(() => null))?.error
-    if (error?.code !== 'transaction_deadline' || error?.outcome !== 'not_applied') return response
+    if (error?.command_id !== commandId || error.outcome !== 'not_applied' ||
+        !['queue_expired', 'queue_full', 'transaction_deadline'].includes(error.code)) return response
     await delay(attempt * 400)
   }
 }
@@ -124,16 +125,16 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
         },
       },
   }
-  const admitted = await submitOriginal(() => context.request.post(backend + scoped(prefix + '/commands'), {
+  const admitted = await submitOriginal(admission.command_id, () => context.request.post(backend + scoped(prefix + '/commands'), {
     headers, data: admission,
   }))
   expect(admitted.ok(), await admitted.text()).toBeTruthy()
   const { record } = await admitted.json()
   const parent = prefix + '/responsibilities/' + record.responsibility_id
   const computer = parent + '/computer'
-  const read = async (path: string) => {
+  const read = async (path: string, request = context.request) => {
     for (let tries = 0; tries < 5; tries++) {
-      const reply = await context.request.get(backend + scoped(path), { headers })
+      const reply = await request.get(backend + scoped(path), { headers })
       const value = await reply.json()
       if (reply.ok()) return value
       if (!(
@@ -179,6 +180,41 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
     browser_version: '143.0.7499.4',
     network_policy: 'sealed_fixture',
   })
+  // Load the same record in a second authenticated browser before the laptop
+  // starts its short exclusive control interval.
+  const phone = handback && !mobile ? await browser.newContext({
+    baseURL, viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true,
+    serviceWorkers: 'block', locale: 'en-US',
+  }) : null
+  const watcher = phone ? await phone.newPage() : null
+  if (phone && watcher) {
+    await phone.route(url => /^https?:$/.test(url.protocol) && url.origin !== origin, route => {
+      offOrigin.push(route.request().url())
+      return route.abort('blockedbyclient')
+    })
+    await phone.routeWebSocket(url => url.origin !== hmr.origin, socket => {
+      offOrigin.push(socket.url())
+      return socket.close({ code: 1008, reason: 'Outside evaluation origin' })
+    })
+    expect((await phone.cookies()).length).toBe(0)
+    expect((await phone.request.post(origin + '/api/auth/login', {
+      data: { username: account.username, password: account.password },
+    })).ok()).toBe(true)
+    const nativeToken = async (browserContext: typeof context) =>
+      (await browserContext.cookies([origin])).find(cookie => cookie.name === 'dt_token')
+    const [controllerToken, watcherToken] = await Promise.all([nativeToken(context), nativeToken(phone)])
+    expect(Boolean(controllerToken?.httpOnly && watcherToken?.httpOnly &&
+      controllerToken.value !== watcherToken.value)).toBe(true)
+    await watcher.goto(page.url(), { waitUntil: 'domcontentloaded' })
+    const watching = watcher.getByRole('region', { name: 'Computer supervision' })
+    await expect(async () => {
+      const retry = watcher.getByRole('button', { name: 'Retry loading', exact: true })
+      if (await retry.isVisible()) await retry.click()
+      await expect(watching.getByRole('button', { name: 'Start sandbox run', exact: true }))
+        .toBeEnabled({ timeout: 3_000 })
+    }).toPass({ timeout: 40_000 })
+  }
+
   writeFileSync(gate, '', { flag: 'wx' })
   try {
     await expect(async () => {
@@ -212,15 +248,18 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
         if (body?.command?.operation === 'cancel' && dropCleanupResponse) {
           cleanupPosts++
           cleanupId = body.command_id
-          const response = await submitOriginal(() => route.fetch())
+          const response = await submitOriginal(cleanupId, () => route.fetch())
           cleanupCode = response.status()
           if (cleanupCode !== 200) return route.fulfill({ response })
           return route.abort('failed')
         }
-        if (body?.command?.operation !== 'takeover') return route.continue()
+        if (typeof body?.command_id !== 'string') return route.continue()
+        if (body.command?.operation !== 'takeover') {
+          return route.fulfill({ response: await submitOriginal(body.command_id, () => route.fetch()) })
+        }
         takeoverPosts++
         takeoverId = body.command_id
-        const response = await submitOriginal(() => route.fetch())
+        const response = await submitOriginal(takeoverId, () => route.fetch())
         lostCode = response.status()
         if (lostCode !== 200) return route.fulfill({ response })
         await route.abort('failed')
@@ -333,31 +372,39 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   await expect(panel.getByRole('status').filter({ hasText: 'Form saved' })).toBeVisible({
     timeout: 25_000,
   })
-  if (handback && !mobile) {
-    const phone = await browser.newContext({
-      baseURL, viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true,
-      serviceWorkers: 'block', locale: 'en-US',
-    })
+  if (phone && watcher) {
     try {
-      await phone.route(url => /^https?:$/.test(url.protocol) && url.origin !== origin, route => {
-        offOrigin.push(route.request().url())
-        return route.abort('blockedbyclient')
-      })
-      await phone.routeWebSocket(url => url.origin !== hmr.origin, socket => {
-        offOrigin.push(socket.url())
-        return socket.close({ code: 1008, reason: 'Outside evaluation origin' })
-      })
-      expect(await phone.cookies()).toEqual([])
-      expect((await phone.request.post(origin + '/api/auth/login', {
-        data: { username: account.username, password: account.password },
-      })).ok()).toBe(true)
-      const watcher = await phone.newPage()
-      await watcher.goto(page.url())
+      const observed = await read(computer + '/runtime', phone.request)
+      const [controllerVisible, watcherVisible] = await Promise.all([
+        page.evaluate(() => document.visibilityState === 'visible'),
+        watcher.evaluate(() => document.visibilityState === 'visible'),
+      ])
+      console.log(JSON.stringify({
+        watcherRole: observed.session_control?.role,
+        watcherRun: observed.run?.run_id,
+        watcherStatus: observed.run?.status,
+        controllerVisible,
+        watcherVisible,
+        distinctNativeSessions: true,
+      }))
+      expect(controllerVisible).toBe(true)
+      expect(watcherVisible).toBe(true)
+      expect(observed.session_control).toMatchObject({ role: 'watch', interval_id: null })
+      expect(observed.run).toMatchObject({ run_id: original.run_id, status: 'owner_control', mode: 'owner' })
       const watching = watcher.getByRole('region', { name: 'Computer supervision' })
-      await expect(watching.getByText('Another signed-in browser has control.')).toBeVisible()
+      const watchNotice = watching.getByText('Another signed-in browser has control.', { exact: true })
+      const refreshWatcher = watching.getByRole('button', { name: 'Refresh run', exact: true })
+      await expect(async () => {
+        if (!await watchNotice.isVisible() && await refreshWatcher.isEnabled()) {
+          await refreshWatcher.click()
+        }
+        await expect(watchNotice).toBeVisible({ timeout: 3_000 })
+      }).toPass({ timeout: 14_000 })
       await expect(watching.getByLabel('Report draft', { exact: true })).toHaveCount(0)
       await expect(watching.getByRole('button', { name: 'Hand back to AVEN' })).toHaveCount(0)
       const current = await read(computer + '/runtime')
+      expect(current.run).toMatchObject({ run_id: observed.run.run_id, status: 'owner_control' })
+      expect(current.session_control?.role).toBe('controller')
       const request = {
         operation: 'handback', run_id: current.run.run_id, expected_revision: current.run.revision,
         expected_scope_version: current.scope_version, expected_control_version: current.control_version,
@@ -369,10 +416,12 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
       await control('Hand back to AVEN').click()
       await expect(control('Download report')).toBeEnabled({ timeout: 25_000 })
       const reopen = await phone.newPage()
-      await reopen.goto(page.url())
+      await reopen.goto(page.url(), { waitUntil: 'domcontentloaded' })
       const resultPanel = reopen.getByRole('region', { name: 'Computer supervision' })
+      const downloadReport = resultPanel.getByRole('button', { name: 'Download report', exact: true })
+      await expect(downloadReport).toBeEnabled({ timeout: 25_000 })
       const downloaded = reopen.waitForEvent('download')
-      await resultPanel.getByRole('button', { name: 'Download report' }).click()
+      await downloadReport.click()
       const same = await read(computer)
       expect(same.run).toMatchObject({ run_id: current.run.run_id, mode: 'agent', status: 'completed' })
       expect(createHash('sha256').update(readFileSync((await (await downloaded).path())!)).digest('hex'))

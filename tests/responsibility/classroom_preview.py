@@ -5,7 +5,6 @@ from datetime import UTC, datetime, timedelta
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import threading
@@ -51,6 +50,7 @@ def main():
 
     from deeptutor.services.config.runtime_settings import get_runtime_settings_service
     from deeptutor.workers.local_guard import SANITIZED_ENV
+    from scripts.verify_responsibility_slice import OS_KEYS, process_tree
     from tests.responsibility.evaluation_app import bootstrap
 
     settings = get_runtime_settings_service()
@@ -60,6 +60,7 @@ def main():
             **settings.load_system(),
             "responsibility_lifecycle": {"mode": "evaluation", "profile": "evaluation-v1"},
             "backend_workers": 1,
+            "version_check_enabled": False,
         }
     )
     bootstrap(home, listener_port=args.listener_port, accounting=True, effects=True, classroom=True)
@@ -69,9 +70,23 @@ def main():
     from deeptutor.api.main import app
 
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.port, access_log=False))
-    env = {name: value for name, value in os.environ.items() if name.upper() in SANITIZED_ENV}
+    os_keys = {name.upper() for name in OS_KEYS} - {
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "TMPDIR",
+    }
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if name.upper() in SANITIZED_ENV and name.upper() in os_keys
+    }
     fixture = json.loads((home / "handoff-fixture.json").read_text(encoding="utf-8"))
+    root = Path(__file__).resolve().parents[2]
+    worker_directory = home / "preparer-cwd"
+    worker_directory.mkdir()
     env.update(
+        PYTHONPATH=str(root),
         AVEN_WORKER_ID="w_alpha",
         AVEN_WORKER_SECRET=fixture["workers"]["w_alpha"],
         AVEN_LISTENER_PORT=str(fixture["listener_port"]),
@@ -85,16 +100,27 @@ def main():
                 break
         if stop.is_set():
             return
-        with subprocess.Popen(
-            [sys.executable, "-B", "-m", "deeptutor.workers.synthetic_effect_preparer"],
-            env=env,
-            stdin=subprocess.DEVNULL,
-        ) as worker:
-            while worker.poll() is None and not stop.wait(0.1):
-                pass
-            if worker.poll() is None:
-                worker.terminate()
-                worker.wait(timeout=5)
+        attempt = 0
+        while not stop.is_set():
+            attempt += 1
+            label = f"classroom-preparer-{attempt}"
+            with process_tree(
+                [sys.executable, "-B", "-m", "deeptutor.workers.synthetic_effect_preparer"],
+                env,
+                home / (label + ".log"),
+                label,
+                worker_directory,
+                ownership_home=home,
+            ) as (worker, _):
+                while worker.poll() is None and not stop.wait(0.1):
+                    pass
+                status = worker.poll()
+            if stop.is_set() or status != 73:
+                if status and not stop.is_set():
+                    print(f"Classroom preparer stopped ({status}); see {label}.log", flush=True)
+                return
+            # The private listener may be starting or temporarily busy.
+            stop.wait(min(attempt, 5))
 
     worker = threading.Thread(target=run_preparer, name="classroom-preview-preparer")
     worker.start()

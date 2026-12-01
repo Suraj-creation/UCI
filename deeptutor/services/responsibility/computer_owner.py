@@ -65,12 +65,14 @@ class ComputerOwner:
             with ExitStack() as stack:
                 while True:
                     check()
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise SandboxError("arbitration_unavailable")
                     try:
-                        stack.enter_context(CONTROL.source_update(blocking=False))
+                        # Join the lock waiters without postponing the next fence check.
+                        stack.enter_context(CONTROL.source_update(timeout=min(remaining, 0.1)))
                     except ControlBusy:
-                        if time.monotonic() >= deadline:
-                            raise SandboxError("arbitration_unavailable") from None
-                        time.sleep(0.01)
+                        continue
                     else:
                         break
                 # The same G orders both source revocation and the actual
@@ -142,16 +144,23 @@ class ComputerOwner:
                     task = self.task = None
                 if active is None:
                     return
+                now = datetime.now(UTC)
+                contact = active.get("controller_contact_until")
+                controller_present = (
+                    not self.session_control
+                    or active["mode"] != "owner"
+                    or (contact is not None and now < datetime.fromisoformat(contact))
+                )
                 if (
                     task is not None
                     and not task.result.done()
                     and not task.cancelled.is_set()
                     and active["status"] == "executing"
-                    and not (self.session_control and active["mode"] == "owner")
-                    and datetime.now(UTC) < datetime.fromisoformat(active["expires_at"])
+                    and controller_present
+                    and now < datetime.fromisoformat(active["expires_at"])
                 ):
-                    # The holder revalidates under G at actual input. No
-                    # account probe or write transaction on a quiet tick.
+                    # Only a lost interval needs the full fencing pass. The
+                    # holder still revalidates under G at actual input.
                     return
                 current, _ = read_profile(qualify_storage(owner._home))
                 owner._check_registration(current)
