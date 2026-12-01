@@ -161,12 +161,16 @@ def extract_material(path: str | Path, *, data: bytes | None = None) -> Extracti
         extraction = _extract_sections(source)
 
     if not any(unit.strip() for unit in extraction.units):
-        raise _no_text(source.name)
+        raise no_text_error(source.name)
     return extraction
 
 
-def _no_text(name: str) -> ReadingError:
-    """The refusal for a file with no extractable text (a scan, for instance)."""
+def no_text_error(name: str) -> ReadingError:
+    """The refusal for a file with no extractable text (a scan, for instance).
+
+    Also what chat binding raises for an image-only material ingested before
+    scans were refused, so an old scan and a new one are refused alike.
+    """
     return ReadingError(
         f"{name}: no readable text could be extracted. "
         "A scanned document needs OCR before it can be read here."
@@ -199,7 +203,7 @@ def _extract_pdf(source: Path) -> Extraction:
     # Judged on the pages' own text, before image markers are appended: with
     # them, an image-only scan read as pages of "[图片 N: …]" and passed as text.
     if not any(unit.strip() for unit in units):
-        raise _no_text(source.name)
+        raise no_text_error(source.name)
 
     media: tuple[MediaItem, ...] = ()
     # Every page's figures ride along as locator-pinned media so the reader can
@@ -813,6 +817,7 @@ __all__ = [
     "SECTION_TARGET_CHARS",
     "Extraction",
     "extract_material",
+    "no_text_error",
     "derive_pdf_outline",
     "drop_repeats",
     "first_line_label",

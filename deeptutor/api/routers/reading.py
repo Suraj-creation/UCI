@@ -53,6 +53,7 @@ from deeptutor.reading import (
     outline_for,
     page_labels,
     render_outline,
+    text_extractable,
 )
 from deeptutor.reading.captions import caption_material_media, captions_enabled
 from deeptutor.reading.ingestion import (
@@ -240,6 +241,10 @@ class MaterialDetail(MaterialInfo):
     # Printed page numbers: locators ``first..last`` are printed ``locator + offset``.
     # A display alias only; every other field still speaks in locators.
     page_label_runs: list[list[int]] = Field(default_factory=list)
+    # False for an image-only material (a scan stored as marker-only pages
+    # before scans were refused at ingest): nothing in it can be searched,
+    # read or quoted, and OCR is not supported.
+    text_extractable: bool = True
 
 
 class UnitText(BaseModel):
@@ -1650,6 +1655,7 @@ def _detail(store: ReadingStore, manifest: Any) -> MaterialDetail:
             "outline_text": render_outline(store, manifest.material_id),
             "unit_refs": [entry.to_dict() for entry in store.unit_references(manifest.material_id)],
             "page_label_runs": [[run.first, run.last, run.offset] for run in runs],
+            "text_extractable": text_extractable(store, manifest.material_id),
         }
     )
 

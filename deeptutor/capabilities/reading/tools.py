@@ -102,6 +102,13 @@ _CHAT_CARD = " A card with the marked passage is attached to your answer."
 # What a verified mark is in the reader: the server located and marked it; only
 # the browser knows whether the user has the document open to see it.
 _READER_MARK = " The reader shows it when the user has the document open."
+# An image-only material (a scan stored as marker-only pages before scans
+# were refused at ingest): said plainly, never as an empty search.
+_NO_TEXT = (
+    "This document has no extractable text: it is an image-only scan. OCR is "
+    "not supported here, so nothing in it can be searched, read or quoted. "
+    "Tell the user so, and do not guess what it says."
+)
 
 # A book's own contents, and its reader, speak in the numbers printed on the
 # pages; this lets the model pass one through without guessing the PDF page.
@@ -280,7 +287,12 @@ class SearchMaterialTool(_ReadingToolBase):
 
     @_guard
     async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.reading import locator_phrase, page_labels, search_material
+        from deeptutor.reading import (
+            locator_phrase,
+            page_labels,
+            search_material,
+            text_extractable,
+        )
 
         material_id = self._material_id(kwargs)
         query = str(kwargs.get("query") or "").strip()
@@ -290,6 +302,8 @@ class SearchMaterialTool(_ReadingToolBase):
 
         store = self._store()
         manifest = await asyncio.to_thread(store.manifest, material_id)
+        if not await asyncio.to_thread(text_extractable, store, material_id):
+            return _no_text_result(material_id, manifest)
         result = await asyncio.to_thread(search_material, store, material_id, query, limit=limit)
         # The statements shown here are what a later mark is compared against.
         _remember_candidates(kwargs.get(BINDING_KWARG), result.hits)
@@ -406,11 +420,15 @@ class ReadMaterialTool(_ReadingToolBase):
 
     @_guard
     async def execute(self, **kwargs: Any) -> ToolResult:
-        from deeptutor.reading import render_units, unit_timestamps
+        from deeptutor.reading import render_units, text_extractable, unit_timestamps
 
         material_id = self._material_id(kwargs)
         spec = kwargs.get("locators")
         store = self._store()
+        if not await asyncio.to_thread(text_extractable, store, material_id):
+            manifest = await asyncio.to_thread(store.manifest, material_id)
+            # No locators in the metadata: nothing was read.
+            return _no_text_result(material_id, manifest)
         printed = await _printed_page(store, material_id, kwargs)
         if isinstance(printed, ToolResult):
             return printed
@@ -990,6 +1008,18 @@ def _goto_result(
     content = f"{lead}{outcome}" + (f"\n{pointer}" if verified and pointer else "")
     return ToolResult(
         content=f"{printed_note} {content}" if printed_note else content, metadata=metadata
+    )
+
+
+def _no_text_result(material_id: str, manifest: Any) -> ToolResult:
+    """What search and read return for an image-only material, instead of a miss."""
+    return ToolResult(
+        content=_NO_TEXT,
+        metadata={
+            "material_id": material_id,
+            "material_revision": manifest.revision,
+            "text_extractable": False,
+        },
     )
 
 

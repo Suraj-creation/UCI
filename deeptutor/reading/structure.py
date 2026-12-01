@@ -17,6 +17,11 @@ apart at a glance, and so must the model. Two things are derived here:
   character offset of its heading on its page, so two sections sharing a page
   are told apart.
 
+It also records whether the material has any text at all once image markers
+are set aside (:func:`text_extractable`): a scan ingested before image-only
+PDFs were refused is stored as pages of ``[图片 N: …]`` markers, which nothing
+can search or quote.
+
 Everything is derived from what ingest stored and is cheap to recompute, so it
 is persisted beside the content (``derived/structure-r<revision>-v<schema>.json``)
 only to spare the next process the cost, and kept in memory in a small LRU
@@ -40,6 +45,7 @@ from typing import TYPE_CHECKING, Any, Callable, Mapping, Sequence
 from deeptutor.reading.evidence import clean_quote, find_spans, fold
 from deeptutor.reading.models import OutlineEntry
 from deeptutor.reading.page_labels import LabelRun, PageLabels, detect
+from deeptutor.utils.document_images import strip_markers
 
 if TYPE_CHECKING:  # pragma: no cover
     from deeptutor.reading.store import ReadingStore
@@ -706,6 +712,7 @@ class _Derived:
         self.outline: tuple[OutlineEntry, ...] | None = None
         self.sections: tuple[SectionSpan, ...] | None = None
         self.contents: frozenset[int] | None = None
+        self.text_extractable: bool | None = None
         self.pages: dict[int, PageLayout | None] = {}
         self.lock = threading.Lock()  # state; held only to read or publish
         # One computation of each part at a time; separate, so labels never
@@ -744,11 +751,15 @@ class _Derived:
                 )
             if data.get("contents") is not None:
                 self.contents = frozenset(int(at) for at in data["contents"])
+            # Absent from files written before it was recorded: computed then.
+            if data.get("text_extractable") is not None:
+                self.text_extractable = bool(data["text_extractable"])
             for key, value in (data.get("pages") or {}).items():
                 self.pages[int(key)] = PageLayout.from_json(value) if value else None
         except (TypeError, ValueError, KeyError):
             logger.info("structure: ignoring malformed %s", self.path, exc_info=True)
             self.labels = self.outline = self.sections = self.contents = None
+            self.text_extractable = None
             self.pages = {}
 
     def save(self) -> None:
@@ -771,6 +782,7 @@ class _Derived:
                     for span in self.sections
                 ],
                 "contents": None if self.contents is None else sorted(self.contents),
+                "text_extractable": self.text_extractable,
                 "pages": {
                     str(at): (layout.to_json() if layout else None)
                     for at, layout in sorted(self.pages.items())
@@ -851,22 +863,49 @@ def _units(store: "ReadingStore", material_id: str) -> tuple[str, ...]:
     return unit_texts(store, material_id)
 
 
-def _ensure_pages(store: "ReadingStore", material_id: str, entry: _Derived) -> None:
-    """Labels and contents pages: one pass over the stored text."""
-    if entry.labels is not None and entry.contents is not None:
+def _pages_known(entry: _Derived, need_text: bool) -> bool:
+    if entry.labels is None or entry.contents is None:
+        return False
+    return entry.text_extractable is not None or not need_text
+
+
+def has_text(units: Sequence[str]) -> bool:
+    """Whether any unit has words once its image markers are removed."""
+    return any(strip_markers(unit).strip() for unit in units)
+
+
+def _ensure_pages(
+    store: "ReadingStore", material_id: str, entry: _Derived, *, need_text: bool = False
+) -> None:
+    """Labels, contents pages and whether there is any text: one pass over the stored text.
+
+    Labels and contents never wait on ``text_extractable``: a file written
+    before it was recorded serves them from disk, and the units are read only
+    when the flag itself is asked for (``need_text``). Any pass that does read
+    them fills every missing part, keeping what the file already had.
+    """
+    if _pages_known(entry, need_text):
         return
     with entry.computing_pages:
-        if entry.labels is not None and entry.contents is not None:
+        if _pages_known(entry, need_text):
             return
         units = _units(store, material_id)
-        labels = detect(units) if entry.is_pdf else PageLabels()
-        contents = (
-            frozenset(at for at, text in enumerate(units, start=1) if is_contents_page(text))
-            if entry.is_pdf
-            else frozenset()
-        )
+        labels = entry.labels
+        if labels is None:
+            labels = detect(units) if entry.is_pdf else PageLabels()
+        contents = entry.contents
+        if contents is None:
+            contents = (
+                frozenset(at for at, text in enumerate(units, start=1) if is_contents_page(text))
+                if entry.is_pdf
+                else frozenset()
+            )
+        extractable = entry.text_extractable
+        if extractable is None:
+            extractable = has_text(units)
         with entry.lock:
             entry.labels, entry.contents = labels, contents
+            entry.text_extractable = extractable
         entry.save()
 
 
@@ -947,6 +986,18 @@ def contents_pages(store: "ReadingStore", material_id: str) -> frozenset[int]:
         return frozenset()
     _ensure_pages(store, material_id, entry)
     return entry.contents or frozenset()
+
+
+def text_extractable(store: "ReadingStore", material_id: str) -> bool:
+    """False for an image-only material: no unit has text once image markers are removed.
+
+    Such a material is a scan ingested before image-only PDFs were refused at
+    ingest (content-hashed, so it is still on disk). Computed once per revision
+    in the same pass as the printed page labels, and persisted with them.
+    """
+    entry = _derived(store, material_id)
+    _ensure_pages(store, material_id, entry, need_text=True)
+    return entry.text_extractable is not False
 
 
 def sections(store: "ReadingStore", material_id: str) -> tuple[SectionSpan, ...]:
@@ -1096,7 +1147,7 @@ def section_answer(
 
 
 def warm(store: "ReadingStore", material_id: str) -> None:
-    """Compute and persist labels, outline with offsets and contents pages. Never raises.
+    """Compute and persist labels, outline with offsets, contents pages and text. Never raises.
 
     Also folds every page into the matcher's comparison form (both levels),
     which the first search after a restart would otherwise pay for (about a
@@ -1105,8 +1156,7 @@ def warm(store: "ReadingStore", material_id: str) -> None:
     """
     try:
         entry = _derived(store, material_id)
-        if entry.is_pdf:
-            _ensure_pages(store, material_id, entry)
+        _ensure_pages(store, material_id, entry, need_text=True)
         _ensure_outline(store, material_id, entry)
         texts = unit_texts(store, material_id)
         capacity = fold_cache_size()
@@ -1141,6 +1191,7 @@ __all__ = [
     "contents_pages",
     "derived_outline",
     "ends_in_example",
+    "has_text",
     "heading_offset",
     "is_contents_page",
     "labels",
@@ -1153,6 +1204,7 @@ __all__ = [
     "section_of",
     "sections",
     "sections_between",
+    "text_extractable",
     "unit_texts",
     "warm",
 ]

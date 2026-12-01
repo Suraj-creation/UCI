@@ -326,6 +326,17 @@ def page_labels(store: ReadingStore, material_id: str) -> PageLabels:
     return structure.labels(store, material_id)
 
 
+def text_extractable(store: ReadingStore, material_id: str) -> bool:
+    """False when the material has no text once image markers are set aside (an image-only scan).
+
+    New scans are refused at ingest; one ingested before that is content-hashed
+    and still loads. Callers use this to refuse it as honestly as a new one:
+    nothing in it can be searched, read or quoted. Computed once per revision
+    with the printed page labels and persisted beside them.
+    """
+    return structure.text_extractable(store, material_id)
+
+
 @dataclass(frozen=True, slots=True)
 class PrintedPage:
     """Where a printed page number points in this file."""
@@ -547,6 +558,7 @@ __all__ = [
     "resolve_printed_page",
     "render_units",
     "search_material",
+    "text_extractable",
     "unit_timestamps",
     "verify_quote",
 ]

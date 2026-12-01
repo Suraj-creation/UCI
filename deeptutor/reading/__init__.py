@@ -79,6 +79,7 @@ from deeptutor.reading.service import (
     render_units,
     resolve_printed_page,
     search_material,
+    text_extractable,
     unit_timestamps,
     verify_quote,
 )
@@ -153,5 +154,6 @@ __all__ = [
     "search_units",
     "section_of",
     "sections_between",
+    "text_extractable",
     "verify_quote",
 ]

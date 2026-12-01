@@ -19,6 +19,7 @@ from pathlib import Path
 
 from deeptutor.multi_user.learning_access import assert_learning_material
 from deeptutor.reading.catalog_store import ReadingCatalogStore
+from deeptutor.reading.extract import no_text_error
 from deeptutor.reading.models import MaterialManifest, MaterialNotFound, ReadingError
 from deeptutor.reading.store import ReadingStore
 
@@ -49,6 +50,13 @@ def _ingest_path(path: Path, filename: str) -> MaterialManifest:
         catalog.register_manifest(manifest)
     _warm_structure(store, manifest.material_id)
     return manifest
+
+
+def _has_text(material_id: str) -> bool:
+    """Whether the stored material has any text once image markers are set aside."""
+    from deeptutor.reading.service import text_extractable
+
+    return text_extractable(ReadingStore(), material_id)
 
 
 def _warm_structure(store: ReadingStore, material_id: str) -> None:
@@ -85,14 +93,24 @@ async def ingest_chat_attachment(session_id: str, attachment_id: str) -> Materia
 
 
 async def latest_pdf_material(session_id: str) -> MaterialManifest | None:
-    """Ingest the session's most recent PDF attachment, or ``None`` if there is none."""
+    """Ingest the session's most recent PDF attachment, or ``None`` if there is none.
+
+    An image-only material raises the same :class:`ReadingError` as a new
+    scan. Ingest refuses a new scan; one ingested before that refusal existed
+    is content-hashed, so ingest returns its stored manifest of marker-only
+    pages, and it is refused here instead. An older PDF is not tried in its
+    place: the latest attachment is the one the user means.
+    """
     assert_learning_material("", upload=True)
     store = _local_store()
     files = await asyncio.to_thread(store.list_session_files, session_id)
     for stored_name, path in files:
         _, filename = _split(stored_name)
         if filename.lower().endswith(_PDF_SUFFIX):
-            return await asyncio.to_thread(_ingest_path, path, filename)
+            manifest = await asyncio.to_thread(_ingest_path, path, filename)
+            if not await asyncio.to_thread(_has_text, manifest.material_id):
+                raise no_text_error(filename)
+            return manifest
     return None
 
 
@@ -142,13 +160,14 @@ async def material_attachment_ids(session_id: str, material_id: str) -> set[str]
     The turn uses these ids to keep the same file out of the attached-sources
     inventory, so it is not also briefed by the explore_context pre-pass.
     A material with no extracted text (a scan) returns nothing: the attachment
-    parser's text is then the only text the model has, so it must stay.
+    parser's text is then the only text the model has, so it must stay. That
+    includes a scan stored as marker-only pages before scans were refused,
+    whose markers count as characters.
     """
     if not str(session_id or "").strip() or not str(material_id or "").strip():
         return set()
     try:
-        manifest = await asyncio.to_thread(ReadingStore().manifest, material_id)
-        if int(getattr(manifest, "char_count", 0) or 0) <= 0:
+        if not await asyncio.to_thread(_has_text, material_id):
             return set()
         files = await asyncio.to_thread(_local_store().list_session_files, session_id)
         return await asyncio.to_thread(_attachment_ids_with_hash, files, material_id)
