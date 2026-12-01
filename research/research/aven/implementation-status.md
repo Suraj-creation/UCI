@@ -17,6 +17,12 @@ The guardian sees the last check time. Only the learner sees the item.
 The owner selected synthetic G4 policy only. Real learner rollout is pending.
 [Scope, commands and packaged browser proof](../../../spec/egm/personal-learning-agent/implementation/S3_1_GUARDIAN_PRACTICE.md)
 
+**December 1 · AVEN S3.1–S6.3 local delivery.** The local implementation
+adds the classroom worksheet, the managed brief and file proposal, the course
+feed and calendar sandbox, the sealed browser handback, the desktop control
+simulation, and the paired notes copy. The delivery record names each ordinary
+entry point and its qualification scope. [Local delivery and qualification](../../../spec/egm/personal-learning-agent/implementation/S3_TO_S6_LOCAL_DELIVERY.md)
+
 | Scope | Evidence |
 | --- | --- |
 | Native Coworker chat, voice input and playback, and responsibility drafts | [Coworker walkthrough](../aven-coworker-implemented-capabilities.md) |

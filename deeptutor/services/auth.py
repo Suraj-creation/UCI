@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import logging
 from typing import Any
+from uuid import uuid4
 
 from deeptutor.multi_user.models import AccountPreset, Role
 from deeptutor.services.config import load_auth_settings, load_integrations_settings
@@ -275,6 +276,7 @@ def create_token(
         "sub": username,
         "role": role,
         "uid": user_id,
+        "jti": str(uuid4()),
         "dcid": device_credential_id,
         "dcs": device_session_nonce,
         "exp": datetime.now(timezone.utc) + timedelta(hours=TOKEN_EXPIRE_HOURS),

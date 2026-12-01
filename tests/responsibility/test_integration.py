@@ -334,7 +334,7 @@ async def test_evaluation_lifespan_shutdown_failure_rejects_generation(tmp_path,
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows runs the N8 AppContainer phases")
-@pytest.mark.parametrize("phase", ["n8-native", "n8-browser"])
+@pytest.mark.parametrize("phase", ["n8-native", "n8-browser", "n8-handoff-browser"])
 def test_n8_phases_report_not_run_off_windows(monkeypatch, capsys, phase):
     from scripts import verify_responsibility_slice as runner
 

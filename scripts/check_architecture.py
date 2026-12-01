@@ -131,6 +131,29 @@ U2_FIXTURE = "deeptutor.u2_fixture"
 U2_FIXTURE_EXPORTS = (U2_FIXTURE + ".identity", U2_FIXTURE + ".workload")
 U2_FIXTURE_IMPORTS = (*U2_FIXTURE_EXPORTS, U2_FIXTURE + ".corpus", "csv", "hashlib", "io", "json")
 WORKER_WIRE_IMPORTERS = ("deeptutor.api.responsibility_worker_listener",)
+# The managed brief opens a loopback socket. The specialist normalizes a source
+# heading. A separate Windows device helper owns only its own copy journal.
+WORKER_PROCESS_IMPORTS = {
+    WORKER_PACKAGE + ".managed_brief": ("asyncio",),
+    WORKER_PACKAGE + ".course_file_specialist": ("unicodedata",),
+    WORKER_PACKAGE + ".paired_notes": ("datetime", "http.server", "sqlite3", "pydantic"),
+}
+PAIRED_HELPER_CONTRACTS = {
+    RESPONSIBILITY_PACKAGE + ".effects",
+    RESPONSIBILITY_PACKAGE + ".effects.canonical_json",
+    RESPONSIBILITY_PACKAGE + ".effects.sign_fact",
+    RESPONSIBILITY_PACKAGE + ".effects_models",
+    RESPONSIBILITY_PACKAGE + ".effects_models.ProviderFact",
+    RESPONSIBILITY_PACKAGE + ".models",
+    *(
+        RESPONSIBILITY_PACKAGE + ".models." + name
+        for name in ("NativeUID", "UtcTimestamp", "UUID4String", "WorkspaceID")
+    ),
+}
+PAIRED_HELPER_FILES = (
+    RESPONSIBILITY_PACKAGE + ".paired_copy_fs",
+    RESPONSIBILITY_PACKAGE + ".paired_copy_payload",
+)
 # Separately run workers reach the owner only through the standard HTTP client.
 WORKER_STDLIB_ALLOWLIST = (
     "__future__",
@@ -273,9 +296,18 @@ def architecture_violations(project_root: Path) -> list[str]:
             reject(edge, "responsibility tracking must not import separately run workers")
         in_worker = _within(edge.importer, WORKER_PACKAGE)
         in_u2 = _within(edge.importer, WORKER_U2)
+        paired_contract = edge.importer == WORKER_PACKAGE + ".paired_notes" and (
+            edge.imported in PAIRED_HELPER_CONTRACTS
+            or any(_within(edge.imported, port) for port in PAIRED_HELPER_FILES)
+        )
         if in_worker and not (
             _within(edge.imported, WORKER_PACKAGE)
             or any(_within(edge.imported, allowed) for allowed in WORKER_STDLIB_ALLOWLIST)
+            or any(
+                _within(edge.imported, allowed)
+                for allowed in WORKER_PROCESS_IMPORTS.get(edge.importer, ())
+            )
+            or paired_contract
             or (in_u2 and any(_within(edge.imported, allowed) for allowed in U2_FIXTURE_EXPORTS))
         ):
             reject(edge, "worker package may import only its allowlisted dependencies")

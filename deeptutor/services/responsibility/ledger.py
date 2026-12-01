@@ -39,7 +39,11 @@ from .accounting_models import (
     ResponsibilityAccountingView,
 )
 from .computer_config import ComputerBinding
-from .computer_schema import computer_anchor_statements, computer_statements
+from .computer_schema import (
+    computer_anchor_statements,
+    computer_statements,
+    session_control_statements,
+)
 from .computer_store import ComputerStore
 from .effects import qualification_bound
 from .effects_accounting import EffectAccounting
@@ -216,6 +220,7 @@ class CanonicalStudyReviewLedger(PracticeRoutines, StudyBriefs, StudyReviewLedge
     """Typed review rows in the narrow Responsibilities store."""
 
     strict_native_evidence = True
+    supports_workspace_proposals = True
 
     def __init__(self, path, generation, *, clock=time.time, writer_scope=None):
         self.path = path
@@ -752,6 +757,7 @@ def _levels():
         (occurrence_statements, occurrence_anchor_statements),
         (memory_statements, memory_anchor_statements),
         (computer_statements, computer_anchor_statements),
+        (session_control_statements, None),
     )
 
 
@@ -767,6 +773,8 @@ def _schema_statements(level=1):
     for step, _ in _level_steps(level):
         if level >= 5 and step is _effect_statements:
             result.extend(step(u2=True, computer=level >= 8))
+        elif level >= 9 and step is computer_statements:
+            result.extend(step(session_control=True))
         elif level >= 6 and step is u2_statements:
             result.extend(step(occurrences=True))
         else:
@@ -1282,7 +1290,9 @@ class SQLiteLedger:
         )
         self.terms = accounting.terms if accounting is not None else None
         self.schema_version = (
-            8
+            9
+            if computer is not None and computer.session_control
+            else 8
             if computer is not None
             else 7
             if memory is not None
@@ -2464,6 +2474,7 @@ class SQLiteLedger:
             )
         if self.computer is not None:
             self._computer = ComputerStore(
+                session_control=self.computer.session_control,
                 run=run,
                 error=LedgerError,
                 current=self._current,
@@ -4534,7 +4545,7 @@ class SQLiteLedger:
             self._handoff_writable()
             self._window_open()
 
-    def computer_view(self, actor, responsibility_id, requires, read_only, runtime_ready):
+    def computer_view(self, actor, responsibility_id, requires, read_only, runtime_ready, session_hash=None):
         self._computer_check(actor)
         with self._transaction(write=False):
             return self._computer.view(
@@ -4542,6 +4553,7 @@ class SQLiteLedger:
                 read_only,
                 runtime_ready=runtime_ready,
                 requires=requires,
+                session_hash=session_hash,
             )
 
     def computer_receipt(self, actor, responsibility_id, command_id):
@@ -4558,7 +4570,9 @@ class SQLiteLedger:
                 (actor.principal_id, actor.workspace_id, responsibility_id), run_id
             )
 
-    def computer_command(self, actor, responsibility_id, envelope, runtime_ready):
+    def computer_command(
+        self, actor, responsibility_id, envelope, runtime_ready, session_hash=None, session_expires_at=None
+    ):
         self._computer_check(actor, write=True)
         key = (actor.principal_id, actor.workspace_id, responsibility_id)
         with self._transaction(write=False):
@@ -4569,7 +4583,19 @@ class SQLiteLedger:
             reclaim=envelope.command.operation in {"takeover", "cancel", "withdraw"}
         )
         with self._u2_write():
-            return self._computer.command(key, envelope, runtime_ready=runtime_ready)
+            return self._computer.command(
+                key, envelope, runtime_ready=runtime_ready,
+                session_hash=session_hash, session_expires_at=session_expires_at,
+            )
+
+    def computer_heartbeat(self, actor, responsibility_id, heartbeat, runtime_ready, session_hash):
+        self._computer_check(actor, write=True)
+        if not runtime_ready:
+            raise LedgerError("computer_runtime_unavailable")
+        with self._u2_write():
+            self._computer.heartbeat(
+                (actor.principal_id, actor.workspace_id, responsibility_id), heartbeat, session_hash
+            )
 
     def computer_active(self):
         self._computer_check()

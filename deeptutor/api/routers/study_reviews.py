@@ -23,6 +23,7 @@ from pydantic import (
 
 from deeptutor.api.routers.auth import require_admin, require_auth
 from deeptutor.api.routers.responsibilities import _capture, _container
+from deeptutor.app import managed_brief, workspace_specialist
 from deeptutor.app.learning_offer_signals import OfferSourceUnavailable
 from deeptutor.app.learning_offers import LearningOffersUnavailable, learning_source_href
 from deeptutor.app.study_review import (
@@ -133,7 +134,30 @@ class _RoutineAction(_Request):
     action: Literal["pause", "resume", "revoke"]
 
 
+class _BriefPlacement(_Request):
+    host: Literal["managed", "local"]
+    worker_id: Annotated[str, StringConstraints(pattern=r"^w_[a-z0-9-]{1,32}$")]
+    generation: Annotated[int, Field(ge=1, strict=True)]
+
+
 class _BriefAdmission(_RoutineSource):
+    command_id: UUID
+    source_revision: _SourceDigest
+    placement: _BriefPlacement | None = None
+
+
+class _CourseFile(_Request):
+    filename: Annotated[str, Field(min_length=1, max_length=120)]
+
+    @field_validator("filename")
+    @classmethod
+    def course_filename(cls, value):
+        if not workspace_specialist.allowed_filename(value):
+            raise ValueError("Choose one top-level Markdown or text file")
+        return value
+
+
+class _ProposalAdmission(_CourseFile):
     command_id: UUID
     source_revision: _SourceDigest
 
@@ -508,9 +532,13 @@ async def availability(request: Request, payload=Depends(require_auth)):
             "reason": detail if admin else "unavailable",
         }
     try:
-        with _actor(request, payload) as (service, _, profile, _):
-            _ledger(service)
-            return {"enabled": True, "can_prepare": profile.active(), "reason": ""}
+        with _actor(request, payload) as (service, proof, profile, _):
+            ledger = _ledger(service)
+            status = {"enabled": True, "can_prepare": profile.active(), "reason": ""}
+            if (proof.workspace_id and getattr(profile, "specialist_enabled", False)
+                    and profile.active() and getattr(ledger, "supports_workspace_proposals", False) is True):
+                status["specialist_enabled"] = True
+            return status
     except HTTPException:
         return {"enabled": False, "can_prepare": False, "reason": "not_member"}
 
@@ -595,6 +623,58 @@ async def control_routine(
         return {"routine": routine}
 
 
+@router.post("/proposals/source", dependencies=[Depends(_private)])
+async def preview_proposal(request: Request, selection: _CourseFile, payload=Depends(require_auth)):
+    with _actor(request, payload, write=True) as (service, proof, profile, _):
+        service.specialist_ledger(profile)
+        try:
+            source = await service.specialist_source(proof.workspace_id, selection.filename)
+        except StudySourceUnavailable as exc:
+            raise StudyReviewConflict() from exc
+        with service.actor(proof, write=True) as (current, _):
+            service.specialist_ledger(current)
+            return {
+                "workspace_id": proof.workspace_id, "workspace_name": source["source_title"],
+                "filename": selection.filename, "source_revision": source["digest"],
+            }
+
+
+@router.post("/proposals", status_code=201, dependencies=[Depends(_private)])
+async def admit_proposal(request: Request, command: _ProposalAdmission, payload=Depends(require_auth)):
+    with _actor(request, payload, write=True) as (service, proof, profile, _):
+        ledger = service.specialist_ledger(profile)
+        owner, workspace = proof.principal_id, proof.workspace_id
+        command_id = str(command.command_id)
+        pin = {
+            "kind": "workspace_file", "work_kind": workspace_specialist.WORK_KIND,
+            "filename": command.filename, "digest": command.source_revision,
+        }
+        receipt = ledger.command(owner, workspace, command_id)
+        if receipt:
+            record = ledger.get(owner, workspace, receipt["id"], receipt["revision"])
+            if record is None:
+                raise StudyReviewNotFound()
+            if receipt["action"] != "admit" or record["source"] != pin:
+                raise StudyReviewConflict()
+            return await _exact_detail(service, proof, record["id"], record["revision"], detail=False)
+        try:
+            source = await service.specialist_source(workspace, command.filename)
+        except StudySourceUnavailable as exc:
+            if exc.code == "withdrawn":
+                raise StudyReviewConflict() from exc
+            raise
+        if source["digest"] != command.source_revision:
+            raise StudyReviewConflict()
+        with service.actor(proof, write=True) as (current, _):
+            record = service.specialist_ledger(current).admit(
+                owner, workspace, command_id, pin, workspace_specialist.TITLE,
+                [workspace_specialist.CRITERION], workspace_specialist.SPECIALIST,
+                retention_seconds=current.retention_days * 86400,
+            )
+        service.notify()
+        return await _exact_detail(service, proof, record["id"], record["revision"], detail=False)
+
+
 @router.get("/briefs/availability", dependencies=[Depends(_private)])
 async def brief_availability(request: Request, payload=Depends(require_auth)):
     try:
@@ -614,7 +694,10 @@ async def preview_brief_source(
         pin, source = await service.routine_source(proof.workspace_id, selection.practice_entry_id)
         with service.actor(proof, write=True) as (current, _):
             service.brief_ledger(current)
+            worker = getattr(current, "brief_worker", None)
+            available = worker and worker.expires_at > service._clock()
             return {
+                **({"worker": {"worker_id": worker.worker_id, "generation": worker.generation}} if available else {}),
                 "practice_entry_id": selection.practice_entry_id,
                 "source_revision": pin["digest"],
                 "source_label": source["source_label"],
@@ -627,6 +710,7 @@ async def admit_brief(request: Request, command: _BriefAdmission, payload=Depend
         ledger = service.brief_ledger(profile)
         owner, workspace = proof.principal_id, proof.workspace_id
         command_id = str(command.command_id)
+        placement = command.placement.model_dump() if command.placement is not None else None
         receipt = ledger.command(owner, workspace, command_id)
         if receipt:
             record = ledger.get(owner, workspace, receipt["id"], receipt["revision"])
@@ -638,9 +722,10 @@ async def admit_brief(request: Request, command: _BriefAdmission, payload=Depend
                 or source.get("work_kind") != "study_brief"
                 or source.get("item_id") != str(command.practice_entry_id)
                 or source["digest"] != command.source_revision
+                or source.get("brief_placement") != placement
             ):
                 raise StudyReviewConflict()
-            return await service.project(record)
+            return await _exact_detail(service, proof, record["id"], record["revision"], detail=False)
 
         pin, _ = await service.routine_source(workspace, command.practice_entry_id)
         if pin["digest"] != command.source_revision:
@@ -649,7 +734,15 @@ async def admit_brief(request: Request, command: _BriefAdmission, payload=Depend
             if current_member.selection() != member.selection():
                 raise StudyReviewConflict()
             model = current_member.selection()
-            service.assert_model(model)
+            if placement:
+                try:
+                    managed_brief.selected(current, placement)
+                except managed_brief.WorkerRevoked as exc:
+                    raise StudyReviewConflict() from exc
+                model = managed_brief.wire.MODEL
+                pin = {**pin, "brief_placement": placement}
+            else:
+                service.assert_model(model)
             ledger = service.brief_ledger(current)
             record = ledger.admit(
                 owner,
@@ -662,7 +755,7 @@ async def admit_brief(request: Request, command: _BriefAdmission, payload=Depend
                 retention_seconds=current.retention_days * 86400,
             )
         service.notify()
-        return await service.project(record)
+        return await _exact_detail(service, proof, record["id"], record["revision"], detail=False)
 
 
 @router.get("/source", dependencies=[Depends(_private)])
@@ -1064,7 +1157,7 @@ def _get(service, proof, review_id, revision):
     return record
 
 
-async def _exact_detail(service, proof, review_id, revision, *, include_custody=False):
+async def _exact_detail(service, proof, review_id, revision, *, include_custody=False, detail=True):
     ledger = _ledger(service)
     target = (proof.principal_id, proof.workspace_id, str(review_id), revision)
     record = ledger.get(*target)
@@ -1085,7 +1178,7 @@ async def _exact_detail(service, proof, review_id, revision, *, include_custody=
         if record is None:
             raise StudyReviewNotFound()
         if not include_custody:
-            return service.project_record(record, current, detail=True)
+            return service.project_record(record, current, detail=detail)
         state = "available" if current is not None else "source_withdrawn"
         if current is not None:
             review = service.project_record(record, current, detail=True)
@@ -1121,7 +1214,7 @@ async def detail(
             service, proof, review_id, revision, include_custody=include_custody
         )
         review = found["review"] if include_custody else found
-        if review is not None and review.get("result") and review.get("brief") is None:
+        if review is not None and review.get("result") and not (review.get("brief") or review.get("specialist")):
             held = await _held_back(service, proof, profile, review_id, revision)
             review["held_back"] = int(held)
             if held:
@@ -1164,7 +1257,7 @@ async def _prospective_binding(service, profile, record: dict) -> tuple[str, str
 
 async def _guide_projection(service, proof, review_id, revision):
     reviewed = await _exact_detail(service, proof, review_id, revision)
-    if not reviewed["result"] or reviewed["status"] == "withdrawn" or reviewed.get("brief"):
+    if not reviewed["result"] or reviewed["status"] == "withdrawn" or reviewed.get("brief") or reviewed.get("specialist"):
         raise StudyReviewNotFound()
     return reviewed
 
@@ -1537,13 +1630,13 @@ def _literal_review_block(text: str) -> str:
 
 def _review_markdown(
     title: str, revision: int, result: dict, *, learning: bool, held_back: bool = False,
-    brief: bool = False,
+    brief: bool = False, specialist: bool = False,
 ) -> str:
-    heading = "# Study brief" if brief else "# Study review"
+    heading = "# Course file proposal" if specialist else "# Study brief" if brief else "# Study review"
     parts = [heading, _literal_review_block(title), f"Revision {revision}", "## Recap"]
     sections = list(result["recap"])
     parts.extend(_literal_review_block(row["text"]) for row in sections)
-    if not brief:
+    if not (brief or specialist):
         parts.extend(
             [
                 "## Worked example",
@@ -1589,7 +1682,8 @@ async def download(
         if not result:
             raise StudyReviewNotFound()
         brief = reviewed.get("brief") is not None
-        held = not brief and await _held_back(service, proof, profile, review_id, revision)
+        specialist = reviewed.get("specialist") is True
+        held = not (brief or specialist) and await _held_back(service, proof, profile, review_id, revision)
         if held:
             result = _without_held_question(result)
         return Response(
@@ -1599,8 +1693,8 @@ async def download(
                 result,
                 learning=bool(reviewed.get("source_kind")),
                 held_back=held,
-                brief=brief,
-            ),
+                brief=brief, specialist=specialist,
+            ) + (f"\nSource revision: {reviewed['source_revision']}\n" if specialist else ""),
             media_type="text/markdown",
             headers={
                 **_CACHE_HEADERS,

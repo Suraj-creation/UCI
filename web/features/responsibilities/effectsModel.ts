@@ -36,7 +36,7 @@ import {
   utc,
 } from './effectsValidation'
 
-export type EffectsView = SchemaEffectsView
+export type EffectsView = SchemaEffectsView & { calendar_target?: "test-aven-study-calendar" }
 type Approval = SchemaApprovalView & {
   decision: 'approved' | 'rejected' | null
   decided_at: string | null
@@ -103,6 +103,7 @@ const message = object<SchemaCanonicalMessageSend>({
 })
 const document = object<SchemaCanonicalDocumentUpdate>({
   ...context,
+  provider: one('fake-effects-v1', 'sandbox-calendar-v1', 'paired-notes-v1', 'synthetic-classroom-v1'),
   operation: one('document.update'),
   target,
   expected_version: positive,
@@ -158,7 +159,7 @@ const actionHistory = object<ActionHistory>({
   digest,
   adopted_at: utc,
 })
-const attempt = object<SchemaAttemptView>({
+const attemptFields = {
   attempt_id: uuid,
   action_id: uuid,
   admitted_at: utc,
@@ -168,7 +169,10 @@ const attempt = object<SchemaAttemptView>({
   possible_invocations: one(1),
   observed_invocations: nonnegative,
   committed_effects: nonnegative,
-})
+}
+const attempt = object<SchemaAttemptView>(attemptFields)
+const calendarAttempt = object<SchemaAttemptView & { calendar_receipt_id: string }>({ ...attemptFields, calendar_receipt_id: uuid })
+const pairedAttempt = object<SchemaAttemptView & { paired_notes_receipt_id: string }>({ ...attemptFields, paired_notes_receipt_id: uuid })
 const lookup = object<SchemaLookupView>({
   lookup_id: uuid,
   attempt_id: uuid,
@@ -195,7 +199,7 @@ const common = {
   revision: positive,
   synthetic_exercise: one(true),
 }
-const view = object<EffectsView>({
+const viewFields = {
   ...common,
   capability: one('test_exercise'),
   catalogue: list(catalogue, 200),
@@ -204,14 +208,16 @@ const view = object<EffectsView>({
   provider_available: bool,
   provider_reason: nullable(text(1, 160)),
   read_only: bool,
-})
+}
+const view = object<SchemaEffectsView>(viewFields)
+const calendarView = object<EffectsView>({ ...viewFields, calendar_target: one("test-aven-study-calendar") })
 const detailFields = {
   ...common,
   intent,
   permission,
   action: nullable(action),
   approval: nullable(approval),
-  attempt: nullable(attempt),
+  attempt: nullable(value => attempt(value) || calendarAttempt(value) || pairedAttempt(value)),
   lookups: list(lookup),
   audit: list(audit),
   historical: bool,
@@ -301,7 +307,7 @@ const result = object<EffectResult>({
 })
 
 export function parseEffectsView(v: unknown): EffectsView {
-  if (!view(v)) return fail()
+  if (!view(v) && !calendarView(v)) return fail()
   if (new Set(v.intents.map(i => i.intent_id)).size !== v.intents.length) fail()
   for (const item of v.catalogue)
     if ((item.operation === 'message.send') !== (item.audience !== null)) fail()
@@ -372,8 +378,13 @@ export function parseEffectDetail(v: unknown): EffectDetail {
     ) fail()
   }
   if (availability === 'waiting_for_window' && (v.historical || !a || r?.status !== 'pending' || t)) fail()
+  // Classroom withdrawals keep content-free original operation and receipt
+  // metadata usable while dropping the worksheet, audience and exact approval.
+  const classroomWithdrawn = availability === 'permission_refused' &&
+    p.operation === 'document.update' && p.target === 'test-aven-classroom-share' &&
+    p.target === i.target && i.operation === p.operation && !a && !r && v.approval_history.length === 0
   if ((availability === 'permission_refused' || availability === 'occurrence_policy_refused') &&
-      (v.historical || !a || !r || t || r.status === 'rejected' || r.status === 'consumed')) fail()
+      !classroomWithdrawn && (v.historical || !a || !r || t || r.status === 'rejected' || r.status === 'consumed')) fail()
   const withheld = isOutboundHold(availability)
 
   if (withheld && (v.historical || a || t || p.operation !== 'message.send' ||
@@ -403,7 +414,7 @@ export function parseEffectDetail(v: unknown): EffectDetail {
       (a.payload.operation === 'message.send' && a.payload.audience !== p.audience))
   )
     fail()
-  if (v.historical && ((!a && !withheldRecord) || r?.review_context)) fail()
+  if (v.historical && ((!a && !withheldRecord && !classroomWithdrawn) || r?.review_context)) fail()
   if (
     v.action_history.some(h => h.intent_id !== i.intent_id || h.generation > i.generation) ||
     new Set(v.action_history.map(h => h.action_id)).size !== v.action_history.length
@@ -423,10 +434,11 @@ export function parseEffectDetail(v: unknown): EffectDetail {
     )
       fail()
   }
-  if (t && (!r || r.decision !== 'approved' || r.consumed_at === null)) fail()
+  if (t && !classroomWithdrawn && (!r || r.decision !== 'approved' || r.consumed_at === null)) fail()
+  if (t && classroomWithdrawn && !v.action_history.some(h => h.action_id === t.action_id)) fail()
   if (
     (r && !withheld && !withheldRecord && (!a || r.action_id !== a.action_id)) ||
-    (t && (withheldRecord ? r?.action_id !== t.action_id : t.action_id !== a?.action_id)) ||
+    (t && !classroomWithdrawn && (withheldRecord ? r?.action_id !== t.action_id : t.action_id !== a?.action_id)) ||
     v.lookups.some(l => !t || l.attempt_id !== t.attempt_id)
   )
     fail()

@@ -276,6 +276,13 @@ class ResponsibilityOwner:
         return self.handoff_enabled and self._effects_runtime is not None
 
     @property
+    def classroom_binding(self):
+        binding = self._effects_binding
+        if self.effects_enabled and getattr(binding, "classroom_account", None) is not None:
+            return binding.classroom_account, binding.classroom_id
+        return None
+
+    @property
     def worker_protocol(self) -> str | None:
         """The store level's worker protocol ("1.1" at level 3), None without handoff."""
         if not self.handoff_enabled:
@@ -701,11 +708,20 @@ class ResponsibilityOwner:
                     self._effects_runtime.dispatcher if self._effects_runtime is not None else None
                 )
                 args = (*args, dispatcher.pending_completions() if dispatcher is not None else ())
-            if job.action in {"computer_view", "computer_command"}:
+            if job.action in {"computer_view", "computer_command", "computer_heartbeat"}:
+                session_hash = session_expires_at = None
+                if self._computer_binding is not None and self._computer_binding.session_control:
+                    with self._access.current_approval(proof, write=job.write) as session:
+                        if session.distinct_session:
+                            session_hash = session.session_hash
+                            session_expires_at = session.expires_at
                 args = (
                     *args,
                     self._computer_runtime is not None and self._computer_runtime.available,
+                    session_hash,
                 )
+                if job.action == "computer_command":
+                    args = (*args, session_expires_at)
             with self._ledger_context():
                 try:
                     if job.action.startswith("effect_") and self._effects_runtime is not None:
@@ -1050,6 +1066,7 @@ class ResponsibilityOwner:
             )
             is_control = self._effects_runtime is not None and (
                 (action == "execute" and args[0].command.operation in {"pause", "cancel", "revise"})
+                or (action == "effect_pairing" and args[1])
                 or (
                     action == "effect_command"
                     and args[1].command.operation
@@ -1163,6 +1180,14 @@ class ResponsibilityOwner:
     async def effects(self, proof, responsibility_id, reviewed_context=None):
         return await self._submit(
             "effect_view", proof, responsibility_id, reviewed_context=reviewed_context
+        )
+
+    async def effect_pairing(self, proof, responsibility_id, reviewed_context, *, revoke):
+        if not self.effects_enabled:
+            raise AccessError("scope_denied")
+        return await self._submit(
+            "effect_pairing", proof, responsibility_id, revoke, write=True, reserved=revoke,
+            reviewed_context=reviewed_context,
         )
 
     async def effect_detail(
@@ -1322,6 +1347,12 @@ class ResponsibilityOwner:
             envelope,
             write=True,
             reserved=envelope.command.operation in {"takeover", "cancel", "withdraw"},
+            reviewed_context=reviewed_context,
+        )
+
+    async def computer_heartbeat(self, proof, responsibility_id, heartbeat, reviewed_context):
+        return await self._submit(
+            "computer_heartbeat", proof, responsibility_id, heartbeat, write=True,
             reviewed_context=reviewed_context,
         )
 

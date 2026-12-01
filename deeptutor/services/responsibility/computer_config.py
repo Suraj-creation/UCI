@@ -31,15 +31,17 @@ class ComputerBinding:
     executable: Path
     scratch: Path
     image_digest: str
+    session_control: bool = False
 
 
-def operator_values(store_id, instance_id, memory_digest, image_digest):
+def operator_values(store_id, instance_id, memory_digest, image_digest, *, session_control=False):
     return dict(
         profile="evaluation-v1-computer",
         store_id=store_id,
         instance_id=instance_id,
         memory_digest=memory_digest,
         image_digest=image_digest,
+        **({"session_control": True} if session_control else {}),
     )
 
 
@@ -122,8 +124,13 @@ def read_computer(home, profile, memory):
         digest = payload["image_digest"]
         if digest != QUALIFIED_IMAGE_DIGEST:
             raise ValueError()
+        session_control = payload.get("session_control") is True
         expected = operator_values(
-            profile.store_id, profile.authority.instance_id, memory.digest, digest
+            profile.store_id,
+            profile.authority.instance_id,
+            memory.digest,
+            digest,
+            session_control=session_control,
         )
         if canonical_json(payload) != canonical_json(expected):
             raise ValueError()
@@ -137,4 +144,5 @@ def read_computer(home, profile, memory):
         runtime / "chrome-headless-shell.exe",
         scratch,
         digest,
+        session_control,
     )

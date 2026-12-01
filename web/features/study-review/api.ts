@@ -1,7 +1,7 @@
 import { scopedUrl } from '@/lib/workspace-scope'
 import { apiFetch } from '@/shared/api/client'
 import {
-  briefFocuses, guidedReviewPhases, studyLearningSourceHref, type BriefFocus, type CheckOpenCommand, type CommandLookup, type CommandReceipt, type DueNotice,
+  briefFocuses, guidedReviewPhases, studyLearningSourceHref, type BriefFocus, type BriefWorker, type BriefPlacement, type CheckOpenCommand, type CommandLookup, type CommandReceipt, type DueNotice,
   type GuidedCommand, type GuidedNotice, type GuidedReview,
   type OfferReviewAdmission, type OfferReviewPreview, type OfferReviewTarget,
   type ReviewAction, type ReviewAdmission, type ReviewCustodyView, type ReviewDetail, type ReviewMetadata, type ReviewedSource,
@@ -55,6 +55,7 @@ export type PracticeRoutineSource = {
   practice_entry_id: number
   source_revision: string
   source_label: string
+  worker?: BriefWorker
 }
 
 export type PracticeRoutineAction = 'pause' | 'resume' | 'revoke'
@@ -89,7 +90,7 @@ export async function controlPracticeRoutine(workspace: string, command: {
 }
 
 
-export type BriefAdmission = Pick<PracticeRoutineSource, 'practice_entry_id' | 'source_revision'> & { command_id: string }
+export type BriefAdmission = Pick<PracticeRoutineSource, 'practice_entry_id' | 'source_revision'> & { command_id: string; placement?: BriefPlacement }
 export type BriefAnswer = { command_id: string; revision: number; blocker_id: string; focus: BriefFocus }
 
 export async function practiceBriefEnabled(workspace: string, signal: AbortSignal) {
@@ -122,15 +123,33 @@ export async function answerPracticeBrief(workspace: string, target: ReviewTarge
 }
 
 
+export type ProposalSource = { workspace_id: string; workspace_name: string; filename: string; source_revision: string }
+export type ProposalAdmission = Pick<ProposalSource, 'filename' | 'source_revision'> & { command_id: string }
+
+export async function previewProposalSource(workspace: string, filename: string, signal: AbortSignal) {
+  const source = await json<ProposalSource>(workspace, '/proposals/source', signal, { filename })
+  if (source.workspace_id !== workspace || source.filename !== filename || typeof source.workspace_name !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(source.source_revision)) throw new Error('Invalid proposal source')
+  return source
+}
+
+export async function admitProposal(workspace: string, command: ProposalAdmission, signal: AbortSignal) {
+  const saved = await json<ReviewTarget>(workspace, '/proposals', signal, command)
+  if (!saved || typeof saved.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(saved.id) ||
+      !Number.isSafeInteger(saved.revision) || saved.revision < 1) throw new Error('Invalid proposal receipt')
+  return { id: saved.id, revision: saved.revision }
+}
+
 export type AvailabilityReason = '' | 'not_member' | 'unavailable' | 'auth_disabled' | 'unsupported_topology' |
   'unsupported_sqlite_runtime' | 'unsupported_storage' | 'store_incompatible' | 'store_busy'
 
 export async function reviewEnabled(workspace: string, signal: AbortSignal) {
-  const status = await json<{enabled: boolean; can_prepare?: boolean; reason?: string}>(workspace, '/availability', signal)
+  const status = await json<{enabled: boolean; can_prepare?: boolean; specialist_enabled?: boolean; reason?: string}>(workspace, '/availability', signal)
   // A learner only ever sees '', 'not_member' or 'unavailable'; the operator reasons reach an admin alone.
   return {
     enabled: status.enabled === true,
     canPrepare: status.enabled === true && status.can_prepare !== false,
+    ...(status.specialist_enabled === true ? { specialistEnabled: true } : {}),
     reason: (typeof status.reason === 'string' ? status.reason : '') as AvailabilityReason,
   }
 }

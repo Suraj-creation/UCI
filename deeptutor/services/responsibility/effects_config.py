@@ -64,6 +64,13 @@ class EffectsBinding:
     targets: tuple[EffectTarget, ...]
     limits: object
     receiver_key: SecretStr = field(repr=False, compare=False)
+    calendar_account: str | None = None
+    calendar_port: int | None = None
+    paired_account: str | None = None
+    paired_workspace: str | None = None
+    paired_port: int | None = None
+    classroom_account: str | None = None
+    classroom_id: str | None = None
 
 
 class EffectsFileInvalid(ValueError):
@@ -77,7 +84,7 @@ def validate_effects(
     try:
         if (
             not isinstance(data, dict)
-            or set(data)
+            or set(data) - {"sandbox_calendar", "paired_notes", "synthetic_classroom"}
             != {
                 "profile",
                 "store_id",
@@ -177,6 +184,50 @@ def validate_effects(
                 raise ValueError()
             identities.add(identity)
             targets.append(target)
+        calendar = data.get("sandbox_calendar")
+        if "sandbox_calendar" in data:
+            from .calendar_payload import CALENDAR_TARGET
+
+            if (
+                not isinstance(calendar, dict)
+                or set(calendar) != {"account_id", "port"}
+                or type(calendar["port"]) is not int
+                or not 1024 <= calendar["port"] <= 65535
+                or (calendar["account_id"], "document.update", CALENDAR_TARGET, None)
+                not in identities
+            ):
+                raise ValueError()
+        from .models import WorkspaceID
+        from .paired_copy_payload import TARGET as PAIRED_TARGET
+
+        paired = data.get("paired_notes")
+        paired_targets = {item for item in identities if item[2] == PAIRED_TARGET}
+        if "paired_notes" in data:
+            if (
+                not isinstance(paired, dict)
+                or set(paired) != {"account_id", "workspace_id", "port"}
+                or type(paired["port"]) is not int
+                or not 1024 <= paired["port"] <= 65535
+                or not isinstance(paired["workspace_id"], str)
+                or paired_targets != {(paired["account_id"], "document.update", PAIRED_TARGET, None)}
+                or (calendar and paired["port"] == calendar["port"])
+            ):
+                raise ValueError()
+            TypeAdapter(WorkspaceID).validate_python(paired['workspace_id'])
+        elif paired_targets:
+            raise ValueError()
+        classroom = data.get("synthetic_classroom")
+        if "synthetic_classroom" in data:
+            if (
+                not isinstance(classroom, dict)
+                or set(classroom) != {"account_id", "class_id"}
+                or not isinstance(classroom["class_id"], str)
+                or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", classroom["class_id"])
+                or (
+                    classroom["account_id"], "document.update", "test-aven-classroom-share", None
+                ) not in identities
+            ):
+                raise ValueError()
         for identity in (data["store_id"], data["instance_id"], receiver["identity"]):
             TypeAdapter(UUID4String).validate_python(identity)
         digest = hashlib.sha256(canonical_json(data)).hexdigest()
@@ -198,6 +249,13 @@ def validate_effects(
             tuple(targets),
             MappingProxyType(dict(limits)),
             SecretStr(receiver["key"]),
+            calendar["account_id"] if calendar else None,
+            calendar["port"] if calendar else None,
+            paired["account_id"] if paired else None,
+            paired["workspace_id"] if paired else None,
+            paired["port"] if paired else None,
+            classroom["account_id"] if classroom else None,
+            classroom["class_id"] if classroom else None,
         )
     except (ValueError, TypeError, KeyError, AttributeError, UnicodeError, RecursionError):
         raise EffectsFileInvalid() from None

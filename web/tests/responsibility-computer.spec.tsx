@@ -50,6 +50,7 @@ const view = (run: object | null, scope = 1, readOnly = false, available = true)
     scope_version: scope,
     control_version: scope,
     read_only: readOnly,
+    session_control: null,
     can_start: run === null && !readOnly && available,
     start_blocked: readOnly ? 'read_only' : !available ? 'computer_runtime_unavailable' : run === null ? null : 'computer_busy',
     missing_capabilities: [],

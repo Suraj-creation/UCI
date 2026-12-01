@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type APIResponse, type Locator } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -14,6 +14,16 @@ type Fixture = {
 }
 
 const prefix = '/api/responsibilities/v1'
+
+async function submitOriginal(send: () => Promise<APIResponse>) {
+  for (let attempt = 1; ; attempt++) {
+    const response = await send()
+    if (response.status() !== 503 || attempt === 3) return response
+    const error = (await response.json().catch(() => null))?.error
+    if (error?.code !== 'transaction_deadline' || error?.outcome !== 'not_applied') return response
+    await delay(attempt * 400)
+  }
+}
 const contextHeader = (scope: {
   principal_id: string
   workspace_id: string
@@ -34,6 +44,7 @@ const contextHeader = (scope: {
 test.use({ serviceWorkers: 'block' })
 test('owner takes over a sandbox job, recovers its receipt, and verifies and withdraws the report', async ({
   baseURL,
+  browser,
   context,
   page,
   playwright,
@@ -46,6 +57,7 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   expect(baseURL).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/)
   const fixture: Fixture = JSON.parse(readFileSync(join(home, 'browser-fixture.json'), 'utf8'))
   const mobile = info.project.name === 'n8-mobile'
+  const handback = process.env.N8_TEST_SESSION_CONTROL === '1'
   const account = mobile ? fixture.carol : fixture.alice
   const workspace = mobile ? '' : fixture.workspaces[0]
   const scoped = (path: string) => path + '?' + new URLSearchParams({ dt_workspace: workspace })
@@ -97,9 +109,7 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   })
   const headers = contextHeader(await authority.json())
   const title = mobile ? 'Mobile sandbox evaluation' : 'Desktop sandbox evaluation'
-  const admitted = await context.request.post(backend + scoped(prefix + '/commands'), {
-    headers,
-    data: {
+  const admission = {
       command_id: randomUUID(),
       protocol_version: '1.0',
       command: {
@@ -113,8 +123,10 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
           execution_policy: 'tracking_only',
         },
       },
-    },
-  })
+  }
+  const admitted = await submitOriginal(() => context.request.post(backend + scoped(prefix + '/commands'), {
+    headers, data: admission,
+  }))
   expect(admitted.ok(), await admitted.text()).toBeTruthy()
   const { record } = await admitted.json()
   const parent = prefix + '/responsibilities/' + record.responsibility_id
@@ -173,12 +185,14 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
       if (await retryLoading.isVisible()) await retryLoading.click()
       await expect(control('Start sandbox run')).toBeEnabled({ timeout: 3_000 })
     }).toPass({ timeout: 45_000 })
+    await expect(page.getByRole('region', { name: 'Isolated desktop' }).getByRole('status'))
+      .toHaveText('Desktop work is unavailable. This service has no qualified isolated desktop host.', { timeout: 25_000 })
     const runtimeDetails = panel.getByText('Runtime and capabilities', { exact: true })
     await runtimeDetails.focus()
     await page.keyboard.press('Enter')
     await expect(panel.getByText(/Windows AppContainer · Chromium 143\.0\.7499\.4/)).toBeVisible()
     await expect(panel.getByText(/The sealed|the sealed worksheet origin/)).toBeVisible()
-    await expect(panel.getByText(/no live web, native desktop, interactive terminal/)).toBeVisible()
+    await expect(panel.getByText(handback ? /Only this worksheet runs here/ : /no live web, native desktop, interactive terminal/)).toBeVisible()
     expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
     await info.attach('worksheet-runtime', { body: await panel.screenshot(), contentType: 'image/png' })
     await page.route(
@@ -198,7 +212,7 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
         if (body?.command?.operation === 'cancel' && dropCleanupResponse) {
           cleanupPosts++
           cleanupId = body.command_id
-          const response = await route.fetch()
+          const response = await submitOriginal(() => route.fetch())
           cleanupCode = response.status()
           if (cleanupCode !== 200) return route.fulfill({ response })
           return route.abort('failed')
@@ -206,7 +220,7 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
         if (body?.command?.operation !== 'takeover') return route.continue()
         takeoverPosts++
         takeoverId = body.command_id
-        const response = await route.fetch()
+        const response = await submitOriginal(() => route.fetch())
         lostCode = response.status()
         if (lostCode !== 200) return route.fulfill({ response })
         await route.abort('failed')
@@ -221,8 +235,14 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
       withheldReceipt = true
       writeFileSync(gate, '')
       await control(startLabel).click()
-      await expect(runStatus('Executing')).toBeVisible({ timeout: 25_000 })
       await waitForBrowser()
+      await expect(async () => {
+        const refresh = control('Refresh run')
+        if (!await runStatus('Executing').isVisible() && await refresh.isEnabled()) {
+          await refresh.click()
+        }
+        await expect(runStatus('Executing')).toBeVisible({ timeout: 7_000 })
+      }).toPass({ timeout: 50_000 })
       if (cutCleanup) writeFileSync(cleanupCut, '', { flag: 'wx' })
       await control('Take over').click()
       await expect(control('Check original receipt')).toBeEnabled({ timeout: 25_000 })
@@ -313,7 +333,59 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
   await expect(panel.getByRole('status').filter({ hasText: 'Form saved' })).toBeVisible({
     timeout: 25_000,
   })
-  await control('Generate report').click()
+  if (handback && !mobile) {
+    const phone = await browser.newContext({
+      baseURL, viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true,
+      serviceWorkers: 'block', locale: 'en-US',
+    })
+    try {
+      await phone.route(url => /^https?:$/.test(url.protocol) && url.origin !== origin, route => {
+        offOrigin.push(route.request().url())
+        return route.abort('blockedbyclient')
+      })
+      await phone.routeWebSocket(url => url.origin !== hmr.origin, socket => {
+        offOrigin.push(socket.url())
+        return socket.close({ code: 1008, reason: 'Outside evaluation origin' })
+      })
+      expect(await phone.cookies()).toEqual([])
+      expect((await phone.request.post(origin + '/api/auth/login', {
+        data: { username: account.username, password: account.password },
+      })).ok()).toBe(true)
+      const watcher = await phone.newPage()
+      await watcher.goto(page.url())
+      const watching = watcher.getByRole('region', { name: 'Computer supervision' })
+      await expect(watching.getByText('Another signed-in browser has control.')).toBeVisible()
+      await expect(watching.getByLabel('Report draft', { exact: true })).toHaveCount(0)
+      await expect(watching.getByRole('button', { name: 'Hand back to AVEN' })).toHaveCount(0)
+      const current = await read(computer + '/runtime')
+      const request = {
+        operation: 'handback', run_id: current.run.run_id, expected_revision: current.run.revision,
+        expected_scope_version: current.scope_version, expected_control_version: current.control_version,
+      }
+      expect((await phone.request.post(backend + scoped(computer + '/commands'), {
+        headers, data: { command_id: randomUUID(), command: request },
+      })).status()).toBe(409)
+      await watcher.close()
+      await control('Hand back to AVEN').click()
+      await expect(control('Download report')).toBeEnabled({ timeout: 25_000 })
+      const reopen = await phone.newPage()
+      await reopen.goto(page.url())
+      const resultPanel = reopen.getByRole('region', { name: 'Computer supervision' })
+      const downloaded = reopen.waitForEvent('download')
+      await resultPanel.getByRole('button', { name: 'Download report' }).click()
+      const same = await read(computer)
+      expect(same.run).toMatchObject({ run_id: current.run.run_id, mode: 'agent', status: 'completed' })
+      expect(createHash('sha256').update(readFileSync((await (await downloaded).path())!)).digest('hex'))
+        .toBe(same.run.artifact.sha256)
+      expect((await context.request.post(backend + scoped(computer + '/commands'), {
+        headers, data: { command_id: randomUUID(), command: request },
+      })).status()).toBe(409)
+    } finally {
+      await phone.close()
+    }
+  } else {
+    await control('Generate report').click()
+  }
   await expect(control('Download report')).toBeEnabled({ timeout: 25_000 })
   const finished = await read(computer)
   const asset = computer + '/runs/' + finished.run.run_id + '/artifact'

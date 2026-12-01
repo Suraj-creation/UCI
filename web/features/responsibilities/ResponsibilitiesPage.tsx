@@ -19,6 +19,7 @@ import { scopedUrl } from '@/lib/workspace-scope'
 import { Button, EmptyState, InlineAlert, Skeleton, StatusChip } from '@/shared/ui'
 import { ConfirmControl, ResponsibilityControls, type Confirmation } from './ResponsibilityControls'
 import { AccountingSection } from './AccountingSection'
+import { DesktopPlacement } from './DesktopPlacement'
 import { PlanningHandoffSection } from './PlanningHandoffSection'
 import { ResponsibilityForm } from './ResponsibilityForm'
 import { EmptyEvaluationTools, EvaluationTool, isEvaluationTool, type EvaluationToolKind } from './EvaluationTool'
@@ -529,6 +530,7 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                   </div>
                   </div>
                   </div>}
+                  {computerFocus && <DesktopPlacement gate={gate} id={detail.record.responsibility_id} />}
                   {computerFocus && <ComputerSection
                     gate={gate}
                     record={detail.record}
@@ -579,6 +581,7 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                       />
                       </EvaluationTool>
                       <EvaluationTool kind="computer" open={requestedTool === 'computer'} onChoose={chooseTool}>
+                        {requestedTool === 'computer' && <DesktopPlacement gate={gate} id={detail.record.responsibility_id} />}
                         <ComputerSection gate={gate} record={detail.record} writeDisabled={controlDisabled} viewHref={href(selected, 'computer')} />
                       </EvaluationTool>
                       <EmptyEvaluationTools />

@@ -50,6 +50,7 @@ class EffectsOwner:
         self._next = owner._monotonic() + 0.5
         self._fence = 0
         self.receiver, self.dispatcher, self.provider_reason = None, None, "receiver_unavailable"
+        self.classroom = None
         self.after_admission = None  # Private deterministic test/crash cut, never user input.
         self.before_lookup = None
 
@@ -57,7 +58,21 @@ class EffectsOwner:
         owner = self.owner
         state = owner._ledger.effect_receiver_state()
         try:
-            receiver = FakeEffectReceiver.open(
+            receiver_type = FakeEffectReceiver
+            if getattr(self.binding, "classroom_account", None) is not None:
+                from .classroom_effect import ClassroomReceiver, classroom_store
+
+                self.classroom = classroom_store(owner._home, access=owner._access)
+                receiver_type = ClassroomReceiver
+            elif getattr(self.binding, "paired_account", None) is not None:
+                from .paired_notes import PairedNotesReceiver
+
+                receiver_type = PairedNotesReceiver
+            elif getattr(self.binding, "calendar_account", None) is not None:
+                from .study_calendar import SandboxCalendarReceiver
+
+                receiver_type = SandboxCalendarReceiver
+            receiver = receiver_type.open(
                 owner._home,
                 self.binding,
                 owner._ledger.store_epoch,
@@ -68,6 +83,8 @@ class EffectsOwner:
                 raise ReceiverError()
             if not readonly:
                 owner._ledger.effect_initialize_receiver(receiver.header_fingerprint)
+            if self.classroom is not None:
+                receiver.classroom = self.classroom
             self.receiver = receiver
             # Runners get only the receiver, stop event and their reserved
             # result ingress. The owner's 500 ms pass polls that ingress; no
@@ -177,6 +194,16 @@ class EffectsOwner:
             parent_control_version=detail.parent.control_version,
         )
 
+    def _classroom_current(self, detail):
+        from .classroom_effect import classroom_action_current
+
+        return classroom_action_current(
+            self.classroom,
+            self.binding,
+            detail.action.payload if detail.action else None,
+            detail.intent.intent_id,
+        )
+
     def _receiver_available(self):
         return self.dispatcher is not None and self.receiver.available
 
@@ -193,6 +220,21 @@ class EffectsOwner:
                     "provider_reason": None if available else "receiver_unavailable",
                 }
             )
+        if job.action == "effect_pairing":
+            from .paired_copy_payload import TARGET
+            from .paired_notes import inspect_pairing
+
+            view = ledger.effect_view(actor, rid)
+            if not any(target.target == TARGET for target in view.catalogue):
+                raise AccessError("scope_denied")
+            self._current_profile(actor.principal_id)
+            with self._session(job.proof, write=True) as session:
+                if session.scope != actor.trusted_scope:
+                    raise AccessError("scope_denied")
+                return inspect_pairing(
+                    self.binding, account=actor.principal_id, workspace=actor.workspace_id,
+                    responsibility_id=rid, revoke=job.args[1],
+                )
         if job.action == "effect_result":
             return ledger.effect_result(actor, *job.args)
         if job.action == "effect_detail":
@@ -207,6 +249,11 @@ class EffectsOwner:
                 include_cost=include_cost,
                 include_review_expiry=include_review_expiry,
             )
+            if not self._classroom_current(result):
+                result = result.model_copy(update={
+                    "action": None, "approval": None, "approval_history": (),
+                })
+                availability, cost = "permission_refused", None
             if availability == "review_expired":
                 with self._session(job.proof, write=False) as session:
                     if session.scope != actor.trusted_scope:
@@ -263,7 +310,11 @@ class EffectsOwner:
             with self._session(job.proof, write=True) as session:
                 revision = self._outbound_revision(detail)
                 expected = self._context(actor, detail, session, revision)
-                if expected is not None and hmac.compare_digest(expected, command.review_context):
+                if (
+                    expected is not None
+                    and hmac.compare_digest(expected, command.review_context)
+                    and (command.operation == "reject" or self._classroom_current(detail))
+                ):
                     authority = self._authority(
                         actor,
                         detail,
@@ -439,6 +490,8 @@ class EffectsOwner:
                             raise AccessError("authentication_required")
                         actor = self._actor(witness.proof, session.scope)
                         detail = owner._ledger.effect_detail(actor, rid, witness.intent_id)
+                        if not self._classroom_current(detail):
+                            raise AccessError("access_denied")
                         if self._outbound_revision(detail) != witness.outbound_revision:
                             raise AccessError("outbound_policy_changed")
                         facts = owner._ledger.effect_approval_facts(actor, rid, action_id)

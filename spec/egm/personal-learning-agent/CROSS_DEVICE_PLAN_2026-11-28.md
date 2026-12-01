@@ -74,6 +74,9 @@ Keep S3 educational scope and S4 placement on their respective branches of the d
 
 ### November 30 implementation scope on `work`
 
+See the [December 1 delivery record](implementation/S3_TO_S6_LOCAL_DELIVERY.md)
+for the implemented product routes and current evidence.
+
 The owner selected these nine journeys for implementation from `6e6c74fd`.
 Real identities, class membership, provider destinations, and device grants
 require their own authority. Engineering fixtures use disposable accounts and data.

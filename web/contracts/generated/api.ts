@@ -1232,6 +1232,42 @@ export interface paths {
     readonly patch: operations["update_course_api_courses__course_id__patch"];
     readonly trace?: never;
   };
+  readonly "/api/courses/{course_id}/classroom": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Classroom View */
+    readonly get: operations["classroom_view_api_courses__course_id__classroom_get"];
+    readonly put?: never;
+    /** Classroom Command */
+    readonly post: operations["classroom_command_api_courses__course_id__classroom_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/courses/{course_id}/feed": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Read Course Feed */
+    readonly get: operations["read_course_feed_api_courses__course_id__feed_get"];
+    readonly put?: never;
+    /** Change Course Feed */
+    readonly post: operations["change_course_feed_api_courses__course_id__feed_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/courses/{course_id}/resources": {
     readonly parameters: {
       readonly query?: never;
@@ -7704,6 +7740,40 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/responsibilities/v1/responsibilities/{id}/effects/paired-notes/proposal": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Paired Notes Proposal */
+    readonly post: operations["responsibility_v1_paired_notes_proposal"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/responsibilities/v1/responsibilities/{id}/effects/paired-notes/revoke": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Paired Notes Revoke */
+    readonly post: operations["responsibility_v1_paired_notes_revoke"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/responsibilities/v1/responsibilities/{id}/planning-handoff": {
     readonly parameters: {
       readonly query?: never;
@@ -7764,6 +7834,40 @@ export interface paths {
     };
     /** Receipt */
     readonly get: operations["responsibility_v1_computer_receipt_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/responsibilities/v1/responsibilities/{responsibility_id}/computer/control-heartbeat": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Heartbeat */
+    readonly post: operations["responsibility_v1_computer_heartbeat"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/responsibilities/v1/responsibilities/{responsibility_id}/computer/desktop-host": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Desktop Host */
+    readonly get: operations["responsibility_v1_computer_desktop_host"];
     readonly put?: never;
     readonly post?: never;
     readonly delete?: never;
@@ -11005,6 +11109,40 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/study-reviews/proposals": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Admit Proposal */
+    readonly post: operations["admit_proposal_api_study_reviews_proposals_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-reviews/proposals/source": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Preview Proposal */
+    readonly post: operations["preview_proposal_api_study_reviews_proposals_source_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/study-reviews/routine": {
     readonly parameters: {
       readonly query?: never;
@@ -12308,6 +12446,7 @@ export interface components {
        * Format: uuid
        */
       readonly command_id: string;
+      readonly placement?: components["schemas"]["_BriefPlacement"] | null;
       /** Practice Entry Id */
       readonly practice_entry_id: number;
       /** Source Revision */
@@ -12332,6 +12471,23 @@ export interface components {
       readonly focus: "explain" | "apply" | "compare";
       /** Revision */
       readonly revision: number;
+    };
+    /** _BriefPlacement */
+    readonly _BriefPlacement: {
+      /** Generation */
+      readonly generation: number;
+      /**
+       * Host
+       * @enum {string}
+       */
+      readonly host: "managed" | "local";
+      /** Worker Id */
+      readonly worker_id: string;
+    };
+    /** _CourseFile */
+    readonly _CourseFile: {
+      /** Filename */
+      readonly filename: string;
     };
     /** _NoticeAcknowledge */
     readonly _NoticeAcknowledge: {
@@ -12371,6 +12527,18 @@ export interface components {
       readonly note: string;
       /** Revision */
       readonly revision: number;
+    };
+    /** _ProposalAdmission */
+    readonly _ProposalAdmission: {
+      /**
+       * Command Id
+       * Format: uuid
+       */
+      readonly command_id: string;
+      /** Filename */
+      readonly filename: string;
+      /** Source Revision */
+      readonly source_revision: string;
     };
     /** _RoutineAction */
     readonly _RoutineAction: {
@@ -13550,6 +13718,42 @@ export interface components {
        */
       readonly link: boolean;
     };
+    /** CalendarAttemptView */
+    readonly CalendarAttemptView: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Admitted At */
+      readonly admitted_at: string;
+      /** Attempt Id */
+      readonly attempt_id: string;
+      /** Calendar Receipt Id */
+      readonly calendar_receipt_id: string;
+      /** Committed Effects */
+      readonly committed_effects: number;
+      /** Observed Invocations */
+      readonly observed_invocations: number;
+      /**
+       * Outcome
+       * @enum {string}
+       */
+      readonly outcome: "unknown" | "succeeded" | "failed" | "conflicted";
+      /**
+       * Possible Invocations
+       * @default 1
+       * @constant
+       */
+      readonly possible_invocations: 1;
+      /**
+       * Stop State
+       * @enum {string}
+       */
+      readonly stop_state: "unknown" | "stopped" | "conflicted";
+      /**
+       * Usage State
+       * @enum {string}
+       */
+      readonly usage_state: "unknown" | "final" | "conflicted";
+    };
     /** Cancel */
     readonly Cancel: {
       /** Expected Control Version */
@@ -13592,9 +13796,13 @@ export interface components {
       /**
        * Provider
        * @default fake-effects-v1
-       * @constant
+       * @enum {string}
        */
-      readonly provider: "fake-effects-v1";
+      readonly provider:
+        | "fake-effects-v1"
+        | "sandbox-calendar-v1"
+        | "paired-notes-v1"
+        | "synthetic-classroom-v1";
       /** Responsibility Id */
       readonly responsibility_id: string;
       /**
@@ -14171,14 +14379,26 @@ export interface components {
       /** Sha256 */
       readonly sha256: string;
     };
+    /** ComputerControllerView */
+    readonly ComputerControllerView: {
+      /** Interval Id */
+      readonly interval_id?: string | null;
+      /**
+       * Role
+       * @enum {string}
+       */
+      readonly role: "watch" | "controller" | "sign_in";
+    };
     /** ComputerEnvelope */
     readonly ComputerEnvelope: {
       /** Command */
       readonly command:
         | components["schemas"]["ComputerStart"]
+        | components["schemas"]["ComputerTakeover"]
         | components["schemas"]["ComputerRunControl"]
         | components["schemas"]["ComputerFill"]
-        | components["schemas"]["ComputerGenerate"];
+        | components["schemas"]["ComputerGenerate"]
+        | components["schemas"]["ComputerHandback"];
       /** Command Id */
       readonly command_id: string;
     };
@@ -14249,6 +14469,29 @@ export interface components {
       /** Run Id */
       readonly run_id: string;
     };
+    /** ComputerHandback */
+    readonly ComputerHandback: {
+      /** Expected Control Version */
+      readonly expected_control_version: number;
+      /** Expected Revision */
+      readonly expected_revision: number;
+      /** Expected Scope Version */
+      readonly expected_scope_version: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "handback";
+      /** Run Id */
+      readonly run_id: string;
+    };
+    /** ComputerHeartbeat */
+    readonly ComputerHeartbeat: {
+      /** Interval Id */
+      readonly interval_id: string;
+      /** Run Id */
+      readonly run_id: string;
+    };
     /** ComputerReceipt */
     readonly ComputerReceipt: {
       /** Command Id */
@@ -14262,7 +14505,13 @@ export interface components {
        * @enum {string}
        */
       readonly operation:
-        "start" | "takeover" | "cancel" | "withdraw" | "fill" | "generate";
+        | "start"
+        | "takeover"
+        | "cancel"
+        | "withdraw"
+        | "fill"
+        | "generate"
+        | "handback";
       /** Run Id */
       readonly run_id: string;
     };
@@ -14332,7 +14581,7 @@ export interface components {
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
-      readonly operation: "cancel" | "takeover" | "withdraw";
+      readonly operation: "cancel" | "withdraw";
       /** Run Id */
       readonly run_id: string;
     };
@@ -14418,6 +14667,8 @@ export interface components {
       readonly runtime: components["schemas"]["ComputerRuntimeStatus"];
       /** Scope Version */
       readonly scope_version: number;
+      readonly session_control?:
+        components["schemas"]["ComputerControllerView"] | null;
       /** Start Blocked */
       readonly start_blocked: string | null;
     };
@@ -14461,6 +14712,25 @@ export interface components {
             | "workspace_disk_quota"
           )[]
         | null;
+    };
+    /** ComputerTakeover */
+    readonly ComputerTakeover: {
+      /** Expected Control Version */
+      readonly expected_control_version: number;
+      /**
+       * Expected Revision
+       * @default null
+       */
+      readonly expected_revision: number | null;
+      /** Expected Scope Version */
+      readonly expected_scope_version: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly operation: "takeover";
+      /** Run Id */
+      readonly run_id: string;
     };
     /** ComputerView */
     readonly ComputerView: {
@@ -14776,6 +15046,57 @@ export interface components {
       readonly title: string | null;
       /** Updated At */
       readonly updated_at: number;
+    };
+    /** CopyProposal */
+    readonly CopyProposal: {
+      /** Byte Length */
+      readonly byte_length: number;
+      /**
+       * Destination
+       * @default study-notes-copy.txt
+       * @constant
+       */
+      readonly destination: "study-notes-copy.txt";
+      /** Device */
+      readonly device: string;
+      /** Directory */
+      readonly directory: string;
+      /**
+       * Format
+       * @default aven-paired-copy-v1
+       * @constant
+       */
+      readonly format: "aven-paired-copy-v1";
+      /** Generation */
+      readonly generation: number;
+      /** Grant Id */
+      readonly grant_id: string;
+      /** Proposal Id */
+      readonly proposal_id: string;
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /**
+       * Source
+       * @default study-notes.txt
+       * @constant
+       */
+      readonly source: "study-notes.txt";
+      /** Source Identity */
+      readonly source_identity: string;
+      /** Source Revision */
+      readonly source_revision: string;
+    };
+    /** CourseFeedControl */
+    readonly CourseFeedControl: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      readonly action: "connect" | "disconnect" | "check";
+      /** Binding */
+      readonly binding?: string | null;
+      /** Generation */
+      readonly generation: number;
     };
     /** CreateBookRequest */
     readonly CreateBookRequest: {
@@ -15208,6 +15529,21 @@ export interface components {
       /** Name */
       readonly name: string;
     };
+    /** DesktopPlacement */
+    readonly DesktopPlacement: {
+      /**
+       * Available
+       * @default false
+       * @constant
+       */
+      readonly available: false;
+      /**
+       * Reason
+       * @default no_qualified_isolated_desktop
+       * @constant
+       */
+      readonly reason: "no_qualified_isolated_desktop";
+    };
     /**
      * DeviceCredentialCreateRequest
      * @description Admin payload for issuing a local ordinary-user device credential.
@@ -15569,7 +15905,12 @@ export interface components {
        * @default []
        */
       readonly approval_history: readonly components["schemas"]["ApprovalView"][];
-      readonly attempt: components["schemas"]["AttemptView"] | null;
+      /** Attempt */
+      readonly attempt:
+        | components["schemas"]["CalendarAttemptView"]
+        | components["schemas"]["PairedNotesAttemptView"]
+        | components["schemas"]["AttemptView"]
+        | null;
       /** Audit */
       readonly audit: readonly components["schemas"]["EffectAuditEntry"][];
       /**
@@ -15613,7 +15954,12 @@ export interface components {
        * @default []
        */
       readonly approval_history: readonly components["schemas"]["ApprovalView"][];
-      readonly attempt: components["schemas"]["AttemptView"] | null;
+      /** Attempt */
+      readonly attempt:
+        | components["schemas"]["CalendarAttemptView"]
+        | components["schemas"]["PairedNotesAttemptView"]
+        | components["schemas"]["AttemptView"]
+        | null;
       /** Audit */
       readonly audit: readonly components["schemas"]["EffectAuditEntry"][];
       /**
@@ -15671,7 +16017,12 @@ export interface components {
        * @default []
        */
       readonly approval_history: readonly components["schemas"]["ApprovalView"][];
-      readonly attempt: components["schemas"]["AttemptView"] | null;
+      /** Attempt */
+      readonly attempt:
+        | components["schemas"]["CalendarAttemptView"]
+        | components["schemas"]["PairedNotesAttemptView"]
+        | components["schemas"]["AttemptView"]
+        | null;
       /** Audit */
       readonly audit: readonly components["schemas"]["EffectAuditEntry"][];
       /**
@@ -15728,7 +16079,12 @@ export interface components {
        * @default []
        */
       readonly approval_history: readonly components["schemas"]["ApprovalView"][];
-      readonly attempt: components["schemas"]["AttemptView"] | null;
+      /** Attempt */
+      readonly attempt:
+        | components["schemas"]["CalendarAttemptView"]
+        | components["schemas"]["PairedNotesAttemptView"]
+        | components["schemas"]["AttemptView"]
+        | null;
       /** Audit */
       readonly audit: readonly components["schemas"]["EffectAuditEntry"][];
       /**
@@ -15777,7 +16133,12 @@ export interface components {
        * @default []
        */
       readonly approval_history: readonly components["schemas"]["ApprovalView"][];
-      readonly attempt: components["schemas"]["AttemptView"] | null;
+      /** Attempt */
+      readonly attempt:
+        | components["schemas"]["CalendarAttemptView"]
+        | components["schemas"]["PairedNotesAttemptView"]
+        | components["schemas"]["AttemptView"]
+        | null;
       /** Audit */
       readonly audit: readonly components["schemas"]["EffectAuditEntry"][];
       /**
@@ -15869,6 +16230,52 @@ export interface components {
        * @default null
        */
       readonly provider_reason: string | null;
+      /** Read Only */
+      readonly read_only: boolean;
+      /** Responsibility Id */
+      readonly responsibility_id: string;
+      /** Revision */
+      readonly revision: number;
+      /**
+       * Synthetic Exercise
+       * @default true
+       * @constant
+       */
+      readonly synthetic_exercise: true;
+    };
+    /** EffectsViewWithCalendar */
+    readonly EffectsViewWithCalendar: {
+      /**
+       * Calendar Target
+       * @constant
+       */
+      readonly calendar_target: "test-aven-study-calendar";
+      /**
+       * Capability
+       * @default test_exercise
+       * @constant
+       */
+      readonly capability: "test_exercise";
+      /** Catalogue */
+      readonly catalogue: readonly components["schemas"]["EffectTargetView"][];
+      /** Intents */
+      readonly intents: readonly components["schemas"]["IntentSummary"][];
+      readonly parent: components["schemas"]["HandoffParentCut"];
+      /**
+       * Protocol Version
+       * @default 1.0
+       * @constant
+       */
+      readonly protocol_version: "1.0";
+      /**
+       * Provider Available
+       * @default true
+       */
+      readonly provider_available: boolean;
+      /** Provider Quarantined */
+      readonly provider_quarantined: boolean;
+      /** Provider Reason */
+      readonly provider_reason?: string | null;
       /** Read Only */
       readonly read_only: boolean;
       /** Responsibility Id */
@@ -18839,6 +19246,51 @@ export interface components {
       /** Api Key */
       readonly api_key?: string | null;
     };
+    /** PairedNotesAttemptView */
+    readonly PairedNotesAttemptView: {
+      /** Action Id */
+      readonly action_id: string;
+      /** Admitted At */
+      readonly admitted_at: string;
+      /** Attempt Id */
+      readonly attempt_id: string;
+      /** Committed Effects */
+      readonly committed_effects: number;
+      /** Observed Invocations */
+      readonly observed_invocations: number;
+      /**
+       * Outcome
+       * @enum {string}
+       */
+      readonly outcome: "unknown" | "succeeded" | "failed" | "conflicted";
+      /** Paired Notes Receipt Id */
+      readonly paired_notes_receipt_id: string;
+      /**
+       * Possible Invocations
+       * @default 1
+       * @constant
+       */
+      readonly possible_invocations: 1;
+      /**
+       * Stop State
+       * @enum {string}
+       */
+      readonly stop_state: "unknown" | "stopped" | "conflicted";
+      /**
+       * Usage State
+       * @enum {string}
+       */
+      readonly usage_state: "unknown" | "final" | "conflicted";
+    };
+    /** PairingRevoked */
+    readonly PairingRevoked: {
+      /**
+       * Revoked
+       * @default true
+       * @constant
+       */
+      readonly revoked: true;
+    };
     /** PairRequest */
     readonly PairRequest: {
       /**
@@ -20126,6 +20578,18 @@ export interface components {
       /** Desired Retention */
       readonly desired_retention: number;
     };
+    /** ReviewWorksheet */
+    readonly ReviewWorksheet: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly action: "review";
+      /** Digest */
+      readonly digest: string;
+      /** Revision */
+      readonly revision: number;
+    };
     /** Revise */
     readonly Revise: {
       /** Expected Control Version */
@@ -20310,6 +20774,20 @@ export interface components {
       readonly worker_count: number;
       /** Worker Id */
       readonly worker_id: string;
+    };
+    /** SaveWorksheet */
+    readonly SaveWorksheet: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly action: "save";
+      /** Body */
+      readonly body: string;
+      /** Revision */
+      readonly revision: number;
+      /** Title */
+      readonly title: string;
     };
     /** Schedule */
     readonly Schedule: {
@@ -20720,6 +21198,16 @@ export interface components {
     readonly SoulUpdateBody: {
       /** Content */
       readonly content: string;
+    };
+    /** StageClassShare */
+    readonly StageClassShare: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      readonly action: "stage";
+      /** Review Id */
+      readonly review_id: string;
     };
     /** StatusColors */
     readonly StatusColors: {
@@ -22818,10 +23306,14 @@ export interface components {
 export type SchemaAdmission = components["schemas"]["_Admission"];
 export type SchemaBriefAdmission = components["schemas"]["_BriefAdmission"];
 export type SchemaBriefAnswer = components["schemas"]["_BriefAnswer"];
+export type SchemaBriefPlacement = components["schemas"]["_BriefPlacement"];
+export type SchemaCourseFile = components["schemas"]["_CourseFile"];
 export type SchemaNoticeAcknowledge =
   components["schemas"]["_NoticeAcknowledge"];
 export type SchemaNoticeStop = components["schemas"]["_NoticeStop"];
 export type SchemaOwnerAction = components["schemas"]["_OwnerAction"];
+export type SchemaProposalAdmission =
+  components["schemas"]["_ProposalAdmission"];
 export type SchemaRoutineAction = components["schemas"]["_RoutineAction"];
 export type SchemaRoutineConfigure = components["schemas"]["_RoutineConfigure"];
 export type SchemaRoutineSource = components["schemas"]["_RoutineSource"];
@@ -22912,6 +23404,8 @@ export type SchemaBuiltinToolPayload =
   components["schemas"]["BuiltinToolPayload"];
 export type SchemaBulkCategoryRequest =
   components["schemas"]["BulkCategoryRequest"];
+export type SchemaCalendarAttemptView =
+  components["schemas"]["CalendarAttemptView"];
 export type SchemaCancel = components["schemas"]["Cancel"];
 export type SchemaCanonicalDocumentUpdate =
   components["schemas"]["CanonicalDocumentUpdate"];
@@ -22970,10 +23464,15 @@ export type SchemaCommitRequest = components["schemas"]["CommitRequest"];
 export type SchemaCompilePageRequest =
   components["schemas"]["CompilePageRequest"];
 export type SchemaComputerArtifact = components["schemas"]["ComputerArtifact"];
+export type SchemaComputerControllerView =
+  components["schemas"]["ComputerControllerView"];
 export type SchemaComputerEnvelope = components["schemas"]["ComputerEnvelope"];
 export type SchemaComputerEvent = components["schemas"]["ComputerEvent"];
 export type SchemaComputerFill = components["schemas"]["ComputerFill"];
 export type SchemaComputerGenerate = components["schemas"]["ComputerGenerate"];
+export type SchemaComputerHandback = components["schemas"]["ComputerHandback"];
+export type SchemaComputerHeartbeat =
+  components["schemas"]["ComputerHeartbeat"];
 export type SchemaComputerReceipt = components["schemas"]["ComputerReceipt"];
 export type SchemaComputerReport = components["schemas"]["ComputerReport"];
 export type SchemaComputerRun = components["schemas"]["ComputerRun"];
@@ -22984,6 +23483,7 @@ export type SchemaComputerRuntimeStatus =
 export type SchemaComputerRuntimeView =
   components["schemas"]["ComputerRuntimeView"];
 export type SchemaComputerStart = components["schemas"]["ComputerStart"];
+export type SchemaComputerTakeover = components["schemas"]["ComputerTakeover"];
 export type SchemaComputerView = components["schemas"]["ComputerView"];
 export type SchemaConfigure = components["schemas"]["Configure"];
 export type SchemaConfirmPartnerDraftRequest =
@@ -23016,6 +23516,9 @@ export type SchemaContinueList = components["schemas"]["ContinueList"];
 export type SchemaContinueReviewPlace =
   components["schemas"]["ContinueReviewPlace"];
 export type SchemaContinueTarget = components["schemas"]["ContinueTarget"];
+export type SchemaCopyProposal = components["schemas"]["CopyProposal"];
+export type SchemaCourseFeedControl =
+  components["schemas"]["CourseFeedControl"];
 export type SchemaCreateBookRequest =
   components["schemas"]["CreateBookRequest"];
 export type SchemaCreateCard = components["schemas"]["CreateCard"];
@@ -23062,6 +23565,7 @@ export type SchemaDeleteBlockRequest =
   components["schemas"]["DeleteBlockRequest"];
 export type SchemaDeleteKnowledgeBaseRequest =
   components["schemas"]["DeleteKnowledgeBaseRequest"];
+export type SchemaDesktopPlacement = components["schemas"]["DesktopPlacement"];
 export type SchemaDeviceCredentialCreateRequest =
   components["schemas"]["DeviceCredentialCreateRequest"];
 export type SchemaDeviceInfo = components["schemas"]["DeviceInfo"];
@@ -23111,6 +23615,8 @@ export type SchemaEffectMeterAmount =
 export type SchemaEffectsProtocolDocument =
   components["schemas"]["EffectsProtocolDocument"];
 export type SchemaEffectsView = components["schemas"]["EffectsView"];
+export type SchemaEffectsViewWithCalendar =
+  components["schemas"]["EffectsViewWithCalendar"];
 export type SchemaEffectTargetView = components["schemas"]["EffectTargetView"];
 export type SchemaEnabledPayload = components["schemas"]["EnabledPayload"];
 export type SchemaEnabledToolsUpdate =
@@ -23339,6 +23845,9 @@ export type SchemaPageChatSessionRequest =
   components["schemas"]["PageChatSessionRequest"];
 export type SchemaPageIndexConfigUpdate =
   components["schemas"]["PageIndexConfigUpdate"];
+export type SchemaPairedNotesAttemptView =
+  components["schemas"]["PairedNotesAttemptView"];
+export type SchemaPairingRevoked = components["schemas"]["PairingRevoked"];
 export type SchemaPairRequest = components["schemas"]["PairRequest"];
 export type SchemaPairResponse = components["schemas"]["PairResponse"];
 export type SchemaPartnerGroupMessageRequest =
@@ -23457,6 +23966,7 @@ export type SchemaReview = components["schemas"]["Review"];
 export type SchemaReviewRequest = components["schemas"]["ReviewRequest"];
 export type SchemaReviewSettingsRequest =
   components["schemas"]["ReviewSettingsRequest"];
+export type SchemaReviewWorksheet = components["schemas"]["ReviewWorksheet"];
 export type SchemaRevise = components["schemas"]["Revise"];
 export type SchemaReviseIntent = components["schemas"]["ReviseIntent"];
 export type SchemaRevoke = components["schemas"]["Revoke"];
@@ -23465,6 +23975,7 @@ export type SchemaRoundSummaryRequest =
   components["schemas"]["RoundSummaryRequest"];
 export type SchemaRunStartRequest = components["schemas"]["RunStartRequest"];
 export type SchemaRuntimeStatus = components["schemas"]["RuntimeStatus"];
+export type SchemaSaveWorksheet = components["schemas"]["SaveWorksheet"];
 export type SchemaSchedule = components["schemas"]["Schedule"];
 export type SchemaScopeInput = components["schemas"]["ScopeInput"];
 export type SchemaServerPayload = components["schemas"]["ServerPayload"];
@@ -23519,6 +24030,7 @@ export type SchemaSoulSpec = components["schemas"]["SoulSpec"];
 export type SchemaSoulTemplateUpdateRequest =
   components["schemas"]["SoulTemplateUpdateRequest"];
 export type SchemaSoulUpdateBody = components["schemas"]["SoulUpdateBody"];
+export type SchemaStageClassShare = components["schemas"]["StageClassShare"];
 export type SchemaStatusColors = components["schemas"]["StatusColors"];
 export type SchemaStopOutcomeChecks =
   components["schemas"]["StopOutcomeChecks"];
@@ -26378,6 +26890,165 @@ export interface operations {
     readonly requestBody: {
       readonly content: {
         readonly "application/json": components["schemas"]["UpdateCourseRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": {
+            readonly [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly classroom_view_api_courses__course_id__classroom_get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly course_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": {
+            readonly [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly classroom_command_api_courses__course_id__classroom_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly course_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json":
+          | components["schemas"]["SaveWorksheet"]
+          | components["schemas"]["ReviewWorksheet"]
+          | components["schemas"]["StageClassShare"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": {
+            readonly [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly read_course_feed_api_courses__course_id__feed_get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly course_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": {
+            readonly [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly change_course_feed_api_courses__course_id__feed_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly course_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["CourseFeedControl"];
       };
     };
     readonly responses: {
@@ -41210,7 +41881,9 @@ export interface operations {
           readonly [name: string]: unknown;
         };
         content: {
-          readonly "application/json": components["schemas"]["EffectsView"];
+          readonly "application/json":
+            | components["schemas"]["EffectsViewWithCalendar"]
+            | components["schemas"]["EffectsView"];
         };
       };
       /** @description Unauthorized */
@@ -41307,6 +41980,172 @@ export interface operations {
             | components["schemas"]["EffectDetailWithReviewExpiryAndCost"]
             | components["schemas"]["EffectDetailWithReviewExpiry"]
             | components["schemas"]["EffectDetail"];
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_paired_notes_proposal: {
+    readonly parameters: {
+      readonly query?: {
+        readonly dt_workspace?: string;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+      };
+      readonly path: {
+        readonly id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["CopyProposal"];
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_paired_notes_revoke: {
+    readonly parameters: {
+      readonly query?: {
+        readonly dt_workspace?: string;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+      };
+      readonly path: {
+        readonly id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["PairingRevoked"];
         };
       };
       /** @description Unauthorized */
@@ -41652,6 +42491,178 @@ export interface operations {
         };
         content: {
           readonly "application/json": components["schemas"]["ComputerReceipt"];
+        };
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_computer_heartbeat: {
+    readonly parameters: {
+      readonly query?: {
+        readonly dt_workspace?: string;
+      };
+      readonly header: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+        /** @description Required deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context": string;
+      };
+      readonly path: {
+        readonly responsibility_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ComputerHeartbeat"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 204: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      readonly 401: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Forbidden */
+      readonly 403: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Not Found */
+      readonly 404: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Conflict */
+      readonly 409: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Unprocessable Content */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+      /** @description Service Unavailable */
+      readonly 503: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResponsibilityTransportError"];
+        };
+      };
+    };
+  };
+  readonly responsibility_v1_computer_desktop_host: {
+    readonly parameters: {
+      readonly query?: {
+        readonly dt_workspace?: string;
+      };
+      readonly header: {
+        readonly Authorization?: string | null;
+        readonly "x-deeptutor-workspace"?: string;
+        /** @description Required deny-only equality check against the reviewed native account, workspace, instance and store epoch. */
+        readonly "X-Responsibility-Context": string;
+      };
+      readonly path: {
+        readonly responsibility_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["DesktopPlacement"];
         };
       };
       /** @description Unauthorized */
@@ -49707,6 +50718,80 @@ export interface operations {
     readonly requestBody: {
       readonly content: {
         readonly "application/json": components["schemas"]["_Selection"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly admit_proposal_api_study_reviews_proposals_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["_ProposalAdmission"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 201: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly preview_proposal_api_study_reviews_proposals_source_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["_CourseFile"];
       };
     };
     readonly responses: {

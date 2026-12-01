@@ -124,7 +124,7 @@ class CanonicalMessageSend(MessageSend, _CanonicalBase):
 
 
 class CanonicalDocumentUpdate(DocumentUpdate, _CanonicalBase):
-    pass
+    provider: Literal["fake-effects-v1", "sandbox-calendar-v1", "paired-notes-v1", "synthetic-classroom-v1"] = "fake-effects-v1"
 
 
 CanonicalAction = Annotated[
@@ -333,6 +333,14 @@ class AttemptView(StrictModel):
     committed_effects: NonnegativeInteger
 
 
+class CalendarAttemptView(AttemptView):
+    calendar_receipt_id: UUID4String
+
+
+class PairedNotesAttemptView(AttemptView):
+    paired_notes_receipt_id: UUID4String
+
+
 class LookupView(StrictModel):
     lookup_id: UUID4String
     attempt_id: UUID4String
@@ -364,6 +372,10 @@ class EffectsView(StrictModel):
     read_only: StrictBool
 
 
+class EffectsViewWithCalendar(EffectsView):
+    calendar_target: Literal["test-aven-study-calendar"]
+
+
 EffectsSummary = EffectsView
 
 
@@ -377,7 +389,7 @@ class EffectDetail(StrictModel):
     permission: PermissionView
     action: ActionView | None
     approval: ApprovalView | None
-    attempt: AttemptView | None
+    attempt: CalendarAttemptView | PairedNotesAttemptView | AttemptView | None
     lookups: tuple[LookupView, ...]
     audit: tuple[EffectAuditEntry, ...]
     historical: StrictBool = False

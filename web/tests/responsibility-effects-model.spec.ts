@@ -24,6 +24,22 @@ import {
 import { owner, summary } from './fixtures/responsibilities'
 
 describe('exact scoped effect review', () => {
+  it('keeps a classroom permission withdrawal visible without restoring its worksheet or exact approval', () => {
+    const original = effectDetail()
+    const target = 'test-aven-classroom-share'
+    const redacted = {
+      ...original,
+      action: null,
+      approval: null,
+      approval_history: [],
+      decision_availability: 'permission_refused',
+      intent: { ...original.intent, operation: 'document.update', target },
+      permission: { ...original.permission, operation: 'document.update', target, audience: null },
+    }
+    expect(parseEffectDetail(redacted).decision_availability).toBe('permission_refused')
+    expect(parseEffectDetail({ ...redacted, historical: true }).action).toBeNull()
+    expect(() => parseEffectDetail({ ...redacted, permission: original.permission })).toThrow()
+  })
   it('accepts only a coherent, undecided exact review in the expiry arms', () => {
     const expired = expiredEffectDetail()
     expect(parseEffectDetail(expired).decision_availability).toBe('review_expired')

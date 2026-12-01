@@ -25,6 +25,7 @@ class _Task:
 class ComputerOwner:
     def __init__(self, owner, binding):
         self.owner, self.runtime = owner, WorksheetRuntime(binding)
+        self.session_control = binding.session_control
         self.task = None
         self.next_tick = time.monotonic()
         self.cleanup_retries = 0
@@ -41,6 +42,10 @@ class ComputerOwner:
         owner = self.owner
         cancelled = threading.Event()
         result = Future()
+        input_deadline = None
+        if assignment is not None:
+            remaining = datetime.fromisoformat(assignment.expires_at) - datetime.now(UTC)
+            input_deadline = time.monotonic() + remaining.total_seconds()
 
         @contextmanager
         def permit(*, check_account=True):
@@ -53,6 +58,7 @@ class ComputerOwner:
                     or owner._closing
                     or owner._terminal
                     or datetime.now(UTC) >= expiry
+                    or time.monotonic() >= input_deadline
                 ):
                     raise SandboxError("fenced")
 
@@ -141,6 +147,7 @@ class ComputerOwner:
                     and not task.result.done()
                     and not task.cancelled.is_set()
                     and active["status"] == "executing"
+                    and not (self.session_control and active["mode"] == "owner")
                     and datetime.now(UTC) < datetime.fromisoformat(active["expires_at"])
                 ):
                     # The holder revalidates under G at actual input. No

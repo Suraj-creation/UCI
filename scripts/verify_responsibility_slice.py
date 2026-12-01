@@ -1506,23 +1506,33 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
             )
             next_env["NEXT_FONT_GOOGLE_MOCKED_RESPONSES"] = str(offline_fonts)
         if packaged:
-            build_log = evidence / "next-build.log"
-            build_timeout = packaged_build_timeout(env)
-            print(f"Packaged build deadline: {build_timeout}s", flush=True)
-            with process_tree(
-                [node_binary(), "scripts/build.mjs"], next_env, build_log, "next-build", project
-            ) as (build, _):
-                if build.wait(timeout=build_timeout):
-                    raise RuntimeError(f"Packaged frontend build failed. Inspect {build_log}")
-            dist = project / overrides["DEEPTUTOR_NEXT_DIST_DIR"]
-            runtime = dist / "standalone"
+            supplied = env.get("AVEN_TEST_PACKAGED_RUNTIME")
+            if supplied:
+                runtime = Path(supplied).resolve(strict=True)
+                dist = runtime.parent
+                if runtime.name != "standalone" or not (runtime / dist.name / "BUILD_ID").is_file():
+                    raise RuntimeError("Expected an AVEN standalone package and packaged BUILD_ID")
+                if (dist / "BUILD_ID").read_bytes() != (runtime / dist.name / "BUILD_ID").read_bytes():
+                    raise RuntimeError("The supplied package and build IDs differ")
+                print(f"Testing supplied packaged frontend: {runtime}", flush=True)
+            else:
+                build_log = evidence / "next-build.log"
+                build_timeout = packaged_build_timeout(env)
+                print(f"Packaged build deadline: {build_timeout}s", flush=True)
+                with process_tree(
+                    [node_binary(), "scripts/build.mjs"], next_env, build_log, "next-build", project
+                ) as (build, _):
+                    if build.wait(timeout=build_timeout):
+                        raise RuntimeError(f"Packaged frontend build failed. Inspect {build_log}")
+                dist = project / overrides["DEEPTUTOR_NEXT_DIST_DIR"]
+                runtime = dist / "standalone"
             (evidence / "next-runtime.json").write_text(
                 json.dumps(
                     {
                         "mode": "packaged",
                         "build_id": (dist / "BUILD_ID").read_text().strip(),
                         "server_sha256": digest(runtime / "server.js"),
-                        "fonts": "local fixture fallbacks",
+                        "build_source": "supplied package" if supplied else "fixture build",
                     },
                     indent=2,
                 ),
@@ -1715,7 +1725,19 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
             if len(occurrence_preparer.runs) != 2:
                 raise RuntimeError("N6 must run one explicitly requested fake preparer per project")
     if effects:
-        level = 8 if n8 else 7 if n7 else 6 if n6 else 5 if u2 else 4
+        level = (
+            9
+            if n8 and env.get("N8_TEST_SESSION_CONTROL") == "1"
+            else 8
+            if n8
+            else 7
+            if n7
+            else 6
+            if n6
+            else 5
+            if u2
+            else 4
+        )
         if any(
             f"Effects store (level {level}) bound" not in log.read_text(errors="replace")
             for log in evidence.glob("backend-*.log")
@@ -2046,11 +2068,14 @@ def main():
             "n7-browser",
             "n8-native",
             "n8-browser",
+            "n8-handoff-browser",
             "continuity-browser",
         ],
         required=True,
     )
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
+    p.add_argument("--packaged-runtime", type=Path,
+                   help="Run the packaged browser proof against this existing standalone directory")
     p.add_argument("--check", action="store_true")
     p.add_argument(
         "--companion-dev",
@@ -2070,6 +2095,8 @@ def main():
         p.error("--companion-dev applies to companion-browser and study-review-browser")
     if a.packaged_browser and a.phase not in packaged_phases:
         p.error("--packaged-browser applies to " + ", ".join(packaged_phases))
+    if a.packaged_runtime and not (a.packaged_browser or a.phase == "n8-handoff-browser"):
+        p.error("--packaged-runtime requires a packaged browser phase")
     python = qualified_interpreter(a.qualified_python)
     if a.phase.startswith("n8-") and os.name != "nt":
         # The closed worksheet runs only in the Windows AppContainer sandbox;
@@ -2098,6 +2125,8 @@ def main():
         return
     with fresh_home() as home:
         env = environment(home)
+        if a.packaged_runtime:
+            env["AVEN_TEST_PACKAGED_RUNTIME"] = str(a.packaged_runtime.resolve(strict=True))
         if a.phase.startswith("n8-"):
             env["N8_TEST_CHROMIUM"] = windows_fixture_browser(env)
         if a.phase in (
@@ -2119,6 +2148,7 @@ def main():
             "n7-browser",
             "n8-native",
             "n8-browser",
+            "n8-handoff-browser",
             "continuity-browser",
         ):
             preflight(python, env)
@@ -2196,6 +2226,9 @@ def main():
                 "--confcutdir=" + base,
                 "--require-qualified-storage",
             )
+        elif a.phase == "n8-handoff-browser":
+            env["N8_TEST_SESSION_CONTROL"] = "1"
+            browser(python, env, home, n8=True, packaged_browser=True)
         elif a.phase == "n8-browser":
             browser(python, env, home, n8=True)
         elif a.phase == "continuity-browser":

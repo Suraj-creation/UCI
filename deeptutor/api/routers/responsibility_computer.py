@@ -1,8 +1,9 @@
 """Native owner control for the closed N8 computer fixture."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel
 
 from deeptutor.api.routers.responsibilities import (
     _ERROR_RESPONSES,
@@ -17,6 +18,7 @@ from deeptutor.services.responsibility.access import AccessError
 from deeptutor.services.responsibility.computer_models import (
     ComputerCapability,
     ComputerEnvelope,
+    ComputerHeartbeat,
     ComputerReceipt,
     ComputerRuntimeView,
     ComputerView,
@@ -36,6 +38,24 @@ def _context(request):
     if context is None:
         raise AccessError("scope_denied")
     return context
+
+
+class DesktopPlacement(BaseModel):
+    available: Literal[False] = False
+    reason: Literal["no_qualified_isolated_desktop"] = "no_qualified_isolated_desktop"
+
+
+@router.get(
+    "/desktop-host", operation_id="responsibility_v1_computer_desktop_host",
+    response_model=DesktopPlacement,
+)
+async def desktop_host(request: Request, responsibility_id: UUID4String, actor=Depends(_actor)):
+    detail = await _container(request).responsibility_owner.detail(
+        actor, responsibility_id, None, 1, _context(request)
+    )
+    if detail is None:
+        return _error("not_found", "not_applied")
+    return DesktopPlacement()
 
 
 @router.get("", operation_id="responsibility_v1_computer_get", response_model=ComputerView)
@@ -91,6 +111,18 @@ async def command(
     if result.duplicate:
         response.headers["X-Responsibility-Duplicate"] = "true"
     return result
+
+
+@router.post(
+    "/control-heartbeat", operation_id="responsibility_v1_computer_heartbeat", status_code=204
+)
+async def heartbeat(
+    request: Request, responsibility_id: UUID4String, body: ComputerHeartbeat, actor=Depends(_actor)
+):
+    await _container(request).responsibility_owner.computer_heartbeat(
+        actor, responsibility_id, body, _context(request)
+    )
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @router.get(

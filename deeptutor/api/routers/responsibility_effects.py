@@ -1,6 +1,9 @@
 """Authenticated, scoped test-effect review and original command recovery."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel
 
 from deeptutor.api.contracts.responsibility_protocol import ResponsibilityTransportError
 from deeptutor.api.routers.responsibilities import (
@@ -13,6 +16,7 @@ from deeptutor.api.routers.responsibilities import (
     _error,
     _reviewed_context,
 )
+from deeptutor.services.responsibility.access import AccessError
 from deeptutor.services.responsibility.effects_models import (
     EffectCommandEnvelope,
     EffectCommandResult,
@@ -22,8 +26,10 @@ from deeptutor.services.responsibility.effects_models import (
     EffectDetailWithReviewExpiry,
     EffectDetailWithReviewExpiryAndCost,
     EffectsView,
+    EffectsViewWithCalendar,
 )
 from deeptutor.services.responsibility.models import UUID4String
+from deeptutor.services.responsibility.paired_copy_payload import CopyProposal
 
 router = APIRouter(
     prefix="/api/responsibilities/v1",
@@ -33,10 +39,48 @@ router = APIRouter(
 )
 
 
+class PairingRevoked(BaseModel):
+    revoked: Literal[True] = True
+
+
+@router.post(
+    "/responsibilities/{id}/effects/paired-notes/proposal",
+    operation_id="responsibility_v1_paired_notes_proposal",
+    response_model=CopyProposal,
+)
+async def paired_notes_proposal(request: Request, id: UUID4String, actor=Depends(_actor)):
+    context = _reviewed_context(request)
+    if context is None:
+        raise AccessError("scope_denied")
+    proposal = await _container(request).responsibility_owner.effect_pairing(
+        actor, id, context, revoke=False
+    )
+    if proposal is None:
+        return _error("receiver_unavailable", "not_applied")
+    return proposal
+
+
+@router.post(
+    "/responsibilities/{id}/effects/paired-notes/revoke",
+    operation_id="responsibility_v1_paired_notes_revoke",
+    response_model=PairingRevoked,
+)
+async def paired_notes_revoke(request: Request, id: UUID4String, actor=Depends(_actor)):
+    context = _reviewed_context(request)
+    if context is None:
+        raise AccessError("scope_denied")
+    revoked = await _container(request).responsibility_owner.effect_pairing(
+        actor, id, context, revoke=True
+    )
+    if revoked is not True:
+        return _error("receiver_unavailable", "unknown")
+    return PairingRevoked()
+
+
 @router.get(
     "/responsibilities/{id}/effects",
     operation_id="responsibility_v1_effects_get",
-    response_model=EffectsView,
+    response_model=EffectsViewWithCalendar | EffectsView,
 )
 async def effects(request: Request, id: UUID4String, actor=Depends(_actor)):
     return await _container(request).responsibility_owner.effects(

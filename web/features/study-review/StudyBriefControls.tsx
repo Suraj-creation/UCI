@@ -30,7 +30,7 @@ function commandKey(scope: ReviewScope, kind: 'admit' | 'answer', ...identity: (
   return 'aven.study-brief:' + encodeURIComponent(JSON.stringify([scope.principal, scope.workspace, kind, ...identity]))
 }
 
-function readCommand<T>(key: string, validate: (value: T) => boolean): T | null {
+export function readCommand<T>(key: string, validate: (value: T) => boolean): T | null {
   try {
     const raw = withSessionStorage(storage => storage.getItem(key))
     const saved = raw ? JSON.parse(raw) as T : null
@@ -40,7 +40,7 @@ function readCommand<T>(key: string, validate: (value: T) => boolean): T | null 
   }
 }
 
-function storeCommand(key: string, command: BriefAdmission | BriefAnswer): boolean {
+export function storeCommand(key: string, command: object): boolean {
   try {
     withSessionStorage(storage => storage.setItem(key, JSON.stringify(command)))
     return true
@@ -49,7 +49,7 @@ function storeCommand(key: string, command: BriefAdmission | BriefAnswer): boole
   }
 }
 
-function clearCommand(key: string) {
+export function clearCommand(key: string) {
   try {
     withSessionStorage(storage => storage.removeItem(key))
   } catch {
@@ -57,7 +57,7 @@ function clearCommand(key: string) {
   }
 }
 
-function useBriefRequest(scope: ReviewScope, refresh: () => void, shared?: RefObject<AbortController | null>) {
+export function useBriefRequest(scope: ReviewScope, refresh: () => void, shared?: RefObject<AbortController | null>) {
   const local = useRef<AbortController | null>(null)
   const controller = shared ?? local
   const [busy, setBusy] = useState(false)
@@ -118,6 +118,7 @@ function BriefEntry({ scope, entryId, refresh }: { scope: ReviewScope; entryId: 
     typeof value.command_id === 'string' && value.practice_entry_id === entryId && /^[0-9a-f]{64}$/.test(value.source_revision),
   ))
   const [source, setSource] = useState<PracticeRoutineSource | null>(null)
+  const [host, setHost] = useState<'model' | 'local' | 'managed'>('model')
   const [saved, setSaved] = useState<ReviewTarget | null>(null)
   const [storageFailed, setStorageFailed] = useState(false)
   const { run, busy, failure, inFlight } = useBriefRequest(scope, refresh)
@@ -126,6 +127,7 @@ function BriefEntry({ scope, entryId, refresh }: { scope: ReviewScope; entryId: 
     if (inFlight()) return
     const command = pending ?? (source && {
       command_id: randomUuid(), practice_entry_id: entryId, source_revision: source.source_revision,
+      ...(host !== 'model' && source.worker ? { placement: { ...source.worker, host } } : {}),
     })
     if (!command) return
     if (!storeCommand(key, command)) {
@@ -157,6 +159,16 @@ function BriefEntry({ scope, entryId, refresh }: { scope: ReviewScope; entryId: 
       : pending ? <Button variant="secondary" disabled={busy} onClick={start}>{t('Retry starting study brief')}</Button>
         : source ? <div className="space-y-3">
           <p className="break-words text-sm font-medium">{source.source_label}</p>
+          {source.worker && <label className="block space-y-1 text-sm">
+            <span>{t('Run this brief on')}</span>
+            <select className="block min-h-11 w-full rounded-md border border-border bg-background px-2"
+              disabled={busy} value={host} onChange={event => setHost(event.target.value as typeof host)}>
+              <option value="model">{t('AVEN service with your selected model')}</option>
+              <option value="managed">{t('Enrolled worker with cited excerpts')} · {source.worker.worker_id}</option>
+              <option value="local">{t('AVEN service with the same excerpt adapter')}</option>
+            </select>
+            {host === 'managed' && <span className="block">{t('Only this approved question and your focus go to the worker. You can close this client after starting.')}</span>}
+          </label>}
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={start}>{t('Start study brief')}</Button>
             <Button variant="secondary" disabled={busy} onClick={() => setSource(null)}>{t('Cancel')}</Button>

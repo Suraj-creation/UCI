@@ -82,11 +82,13 @@ export type ComputerView = {
   runtime: Runtime
   missing_capabilities: string[]
   start_blocked: string | null
+  session_control: { role: 'watch' | 'controller' | 'sign_in'; interval_id: string | null } | null
 }
 
 export type ComputerAction =
   | { operation: 'start'; expected_runtime: string }
-  | { operation: 'takeover' | 'cancel' | 'withdraw'; run_id: string }
+  | { operation: 'takeover'; run_id: string; expected_revision?: number }
+  | { operation: 'cancel' | 'withdraw'; run_id: string }
   | {
       operation: 'fill'
       run_id: string
@@ -94,7 +96,7 @@ export type ComputerAction =
       draft: string
       window: ReadingWindow
     }
-  | { operation: 'generate'; run_id: string; expected_revision: number }
+  | { operation: 'generate' | 'handback'; run_id: string; expected_revision: number }
 export type ComputerEnvelope = {
   command_id: string
   command: ComputerAction & { expected_scope_version: number; expected_control_version: number }
@@ -114,7 +116,7 @@ const status = one(...statuses)
 const stage = one(...stages)
 const action = one(...actions)
 const readingWindow = one(...windows)
-const operation = one('start', 'takeover', 'cancel', 'withdraw', 'fill', 'generate')
+const operation = one('start', 'takeover', 'cancel', 'withdraw', 'fill', 'generate', 'handback')
 const worksheetCapabilities = [
   'browser_semantic', 'scoped_files', 'owner_takeover', 'stop_witness', 'same_host_recovery',
   'artifact_export',
@@ -175,6 +177,9 @@ const view = object<ComputerView>({
   runtime,
   missing_capabilities: list(capability, 16),
   start_blocked: nullable(text(1, 80)),
+  session_control: nullable(object<{ role: string; interval_id: string | null }>({
+    role: one('watch', 'controller', 'sign_in'), interval_id: nullable(uuid),
+  })),
 })
 const receipt = object<Receipt>({
   command_id: uuid,
@@ -228,7 +233,7 @@ function request(
   id: string,
   path: string,
   signal: AbortSignal,
-  body?: ComputerEnvelope
+  body?: ComputerEnvelope | { run_id: string; interval_id: string }
 ) {
   if (!owner.reviewedContext) throw new ReadFailure(403, 'scope_denied')
   return apiFetch(url(owner, '/responsibilities/' + encodeURIComponent(id) + '/computer' + path), {
@@ -249,6 +254,15 @@ function request(
 
 export const computerAccessDenied = (error: unknown) =>
   error instanceof ReadFailure && (error.status === 401 || error.status === 403)
+
+export async function keepComputerControl(
+  owner: BrowserOwner, id: string, runId: string, intervalId: string, signal: AbortSignal
+) {
+  const reply = await request(owner, id, '/control-heartbeat', signal, {
+    run_id: runId, interval_id: intervalId,
+  })
+  if (!reply.ok) throw new ReadFailure(reply.status, 'control_contact_lost')
+}
 
 export async function readComputer(owner: BrowserOwner, id: string, signal: AbortSignal) {
   const reply = await request(owner, id, '/runtime', signal)

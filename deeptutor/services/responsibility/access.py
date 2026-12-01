@@ -42,6 +42,7 @@ class ApprovalSession:
     scope: object = field(repr=False)
     session_hash: str
     expires_at: str
+    distinct_session: bool = False
 
 
 def capture_actor(*, principal_id: str, workspace_id: str, token: str, trusted_scope) -> ActorProof:

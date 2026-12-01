@@ -11,6 +11,7 @@ import {
   computerDisposition,
   computerRecoveryKey,
   forgetComputerCommand,
+  keepComputerControl,
   readComputer,
   readComputerArtifact,
   readComputerRecovery,
@@ -62,7 +63,7 @@ const canCancel = (run: ComputerRun) =>
 const pollFast = (run: ComputerRun) => canCancel(run) || run.status === 'stopping'
 const editableRun = (view: ComputerView | null) => {
   const run = view?.run
-  return !view?.read_only && view?.runtime.available && run?.status === 'owner_control' &&
+  return !view?.read_only && view?.runtime.available && (!view.session_control || view.session_control.role === 'controller') && run?.status === 'owner_control' &&
     run.mode === 'owner' && !run.in_flight && run.stage !== 'generated' ? run : undefined
 }
 const inputClass =
@@ -74,6 +75,7 @@ const runReasons: Record<string, string> = {
   cancelled_outcome_unknown: 'unconfirmed',
   owner_restart_outcome_unknown: 'unconfirmed',
   owner_restart: 'restarted',
+  controller_contact_lost: 'contactLost',
   cleanup_unconfirmed: 'cleanup',
   process_stop_unconfirmed: 'processStop',
   scratch_cleanup_unconfirmed: 'scratchCleanup',
@@ -225,6 +227,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
     monitor.current = watch
     let request: AbortController | undefined
     let timer: number | undefined
+    let lastHeartbeat = 0
 
     function publish(next: Read) {
       watch.view = next.kind === 'ready' ? next.view : null
@@ -258,6 +261,12 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
         if (value.scope_version !== scope || value.control_version !== control) {
           publish({ kind: 'checking' })
           return
+        }
+        if (value.run && value.session_control?.role === 'controller' && value.session_control.interval_id &&
+            !value.read_only && value.runtime.available && Date.now() - lastHeartbeat >= 4_000) {
+          await keepComputerControl(owner, id, value.run.run_id, value.session_control.interval_id, next.signal)
+          if (next.signal.aborted || !live() || document.hidden || generation !== watch.generation) return
+          lastHeartbeat = Date.now()
         }
         publish({ kind: 'ready', view: value })
         if (value.run && pollFast(value.run)) delay = 2_000
@@ -532,7 +541,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
             <p>{t(prefix + 'runtimeIdentity', { version: view.runtime.browser_version, build: view.runtime.windows_build })}</p>
             <p>{t(prefix + 'runtimeSupported')}</p>
             <p>{t(prefix + 'runtimeNetwork')}</p>
-            <p className="text-muted-foreground">{t(prefix + 'runtimeLimited')}</p>
+            <p className="text-muted-foreground">{t(prefix + (view.session_control ? 'sealedHandoff' : 'runtimeLimited'))}</p>
             <p className="break-all font-mono text-xs text-muted-foreground">SHA-256 {view.runtime.image_sha256}</p>
           </details>
           <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -540,6 +549,11 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
             {run && queuedOrExecuting(run) && (
               <span>{t(prefix + (run.mode === 'agent' ? 'agentRun' : 'ownerStep'))}</span>
             )}
+            {view.session_control?.role === 'sign_in' && <span>{t(prefix + 'signInAgain')}</span>}
+            {view.session_control && run?.status === 'owner_control' && (
+              <span>{t(prefix + (view.session_control.role === 'controller' ? 'thisSession' : 'otherSession'))}</span>
+            )}
+            {run?.reason === 'controller_contact_lost' && <span>{t(prefix + 'reason.contactLost')}</span>}
             {run && <span>{t(prefix + 'stage.' + run.stage)}</span>}
             {run?.in_flight && (
               <span className="text-muted-foreground">{t(prefix + 'action.' + run.in_flight)}</span>
@@ -564,13 +578,23 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
                   {t(prefix + (run?.status === 'cancelled' ? 'startNew' : 'start'))}
                 </Button>
               )}
-              {view.runtime.available && run && queuedOrExecuting(run) && run.mode === 'agent' && (
+              {view.runtime.available && view.session_control?.role !== 'sign_in' && run && queuedOrExecuting(run) && run.mode === 'agent' && (
                 <Button
                   className={buttonClass}
                   disabled={!runnable}
-                  onClick={event => submit({ operation: 'takeover', run_id: run.run_id }, event.currentTarget)}
+                  onClick={event => submit({
+                    operation: 'takeover', run_id: run.run_id,
+                    ...(view.session_control ? { expected_revision: run.revision } : {}),
+                  }, event.currentTarget)}
                 >
                   {t(prefix + 'takeover')}
+                </Button>
+              )}
+              {run?.status === 'owner_control' && view.session_control?.role === 'controller' && (
+                <Button className={buttonClass} disabled={!runnable} onClick={event => submit({
+                  operation: 'handback', run_id: run.run_id, expected_revision: run.revision,
+                }, event.currentTarget)}>
+                  {t(prefix + 'handback')}
                 </Button>
               )}
               {run && canCancel(run) && (

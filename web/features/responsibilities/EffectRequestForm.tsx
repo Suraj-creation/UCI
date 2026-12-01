@@ -2,6 +2,9 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Dialog, Field, InlineAlert } from '@/shared/ui'
+import { calendarContent, parseCalendar } from './studyCalendar'
+import { pairedNotes, pairedNotesTarget, parsePairedCopy } from './pairedNotes'
+import { PairedCopyFacts } from './PairedCopyFacts'
 import {
   commandCut,
   permissionDeadlines,
@@ -50,9 +53,32 @@ export function EffectRequestForm({
   const [version, setVersion] = useState(
     initial?.operation === 'document.update' ? String(initial.expected_version) : '1'
   )
+  const previousSession = initial?.operation === 'document.update' ? parseCalendar(initial.content) : null
+  const [sessionTitle, setSessionTitle] = useState(previousSession?.title ?? '')
+  const [sessionStart, setSessionStart] = useState(previousSession?.start_utc.slice(0, 16) ?? '')
+  const [sessionEnd, setSessionEnd] = useState(previousSession?.end_utc.slice(0, 16) ?? '')
   const [accepted, setAccepted] = useState(false)
   const [identityFailed, setIdentityFailed] = useState(false)
   const target = view.catalogue.find(item => destinationKey(item) === selectedDestination)
+  const isCalendar = !!target && target.target === view.calendar_target
+  const calendar = calendarContent(sessionTitle, sessionStart, sessionEnd)
+  const isPaired = target?.target === pairedNotesTarget
+  const [pairingBusy, setPairingBusy] = useState(false)
+  const [pairingNotice, setPairingNotice] = useState<'staged' | 'revoked' | 'unavailable' | null>(null)
+  const [copy, setCopy] = useState(initial?.provider === 'paired-notes-v1' ? initial.content : '')
+  async function updatePairing(action: 'proposal' | 'revoke') {
+    setPairingBusy(true)
+    setPairingNotice(null)
+    try {
+      setCopy(await pairedNotes(gate.owner, view.responsibility_id, action))
+      setPairingNotice(action === 'revoke' ? 'revoked' : 'staged')
+    } catch {
+      setCopy('')
+      setPairingNotice('unavailable')
+    } finally {
+      setPairingBusy(false)
+    }
+  }
   const [deadlines] = useState(() =>
     permissionDeadlines(gate.availability.evaluation_expires_at!)
   )
@@ -64,6 +90,8 @@ export function EffectRequestForm({
     base.control_version !== view.parent.control_version
   const valid =
     !!target &&
+    (!isCalendar || calendar !== null) &&
+    (!isPaired || !!parsePairedCopy(copy)) &&
     accepted &&
     validText(name, 1, 160) &&
     validText(subject, 0, 16384) &&
@@ -71,6 +99,7 @@ export function EffectRequestForm({
     (target.operation !== 'document.update' ||
       (/^[1-9][0-9]*$/.test(version) && Number.isSafeInteger(Number(version))))
   const disabled =
+    pairingBusy ||
     !controller.writable ||
     !view.provider_available ||
     view.provider_quarantined ||
@@ -94,8 +123,8 @@ export function EffectRequestForm({
         : {
             operation: 'document.update',
             target: target.target,
-            expected_version: Number(version),
-            content,
+            expected_version: isCalendar || isPaired ? 1 : Number(version),
+            content: isCalendar ? calendar! : isPaired ? copy : content,
           }
     const common = {
       ...commandCut(base),
@@ -220,7 +249,7 @@ export function EffectRequestForm({
             ref={destination}
             className={inputClass}
             value={target ? selectedDestination : ''}
-            disabled={controller.busy}
+            disabled={controller.busy || pairingBusy}
             onChange={e => {
               controller.clearDraftRefusal()
               setSelectedDestination(e.target.value)
@@ -229,7 +258,8 @@ export function EffectRequestForm({
             {!target && <option value="" disabled>{t(P + 'selectDestination')}</option>}
             {view.catalogue.map(item => (
               <option value={destinationKey(item)} key={destinationKey(item)}>
-                {t(
+                {item.target === pairedNotesTarget ? t("Copy study notes on a paired device") :
+                  item.target === view.calendar_target ? t("Create a study session") : t(
                   P +
                     (item.operation === 'message.send'
                       ? 'messageOperation'
@@ -243,7 +273,24 @@ export function EffectRequestForm({
             ))}
           </select>
         </Field>
-        {target?.operation === 'message.send' ? (
+        {isPaired ? (
+          <section className="space-y-3">
+            <p className="text-sm">{t('The paired helper can read the study notes in its granted test directory and prepare a copy for review.')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" disabled={pairingBusy || controller.busy || !controller.writable || stale || pairingNotice === 'revoked'}
+                onClick={() => void updatePairing('proposal')}>{t('Stage this file copy')}</Button>
+              <Button type="button" variant="secondary" disabled={pairingBusy || controller.busy || !controller.writable || stale || pairingNotice === 'revoked'}
+                onClick={() => void updatePairing('revoke')}>{t('Revoke directory grant')}</Button>
+            </div>
+            {copy && <PairedCopyFacts content={copy} />}
+            {pairingNotice === 'revoked' && <InlineAlert>{t('Directory grant revoked.')}</InlineAlert>}
+            {pairingNotice === 'unavailable' && <InlineAlert tone="warning">{t('The paired device could not confirm this request. Check the helper and directory grant.')}</InlineAlert>}
+          </section>
+        ) : isCalendar ? <>
+          <Field label={t('Study session title')}><input className={inputClass} maxLength={160} value={sessionTitle} onChange={e => setSessionTitle(e.target.value)} required /></Field>
+          <Field label={t('Start time (UTC)')}><input className={inputClass} type="datetime-local" value={sessionStart} onChange={e => setSessionStart(e.target.value)} required /></Field>
+          <Field label={t('End time (UTC)')}><input className={inputClass} type="datetime-local" value={sessionEnd} onChange={e => setSessionEnd(e.target.value)} required /></Field>
+        </> : target?.operation === 'message.send' ? (
           <>
             <p className="break-words text-sm">
               {t(P + 'audience')}: {target.audience}
@@ -270,7 +317,7 @@ export function EffectRequestForm({
             />
           </Field>
         )}
-        <Field
+        {!isCalendar && !isPaired && <Field
           label={t(P + (target?.operation === 'message.send' ? 'body' : 'replacementContent'))}
           hint={t(P + 'contentNote')}
         >
@@ -280,7 +327,7 @@ export function EffectRequestForm({
             value={content}
             onChange={e => setContent(e.target.value)}
           />
-        </Field>
+        </Field>}
         <p className="text-xs text-muted-foreground">
           {t(P + 'permissionDeadline', {
             time: deadlines

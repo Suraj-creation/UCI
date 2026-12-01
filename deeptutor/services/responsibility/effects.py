@@ -24,14 +24,38 @@ def canonical_json(value) -> bytes:
     ).encode("utf-8")
 
 
-def canonical_action(context: ActionContext, draft) -> tuple[bytes, str]:
+def canonical_action(context: ActionContext, draft, *, binding=None) -> tuple[bytes, str]:
     try:
         context = ActionContext.model_validate(context.model_dump(mode="json"))
         draft = DRAFT_ADAPTER.validate_python(
             draft.model_dump(mode="json") if hasattr(draft, "model_dump") else draft
         )
+        from .calendar_payload import calendar_bound
+        from .classroom_effect import CLASSROOM_PROVIDER, classroom_bound
+        from .paired_copy_payload import TARGET as PAIRED_TARGET
+        from .paired_copy_payload import CopyProposal, paired_bound
+
+        provider = "fake-effects-v1"
+        if calendar_bound(binding, context.account_id, draft.target):
+            provider = "sandbox-calendar-v1"
+        if classroom_bound(binding, context.account_id, draft.target):
+            provider = CLASSROOM_PROVIDER
+        if draft.target == PAIRED_TARGET:
+            if (
+                not paired_bound(binding, context.account_id, context.workspace_id, draft.target)
+                or draft.operation != "document.update"
+                or draft.expected_version != 1
+                or CopyProposal.model_validate_json(draft.content).responsibility_id
+                != context.responsibility_id
+            ):
+                raise ValueError()
+            provider = "paired-notes-v1"
         action = ACTION_ADAPTER.validate_python(
-            {**context.model_dump(mode="json"), **draft.model_dump(mode="json")}
+            {
+                **context.model_dump(mode="json"),
+                **draft.model_dump(mode="json"),
+                "provider": provider,
+            }
         )
         raw = canonical_json(action.model_dump(mode="json"))
         if len(raw) > 16384:

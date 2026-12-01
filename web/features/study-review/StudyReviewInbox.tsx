@@ -8,6 +8,7 @@ import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel
 import { offersInboxHref } from '@/features/learning-offers/model'
 import { listStudyReviews } from './api'
 import DueChecks from './DueChecks'
+import WorkspaceProposal from './WorkspaceProposal'
 import { ReviewCards, ReviewLoadState } from './ReviewCards'
 import { reviewInboxHref, type ReviewScope } from './model'
 import { useStudyReviewRead } from './useStudyReview'
@@ -21,6 +22,7 @@ export default function StudyReviewInbox({ scope, filter, showHeading = true }: 
   const { view, refresh } = useStudyReviewRead(scope, 'inbox:' + filter, read, 3_000)
   const items = view.kind === 'ready' ? view.data : []
   return <section aria-label={t(filter === 'ready' ? 'studyReview.readyRegion' : 'studyReview.savedRegion')} className="space-y-3">
+    {scope.specialistEnabled && filter === 'ready' && <WorkspaceProposal key={JSON.stringify([scope.principal, workspace])} scope={scope} refresh={refresh} />}
     {showHeading && <h2 className="text-sm font-semibold">{t(filter === 'ready' ? 'studyReview.studyReviews' : 'studyReview.recentlySaved')}</h2>}
     <ReviewLoadState view={view} refresh={refresh} empty={items.length ? undefined : t(filter === 'ready' ? 'studyReview.emptyReady' : 'studyReview.emptySaved')} />
     {items.length > 0 && <ReviewCards items={items} workspace={workspace} />}

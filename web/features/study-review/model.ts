@@ -5,16 +5,20 @@ import type { PracticeRating } from '@/lib/practice-api'
 import { normalizeInternalReturnPath } from '@/shared/auth/return-url'
 
 export type ReviewTarget = { id: string; revision: number }
-export type ReviewScope = { principal: string; workspace: string }
+export type ReviewScope = { principal: string; workspace: string; specialistEnabled?: boolean }
 export type ReviewStatus = 'queued' | 'working' | 'ready' | 'partial' | 'failed' | 'blocked' |
   'stopping' | 'stop_not_confirmed' | 'cancelled' | 'completed' | 'accepted_partial' | 'withdrawn'
 
 export const briefFocuses = ['explain', 'apply', 'compare'] as const
 export type BriefFocus = typeof briefFocuses[number]
+export type BriefWorker = { worker_id: string; generation: number }
+export type BriefPlacement = BriefWorker & { host: 'managed' | 'local' }
 export type StudyBrief = { blocker_id: string; question: string; focus: BriefFocus | null }
 
 export type ReviewMetadata = ReviewTarget & {
   brief?: StudyBrief
+  specialist?: boolean
+  placement?: BriefPlacement
   title: string | null
   session_id: string | null
   source_title: string | null
@@ -25,7 +29,7 @@ export type ReviewMetadata = ReviewTarget & {
   updated_at: string | number
   older_source: boolean
   source_revision?: string | null
-  source_kind?: 'chat' | OfferSource | null
+  source_kind?: 'chat' | 'workspace_file' | OfferSource | null
   source_label?: string | null
   source_href?: string | null
   branch_id?: number | null

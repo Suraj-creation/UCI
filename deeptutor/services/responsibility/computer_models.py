@@ -32,7 +32,7 @@ Status = Literal[
     "interrupted",
     "cleanup_required",
 ]
-Operation = Literal["start", "takeover", "cancel", "withdraw", "fill", "generate"]
+Operation = Literal["start", "takeover", "cancel", "withdraw", "fill", "generate", "handback"]
 ComputerCapability = Literal[
     "browser_semantic",
     "scoped_files",
@@ -75,8 +75,13 @@ class _ForRun(_Scoped):
     run_id: UUID4String
 
 
+class ComputerTakeover(_ForRun):
+    operation: Literal["takeover"]
+    expected_revision: PositiveInteger | None = None
+
+
 class ComputerRunControl(_ForRun):
-    operation: Literal["takeover", "cancel", "withdraw"]
+    operation: Literal["cancel", "withdraw"]
 
 
 class _AtRevision(_ForRun):
@@ -93,10 +98,24 @@ class ComputerGenerate(_AtRevision):
     operation: Literal["generate"]
 
 
+class ComputerHandback(_AtRevision):
+    operation: Literal["handback"]
+
+
+class ComputerHeartbeat(StrictModel):
+    run_id: UUID4String
+    interval_id: UUID4String
+
+
 class ComputerEnvelope(StrictModel):
     command_id: UUID4String
     command: Annotated[
-        ComputerStart | ComputerRunControl | ComputerFill | ComputerGenerate,
+        ComputerStart
+        | ComputerTakeover
+        | ComputerRunControl
+        | ComputerFill
+        | ComputerGenerate
+        | ComputerHandback,
         Field(discriminator="operation"),
     ]
 
@@ -171,7 +190,13 @@ class ComputerRuntimeStatus(ComputerRuntimeIdentity):
     available: StrictBool
 
 
+class ComputerControllerView(StrictModel):
+    role: Literal["watch", "controller", "sign_in"]
+    interval_id: UUID4String | None = None
+
+
 class ComputerRuntimeView(ComputerView):
+    session_control: ComputerControllerView | None = None
     runtime: ComputerRuntimeStatus
     missing_capabilities: tuple[ComputerCapability, ...]
     start_blocked: str | None

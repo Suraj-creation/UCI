@@ -275,7 +275,7 @@ def test_level_ddl_hashes_pinned_and_each_level_extends_the_previous():
             " ".join(statement.split()),
         )
     # An unknown level refuses; it never yields another level's schema.
-    for level in (0, 9, "3", 2.0, True, None):
+    for level in (0, 10, "3", 2.0, True, None):
         with pytest.raises(ValueError):
             m._schema_statements(level)
         with pytest.raises(ValueError):

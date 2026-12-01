@@ -848,7 +848,7 @@ class StudyReviewLedger:
         _check_text(title, limit=160)
         source_json = _document(source, limit=32768)
         session_id = ""
-        if source.get("kind") not in {"mastery", "practice"}:
+        if source.get("kind") not in {"mastery", "practice", "workspace_file"}:
             session_id = _check_text(source.get("session_id"))
         if not isinstance(criteria, (list, tuple)) or not 1 <= len(criteria) <= 20:
             raise ValueError("Expected one to twenty study review criteria")
@@ -3149,6 +3149,24 @@ class StudyReviewLedger:
             )
             return True
 
+    def brief_dispatch(self, review_id, revision, lease_id, stage):
+        """The owner incarnation and current lease for an unsettled stage reservation."""
+        with self._transaction(write=False) as connection:
+            now = self._clock()
+            current = self._lookup(connection, review_id, revision)
+            if not self._active(current, revision, lease_id, now):
+                return None
+            row = connection.execute(
+                """SELECT a.owner_incarnation, a.expires_at
+                   FROM study_review_attempts a JOIN study_review_usage u USING(lease_id)
+                   WHERE a.lease_id=? AND u.stage=? AND a.ended_at IS NULL
+                   AND a.expires_at>? AND u.usage IS NULL""",
+                (lease_id, stage, now),
+            ).fetchone()
+            if not row:
+                return None
+            return {"owner_incarnation": row[0], "expires_at": row[1]}
+
     def reserve_usage(
         self, review_id, revision, lease_id, stage, *, max_output_tokens=_MAX_STAGE_OUTPUT_TOKENS
     ) -> bool:
@@ -3752,6 +3770,8 @@ class StudyReviewLedger:
             current = self._render(row, now, content=False)
             if row["revision"] != revision:
                 raise StudyReviewConflict("Study review revision changed")
+            if current["source"].get("kind") == "workspace_file" and action == "request_changes":
+                raise StudyReviewConflict("Start a new proposal for a new source selection")
             waiting_brief = (
                 current["source"].get("work_kind") == "study_brief"
                 and current["status"] == "blocked"

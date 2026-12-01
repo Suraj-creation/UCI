@@ -72,7 +72,7 @@ function ResultSections({ result, keep, source, workspace, learningSource, heldB
   heldBack: boolean
   result: ReviewResult
   keep: (section: ReviewSection) => ReactNode
-  source: Pick<ReviewDetail, 'session_id' | 'branch_id' | 'brief'>
+  source: Pick<ReviewDetail, 'session_id' | 'branch_id' | 'brief' | 'specialist'>
   workspace: string
   learningSource: string | null
 }) {
@@ -85,13 +85,13 @@ function ResultSections({ result, keep, source, workspace, learningSource, heldB
       <SectionHeading section="recap" keep={keep('recap')} />
       {result.recap.map((part, i) => <p key={i} className="whitespace-pre-wrap text-[15px] leading-relaxed sm:text-base">{part.text} <References citations={part.citations} open={open} isLearning={isLearning} /></p>)}
     </section>
-    {!source.brief && <section className="space-y-2">
+    {!source.brief && !source.specialist && <section className="space-y-2">
       <SectionHeading section="example" keep={keep('example')} />
       {result.worked_example?.text && <p className="whitespace-pre-wrap text-[15px] leading-relaxed sm:text-base">{result.worked_example.text} <References citations={result.worked_example.citations} open={open} isLearning={isLearning} /></p>}
     </section>}
     </div>
     <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-2"><Checks items={result.checks} keep={keep('checks')} /></aside>
-    {!source.brief && <section className="space-y-3 lg:col-start-1">
+    {!source.brief && !source.specialist && <section className="space-y-3 lg:col-start-1">
       <SectionHeading section="practice" keep={keep('practice')} />
       <ol className="space-y-2.5">
         {result.questions.map((entry, i) => <Question entry={entry} open={open} isLearning={isLearning} key={i} />)}
@@ -182,7 +182,7 @@ function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrit
 
   const status = detail.status
   const result = hasReviewResult(status) ? detail.result : null
-  const awaitingBriefFocus = !!detail.brief && status === 'blocked' && detail.reason === 'brief_needs_focus'
+  const awaitingBriefFocus = !!detail.brief && !detail.specialist && status === 'blocked' && detail.reason === 'brief_needs_focus'
   const notice = awaitingBriefFocus ? null : noticeKey(status, detail.reason)
   const SourceIcon = detail.source_kind === 'mastery' ? GraduationCap
     : detail.source_kind === 'practice' ? ListChecks : MessageSquareText
@@ -263,10 +263,18 @@ function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrit
             <p className="text-xs text-muted-foreground"><SavedReviewExpiry value={expiresAt} /></p>
           </div>
         </div>
+        {detail.specialist && <p className="text-sm">{t('Review this suggestion here. No workspace files have been moved.')}</p>}
+        {detail.placement && <p className="break-words text-sm">{detail.placement.host === 'managed'
+          ? <>{t('Enrolled brief worker')} · {detail.placement.worker_id} · {t('Enrollment')} {detail.placement.generation}</>
+          : t('AVEN service with the excerpt adapter')}</p>}
+        {detail.reason === 'brief_worker_offline' && <InlineAlert tone="warning">{t('The enrolled worker is offline. Try again when it reconnects.')}</InlineAlert>}
+        {detail.reason === 'brief_worker_revoked' && <InlineAlert tone="warning">{t('This worker enrollment has ended. Choose an available worker for a new brief.')}</InlineAlert>}
+        {detail.placement?.host === 'managed' && detail.status === 'stop_not_confirmed' &&
+          <InlineAlert tone="warning">{t('Contact with the worker was lost. AVEN has not confirmed that it stopped.')}</InlineAlert>}
         <ReviewProgress item={detail} />
         {detail.brief && <StudyBriefQuestion scope={scope} target={detail} brief={detail.brief}
           awaitingFocus={awaitingBriefFocus} canWrite={canChange} refresh={refresh} controller={controller} />}
-        {!detail.brief && canWrite && result && result.questions.length > 0 && <Link href={guidedReviewHref(detail, workspace)} prefetch={false}
+        {!detail.brief && !detail.specialist && canWrite && result && result.questions.length > 0 && <Link href={guidedReviewHref(detail, workspace)} prefetch={false}
           className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {t('studyReview.guided.start')}<ArrowRight aria-hidden size={16} />
         </Link>}
@@ -279,7 +287,7 @@ function AvailableReview({ detail, expiresAt, scope, workspace, section, canWrit
             <Button onClick={() => void run(status === 'ready' ? 'complete' : 'accept_partial')} disabled={busy}>
               <Check aria-hidden size={16} />{t(status === 'ready' ? 'studyReview.complete' : 'studyReview.acceptPartial')}
             </Button>
-            {!detail.brief && <Button variant="secondary" onClick={() => setChanges(true)} disabled={busy}><Pencil aria-hidden size={15} />{t('studyReview.changes')}</Button>}
+            {!detail.brief && !detail.specialist && <Button variant="secondary" onClick={() => setChanges(true)} disabled={busy}><Pencil aria-hidden size={15} />{t('studyReview.changes')}</Button>}
           </>}
           {result && <Button variant="ghost" onClick={() => void run('download')} disabled={busy}><Download aria-hidden size={16} />{t('studyReview.markdown')}</Button>}
           {canChange && (status === 'queued' || status === 'working' || status === 'blocked' || status === 'partial') && <Button variant="secondary" onClick={() => void run('cancel')} disabled={busy}>{t('studyReview.cancel')}</Button>}

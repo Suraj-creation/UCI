@@ -9,8 +9,11 @@ from uuid import uuid4
 from pydantic import ValidationError
 import pytest
 
-from deeptutor.services.responsibility.computer_models import ComputerEnvelope
-from deeptutor.services.responsibility.computer_schema import computer_statements
+from deeptutor.services.responsibility.computer_models import ComputerEnvelope, ComputerHeartbeat
+from deeptutor.services.responsibility.computer_schema import (
+    computer_statements,
+    session_control_statements,
+)
 from deeptutor.services.responsibility.computer_store import ComputerStore
 from deeptutor.services.responsibility.effects_accounting import EffectAccounting
 
@@ -26,7 +29,8 @@ class Refused(RuntimeError):
 
 
 class Owner:
-    def __init__(self, db):
+    def __init__(self, db, *, session_control=False):
+        self.session_control = session_control
         self.db = db
         self.now = NOW
         self.parents = {
@@ -53,8 +57,11 @@ class Owner:
         for key in self.parents:
             self.run("INSERT INTO responsibilities VALUES (?,?,?)", key)
             self.run("INSERT INTO scope_versions VALUES (?,?,?,1),(?,?,?,2)", (*key, *key))
-        for sql in computer_statements():
+        for sql in computer_statements(session_control=session_control):
             self.run(sql)
+        if session_control:
+            for sql in session_control_statements():
+                self.run(sql)
         # Exercise the real refusal policy against SQLite totals for this record class.
         self.db.executescript("""
             CREATE VIEW effect_combined_parents AS
@@ -92,6 +99,7 @@ class Owner:
             accounting=self.accounting,
             payer=lambda account: "shared" if account in ("owner", "visitor") else None,
             evaluation_expires_at=CUTOFF,
+            session_control=self.session_control,
         )
 
     @contextmanager
@@ -105,10 +113,12 @@ class Owner:
         else:
             self.run("COMMIT")
 
-    def command(self, operation, key=PARENT, **fields):
+    def command(self, operation, key=PARENT, *, session=None, **fields):
         envelope = make_command(operation, **fields)
         with self.transaction():
-            return self.store.command(key, envelope)
+            return self.store.command(
+                key, envelope, session_hash=session, session_expires_at=CUTOFF
+            )
 
     def advance(self, **kwargs):
         with self.transaction():
@@ -553,3 +563,99 @@ def test_fill_rejects_drafts_outside_closed_fixture(draft):
         make_command(
             "fill", run_id=str(uuid4()), expected_revision=1, draft=draft, window="morning"
         )
+
+
+@pytest.fixture
+def control_owner(tmp_path):
+    with closing(sqlite3.connect(tmp_path / "controlled.sqlite", isolation_level=None)) as db:
+        yield Owner(db, session_control=True)
+
+
+def test_session_handoff_only_after_stop_and_only_from_original_controller(control_owner):
+    owner = control_owner
+    laptop, phone = "a" * 64, "b" * 64
+    run_id = owner.command("start").run_id
+    old = owner.advance()
+    claim = owner.command("takeover", run_id=run_id, expected_revision=2, session=laptop)
+    assert owner.view().status == "stopping"
+    assert (
+        owner.store.view(PARENT, False, requires=(), session_hash=laptop).session_control.role
+        == "watch"
+    )
+    assert owner.advance() is None
+    owner.settle(old)
+    view = owner.store.view(PARENT, False, requires=(), session_hash=laptop)
+    assert view.session_control.interval_id == claim.command_id
+    assert (
+        owner.store.view(PARENT, False, requires=(), session_hash=phone).session_control.interval_id
+        is None
+    )
+    heartbeat = ComputerHeartbeat(run_id=run_id, interval_id=claim.command_id)
+    for op in ("fill", "handback"):
+        payload = dict(draft="Reading practice", window="afternoon") if op == "fill" else {}
+        with pytest.raises(Refused, match="computer_conflict"):
+            owner.command(
+                op, session=phone, run_id=run_id, expected_revision=owner.view().revision, **payload
+            )
+    with pytest.raises(Refused, match="computer_conflict"):
+        owner.store.heartbeat(PARENT, heartbeat, phone)
+    owner.store.heartbeat(PARENT, heartbeat, laptop)
+    owner.command(
+        "fill",
+        run_id=run_id,
+        expected_revision=owner.view().revision,
+        session=laptop,
+        draft="Reading practice",
+        window="afternoon",
+    )
+    owner.settle(owner.advance())
+    saved = owner.view().revision
+    assert owner.advance() is None
+    receipt = owner.command("handback", run_id=run_id, expected_revision=saved, session=laptop)
+    assert owner.store.receipt(PARENT, receipt.command_id).operation == "handback"
+    with pytest.raises(Refused, match="computer_conflict"):
+        owner.store.heartbeat(PARENT, heartbeat, laptop)
+    with pytest.raises(Refused, match="computer_conflict"):
+        owner.command("takeover", run_id=run_id, expected_revision=saved, session=laptop)
+    next_job = owner.advance()
+    assert next_job.action == "generate" and next_job.job_id != old.job_id
+    report = b"Reading room: Reading practice\nWindow: afternoon\n"
+    owner.settle(next_job, artifact=report)
+    assert owner.store.artifact(PARENT, run_id) == (report, sha256(report).hexdigest())
+    owner.new_store().verify()
+
+
+def test_lost_controller_cannot_renew_or_resume(control_owner):
+    owner = control_owner
+    laptop = "c" * 64
+    run_id = owner.command("start").run_id
+    claim = owner.command("takeover", run_id=run_id, expected_revision=1, session=laptop)
+    owner.now = "2026-11-19T00:00:16Z"
+    heartbeat = ComputerHeartbeat(run_id=run_id, interval_id=claim.command_id)
+    with pytest.raises(Refused, match="computer_conflict"):
+        owner.store.heartbeat(PARENT, heartbeat, laptop)
+    assert owner.advance() is None
+    assert owner.view().status == "cancelled"
+    assert owner.view().reason == "controller_contact_lost"
+    assert owner.store.receipt(PARENT, claim.command_id).run_id == run_id
+    owner.new_store().verify()
+
+
+def test_contact_renewal_never_outlives_original_login(control_owner):
+    owner = control_owner
+    laptop = "9" * 64
+    run_id = owner.command("start").run_id
+    with owner.transaction():
+        claim = owner.store.command(
+            PARENT,
+            make_command("takeover", run_id=run_id, expected_revision=1),
+            session_hash=laptop,
+            session_expires_at="2026-11-19T00:00:03Z",
+        )
+    owner.now = "2026-11-19T00:00:02Z"
+    owner.store.heartbeat(
+        PARENT, ComputerHeartbeat(run_id=run_id, interval_id=claim.command_id), laptop
+    )
+    owner.now = "2026-11-19T00:00:03Z"
+    assert owner.advance() is None
+    assert owner.view().reason == "controller_contact_lost"

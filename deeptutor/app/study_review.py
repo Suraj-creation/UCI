@@ -21,6 +21,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+from deeptutor.app import managed_brief, workspace_specialist
 from deeptutor.app.learning_offers import learning_source_href, recorded_age_refused
 from deeptutor.app.study_review_checks import CheckOp, NativeUnavailable, PracticeCheckPort
 from deeptutor.services.responsibility.access import DEFINITE_DENIALS, AccessError
@@ -202,6 +203,13 @@ class _Member(_Strict):
         return {"profile_id": self.profile_id, "model_id": self.model_id}
 
 
+class _BriefWorker(_Strict):
+    worker_id: Annotated[str, StringConstraints(pattern=r"^w_[a-z0-9-]{1,32}$")]
+    generation: Annotated[int, Field(ge=1)]
+    port: Annotated[int, Field(ge=1024, le=65535)]
+    expires_at: Annotated[float, Field(gt=0, allow_inf_nan=False)]
+
+
 class _Pilot(_Strict):
     version: Literal[1]
     enabled: bool
@@ -212,6 +220,8 @@ class _Pilot(_Strict):
     due_notices: Literal["shadow", "visible"] = "shadow"
     routine_mode: Literal["off", "shadow", "enabled"] = "off"
     brief_enabled: bool = False
+    brief_worker: _BriefWorker | None = None
+    specialist_enabled: bool = False
     members: Annotated[list[_Member], Field(max_length=100)]
 
     def active(self) -> bool:
@@ -349,6 +359,7 @@ class StudyReviewService:
         self._profile_digest: str | None = None
         self._availability: str | None = None
         self._incarnation: int | None = None
+        self._brief_worker_sequence = 0
         self._heartbeat_seconds = _HEARTBEAT_SECONDS
         self._members_seen: set[tuple[str, str]] = set()
         # Observed revoked intervals per member (FIRST_SLICE.md 6.9), shared by the loop and the
@@ -499,6 +510,24 @@ class StudyReviewService:
             profile, enabled=profile.brief_enabled, capability="supports_study_briefs"
         )
 
+    def specialist_ledger(self, profile: _Pilot):
+        return self._feature_ledger(
+            profile, enabled=profile.specialist_enabled, capability="supports_workspace_proposals"
+        )
+
+    async def specialist_source(self, workspace: str, filename: str) -> dict:
+        from deeptutor.app.study_review_source import StudySourceUnavailable
+
+        def require_grant():
+            profile = self.profile()
+            if profile is None or not profile.active() or not profile.specialist_enabled:
+                raise StudySourceUnavailable("withdrawn")
+
+        require_grant()
+        source = await asyncio.to_thread(workspace_specialist.source_document, workspace, filename)
+        require_grant()
+        return source
+
     async def routine_source(self, workspace_id: str, entry_id: int) -> tuple[dict, dict]:
         pin = routine_practice_pin(entry_id)
         source = await self.learning_source(workspace_id, pin)
@@ -523,6 +552,8 @@ class StudyReviewService:
         return await resolve_learning_review_source(workspace_id, pin)
 
     async def _read_pin(self, workspace_id: str, pin: dict) -> dict:
+        if pin.get("kind") == "workspace_file" and pin.get("work_kind") == workspace_specialist.WORK_KIND:
+            return await self.specialist_source(workspace_id, pin["filename"])
         if pin.get("kind") in {"mastery", "practice"}:
             return await self.learning_source(workspace_id, pin)
         return await self.source(
@@ -580,7 +611,11 @@ class StudyReviewService:
                 payload["source_href"] = learning_source_href(
                     kind, source["resource_id"], source["item_id"], record["workspace_id"]
                 )
+        if kind == "workspace_file" and not withdrawn:
+            payload.update(specialist=True, source_kind="workspace_file", source_label=current["source_label"])
         if not withdrawn and brief:
+            if "brief_placement" in source:
+                payload["placement"] = source["brief_placement"]
             payload["brief"] = {
                 "blocker_id": self.ledger().brief_blocker_key(record["id"], record["revision"]),
                 "question": _BRIEF_FOCUS_QUESTION,
@@ -596,7 +631,7 @@ class StudyReviewService:
             if not withdrawn:
                 payload["latest_revision"] = record.get("latest_revision", record["revision"])
                 payload["source_revision"] = source["digest"]
-                if kind not in {"mastery", "practice"}:
+                if kind not in {"mastery", "practice", "workspace_file"}:
                     payload["branch_id"] = source["branch_id"]
                     payload["message_ids"] = source["message_ids"]
         return payload
@@ -1513,10 +1548,18 @@ class StudyReviewService:
         owner, workspace = record["owner_id"], record["workspace_id"]
         profile = self.profile()
         member = profile.member(owner, workspace) if profile else None
+        specialist = record["source"].get("work_kind") == workspace_specialist.WORK_KIND
+        placement = record["source"].get("brief_placement")
+        expected_model = member.selection() if member and not specialist and not placement else None
+        if specialist:
+            expected_model = workspace_specialist.SPECIALIST
+        if placement:
+            expected_model = managed_brief.wire.MODEL
+            managed_brief.selected(profile, placement)
         if (
             not member
             or not profile.active()
-            or member.selection() != record["model"]
+            or expected_model != record["model"]
             or self._age_refused(owner)
         ):
             raise PilotUnavailable()
@@ -1529,7 +1572,10 @@ class StudyReviewService:
                     raise PilotUnavailable()
                 if not self.routine_ledger(profile).routine_authorizes(owner, workspace, source):
                     raise PilotUnavailable()
-            self.assert_model(record["model"])
+            if specialist:
+                self.specialist_ledger(profile)
+            elif not placement:
+                self.assert_model(record["model"])
             yield
 
     async def _pinned_source(self, record: dict) -> list[dict]:
@@ -1540,6 +1586,8 @@ class StudyReviewService:
         return source["messages"]
 
     async def _complete(self, record, payload, instructions):
+        if "brief_placement" in record["source"]:
+            return await managed_brief.run_stage(record, payload, self.ledger(), self)
         async with asyncio.timeout(_PROVIDER_SECONDS):
             return await self.engine.complete_private_study_review(
                 record["model"], json.dumps(payload, ensure_ascii=False), instructions
@@ -1602,6 +1650,7 @@ class StudyReviewService:
         *,
         known_ended: bool = True,
         withdrawn: bool = False,
+        stop_confirmed: bool = True,
         **fields,
     ) -> bool:
         """`ledger.finish` for this attempt, then the `attempt_closed` log (9.1).
@@ -1612,7 +1661,7 @@ class StudyReviewService:
         read as completed work (AC-48 (b)).
         """
         basis = "fenced_no_effect" if not known_ended else "fenced" if withdrawn else None
-        done = ledger.finish(*lease, stop_confirmed=True, stop_basis=basis, **fields)
+        done = ledger.finish(*lease, stop_confirmed=stop_confirmed, stop_basis=basis, **fields)
         logger.info(
             "study_review.attempt_closed",
             extra={
@@ -1642,9 +1691,14 @@ class StudyReviewService:
         if not ledger.checkpoint(*lease, phase=phase):
             self._finish(ledger, lease, trace, state="blocked", reason="run_fenced")
             return False
-        outcome = ledger.reserve_usage_result(*lease, stage)
+        if "brief_placement" in record.get("source", {}):
+            outcome = ledger.reserve_usage_result(*lease, stage, max_output_tokens=1)
+            maximum = 1
+        else:
+            outcome = ledger.reserve_usage_result(*lease, stage)
+            maximum = _STAGE_TOKENS
         if outcome == "reserved":
-            trace["reserved"] += _STAGE_TOKENS
+            trace["reserved"] += maximum
             return True
         if outcome == "budget_exhausted":
             logger.info(
@@ -1667,6 +1721,19 @@ class StudyReviewService:
         trace = {"stage": None, "reserved": 0, "settled": 0, "started": time.monotonic()}
         known_ended = True
         try:
+            if record["source"].get("work_kind") == workspace_specialist.WORK_KIND:
+                with self._current(record):
+                    messages = await self._pinned_source(record)
+                with self._current(record):
+                    if not ledger.checkpoint(*lease, phase="drafting"):
+                        self._finish(ledger, lease, trace, state="blocked", reason="run_fenced")
+                        return
+                    result = await workspace_specialist.proposed_result(record["source"]["filename"], messages)
+                with self._current(record):
+                    await self._pinned_source(record)
+                with self._current(record):
+                    self._finish(ledger, lease, trace, state="ready", result=result)
+                return
             brief = record["source"].get("work_kind") == "study_brief"
             learning_source = record["source"].get("kind") in {"mastery", "practice"}
             if brief:
@@ -1706,6 +1773,8 @@ class StudyReviewService:
                 draft = draft_type.model_validate_json(receipt.content)
                 draft.validate_sources(messages)
                 draft_checkpoint = {"document": draft.model_dump(), "usage": receipt.usage}
+                if instance := getattr(receipt, "worker_instance", None):
+                    draft_checkpoint["worker_instance"] = instance
                 if not ledger.checkpoint(*lease, phase="verifying", draft=draft_checkpoint):
                     self._finish(ledger, lease, trace, state="blocked", reason="run_fenced")
                     return
@@ -1741,12 +1810,24 @@ class StudyReviewService:
                     result={
                         **draft.model_dump(),
                         "checks": checks,
+                        **({"worker_instances": {"draft": draft_checkpoint["worker_instance"],
+                                                 "verification": receipt.worker_instance}}
+                           if "worker_instance" in draft_checkpoint and hasattr(receipt, "worker_instance") else {}),
+
                         "usage": {
                             "draft": draft_checkpoint["usage"],
                             "verification": receipt.usage,
                         },
                     },
                 )
+        except managed_brief.WorkerContactLost:
+            self._finish(ledger, lease, trace, state="stop_not_confirmed", stop_confirmed=False)
+        except managed_brief.WorkerOffline:
+            self._finish(ledger, lease, trace, state="failed", reason="brief_worker_offline")
+        except managed_brief.WorkerRevoked:
+            self._finish(ledger, lease, trace, withdrawn=True, state="blocked", reason="brief_worker_revoked")
+        except managed_brief.StageFenced:
+            self._finish(ledger, lease, trace, state="blocked", reason="run_fenced")
         except (
             AccessError,
             PermissionError,

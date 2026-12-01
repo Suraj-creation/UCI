@@ -28,6 +28,7 @@ import uuid
 
 from deeptutor.services.file_io import atomic_write_json
 from deeptutor.services.path_service import get_path_service
+from deeptutor.services.responsibility.arbitration import CONTROL
 
 COURSE_COLORS: tuple[str, ...] = (
     "#C65D2E",
@@ -555,7 +556,8 @@ class CourseService:
         if clean not in COURSE_STATUSES:
             raise ValueError(f"Unknown course status {clean!r}; expected active or archived.")
         target = str(course_id or "").strip()
-        with self._lock:
+        # Classroom effect admission checks this status under the same authority lock.
+        with CONTROL.source_update(), self._lock:
             courses = self._load()
             course = next((item for item in courses if item.id == target), None)
             if course is None:
@@ -569,7 +571,7 @@ class CourseService:
 
     def delete(self, course_id: str) -> None:
         target = str(course_id or "").strip()
-        with self._lock:
+        with CONTROL.source_update(), self._lock:
             courses = self._load()
             kept = [course for course in courses if course.id != target]
             if len(kept) == len(courses):

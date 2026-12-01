@@ -1,7 +1,7 @@
 """Durable N8 fixture transitions. The ledger owner supplies G and the transaction."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from hashlib import sha256
 import re
 from uuid import uuid4
@@ -10,6 +10,7 @@ from .computer_models import (
     CLEANUP_WITNESS_FAILURES,
     Action,
     ComputerArtifact,
+    ComputerControllerView,
     ComputerEvent,
     ComputerReceipt,
     ComputerReport,
@@ -103,10 +104,22 @@ def _safe_reason(reason, fallback):
 
 
 class ComputerStore:
-    def __init__(self, *, run, error, current, now, accounting, payer, evaluation_expires_at):
+    def __init__(
+        self,
+        *,
+        run,
+        error,
+        current,
+        now,
+        accounting,
+        payer,
+        evaluation_expires_at,
+        session_control=False,
+    ):
         self._run, self._error, self._current = run, error, current
         self._now, self._accounting, self._payer = now, accounting, payer
         self._cutoff = _stamp(evaluation_expires_at)
+        self.session_control = session_control
 
     def _one(self, sql, params=()):
         rows = self._run(sql, params)
@@ -154,6 +167,19 @@ class ComputerStore:
         pending_window=None,
         **changes,
     ):
+        if self.session_control:
+            params = (*run["key"], run["run_id"])
+            if status == "owner_control" and run["mode"] == "agent":
+                self._run(
+                    f"""UPDATE n9_control_intervals SET opened_at=?,heartbeat_until=min(session_expires_at,?)
+                        WHERE {_BY_RUN} AND closed_at IS NULL AND opened_at IS NULL""",
+                    (now, self._heartbeat_until(now), *params),
+                )
+            elif status in _TERMINAL | {"cleanup_required"} or changes.get("mode") == "agent":
+                self._run(
+                    f"UPDATE n9_control_intervals SET closed_at=? WHERE {_BY_RUN} AND closed_at IS NULL",
+                    (now, *params),
+                )
         revision = run["revision"] + 1
         fields = dict(
             status=status,
@@ -253,7 +279,46 @@ class ComputerStore:
     def original(self, key, envelope):
         return self._receipt(key, envelope.command_id, _fingerprint(envelope))
 
-    def command(self, key, envelope, *, runtime_ready=True):
+    @staticmethod
+    def _heartbeat_until(now):
+        return _stamp((datetime.fromisoformat(now) + timedelta(seconds=15)).isoformat())
+
+    def _interval(self, key, run_id):
+        return self._one(
+            f"""SELECT interval_id,session_hash,opened_at,heartbeat_until FROM n9_control_intervals
+                WHERE {_BY_RUN} AND closed_at IS NULL""",
+            (*key, run_id),
+        )
+
+    def _controller(self, key, run_id, session_hash, now):
+        interval = self._interval(key, run_id)
+        if interval and interval[1] == session_hash and interval[2] and interval[3] > now:
+            return interval
+        return None
+
+    def heartbeat(self, key, heartbeat, session_hash):
+        if not self.session_control:
+            raise self._error("computer_unsupported")
+        now = _stamp(self._now())
+        run = self._get(key, heartbeat.run_id)
+        interval = self._controller(key, heartbeat.run_id, session_hash, now)
+        if (
+            run is None
+            or self._authority_reason(run, self._parent(key), now)
+            or not interval
+            or interval[0] != heartbeat.interval_id
+            or run["mode"] != "owner"
+            or run["status"] not in {"owner_control", "queued", "executing"}
+        ):
+            raise self._error("computer_conflict")
+        self._run(
+            "UPDATE n9_control_intervals SET heartbeat_until=min(session_expires_at,?) WHERE interval_id=?",
+            (self._heartbeat_until(now), interval[0]),
+        )
+
+    def command(
+        self, key, envelope, *, runtime_ready=True, session_hash=None, session_expires_at=None
+    ):
         fingerprint = _fingerprint(envelope)
         original = self._receipt(key, envelope.command_id, fingerprint)
         if original is not None:
@@ -284,16 +349,18 @@ class ComputerStore:
                 )
             ):
                 raise self._error("not_found")
-            if operation in ("fill", "generate") and not runtime_ready:
+            if operation in ("fill", "generate", "handback") and not runtime_ready:
                 raise self._error("computer_runtime_unavailable")
-            self._command_run(run, record, command, now)
+            self._command_run(
+                run, record, command, now, envelope.command_id, session_hash, session_expires_at
+            )
         self._run(
             "INSERT INTO n8_commands VALUES (?,?,?,?,?,?,?,?)",
             (*key, envelope.command_id, run_id, operation, fingerprint, now),
         )
         return self.receipt(key, envelope.command_id)
 
-    def _command_run(self, run, record, command, now):
+    def _command_run(self, run, record, command, now, command_id, session_hash, session_expires_at):
         operation = command.operation
         count = self._one(
             f"SELECT count(*) FROM n8_commands WHERE {_BY_RUN}", (*run["key"], run["run_id"])
@@ -317,6 +384,28 @@ class ComputerStore:
             if operation == "takeover":
                 if run["mode"] != "agent" or run["status"] not in ("queued", "executing"):
                     raise self._error("computer_conflict")
+                if self.session_control:
+                    if (
+                        not session_hash
+                        or not session_expires_at
+                        or command.expected_revision != run["revision"]
+                    ):
+                        raise self._error("computer_conflict")
+                    expiry = _stamp(session_expires_at)
+                    if expiry <= now:
+                        raise self._error("computer_conflict")
+                    self._run(
+                        "INSERT INTO n9_control_intervals VALUES (?,?,?,?,?,?,?,NULL,NULL,?,?)",
+                        (
+                            *run["key"],
+                            run["run_id"],
+                            command_id,
+                            session_hash,
+                            now,
+                            min(self._heartbeat_until(now), expiry),
+                            expiry,
+                        ),
+                    )
                 self._stop(run, now, "owner_control", "owner_takeover")
             else:
                 if (
@@ -325,6 +414,15 @@ class ComputerStore:
                     or (operation == "generate" and run["stage"] != "filled")
                 ):
                     raise self._error("computer_conflict")
+                if self.session_control and not self._controller(
+                    run["key"], run["run_id"], session_hash, now
+                ):
+                    raise self._error("computer_conflict")
+                if operation == "handback":
+                    if not self.session_control:
+                        raise self._error("computer_capability_unqualified")
+                    self._transition(run, now, "queued", mode="agent")
+                    return
                 fields = (
                     dict(pending_draft=command.draft, pending_window=command.window)
                     if operation == "fill"
@@ -381,7 +479,7 @@ class ComputerStore:
             (*run["key"], run["run_id"]),
         )
 
-    def view(self, key, read_only, *, runtime_ready=True, requires=None):
+    def view(self, key, read_only, *, runtime_ready=True, requires=None, session_hash=None):
         record = self._parent(key)
         now = _stamp(self._now())
         read_only = read_only or now >= self._cutoff
@@ -467,8 +565,22 @@ class ComputerStore:
         )
         if requires is None:
             return view
+        control = None
+        if self.session_control:
+            interval = None
+            if (
+                public
+                and public.mode == "owner"
+                and public.status in ("owner_control", "queued", "executing")
+            ):
+                interval = self._controller(key, public.run_id, session_hash, now)
+            control = ComputerControllerView(
+                role="controller" if interval else "watch" if session_hash else "sign_in",
+                interval_id=interval[0] if interval else None,
+            )
         return ComputerRuntimeView(
             **dict(view),
+            session_control=control,
             runtime=runtime_status(runtime_ready),
             missing_capabilities=missing,
             start_blocked=blocked,
@@ -483,6 +595,10 @@ class ComputerStore:
             return "scope_revised"
         if record.control_version != run["control_version"] or not _parent_allows_execution(record):
             return "parent_control_changed"
+        if self.session_control and run["mode"] == "owner":
+            interval = self._interval(run["key"], run["run_id"])
+            if interval is None or interval[3] <= now:
+                return "controller_contact_lost"
         if self._payer(run["key"][0]) != run["payer_id"]:
             return "payer_authority_lost"
         return None
@@ -580,9 +696,10 @@ class ComputerStore:
             ),
         )
         self._transition(run, now, "executing", job_id=job_id, action=action)
-        return Assignment(
-            job_id, run["key"], run["run_id"], action, draft, window, run["expires_at"]
-        )
+        expires = run["expires_at"]
+        if self.session_control and run["mode"] == "owner":
+            expires = min(expires, self._interval(run["key"], run["run_id"])[3])
+        return Assignment(job_id, run["key"], run["run_id"], action, draft, window, expires)
 
     def _require_cleanup(self, run, now, *, target, reason):
         if (run["status"], run["stop_target"], run["reason"]) == (
@@ -744,6 +861,19 @@ class ComputerStore:
                 or self._payer(run["key"][0]) != run["payer_id"]
             ):
                 raise self._error(integrity)
+            if self.session_control:
+                interval = self._interval(run["key"], run["run_id"])
+                holds = run["mode"] == "owner" and run["status"] in (
+                    "owner_control",
+                    "queued",
+                    "executing",
+                )
+                if (holds and (not interval or not interval[2])) or (
+                    interval
+                    and not holds
+                    and run["stop_target"] not in ("owner_control", "cancelled")
+                ):
+                    raise self._error(integrity)
             self._verify_steps(run, integrity)
 
             artifact = self._artifact_row(run)

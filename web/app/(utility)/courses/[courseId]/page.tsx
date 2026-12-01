@@ -15,8 +15,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import CourseClassroomPanel from "@/components/courses/CourseClassroomPanel";
 import CourseConventions from "@/components/courses/CourseConventions";
 import CourseDialog from "@/components/courses/CourseDialog";
+import CourseFeedPanel from "@/components/courses/CourseFeedPanel";
 import CourseNextStep from "@/components/courses/CourseNextStep";
 import CourseProgress from "@/components/courses/CourseProgress";
 import CourseResources from "@/components/courses/CourseResources";
@@ -338,6 +340,9 @@ export default function CourseDetailPage() {
           onToggle={toggleUnit}
         />
       </div>
+
+      {course.status === "active" && <CourseFeedPanel key={course.id} courseId={course.id} />}
+      {course.status === "active" && <CourseClassroomPanel key={"classroom-" + course.id} courseId={course.id} />}
 
       <div className={`mt-4 ${pageGridClass(2)}`}>
         <CourseResources

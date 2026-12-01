@@ -38,13 +38,39 @@ def _draft(column):
     )
 
 
-def computer_statements():
+def session_control_statements():
+    return [
+        f"""CREATE TABLE n9_control_intervals (
+        account_id TEXT NOT NULL, workspace_id TEXT NOT NULL, responsibility_id TEXT NOT NULL,
+        run_id TEXT NOT NULL, interval_id TEXT PRIMARY KEY,
+        session_hash TEXT NOT NULL CHECK(length(session_hash)=64),
+        requested_at TEXT NOT NULL, opened_at TEXT, closed_at TEXT, heartbeat_until TEXT NOT NULL,
+        session_expires_at TEXT NOT NULL CHECK(heartbeat_until<=session_expires_at),
+        FOREIGN KEY({KEY},run_id) REFERENCES n8_runs,
+        FOREIGN KEY(account_id,workspace_id,interval_id) REFERENCES n8_commands(account_id,workspace_id,command_id)
+        DEFERRABLE INITIALLY DEFERRED) STRICT""",
+        f"CREATE UNIQUE INDEX n9_open_control ON n9_control_intervals({KEY},run_id) WHERE closed_at IS NULL",
+        f"CREATE TRIGGER n9_control_identity BEFORE UPDATE OF {KEY},run_id,interval_id,session_hash,requested_at,session_expires_at ON n9_control_intervals {_ABORT}",
+        f"CREATE TRIGGER n9_control_closed BEFORE UPDATE ON n9_control_intervals WHEN OLD.closed_at IS NOT NULL {_ABORT}",
+        f"CREATE TRIGGER n9_control_no_delete BEFORE DELETE ON n9_control_intervals {_ABORT}",
+    ]
+
+
+def computer_statements(*, session_control=False):
     key_columns = (
         "account_id TEXT NOT NULL, workspace_id TEXT NOT NULL, responsibility_id TEXT NOT NULL"
     )
     run_key = f"{KEY},run_id"
     scoped_run = f"FOREIGN KEY({run_key}) REFERENCES n8_runs"
     window = "TEXT CHECK(window IN ('morning','afternoon'))"
+    mode_fence = "(OLD.mode='owner' AND NEW.mode<>'owner')"
+    operations = "'start','takeover','cancel','withdraw','fill','generate'"
+    if session_control:
+        mode_fence = (
+            "(OLD.mode='owner' AND NEW.mode='agent' AND NOT "
+            "(OLD.status='owner_control' AND NEW.status='queued' AND OLD.stage=NEW.stage))"
+        )
+        operations += ",'handback'"
     return [
         *computer_anchor_statements(),
         f"""CREATE TABLE n8_runs ({key_columns}, run_id TEXT NOT NULL,
@@ -77,7 +103,7 @@ def computer_statements():
         f"""CREATE TRIGGER n8_run_identity BEFORE UPDATE OF {run_key},scope_version,control_version,
         payer_id,created_at,expires_at ON n8_runs {_ABORT}""",
         f"""CREATE TRIGGER n8_run_progress BEFORE UPDATE ON n8_runs WHEN NEW.revision<>OLD.revision+1
-        OR (OLD.mode='owner' AND NEW.mode<>'owner')
+        OR {mode_fence}
         OR OLD.status IN ('cancelled','failed','interrupted')
         OR (OLD.status='completed' AND (NEW.status<>'completed'
           OR NEW.mode<>OLD.mode OR NEW.draft IS NOT OLD.draft OR NEW.window IS NOT OLD.window))
@@ -111,7 +137,7 @@ def computer_statements():
         PRIMARY KEY({run_key},sequence), {scoped_run}) STRICT""",
         *_immutable("n8_events"),
         f"""CREATE TABLE n8_commands ({key_columns}, command_id TEXT NOT NULL, run_id TEXT NOT NULL,
-        operation TEXT NOT NULL CHECK(operation IN ('start','takeover','cancel','withdraw','fill','generate')),
+        operation TEXT NOT NULL CHECK(operation IN ({operations})),
         fingerprint TEXT NOT NULL CHECK(length(fingerprint)=64), committed_at TEXT NOT NULL,
         CHECK(operation<>'start' OR command_id=run_id),
         PRIMARY KEY(account_id,workspace_id,command_id), {scoped_run}) STRICT""",

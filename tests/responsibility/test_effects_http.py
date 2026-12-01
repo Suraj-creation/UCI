@@ -85,6 +85,7 @@ async def prepared(
     worker=None,
     forward_expires_at=None,
     recovery_expires_at=None,
+    exact_draft=None,
 ):
     c = surface.client
     if record is None:
@@ -94,7 +95,7 @@ async def prepared(
     summary_path, command_path = paths(record)
     summary = await c.get(summary_path)
     assert summary.status_code == 200 and summary.json()["provider_available"], summary.text
-    draft = (
+    draft = exact_draft or (
         dict(
             operation=operation,
             target="test-recipient",

@@ -6,6 +6,10 @@ import { scopedUrl } from '@/lib/workspace-scope'
 import { Button, InlineAlert, StatusChip } from '@/shared/ui'
 import { formatAmount } from './combinedAccountingModel'
 import { buildDecision, commandCut, isOutboundHold, reviewCurrent, workCostRefusalKeys, type EffectDetail } from './effectsModel'
+import { parseCalendar, studyCalendarTarget } from './studyCalendar'
+import { parseClassroomShare } from './classroomShare'
+import { PairedCopyFacts } from './PairedCopyFacts'
+import { pairedNotesTarget, parsePairedCopy } from './pairedNotes'
 import type { EffectsController } from './useEffects'
 import type { Summary } from './model'
 import type { Qualified } from './useAvailability'
@@ -176,6 +180,12 @@ export function EffectReview({
   const savedAction = useRef<HTMLParagraphElement>(null)
   const outcomeRecord = useRef<HTMLElement>(null)
   const format = (value: string) => new Date(value).toLocaleString(i18n.language)
+  const pairedCopy = a?.payload.operation === 'document.update' && a.payload.provider === 'paired-notes-v1' &&
+    parsePairedCopy(a.payload.content) ? a.payload.content : null
+  const calendar = a?.payload.operation === 'document.update' && a.payload.provider === 'sandbox-calendar-v1' ? parseCalendar(a.payload.content) : null
+  const classroomShare = p.target === 'test-aven-classroom-share'
+  const classroom = a?.payload.operation === 'document.update' && a.payload.provider === 'synthetic-classroom-v1'
+    ? parseClassroomShare(a.payload.content) : null
   const canReview = !d.historical && c.writable
   const runnable = canReview && !!c.view?.provider_available && !c.view?.provider_quarantined
   const waitingForWindow = !d.historical && d.decision_availability === 'waiting_for_window'
@@ -193,7 +203,10 @@ export function EffectReview({
     reviewCurrent(d, gate.owner, record, now)
   const cost = d.work_cost
   const approveBlocked = !!cost && (!!cost.refusal || now >= Date.parse(cost.deadline))
-  const canApprove = decision && runnable && !approveBlocked
+  const canApprove = decision && runnable && !approveBlocked &&
+    (!classroomShare || !!classroom) &&
+    (p.target !== studyCalendarTarget || !!calendar) &&
+    (p.target !== pairedNotesTarget || !!pairedCopy)
   const canReject = decision && (runnable || !!cost)
   const deadlinePassed = !!r && now >= Date.parse(r.expires_at)
   const forward = p.forward_active && now < Date.parse(p.forward_expires_at)
@@ -300,7 +313,7 @@ export function EffectReview({
             <Fact label={t(P + 'digest')}>{a.digest}</Fact>
           </dl>
           <p ref={savedAction} tabIndex={-1} className="text-sm font-medium outline-offset-4">
-            {t(
+            {classroomShare ? t('classroomWorksheet.approveShare') : calendar ? t('Study session') : t(
               P +
                 (a.payload.operation === 'message.send'
                   ? 'messageOperation'
@@ -315,6 +328,28 @@ export function EffectReview({
                   <span data-testid="effect-full-content">{a.payload.body}</span>
                 </Fact>
                 <Fact label={t(P + 'attachments')}>{t(P + 'noAttachments')}</Fact>
+              </>
+            ) : classroom ? (
+              <>
+                <Fact label={t('classroomWorksheet.revision')}>{classroom.worksheet.revision}</Fact>
+                <Fact label={t('classroomWorksheet.worksheetTitle')}>{classroom.worksheet.title}</Fact>
+                <Fact label={t('classroomWorksheet.worksheetBody')}>
+                  <span data-testid="effect-full-content">{classroom.worksheet.body}</span>
+                </Fact>
+                <Fact label={t('classroomWorksheet.audience', { name: classroom.class_name, revision: classroom.roster_revision })}>
+                  <ul className="list-inside list-disc">
+                    {classroom.recipients.map(name => <li key={name}>{name}</li>)}
+                  </ul>
+                </Fact>
+              </>
+            ) : calendar ? (
+              <Fact label={t('Study session and calendar operation ID')}>
+                <span data-testid="effect-full-content">{calendar.title} · {calendar.start_utc} – {calendar.end_utc} · {a.action_id}</span>
+              </Fact>
+            ) : pairedCopy ? (
+              <>
+                <PairedCopyFacts content={pairedCopy} />
+                <Fact label={t('File operation ID')}>{a.action_id}</Fact>
               </>
             ) : (
               <>
@@ -386,7 +421,7 @@ export function EffectReview({
           <div className="flex flex-wrap gap-2">
             {!reviewExpired && <>
               <Button disabled={!canApprove} loading={c.busy} onClick={() => act('approve')}>
-                {t(P + 'approveRun')}
+                {classroomShare ? t('classroomWorksheet.approveShare') : t(P + 'approveRun')}
               </Button>
               <Button variant="secondary" disabled={!canReject} onClick={() => act('reject')}>
                 {t(P + 'rejectAction')}
@@ -422,6 +457,12 @@ export function EffectReview({
           {!a && <p className="text-sm">{t(P + 'outboundSavedTextHidden')}</p>}
           <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
             <Fact label={t(P + 'attemptIdentity')}>{attempt.attempt_id}</Fact>
+            {'paired_notes_receipt_id' in attempt && (
+              <Fact label={t('Paired device receipt')}>{attempt.paired_notes_receipt_id}</Fact>
+            )}
+            {'calendar_receipt_id' in attempt && (
+              <Fact label={t('Calendar provider receipt')}>{attempt.calendar_receipt_id}</Fact>
+            )}
             <Fact label={t(P + 'admittedAt')}>{format(attempt.admitted_at)}</Fact>
           </dl>
           <InlineAlert tone={attempt.outcome === 'succeeded' ? 'success' : 'warning'}>
@@ -471,7 +512,7 @@ export function EffectReview({
       {!d.historical && !decisionOnly && !recoveryOnly && (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            {!attempt && !outboundRefused && availability !== 'occurrence_policy_refused' && (
+            {!classroomShare && !attempt && !outboundRefused && availability !== 'occurrence_policy_refused' && (
               <Button
                 variant="secondary"
                 disabled={!runnable || record.state !== 'waiting'}

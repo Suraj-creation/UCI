@@ -66,6 +66,7 @@ def bootstrap(
     history_search=False,
     native_check=False,
     native_check_layout=False,
+    classroom=False,
 ):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
@@ -77,6 +78,10 @@ def bootstrap(
         raise RuntimeError("Expected an empty native authentication store")
     accounts = []
     names = [("bootstrap", "admin"), ("alice", "user"), ("bob", "user")]
+    if classroom:
+        if not (effects and accounting and listener_port):
+            raise ValueError("Classroom preview requires the synthetic effects fixture")
+        names[1:] = [("alice", "teacher"), ("bob", "student")]
     if accounting:
         # Created with the others, before the marker: allowlisted, fingerprint fixed at creation.
         names.append(("carol", "user"))
@@ -87,6 +92,8 @@ def bootstrap(
         if credential is None or credential.role != role:
             raise RuntimeError("Synthetic account did not authenticate with its intended role")
         accounts.append(dict(username=name, password=password, uid=credential.user_id))
+        if name == "bob" and classroom:
+            bob_user = user_from_token_payload(credential)
         if name == "alice":
             alice_user = user_from_token_payload(credential)
             with user_context(alice_user):
@@ -116,7 +123,13 @@ def bootstrap(
             n6=n6,
         )
     if effects:
-        binding = write_effects_file(home, marker)
+        binding = write_effects_file(
+            home, marker, classroom_account=alice_user.id if classroom else None
+        )
+        if classroom:
+            from tests.responsibility.classroom_preview import seed_classroom
+
+            fixture["classroom"] = seed_classroom(home, alice_user, bob_user)
         if u2:
             u2_binding = write_u2_file(home, marker, binding)
             if n6:
@@ -124,7 +137,10 @@ def bootstrap(
                 if n7:
                     write_memory_file(home, marker, occurrence)
                 if n8:
-                    write_computer_file(home, marker, Path(os.environ["N8_TEST_CHROMIUM"]))
+                    write_computer_file(
+                        home, marker, Path(os.environ["N8_TEST_CHROMIUM"]),
+                        session_control=os.environ.get("N8_TEST_SESSION_CONTROL") == "1",
+                    )
     if mode == "companion":
         fixture["companion"] = seed_companion(accounts[1]["uid"])
     if study_review or offer_review:
@@ -371,7 +387,7 @@ def write_accounting_file(home, marker, uids, *, u2=False, n6=False):
     print("Wrote accounting file with payers", [payer_id for payer_id, _ in ACCOUNTING_PAYERS])
 
 
-def write_effects_file(home, marker):
+def write_effects_file(home, marker, *, classroom_account=None):
     """Opt into a fresh level 4 store before its first owner starts."""
     from deeptutor.services.responsibility.config import accounting_path, registration_path
     from deeptutor.services.responsibility.effects_config import effects_path
@@ -390,6 +406,16 @@ def write_effects_file(home, marker):
     binding["targets"] = [
         target for target in binding["targets"] if target["account_id"] in members
     ]
+    if classroom_account is not None:
+        from deeptutor.services.responsibility.classroom_effect import CLASSROOM_TARGET
+
+        binding["synthetic_classroom"] = {
+            "account_id": classroom_account, "class_id": "preview-algebra",
+        }
+        binding["targets"].append({
+            "account_id": classroom_account, "operation": "document.update",
+            "target": CLASSROOM_TARGET, "audience": None,
+        })
     private_file(path, binding)
     print("Wrote fresh effects binding for deterministic test receiver", flush=True)
     return binding
@@ -444,7 +470,7 @@ def write_memory_file(home, marker, occurrence):
     )
 
 
-def write_computer_file(home, marker, image):
+def write_computer_file(home, marker, image, *, session_control=False):
     import shutil
 
     from deeptutor.services.responsibility.computer_config import image_digest, operator_values
@@ -470,6 +496,7 @@ def write_computer_file(home, marker, image):
             marker["instance_id"],
             sha256(canonical_json(memory)).hexdigest(),
             image_digest(runtime),
+            session_control=session_control,
         ),
     )
 

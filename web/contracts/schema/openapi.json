@@ -2388,6 +2388,90 @@
         "title": "BulkCategoryRequest",
         "type": "object"
       },
+      "CalendarAttemptView": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "admitted_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Admitted At",
+            "type": "string"
+          },
+          "attempt_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "calendar_receipt_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Calendar Receipt Id",
+            "type": "string"
+          },
+          "committed_effects": {
+            "maximum": 9223372036854775806,
+            "minimum": 0,
+            "title": "Committed Effects",
+            "type": "integer"
+          },
+          "observed_invocations": {
+            "maximum": 9223372036854775806,
+            "minimum": 0,
+            "title": "Observed Invocations",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "unknown",
+              "succeeded",
+              "failed",
+              "conflicted"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "possible_invocations": {
+            "const": 1,
+            "default": 1,
+            "title": "Possible Invocations",
+            "type": "integer"
+          },
+          "stop_state": {
+            "enum": [
+              "unknown",
+              "stopped",
+              "conflicted"
+            ],
+            "title": "Stop State",
+            "type": "string"
+          },
+          "usage_state": {
+            "enum": [
+              "unknown",
+              "final",
+              "conflicted"
+            ],
+            "title": "Usage State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "action_id",
+          "admitted_at",
+          "outcome",
+          "usage_state",
+          "stop_state",
+          "observed_invocations",
+          "committed_effects",
+          "calendar_receipt_id"
+        ],
+        "title": "CalendarAttemptView",
+        "type": "object"
+      },
       "Cancel": {
         "additionalProperties": false,
         "properties": {
@@ -2473,8 +2557,13 @@
             "type": "integer"
           },
           "provider": {
-            "const": "fake-effects-v1",
             "default": "fake-effects-v1",
+            "enum": [
+              "fake-effects-v1",
+              "sandbox-calendar-v1",
+              "paired-notes-v1",
+              "synthetic-classroom-v1"
+            ],
             "title": "Provider",
             "type": "string"
           },
@@ -3856,6 +3945,37 @@
         "title": "ComputerArtifact",
         "type": "object"
       },
+      "ComputerControllerView": {
+        "additionalProperties": false,
+        "properties": {
+          "interval_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Id"
+          },
+          "role": {
+            "enum": [
+              "watch",
+              "controller",
+              "sign_in"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "ComputerControllerView",
+        "type": "object"
+      },
       "ComputerEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -3865,8 +3985,9 @@
                 "cancel": "#/components/schemas/ComputerRunControl",
                 "fill": "#/components/schemas/ComputerFill",
                 "generate": "#/components/schemas/ComputerGenerate",
+                "handback": "#/components/schemas/ComputerHandback",
                 "start": "#/components/schemas/ComputerStart",
-                "takeover": "#/components/schemas/ComputerRunControl",
+                "takeover": "#/components/schemas/ComputerTakeover",
                 "withdraw": "#/components/schemas/ComputerRunControl"
               },
               "propertyName": "operation"
@@ -3876,6 +3997,9 @@
                 "$ref": "#/components/schemas/ComputerStart"
               },
               {
+                "$ref": "#/components/schemas/ComputerTakeover"
+              },
+              {
                 "$ref": "#/components/schemas/ComputerRunControl"
               },
               {
@@ -3883,6 +4007,9 @@
               },
               {
                 "$ref": "#/components/schemas/ComputerGenerate"
+              },
+              {
+                "$ref": "#/components/schemas/ComputerHandback"
               }
             ],
             "title": "Command"
@@ -4066,6 +4193,69 @@
         "title": "ComputerGenerate",
         "type": "object"
       },
+      "ComputerHandback": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_revision": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "operation": {
+            "const": "handback",
+            "title": "Operation",
+            "type": "string"
+          },
+          "run_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_scope_version",
+          "expected_control_version",
+          "run_id",
+          "expected_revision",
+          "operation"
+        ],
+        "title": "ComputerHandback",
+        "type": "object"
+      },
+      "ComputerHeartbeat": {
+        "additionalProperties": false,
+        "properties": {
+          "interval_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Interval Id",
+            "type": "string"
+          },
+          "run_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "interval_id"
+        ],
+        "title": "ComputerHeartbeat",
+        "type": "object"
+      },
       "ComputerReceipt": {
         "additionalProperties": false,
         "properties": {
@@ -4090,7 +4280,8 @@
               "cancel",
               "withdraw",
               "fill",
-              "generate"
+              "generate",
+              "handback"
             ],
             "title": "Operation",
             "type": "string"
@@ -4306,7 +4497,6 @@
           },
           "operation": {
             "enum": [
-              "takeover",
               "cancel",
               "withdraw"
             ],
@@ -4483,6 +4673,16 @@
             "title": "Scope Version",
             "type": "integer"
           },
+          "session_control": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComputerControllerView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "start_blocked": {
             "anyOf": [
               {
@@ -4584,6 +4784,55 @@
           "operation"
         ],
         "title": "ComputerStart",
+        "type": "object"
+      },
+      "ComputerTakeover": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_control_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Control Version",
+            "type": "integer"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775806,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expected Revision"
+          },
+          "expected_scope_version": {
+            "maximum": 9223372036854775806,
+            "minimum": 1,
+            "title": "Expected Scope Version",
+            "type": "integer"
+          },
+          "operation": {
+            "const": "takeover",
+            "title": "Operation",
+            "type": "string"
+          },
+          "run_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_scope_version",
+          "expected_control_version",
+          "run_id",
+          "operation"
+        ],
+        "title": "ComputerTakeover",
         "type": "object"
       },
       "ComputerView": {
@@ -5430,6 +5679,128 @@
           "updated_at"
         ],
         "title": "ContinueTarget",
+        "type": "object"
+      },
+      "CopyProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "byte_length": {
+            "maximum": 65536.0,
+            "minimum": 0.0,
+            "title": "Byte Length",
+            "type": "integer"
+          },
+          "destination": {
+            "const": "study-notes-copy.txt",
+            "default": "study-notes-copy.txt",
+            "title": "Destination",
+            "type": "string"
+          },
+          "device": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Device",
+            "type": "string"
+          },
+          "directory": {
+            "maxLength": 255,
+            "minLength": 1,
+            "pattern": "^[^\\\\/]+$",
+            "title": "Directory",
+            "type": "string"
+          },
+          "format": {
+            "const": "aven-paired-copy-v1",
+            "default": "aven-paired-copy-v1",
+            "title": "Format",
+            "type": "string"
+          },
+          "generation": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Generation",
+            "type": "integer"
+          },
+          "grant_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Grant Id",
+            "type": "string"
+          },
+          "proposal_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "source": {
+            "const": "study-notes.txt",
+            "default": "study-notes.txt",
+            "title": "Source",
+            "type": "string"
+          },
+          "source_identity": {
+            "pattern": "^[0-9a-f]{8}\\.[0-9a-f]{16}$",
+            "title": "Source Identity",
+            "type": "string"
+          },
+          "source_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "responsibility_id",
+          "device",
+          "grant_id",
+          "generation",
+          "directory",
+          "source_identity",
+          "source_revision",
+          "byte_length"
+        ],
+        "title": "CopyProposal",
+        "type": "object"
+      },
+      "CourseFeedControl": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "connect",
+              "disconnect",
+              "check"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "binding": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding"
+          },
+          "generation": {
+            "minimum": 0.0,
+            "title": "Generation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "generation"
+        ],
+        "title": "CourseFeedControl",
         "type": "object"
       },
       "CreateBookRequest": {
@@ -6351,6 +6722,24 @@
         "title": "DeleteKnowledgeBaseRequest",
         "type": "object"
       },
+      "DesktopPlacement": {
+        "properties": {
+          "available": {
+            "const": false,
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "reason": {
+            "const": "no_qualified_isolated_desktop",
+            "default": "no_qualified_isolated_desktop",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "DesktopPlacement",
+        "type": "object"
+      },
       "DeviceCredentialCreateRequest": {
         "description": "Admin payload for issuing a local ordinary-user device credential.",
         "properties": {
@@ -7218,12 +7607,19 @@
           "attempt": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/CalendarAttemptView"
+              },
+              {
+                "$ref": "#/components/schemas/PairedNotesAttemptView"
+              },
+              {
                 "$ref": "#/components/schemas/AttemptView"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Attempt"
           },
           "audit": {
             "items": {
@@ -7334,12 +7730,19 @@
           "attempt": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/CalendarAttemptView"
+              },
+              {
+                "$ref": "#/components/schemas/PairedNotesAttemptView"
+              },
+              {
                 "$ref": "#/components/schemas/AttemptView"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Attempt"
           },
           "audit": {
             "items": {
@@ -7469,12 +7872,19 @@
           "attempt": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/CalendarAttemptView"
+              },
+              {
+                "$ref": "#/components/schemas/PairedNotesAttemptView"
+              },
+              {
                 "$ref": "#/components/schemas/AttemptView"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Attempt"
           },
           "audit": {
             "items": {
@@ -7600,12 +8010,19 @@
           "attempt": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/CalendarAttemptView"
+              },
+              {
+                "$ref": "#/components/schemas/PairedNotesAttemptView"
+              },
+              {
                 "$ref": "#/components/schemas/AttemptView"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Attempt"
           },
           "audit": {
             "items": {
@@ -7722,12 +8139,19 @@
           "attempt": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/CalendarAttemptView"
+              },
+              {
+                "$ref": "#/components/schemas/PairedNotesAttemptView"
+              },
+              {
                 "$ref": "#/components/schemas/AttemptView"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Attempt"
           },
           "audit": {
             "items": {
@@ -7998,6 +8422,100 @@
           "read_only"
         ],
         "title": "EffectsView",
+        "type": "object"
+      },
+      "EffectsViewWithCalendar": {
+        "additionalProperties": false,
+        "properties": {
+          "calendar_target": {
+            "const": "test-aven-study-calendar",
+            "title": "Calendar Target",
+            "type": "string"
+          },
+          "capability": {
+            "const": "test_exercise",
+            "default": "test_exercise",
+            "title": "Capability",
+            "type": "string"
+          },
+          "catalogue": {
+            "items": {
+              "$ref": "#/components/schemas/EffectTargetView"
+            },
+            "title": "Catalogue",
+            "type": "array"
+          },
+          "intents": {
+            "items": {
+              "$ref": "#/components/schemas/IntentSummary"
+            },
+            "title": "Intents",
+            "type": "array"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/HandoffParentCut"
+          },
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "provider_available": {
+            "default": true,
+            "title": "Provider Available",
+            "type": "boolean"
+          },
+          "provider_quarantined": {
+            "title": "Provider Quarantined",
+            "type": "boolean"
+          },
+          "provider_reason": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Reason"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "responsibility_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Responsibility Id",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "synthetic_exercise": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic Exercise",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "parent",
+          "revision",
+          "catalogue",
+          "intents",
+          "provider_quarantined",
+          "read_only",
+          "calendar_target"
+        ],
+        "title": "EffectsViewWithCalendar",
         "type": "object"
       },
       "EnabledPayload": {
@@ -14978,6 +15496,102 @@
         "title": "PairResponse",
         "type": "object"
       },
+      "PairedNotesAttemptView": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "admitted_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+            "title": "Admitted At",
+            "type": "string"
+          },
+          "attempt_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "committed_effects": {
+            "maximum": 9223372036854775806,
+            "minimum": 0,
+            "title": "Committed Effects",
+            "type": "integer"
+          },
+          "observed_invocations": {
+            "maximum": 9223372036854775806,
+            "minimum": 0,
+            "title": "Observed Invocations",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "unknown",
+              "succeeded",
+              "failed",
+              "conflicted"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "paired_notes_receipt_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Paired Notes Receipt Id",
+            "type": "string"
+          },
+          "possible_invocations": {
+            "const": 1,
+            "default": 1,
+            "title": "Possible Invocations",
+            "type": "integer"
+          },
+          "stop_state": {
+            "enum": [
+              "unknown",
+              "stopped",
+              "conflicted"
+            ],
+            "title": "Stop State",
+            "type": "string"
+          },
+          "usage_state": {
+            "enum": [
+              "unknown",
+              "final",
+              "conflicted"
+            ],
+            "title": "Usage State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "action_id",
+          "admitted_at",
+          "outcome",
+          "usage_state",
+          "stop_state",
+          "observed_invocations",
+          "committed_effects",
+          "paired_notes_receipt_id"
+        ],
+        "title": "PairedNotesAttemptView",
+        "type": "object"
+      },
+      "PairingRevoked": {
+        "properties": {
+          "revoked": {
+            "const": true,
+            "default": true,
+            "title": "Revoked",
+            "type": "boolean"
+          }
+        },
+        "title": "PairingRevoked",
+        "type": "object"
+      },
       "PartnerGroupMessageRequest": {
         "properties": {
           "content": {
@@ -18044,6 +18658,33 @@
         "title": "ReviewSettingsRequest",
         "type": "object"
       },
+      "ReviewWorksheet": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "review",
+            "title": "Action",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "revision",
+          "digest"
+        ],
+        "title": "ReviewWorksheet",
+        "type": "object"
+      },
       "Revise": {
         "additionalProperties": false,
         "properties": {
@@ -18478,6 +19119,41 @@
           "recovery_interval_seconds"
         ],
         "title": "RuntimeStatus",
+        "type": "object"
+      },
+      "SaveWorksheet": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "save",
+            "title": "Action",
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 2400,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "revision",
+          "title",
+          "body"
+        ],
+        "title": "SaveWorksheet",
         "type": "object"
       },
       "Schedule": {
@@ -19514,6 +20190,27 @@
           "content"
         ],
         "title": "SoulUpdateBody",
+        "type": "object"
+      },
+      "StageClassShare": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "stage",
+            "title": "Action",
+            "type": "string"
+          },
+          "review_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Review Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "review_id"
+        ],
+        "title": "StageClassShare",
         "type": "object"
       },
       "StatusColors": {
@@ -24744,6 +25441,16 @@
             "title": "Command Id",
             "type": "string"
           },
+          "placement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/_BriefPlacement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "practice_entry_id": {
             "exclusiveMinimum": 0.0,
             "maximum": 9.223372036854776e+18,
@@ -24800,6 +25507,52 @@
           "focus"
         ],
         "title": "_BriefAnswer",
+        "type": "object"
+      },
+      "_BriefPlacement": {
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "minimum": 1.0,
+            "title": "Generation",
+            "type": "integer"
+          },
+          "host": {
+            "enum": [
+              "managed",
+              "local"
+            ],
+            "title": "Host",
+            "type": "string"
+          },
+          "worker_id": {
+            "pattern": "^w_[a-z0-9-]{1,32}$",
+            "title": "Worker Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "worker_id",
+          "generation"
+        ],
+        "title": "_BriefPlacement",
+        "type": "object"
+      },
+      "_CourseFile": {
+        "additionalProperties": false,
+        "properties": {
+          "filename": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename"
+        ],
+        "title": "_CourseFile",
         "type": "object"
       },
       "_NoticeAcknowledge": {
@@ -24884,6 +25637,34 @@
           "action"
         ],
         "title": "_OwnerAction",
+        "type": "object"
+      },
+      "_ProposalAdmission": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "format": "uuid",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "source_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "command_id",
+          "source_revision"
+        ],
+        "title": "_ProposalAdmission",
         "type": "object"
       },
       "_RoutineAction": {
@@ -30592,6 +31373,345 @@
           }
         },
         "summary": "Update Course",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/api/courses/{course_id}/classroom": {
+      "get": {
+        "operationId": "classroom_view_api_courses__course_id__classroom_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Classroom View Api Courses  Course Id  Classroom Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Classroom View",
+        "tags": [
+          "courses"
+        ]
+      },
+      "post": {
+        "operationId": "classroom_command_api_courses__course_id__classroom_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "review": "#/components/schemas/ReviewWorksheet",
+                    "save": "#/components/schemas/SaveWorksheet",
+                    "stage": "#/components/schemas/StageClassShare"
+                  },
+                  "propertyName": "action"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SaveWorksheet"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReviewWorksheet"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StageClassShare"
+                  }
+                ],
+                "title": "Command"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Classroom Command Api Courses  Course Id  Classroom Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Classroom Command",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/api/courses/{course_id}/feed": {
+      "get": {
+        "operationId": "read_course_feed_api_courses__course_id__feed_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Read Course Feed Api Courses  Course Id  Feed Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Course Feed",
+        "tags": [
+          "courses"
+        ]
+      },
+      "post": {
+        "operationId": "change_course_feed_api_courses__course_id__feed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseFeedControl"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Change Course Feed Api Courses  Course Id  Feed Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Course Feed",
         "tags": [
           "courses"
         ]
@@ -61511,7 +62631,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EffectsView"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EffectsViewWithCalendar"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EffectsView"
+                    }
+                  ],
+                  "title": "Response Responsibility V1 Effects Get"
                 }
               }
             },
@@ -61579,6 +62707,284 @@
           }
         },
         "summary": "Effects",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{id}/effects/paired-notes/proposal": {
+      "post": {
+        "operationId": "responsibility_v1_paired_notes_proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyProposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Paired Notes Proposal",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{id}/effects/paired-notes/revoke": {
+      "post": {
+        "operationId": "responsibility_v1_paired_notes_revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingRevoked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Paired Notes Revoke",
         "tags": [
           "responsibilities"
         ]
@@ -62438,6 +63844,309 @@
           }
         },
         "summary": "Receipt",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{responsibility_id}/computer/control-heartbeat": {
+      "post": {
+        "operationId": "responsibility_v1_computer_heartbeat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "responsibility_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Responsibility Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComputerHeartbeat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Heartbeat",
+        "tags": [
+          "responsibilities"
+        ]
+      }
+    },
+    "/api/responsibilities/v1/responsibilities/{responsibility_id}/computer/desktop-host": {
+      "get": {
+        "operationId": "responsibility_v1_computer_desktop_host",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "responsibility_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Responsibility Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-deeptutor-workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dt_workspace",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required deny-only equality check against the reviewed native account, workspace, instance and store epoch.",
+            "in": "header",
+            "name": "X-Responsibility-Context",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopPlacement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityTransportError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Desktop Host",
         "tags": [
           "responsibilities"
         ]
@@ -78140,6 +79849,152 @@
           }
         },
         "summary": "Preview",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/proposals": {
+      "post": {
+        "operationId": "admit_proposal_api_study_reviews_proposals_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_ProposalAdmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admit Proposal",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/proposals/source": {
+      "post": {
+        "operationId": "preview_proposal_api_study_reviews_proposals_source_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_CourseFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Proposal",
         "tags": [
           "study-reviews"
         ]

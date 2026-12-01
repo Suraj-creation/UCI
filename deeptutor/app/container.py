@@ -219,7 +219,12 @@ class NativeResponsibilityAccess:
                 session_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
             except (ValueError, TypeError, KeyError, OverflowError, JWTError):
                 raise AccessError("authentication_required") from None
-            yield ApprovalSession(scope, session_hash, stamp.isoformat().replace("+00:00", "Z"))
+            yield ApprovalSession(
+                scope,
+                session_hash,
+                stamp.isoformat().replace("+00:00", "Z"),
+                distinct_session=isinstance(claims.get("jti"), str) and bool(claims["jti"]),
+            )
 
     @contextlib.contextmanager
     def current_account(self, account_id, workspace_id, *, write, work_kind=None):
@@ -425,6 +430,13 @@ class ApplicationContainer:
         )
         self.responsibility_owner.bind_study_review_writer(self.study_reviews.writer_scope)
         self.learning_offers = LearningOfferService(home, self.responsibility_access)
+        from deeptutor.services.course_feed import CourseFeed
+
+        self.course_feed = CourseFeed(home / "data" / "system" / "aven-course-feed")
+
+        from deeptutor.services.responsibility.classroom_effect import classroom_store
+
+        self.classroom = classroom_store(home, access=self.responsibility_access)
         self.runtime_registry = RuntimeRegistry(coordinator, worker_id, self.turn_engine)
         self.turns = TurnApplicationService(
             self.store_provider,
@@ -486,10 +498,12 @@ class ApplicationContainer:
         to claim and recover them.
         """
 
+        from deeptutor.app.course_feed import check_subscribed_courses
         from deeptutor.multi_user.paths import user_context
         from deeptutor.services.workspace.activity import acquire_activity
         from deeptutor.services.workspace.models import WorkspaceError
 
+        await asyncio.to_thread(check_subscribed_courses, self.course_feed, self.responsibility_access)
         seen: set[str] = set()
         for user in self._local_users():
             with user_context(user):

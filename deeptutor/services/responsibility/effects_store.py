@@ -364,7 +364,37 @@ class EffectStore:
                     return "occurrence_notice_requires_original"
         return None
 
-    def _target_valid(self, account, draft):
+    def _target_valid(self, account, workspace, rid, draft):
+        from .calendar_payload import CalendarPayload, calendar_bound
+        from .classroom_effect import CLASSROOM_TARGET, classroom_bound, classroom_draft_valid
+        from .paired_copy_payload import TARGET as PAIRED_TARGET
+        from .paired_copy_payload import CopyProposal, paired_bound
+
+        if draft.target == CLASSROOM_TARGET and not (
+            classroom_bound(self.binding, account, draft.target) and classroom_draft_valid(draft)
+        ):
+            return False
+
+        if draft.target == PAIRED_TARGET:
+            if (
+                not paired_bound(self.binding, account, workspace, draft.target)
+                or draft.operation != "document.update"
+                or draft.expected_version != 1
+            ):
+                return False
+            try:
+                if CopyProposal.model_validate_json(draft.content).responsibility_id != rid:
+                    return False
+            except ValueError:
+                return False
+
+        if calendar_bound(self.binding, account, draft.target):
+            if draft.operation != "document.update" or draft.expected_version != 1:
+                return False
+            try:
+                CalendarPayload.parse(draft.content)
+            except ValueError:
+                return False
         return any(
             (t.account_id, t.operation, t.target, t.audience)
             == (account, draft.operation, draft.target, getattr(draft, "audience", None))
@@ -420,7 +450,7 @@ class EffectStore:
             )
             and (payload.operation, payload.target, getattr(payload, "audience", None))
             == (permission["operation"], permission["target"], permission["audience"])
-            and self._target_valid(key[0], payload)
+            and self._target_valid(*key, payload)
             and outbound_content_refusal(payload) is None
         )
 
@@ -632,7 +662,7 @@ class EffectStore:
         refusal = self._forward_refusal(record) or self._operational_refusal()
         payer, payer_refusal = self._payer(key[0])
         refusal = refusal or payer_refusal
-        if not self._target_valid(key[0], command.draft):
+        if not self._target_valid(*key, command.draft):
             refusal = refusal or "unsupported_target"
         if not notice_link_pending and is_generated_notice(command.draft):
             refusal = refusal or "occurrence_notice_requires_original"
@@ -665,7 +695,7 @@ class EffectStore:
             permission_version=1,
         )
         try:
-            raw, digest = canonical_action(context, command.draft)
+            raw, digest = canonical_action(context, command.draft, binding=self.binding)
         except ValueError:
             return dict(reason="invalid_effect_action")
         if not refusal:
@@ -1504,7 +1534,7 @@ class EffectStore:
                     **{n: getattr(canonical, n) for n in ActionContext.model_fields}
                 )
                 try:
-                    raw, digest = canonical_action(context, command.draft)
+                    raw, digest = canonical_action(context, command.draft, binding=self.binding)
                 except ValueError:
                     raw, digest = b"", None
                     refusal = "invalid_effect_action"
@@ -1657,7 +1687,15 @@ class EffectStore:
         if unresolved or self._dispatch_refusal(key, payer):
             return None
         stamp = self._now()
-        attempt_id, operation_id, charge_id = self._uuid(), self._uuid(), self._uuid()
+        from .calendar_payload import calendar_bound
+        from .paired_copy_payload import paired_bound
+
+        attempt_id, charge_id = self._uuid(), self._uuid()
+        durable_provider_id = (
+            calendar_bound(self.binding, actor.principal_id, permission["target"])
+            or paired_bound(self.binding, *key[:2], permission["target"])
+        )
+        operation_id = action_id if durable_provider_id else self._uuid()
         self.accounting.reserve(
             charge_id=charge_id,
             key=key,
@@ -2172,12 +2210,24 @@ class EffectStore:
             key,
             "ORDER BY created_at,intent_id",
         )
+        from .classroom_effect import classroom_bound
+        from .paired_copy_payload import TARGET as PAIRED_TARGET
+        from .paired_copy_payload import paired_bound
+
         catalogue = tuple(
             EffectTargetView(operation=t.operation, target=t.target, audience=t.audience)
             for t in self.binding.targets
             if t.account_id == actor.principal_id
+            and not classroom_bound(self.binding, t.account_id, t.target) and (
+                t.target != PAIRED_TARGET or paired_bound(
+                    self.binding, actor.principal_id, actor.workspace_id, t.target
+                )
+            )
         )
-        return EffectsView(
+        from .calendar_payload import CALENDAR_TARGET, calendar_bound
+        from .effects_models import EffectsViewWithCalendar
+
+        result = EffectsView(
             responsibility_id=responsibility_id,
             parent=self.parent_cut(record),
             revision=self.revision(key),
@@ -2186,6 +2236,9 @@ class EffectStore:
             provider_quarantined=self.accounting.provider_quarantined(),
             read_only=read_only,
         )
+        if calendar_bound(self.binding, actor.principal_id, CALENDAR_TARGET):
+            return EffectsViewWithCalendar(**result.model_dump(), calendar_target=CALENDAR_TARGET)
+        return result
 
     def _intent_summary(self, intent):
         permission = self.permission(intent)
@@ -2308,6 +2361,26 @@ class EffectStore:
             forward_expires_at=permission["forward_expires_at"],
             recovery_expires_at=permission["recovery_expires_at"],
         )
+        from .calendar_payload import calendar_bound
+        from .effects_models import CalendarAttemptView, PairedNotesAttemptView
+        from .paired_copy_payload import paired_bound
+
+        paired = paired_bound(self.binding, *key[:2], permission["target"])
+        receipt = []
+        if attempt and attempt["outcome"] == "succeeded" and (
+            paired or calendar_bound(self.binding, key[0], permission["target"])
+        ):
+            receipt = self._run(
+                """SELECT receipt_id FROM effect_evidence WHERE attempt_id=? AND source='receiver'
+                   AND json_extract(fact_json,'$.outcome')='succeeded' ORDER BY evidence_no LIMIT 1""",
+                (attempt["attempt_id"],),
+            )
+        attempt_model = AttemptView
+        provider_fields = {}
+        if receipt:
+            attempt_model = PairedNotesAttemptView if paired else CalendarAttemptView
+            field = "paired_notes_receipt_id" if paired else "calendar_receipt_id"
+            provider_fields[field] = receipt[0][0]
         return EffectDetail(
             responsibility_id=responsibility_id,
             parent=self.parent_cut(record),
@@ -2325,7 +2398,8 @@ class EffectStore:
             if action
             else None,
             approval=self._approval_view(approval, decisions),
-            attempt=AttemptView(
+            attempt=attempt_model(
+                **provider_fields,
                 attempt_id=attempt["attempt_id"],
                 action_id=attempt["action_id"],
                 admitted_at=attempt["admitted_at"],

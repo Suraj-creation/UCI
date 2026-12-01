@@ -19,7 +19,8 @@ PREFIX = "/api/responsibilities/v1"
 
 @asynccontextmanager
 async def evaluation_http(
-    tmp_path, write_marker, monkeypatch, *, mode="evaluation", occurrence_clock=None
+    tmp_path, write_marker, monkeypatch, *, mode="evaluation", occurrence_clock=None,
+    roles=("user", "user"),
 ):
     from deeptutor.api.routers import auth as auth_router
     from deeptutor.api.routers import (
@@ -44,10 +45,10 @@ async def evaluation_http(
     identity.save_user("synthetic-http-bootstrap", "fixture", role="admin")
     users = []
     headers = []
-    for _ in range(2):
+    for role in roles:
         name = "http-" + uuid4().hex
-        record = identity.save_user(name, "fixture", role="user")
-        token = auth.create_token(name, "user", record["id"])
+        record = identity.save_user(name, "fixture", role=role)
+        token = auth.create_token(name, role, record["id"])
         users.append(user_from_token_payload(auth.decode_token(token)))
         headers.append({"Authorization": "Bearer " + token})
     if mode == "evaluation":
