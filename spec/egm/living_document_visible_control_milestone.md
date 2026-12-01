@@ -121,6 +121,12 @@ Decision 1 is a rendering question ("are heading cards drawn and seen?"), so it 
 - "Ask about this" × 2, to check the answer starts from the selected passage;
 - 2 spare for one rerun after a fix. Any raise is written here first, with the reason.
 
+**Live run 1 plan (written 2026-12-01, before running): 10 of the 14 turns.** In-process eval transport (`scripts/living_document_eval.py` without `--server`, the browser's nine optional tools), on an isolated `DEEPTUTOR_HOME` in the system temp directory holding a copy of the owner's settings. The copy is deleted after the run. Cases:
+- `6_explain_show` ×2 and `6_explain_show_att` ×2 (criterion 15, explain-and-show);
+- `3_take_me` ×1 and `3_take_me_att` ×1 (criterion 15, section requests);
+- `1_show`, `1_show_att`, `2_point`, `2_point_att` ×1 each (truthful wording does not change explicit behaviour).
+"Ask about this" (2) and the spares (2) remain for slice B.
+
 Criteria 6 and 7 (the next-turn line present or absent) are checked through the scripted model, not live turns: a fixture script reports in its answer whether the system context carried a receipt line, as the exploration-summary script already does.
 
 ## Plan: three slices, each verified, committed and pushed on its own
@@ -152,6 +158,33 @@ From the web map (2026-11-28): no evidence identity reaches the DOM today. The e
 - Underline and outline flashes fade in over 0.9 s: visibility is judged on geometry (rects against the viewport), not on opacity.
 
 **Harness (Playwright, `living-document` project, fixture stack `--living-document`; excluded from `ui-audit`).** It measures independently of the client module: geometry walked over every clipping ancestor in its own code, plus a screenshot pixel check over the visible part of each flash rect for the highlight tint. It warms the Next dev server with one throwaway case before measuring. Panel cases script `focused`/`workspace` (a scripted goto defaults to `peek`). Scenario 3 attaches a second PDF to the same session. It reads flash spans by class within `[data-reader-unit]` inside the stage and the card. On unchanged code it identifies targets by page and order. After slice A it uses `data-target-id`, and it compares with `GET /api/reading/receipts`.
+
+## Slice B design (written 2026-12-01, before code)
+
+**S2 (F2 rule 5), cause from the reducer (`features/chat/model/document-session.ts`).**
+- Minimising (`present` → `minimized`) leaves `follow` on, so the agent's next `reader_goto` with `focused` takes the follow branch and `present(base, "focused")` reopens the panel.
+- An agent `reader_present` `focused` with follow on does the same.
+- A user close resets the whole session to `INITIAL_DOCUMENT_SESSION`, so after a close the agent's next goto is a "switching" goto and opens the panel again.
+
+**Fix (lazy, reducer plus panel).**
+- **New state.** The session gets `userHidden`: set when the user minimises or closes, kept across the close reset (with `seq` and `reveal`), and cleared only by a user act that shows the document: their own size choice, "Open document" on a card (`open`), or Show (`resume_follow`).
+- **While `userHidden` is set.** An agent panel presentation (`focused`/`workspace`, from `reader_goto` or `reader_present`) is not applied. The target is held as `pending` with `pendingPresentation`, the same way as a goto while not following. The inline card is the visible suggestion. Tidying requests (minimise, close) still apply.
+- **Peek gotos while minimised.** A peek or no-size goto still updates the mounted reader, which is hidden and receipted `hidden`. That moves nothing the user sees, so it is not a violation.
+
+**Chip (F2 rule 2).** When the panel is open and targets are held (follow off), the reader header's Follow pill becomes "Found on p. N · Show (n)":
+- N is the latest held target's printed page (PDF page when unlabelled); n counts targets held since the user took control.
+- Show applies the latest held target (existing `resume_follow`). The reader's Back returns to where the user was (F2 rule 3, through the existing history). The harness verifies it.
+- The session gains `heldCount`, reset when the user resumes or opens.
+- When the panel is minimised or closed, the card in the answer is the suggestion: nothing is added to eager chat code.
+
+**Acceptance for slice B (control part).**
+- S2 = 0 in the harness, for both sub-cases (goto focused, present focused).
+- A new S2c (close, then an agent goto focused) = 0.
+- S1 shows the chip with the right page and count; Show moves to the target; Back returns to the prior page.
+- S3 and S4 stay 0.
+- The receipts agreement is unchanged.
+
+"Ask about this" in chat and reader state with turns wait on the eager-budget investigation (the composer and turn-start code are eager, with 11 B of headroom).
 
 ## Results
 
@@ -215,3 +248,19 @@ The web implementer stopped early (its session's login expired), before it ran t
 - a review of this diff against the contract.
 
 Slice A is not closed until these are done.
+
+### A8. Live run 1 (10 of 14 turns, 2026-12-01): criterion 15 met
+
+Setup: `gpt-4.1-mini`, in-process eval transport, the browser's nine optional tools, on an isolated home in the system temp directory holding a copy of the owner's settings. The copy was deleted after the run, and nothing reached the owner's library. Ledgers were read back from that home's session store, because the eval did not yet copy `redirect_reason`; it does now.
+
+| Case | Runs | Result | Ledger |
+| --- | --- | --- | --- |
+| Explain-and-show (`6_explain_show`, `_att`) | 4 | 4/4 ended on the definition (kind `definition`) | Run 1 marked the heading, the guard redirected once (`redirect_reason: heading`), then it marked the definition. Run 4 marked the heading, then the definition on its own before finishing, so there was no redirect. Runs 2–3 marked the definition directly |
+| "Take me to the section" (`3_take_me`, `_att`) | 2 | 2/2 on the heading, one `reader_goto` each | No redirect; `request_words` carried the title, so the guard stood down. No extra model round |
+| Explicit show/point (`1_show`, `2_point`, `_att`) | 4 | 4/4 right page and right passage | One run made a bare goto first, then the verified one |
+
+**The assumption the redirect rests on held in every run.** For explain-and-show, the intent call's `request_words` were "showing me the relevant (textbook) passage", without the topic title, in 4/4. For section requests they were the whole sentence, title included.
+
+**Criterion 15: met.** Explain-and-show marked the definition in 4/4 (target ≥ 3/4); section requests stayed on the heading in 2/2, with 0 extra rounds.
+
+The truthful wording did not change explicit behaviour: right passage in 4/4 (milestone 1, final code: show and point 2/2).

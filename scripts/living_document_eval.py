@@ -774,6 +774,8 @@ def ledger_summary(ledger: dict[str, Any] | None) -> dict[str, Any]:
         "intent": (ledger or {}).get("intent"),
         "request_words": (ledger or {}).get("request_words"),
         "redirected": (ledger or {}).get("redirected"),
+        # Which guard rule fired: unshown, retry or heading (milestone 2).
+        "redirect_reason": (ledger or {}).get("redirect_reason"),
         "followthrough": (ledger or {}).get("followthrough"),
         "actions": [
             {
