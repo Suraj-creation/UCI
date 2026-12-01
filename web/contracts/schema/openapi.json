@@ -225,6 +225,199 @@
         "title": "AdminCreateUserRequest",
         "type": "object"
       },
+      "AnchorInfo": {
+        "description": "What an evidence id names (milestone 2, criterion 11).\n\n``revision`` is the material's current revision and ``id_revision`` the\none the id names. ``stale``: they differ. The current revision's text,\nrects, page label and section are then left out; ``text`` is the id\nrevision's when that revision is retained (web snapshots), and\n``same_text_in_current``/``current_id`` say whether the range still holds\nit. ``continuation`` is always null: the id names only the first unit's range.",
+        "properties": {
+          "anchored": {
+            "title": "Anchored",
+            "type": "boolean"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continuation"
+          },
+          "current_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Id"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "id_revision": {
+            "title": "Id Revision",
+            "type": "integer"
+          },
+          "locator": {
+            "title": "Locator",
+            "type": "integer"
+          },
+          "material_id": {
+            "title": "Material Id",
+            "type": "string"
+          },
+          "page_label": {
+            "default": "",
+            "title": "Page Label",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "rects": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Rects",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "revision_retained": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Retained"
+          },
+          "same_text_in_current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Text In Current"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnchorSection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "status": {
+            "enum": [
+              "current",
+              "stale"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "status",
+          "material_id",
+          "revision",
+          "id_revision",
+          "unit",
+          "locator",
+          "anchored"
+        ],
+        "title": "AnchorInfo",
+        "type": "object"
+      },
+      "AnchorSection": {
+        "properties": {
+          "end_locator": {
+            "title": "End Locator",
+            "type": "integer"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "locator": {
+            "title": "Locator",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "level",
+          "locator",
+          "offset",
+          "end_locator"
+        ],
+        "title": "AnchorSection",
+        "type": "object"
+      },
       "AnnotationInfo": {
         "properties": {
           "annotation_id": {
@@ -6929,6 +7122,11 @@
             "title": "Source Url",
             "type": "string"
           },
+          "text_extractable": {
+            "default": true,
+            "title": "Text Extractable",
+            "type": "boolean"
+          },
           "title": {
             "default": "",
             "title": "Title",
@@ -9467,6 +9665,108 @@
           "book_id"
         ],
         "title": "RebuildBookRequest",
+        "type": "object"
+      },
+      "ReceiptRequest": {
+        "description": "One draw receipt from the browser (living document, milestone 2).",
+        "properties": {
+          "session_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "drawn",
+              "visible",
+              "held",
+              "hidden",
+              "failed",
+              "off_page"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "surface": {
+            "enum": [
+              "peek",
+              "panel"
+            ],
+            "title": "Surface",
+            "type": "string"
+          },
+          "target_id": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Target Id",
+            "type": "string"
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id"
+          }
+        },
+        "required": [
+          "session_id",
+          "target_id",
+          "surface",
+          "state"
+        ],
+        "title": "ReceiptRequest",
+        "type": "object"
+      },
+      "ReceiptRow": {
+        "properties": {
+          "ever_visible": {
+            "title": "Ever Visible",
+            "type": "boolean"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "surface": {
+            "title": "Surface",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          }
+        },
+        "required": [
+          "turn_id",
+          "target_id",
+          "surface",
+          "state",
+          "ever_visible",
+          "updated_at"
+        ],
+        "title": "ReceiptRow",
         "type": "object"
       },
       "RegenerateBlockRequest": {
@@ -44497,6 +44797,81 @@
         ]
       }
     },
+    "/api/reading/anchors/{evidence_id}": {
+      "get": {
+        "description": "Resolve ``material_id@revision#locator[:start-end]`` to its passage.\n\nThe id is one path segment. ``@`` and ``:`` are legal there; ``#`` must be\nsent as ``%23`` (encode the whole id), or the client keeps the range as a\nURL fragment and the server never sees it. 404 for anything that names no\npassage (not an id, an unknown material, a revision or range it never\nhad); 403 when the material is not assigned to the caller, checked before\nthe material is looked up.",
+        "operationId": "resolve_evidence_anchor_api_reading_anchors__evidence_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "title": "Evidence Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnchorInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Evidence Anchor",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
     "/api/reading/epub-pairings": {
       "get": {
         "operationId": "epub_pairings_api_reading_epub_pairings_get",
@@ -47475,6 +47850,154 @@
           }
         },
         "summary": "Get Unit",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
+    "/api/reading/receipts": {
+      "get": {
+        "description": "The session's receipts per (turn, target, surface), validated against its turns.",
+        "operationId": "list_receipts_api_reading_receipts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReceiptRow"
+                  },
+                  "title": "Response List Receipts Api Reading Receipts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Receipts",
+        "tags": [
+          "reading"
+        ]
+      },
+      "post": {
+        "description": "Store what the browser drew for a reader action; validated on read.\n\nChecks only ownership, the enums and the bounds: the turn's events are\npersisted after the stream, so the target may not be stored yet. Works\nafter the turn has ended, which is when most receipts arrive.",
+        "operationId": "record_receipt_api_reading_receipts_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Receipt",
         "tags": [
           "reading"
         ]
