@@ -214,6 +214,30 @@ class BranchSelectionRequest(BaseModel):
     selected_branches: dict[str, int] = Field(default_factory=dict)
 
 
+class DocumentSessionState(BaseModel):
+    """Where the user left the chat's document (living document, continuity).
+
+    Only user-owned state: the page the user read to and the size they chose,
+    never an agent jump. The web restores it as a chip on reopening the
+    conversation and never opens the document by itself.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    material_id: str = Field(..., min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    revision: int = Field(..., ge=1)
+    locator: int = Field(..., ge=1, le=1_000_000)
+    presentation: Literal["focused", "workspace", "minimized"] = "focused"
+
+
+class DocumentSessionRequest(BaseModel):
+    """``document`` null clears what was stored (the user closed the document)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document: DocumentSessionState | None = None
+
+
 class SessionOrganizationRequest(BaseModel):
     """User-controlled organization metadata stored with the conversation."""
 
@@ -884,6 +908,23 @@ async def update_branch_selection(session_id: str, payload: BranchSelectionReque
     if not updated:
         raise HTTPException(status_code=404, detail="Session not found")
     return {"selected_branches": payload.selected_branches}
+
+
+@router.put("/{session_id}/document-session")
+async def update_document_session(session_id: str, payload: DocumentSessionRequest):
+    """Store, or clear, where the user left the conversation's document.
+
+    Kept in the session preferences blob under ``document_session``, like the
+    branch selection, so it comes back with the session on any device.
+    """
+    store = get_session_store()
+    if await store.get_session(session_id) is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    value = payload.document.model_dump() if payload.document is not None else None
+    updated = await store.update_session_preferences(session_id, {"document_session": value})
+    if not updated:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return {"document_session": value}
 
 
 @router.delete("/{session_id}/messages/{message_id}")

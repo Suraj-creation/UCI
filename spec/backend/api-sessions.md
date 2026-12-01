@@ -93,6 +93,7 @@ The bounded schema and actual writer transaction belong to `services/session/lea
 | POST | `/api/sessions/{session_id}/restore` | `[deeptutor/api/routers/sessions.py:restore_session]` | mount: `require_learning_surface` |
 | DELETE | `/api/sessions/{session_id}/purge` | `[deeptutor/api/routers/sessions.py:purge_session]` | mount: `require_learning_surface` |
 | PUT | `/api/sessions/{session_id}/branch-selection` | `[deeptutor/api/routers/sessions.py:update_branch_selection]` | mount: `require_learning_surface` |
+| PUT | `/api/sessions/{session_id}/document-session` | `[deeptutor/api/routers/sessions.py:update_document_session]` | mount: `require_learning_surface`; session ownership through `get_session_store().get_session` (404) |
 | DELETE | `/api/sessions/{session_id}/messages/{message_id}` | `[deeptutor/api/routers/sessions.py:delete_turn_by_message]` | mount: `require_learning_surface` |
 | POST | `/api/sessions/{session_id}/quiz-results` | `[deeptutor/api/routers/sessions.py:record_quiz_results]` | mount: `require_learning_surface` |
 
@@ -182,3 +183,11 @@ These rules come from class-validator bodies as well as Field declarations. Cond
 
 - Static verification: route decorators, router constructors, application mounts, dependency expressions, full function ASTs, models, raises/assertions and I/O call sites were inspected without importing or executing the application. Compare every table row with its cited handler and the mount in `deeptutor/api/main.py`.
 - Suggested runtime verification (not executed in this documentation pass): `python -m pytest tests/api` from repository root. Test presence is not proof of route behavior.
+
+## Document session (living document continuity, 2026-12-01)
+
+- `PUT /api/sessions/{session_id}/document-session` with `{"document": {material_id, revision, locator, presentation} | null}` stores (or, with `null`, clears) where the user left the conversation's document. It goes in the session preferences blob under `document_session`, merged like `selected_branches`, and returns with the session in `preferences`.
+- Validation: `material_id` 1–128 characters of `[A-Za-z0-9_-]`; `revision` ≥ 1; `locator` 1 to 1,000,000; `presentation` one of `focused`, `workspace`, `minimized`; extra fields are refused (422).
+- An unknown session is 404.
+- Only user-owned state belongs here (the user's page and size, never an agent jump); the web restores it as a chip and never auto-opens.
+- Tests: `tests/api/test_session_document_state.py`.

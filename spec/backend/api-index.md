@@ -539,6 +539,7 @@ The source declares **686 explicit mounted registrations: 677 HTTP method/path p
 | PATCH | `/api/sessions/{session_id}` | `[deeptutor/api/routers/sessions.py:rename_session]` | mount: `require_learning_surface` |
 | GET | `/api/sessions/{session_id}/ask-hint` | `[deeptutor/api/routers/sessions.py:get_session_ask_hint]` | mount: `require_learning_surface` |
 | PUT | `/api/sessions/{session_id}/branch-selection` | `[deeptutor/api/routers/sessions.py:update_branch_selection]` | mount: `require_learning_surface` |
+| PUT | `/api/sessions/{session_id}/document-session` | `[deeptutor/api/routers/sessions.py:update_document_session]` | mount: `require_learning_surface` |
 | DELETE | `/api/sessions/{session_id}/messages/{message_id}` | `[deeptutor/api/routers/sessions.py:delete_turn_by_message]` | mount: `require_learning_surface` |
 | GET | `/api/sessions/{session_id}/messages/{message_id}/events` | `[deeptutor/api/routers/sessions.py:get_message_events]` | mount: `require_learning_surface` |
 | POST | `/api/sessions/{session_id}/migrate-watching` | `[deeptutor/api/routers/sessions.py:migrate_watching_session]` | mount: `require_learning_surface` |

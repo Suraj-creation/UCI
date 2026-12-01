@@ -441,3 +441,40 @@ Implemented by an agent; reviewed here.
 - This checks the backend half of criterion 10: the selection, sent as `reading_viewport` with the explicit material, starts the answer. The browser half is in the harness.
 
 Live turns in milestone 2: **14 of 14** (run 1: 10; run 2: 4).
+
+## Slice C design: continuity (written 2026-12-01, before code)
+
+Outcome K2.6: on reopening yesterday's conversation, the document chip offers the page the user left, and the Activity panel lists the evidence shown, each entry openable.
+
+**C1. Reader header: contents and page box** (lazy, `ReaderPane` header in guided mode).
+- **Contents button.** It uses the outline `GET /materials/{id}` already returns, with printed pages, and marks the current section (the entry containing the visible page). Choosing an entry is the user's own navigation: follow stops (as with Back).
+- **Page box.**
+  - A number is read as a printed page when the document has printed labels (`page_label_runs`) and the number resolves, otherwise as a PDF page; "#278" always means PDF page 278.
+  - A printed number used twice (the book repeats them) lists both choices.
+  - Out of range says so and moves nothing.
+- **Header text.** The source name and "p. 550 · 278 / 540" exist already.
+
+**C2. The document session, restored as a chip.**
+- **Storage (backend).** `PUT /api/sessions/{id}/document-session` `{material_id, revision, locator, presentation}` stores the last document state in the session preferences blob, the pattern `PUT /sessions/{id}/branch-selection` uses. Ownership is through the session store; the fields are validated; a null body clears it. It is returned with the session.
+- **What is written (web).** Only user-owned state, debounced: the user's own page (not agent jumps, matching F2 rule 4) and size. A close clears it.
+- **On reopening a conversation** with a stored document session and nothing open, a chip "Continue reading <title> · p. N" appears above the composer, in the lazy `inputHeader` slot also used by the Ask chip. One click reopens the document at that page and size. It is never auto-opened, and it is dismissible. It is suppressed for a material the user can no longer open, or one that is image-only.
+
+**C3. Evidence in this conversation** (the Activity panel; `SessionActivityPanel` is lazy since B0).
+- **Source.** A read model, derived from the conversation's stored `tool_result` events (`reader_goto`/`reader_annotate` with `target_id`) plus `GET /api/reading/receipts`. No new store (audit G2).
+- **One row per evidence id**, newest first:
+  - source title, printed page (PDF page), and kind (statement, definition, heading, …) with its section;
+  - the state from receipts: seen, not seen (held/hidden/failed), or unconfirmed (no receipt), never inferred;
+  - a mark for a follow-through origin.
+- **Opening a row** goes through the resolver (`GET /api/reading/anchors/{id}`). `current` opens the document at the range with its rects, as a user `open`. `stale` says the document changed since, and offers the page. `not_found` says so.
+- **Placement.** The list sits between "Tools used" and "Attachments".
+- **Budget.** The derivation stays out of eager `lib/session-activity.ts`; it lives in the panel's chunk.
+
+**Acceptance (C).**
+- Unit tests for the page-box parsing (printed, PDF, duplicates, out of range), the stored-session lifecycle and the evidence read model (receipt states, dedupe, order).
+- Harness cases:
+  - contents entry → page;
+  - page box printed and PDF;
+  - reload a conversation → the chip → reopen at the page;
+  - the evidence list shows the turn's targets with the receipt state the harness itself measured, and opening a row lands on the passage, visible.
+- `/chat` eager stays within budget, measured.
+- The backend route has tests for ownership, validation and clearing.
