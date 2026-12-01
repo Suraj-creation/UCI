@@ -166,10 +166,26 @@ From the web map (2026-11-28): no evidence identity reaches the DOM today. The e
 - An agent `reader_present` `focused` with follow on does the same.
 - A user close resets the whole session to `INITIAL_DOCUMENT_SESSION`, so after a close the agent's next goto is a "switching" goto and opens the panel again.
 
-**Fix (lazy, reducer plus panel).**
-- **New state.** The session gets `userHidden`: set when the user minimises or closes, kept across the close reset (with `seq` and `reveal`), and cleared only by a user act that shows the document: their own size choice, "Open document" on a card (`open`), or Show (`resume_follow`).
-- **While `userHidden` is set.** An agent panel presentation (`focused`/`workspace`, from `reader_goto` or `reader_present`) is not applied. The target is held as `pending` with `pendingPresentation`, the same way as a goto while not following. The inline card is the visible suggestion. Tidying requests (minimise, close) still apply.
-- **Peek gotos while minimised.** A peek or no-size goto still updates the mounted reader, which is hidden and receipted `hidden`. That moves nothing the user sees, so it is not a violation.
+**Fix (lazy, reducer plus panel), revised after the dispatch-site review.**
+- **A user minimise or close is the user taking control**, like a scroll (F2 rule 1).
+  - It sets `follow: false` and a new `userHidden: true`.
+  - Both are kept across the close reset (with `seq` and `reveal`).
+- **While the user has taken control, every agent goto is held, not applied:** the target becomes `pending`, and a requested panel size becomes `pendingPresentation`. This is the existing not-following path.
+  - So the reader under a minimised panel no longer moves, and the user reopens on the page they left (harness case S2d: minimise on page X, agent goto Y, reopen, still on X with the chip offering Y).
+  - Tidying requests (minimise, close) still apply.
+- **After a close there is no tab to hold a target or show a chip.** An agent goto or panel request while `userHidden` and closed is downgraded to the inline card (`peek`). The panel stays closed.
+- **`userHidden` is cleared only by a user act that shows the document:**
+  - their own size choice (the wide/narrow button);
+  - reopening the panel (the header toggle, `SessionViewerPanel` reopen effect);
+  - "Open document" on a card (`open`);
+  - Show (`resume_follow`).
+- **Dispatch sites, classified.** All four `present` dispatches in `SessionViewerPanel` are user acts:
+  - the tab close;
+  - the panel close (minimises);
+  - the wide/narrow button;
+  - the reopen effect.
+
+  The reopen effect also runs when the agent's `reveal` opens the panel, but `reveal` is not bumped while the user has taken control, so it cannot clear `userHidden` on the agent's behalf. A unit test guards that.
 
 **Chip (F2 rule 2).** When the panel is open and targets are held (follow off), the reader header's Follow pill becomes "Found on p. N · Show (n)":
 - N is the latest held target's printed page (PDF page when unlabelled); n counts targets held since the user took control.
@@ -179,12 +195,33 @@ From the web map (2026-11-28): no evidence identity reaches the DOM today. The e
 
 **Acceptance for slice B (control part).**
 - S2 = 0 in the harness, for both sub-cases (goto focused, present focused).
-- A new S2c (close, then an agent goto focused) = 0.
+- A new S2c (close, then an agent goto focused) = 0: the panel stays closed and the card shows the passage.
+- A new S2d (minimise on page X, agent goto Y, reopen) shows X with the chip for Y.
 - S1 shows the chip with the right page and count; Show moves to the target; Back returns to the prior page.
 - S3 and S4 stay 0.
 - The receipts agreement is unchanged.
 
-"Ask about this" in chat and reader state with turns wait on the eager-budget investigation (the composer and turn-start code are eager, with 11 B of headroom).
+**Eager budget, found 2026-12-01.** `ChatWorkspace.tsx` imports `buildSessionActivity` through a re-export in `SessionActivityPanel.tsx`, which pulls the whole activity panel into eager `/chat`: about 14.7 KB by module accounting, with no behaviour change if it is imported from `@/lib/session-activity` (`MasteryStudy.tsx` has the same import).
+- This is a hypothesis until a build shows the bytes. It lands as its own commit, followed by one full harness run.
+- `route_budgets.mjs` rounds to whole KB, so it would pass up to 1,044,991 B. That rounding slack is not budget and is not spent.
+
+**"Ask about this" in chat (after the saving lands).**
+- **Why it needs an eager slot.** It cannot be lazy-only:
+  - the only gate on sending reading fields is `readingTurnFields()` in eager `lib/reading-turn-state.ts`, which returns nothing outside reading-workspace mode;
+  - Ask clears the selection cell before any send.
+- **Design.**
+  - A one-shot "asked passage" slot in `reading-turn-state.ts`, read only in plain chat (no workspace mode), and checked against the current session at read time, so it never leaks into another conversation.
+  - The lazy `ReaderPane` gets an `onAsk` prop (so `dt:reader-ask` does not fire twice where the reading companion also listens).
+  - `ChatDocumentStage` fills the slot with `{reading_material_id, reading_material_revision, reading_viewport: {locator, selection}}`.
+  - The chip shows the quoted passage **in the composer** (a lazy `inputHeader`), so a minimised panel can never send a passage silently.
+  - The slot is cleared on send, session change, chip removal and stage unmount.
+  - The passage is never pasted into the user's text. It travels as `reading_viewport.selection`, which the backend wraps as untrusted (`pre_loop_seed`).
+- **To verify:**
+  - an explicit `reading_material_id` still drops the PDF from the explore_context inventory (the original "show me does nothing" cause);
+  - Quiz, Research and Visualize turns, which drop the selection, do not show a quote they did not use;
+  - a fixture script echoes whether the untrusted selection block reached the model, before the 2 live turns are spent.
+
+**Deferred, for the owner to agree: reader state with every chat turn (item 9 of the brief).** Sending an explicit material and locator on every turn changes binding and the seed for all turns. The restraint regressions that could cause need more live turns than remain. Milestone 3's source handles make the document explicit anyway, so it moves there.
 
 ## Results
 
@@ -264,3 +301,44 @@ Setup: `gpt-4.1-mini`, in-process eval transport, the browser's nine optional to
 **Criterion 15: met.** Explain-and-show marked the definition in 4/4 (target ≥ 3/4); section requests stayed on the heading in 2/2, with 0 extra rounds.
 
 The truthful wording did not change explicit behaviour: right passage in 4/4 (milestone 1, final code: show and point 2/2).
+
+### A9. Slice A browser verification: closed (2026-12-01)
+
+**The harness extension, built by an agent.**
+- A ledger (`web/tests/e2e/fixtures/living-document-agreement.ts`) judges every state from the DOM on its own: geometry through every clipping ancestor, occlusion samples, screenshot tint.
+- It polls `GET /api/reading/receipts`, and compares the exact state and `ever_visible` over the union of both sides; a server-only row counts as a disagreement.
+- New fixture cases:
+  - states: `drawn` (the user scrolled away; a card painted below the fold), `hidden` (minimise after drawn; another tab), `held` (S1, S3), `failed` (the PDF bytes request aborted);
+  - criteria 6/7;
+  - the toolbar;
+  - a five-line paragraph;
+  - a 32-page document with a deep target, a sentence across a page break and a 24-line paragraph;
+  - the same passage in two consecutive turns.
+- A harness bug was fixed along the way: `send()` typed into the panel's URL box when the Activity landing had focus.
+
+**One client defect found, fixed here (`web/lib/reading-draw-receipts.ts`).** First run: 177 of 179 agreed. The 2 misses were a race on the card:
+1. When the panel went back from wide to side, the chat column widened mid-paint.
+2. The page reported its paint at the stale width; the spans arrived about 60 ms later with nothing else changing.
+3. The card stayed in view, so neither the paint effect nor the IntersectionObserver ran again. The card posted `drawn` later, never `visible`.
+
+With a held or hidden panel this would have produced a false "was not seen" line. The card now re-measures when the mark's spans appear (a `MutationObserver`) or its layout moves, until seen. A unit test reproduces it and fails with the fix disabled.
+
+**Two runs on the fixed code with `LD_HARNESS_ASSERT=1`: 20/20 passed in each, counts identical.**
+
+| Criterion | Result |
+| --- | --- |
+| 0 First-visit drop | forced 1c 12/12 (listener, queue, state 4 each); natural 6/6 |
+| 1 Receipts recorded | 179/179 pairs |
+| 2 Agreement | **179/179**: visible 165, hidden 5, failed 5, held 2, drawn 2 |
+| 3 Drawn N/N | peek 32/32, panel 24/24 (also visible) |
+| 4 Visible after size changes | 8/8 at each of base, wide, side and reopen. Long document (32 pages, target on p. 25) visible after each change; the audit's "600 px below the viewport" does not reproduce on the fixture or the long PDF. The book itself is not in the harness |
+| 6/7 Next-turn line | failed target, then the next turn: line present. Visible target: absent. Two turns later: absent. Same passage visible in turn 1 and failed in turn 2: attributed per turn, and the line is for turn 2 only |
+| 9 Toolbar | inside the viewport in side (x 1057) and wide (x 706) views |
+| Heading card | 3/3 |
+| Tall passages on the card | five-line paragraph visible (100%); cross-page sentence: the card draws the first page's line, visible; 24-line paragraph: 60.5% inside the card window, visible. Extrapolated: below 50% at about 29 lines. Not measured; a longer case would settle it |
+| Control | S1 0, S3 0, S4 0/0; **S2 1 + 1 (slice B)** |
+| Page errors | 0 |
+
+**Noted, not changed.** 55 of 63 panel `hidden` posts are the frame before the panel slides in, followed by `visible` within 1 s. The fold is last-write-wins with sticky `ever_visible`, so the stored outcome is right, but each costs a request. A settle delay before posting `hidden` would remove them.
+
+**Rerun:** `cd web && LD_HARNESS_ASSERT=1 node scripts/e2e-fixture-stack.mjs --living-document` (about 8 min).

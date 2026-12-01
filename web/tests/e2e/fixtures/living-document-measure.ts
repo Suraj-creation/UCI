@@ -50,6 +50,18 @@ export type SurfaceMeasure = {
   documentTab: string | null;
   cardRect: Rect | null;
   viewport: { w: number; h: number };
+  /** The target id the spans were filtered by (null: every flash span on the page). */
+  targetId: string | null;
+  /** Flash spans on the page that carry another target id or none (evidence only). */
+  otherSpans: number;
+  /** Panel only: a document stage is mounted (open, minimised or behind another tab). */
+  hasDocument: boolean | null;
+  /** The surface shows the reader's "could not be opened / rendered" text (evidence only). */
+  errorText: string | null;
+  /** Peek only: the card's own `data-peek-state` (the client's claim, recorded, never used). */
+  peekStateAttr: string | null;
+  /** The pages the measured spans sit on (a passage running on to the next page spans two). */
+  spanUnits: number[];
 };
 
 export type PixelCheck = {
@@ -81,9 +93,10 @@ export async function measureSurface(
   surface: Surface,
   unit: number,
   cardIndex = -1,
+  targetId: string | null = null,
 ): Promise<SurfaceMeasure> {
   return page.evaluate(
-    ({ surface, unit, cardIndex }) => {
+    ({ surface, unit, cardIndex, targetId }) => {
       const r = (b: DOMRect | { x: number; y: number; width: number; height: number }) => ({
         x: Math.round(b.x),
         y: Math.round(b.y),
@@ -137,6 +150,16 @@ export async function measureSurface(
         documentTab: null as string | null,
         cardRect: null as null | { x: number; y: number; w: number; h: number },
         viewport,
+        targetId,
+        otherSpans: 0,
+        hasDocument: null as boolean | null,
+        errorText: null as string | null,
+        peekStateAttr: null as string | null,
+        spanUnits: [] as number[],
+      };
+      const errorOf = (el: Element) => {
+        const match = /(could not be opened|could not be rendered)/i.exec(el.textContent || "");
+        return match ? match[1] : null;
       };
       if (panel) {
         out.followPill = Array.from(panel.querySelectorAll("button")).some(
@@ -148,20 +171,35 @@ export async function measureSurface(
         out.documentTab = tab?.getAttribute("aria-label") ?? null;
       }
       if (!root) return out;
+      out.errorText = errorOf(root);
       if (surface === "peek") {
         out.cardRect = r(root.getBoundingClientRect());
         out.placeholder = Boolean(root.querySelector('[data-testid="peek-placeholder"]'));
+        out.peekStateAttr = root.getAttribute("data-peek-state");
       }
       const pageEl = root.querySelector<HTMLElement>(`[data-reader-unit="${unit}"]`);
+      if (surface === "panel" && panel) {
+        // The document stage: the target page, else any reader page or scroller,
+        // else the reader's error text (a document that would not open).
+        const stage =
+          pageEl ??
+          panel.querySelector<HTMLElement>("[data-reader-unit], .dt-reader-scroll") ??
+          (out.errorText
+            ? Array.from(panel.querySelectorAll<HTMLElement>("p")).find((p) => errorOf(p)) ?? null
+            : null);
+        out.hasDocument = Boolean(stage);
+        if (stage) {
+          let invisible = false;
+          for (let a: HTMLElement | null = stage; a && a !== panel; a = a.parentElement) {
+            if (a.classList.contains("invisible")) invisible = true;
+          }
+          out.stageInvisible = invisible;
+        }
+      }
       if (!pageEl) return out;
       out.pageFound = true;
 
       if (surface === "panel") {
-        let invisible = false;
-        for (let a: HTMLElement | null = pageEl; a && a !== panel; a = a.parentElement) {
-          if (a.classList.contains("invisible")) invisible = true;
-        }
-        out.stageInvisible = invisible;
         const scroller = pageEl.closest<HTMLElement>(".dt-reader-scroll");
         if (scroller) {
           out.scroller = {
@@ -200,8 +238,20 @@ export async function measureSurface(
         out.canvasPainted = sampled > 0 && opaque / sampled > 0.9 && ink > 30;
       }
 
-      const spanEls = Array.from(
+      const flashEls = Array.from(
         pageEl.querySelectorAll<HTMLElement>(".dt-reader-flash, .dt-reader-flash-underline, .dt-reader-flash-outline"),
+      );
+      // After slice A the spans carry their target: measure only this target's,
+      // on every page of the surface (a passage that runs on to the next page
+      // flashes there too: all of it is the target's flash area).
+      const spanEls = targetId
+        ? Array.from(
+            root.querySelectorAll<HTMLElement>(".dt-reader-flash, .dt-reader-flash-underline, .dt-reader-flash-outline"),
+          ).filter((el) => el.getAttribute("data-target-id") === targetId)
+        : flashEls;
+      out.otherSpans = flashEls.filter((el) => !spanEls.includes(el)).length;
+      out.spanUnits = Array.from(
+        new Set(spanEls.map((el) => Number(el.closest("[data-reader-unit]")?.getAttribute("data-reader-unit") ?? 0))),
       );
       const view = { l: 0, t: 0, r: viewport.w, b: viewport.h };
       let total = 0;
@@ -274,7 +324,7 @@ export async function measureSurface(
       });
       return out;
     },
-    { surface, unit, cardIndex },
+    { surface, unit, cardIndex, targetId },
   );
 }
 
@@ -292,12 +342,13 @@ export async function settledMeasure(
   unit: number,
   cardIndex = -1,
   timeoutMs = 8_000,
+  targetId: string | null = null,
 ): Promise<{ measure: SurfaceMeasure; settled: boolean }> {
   const deadline = Date.now() + timeoutMs;
-  let previous = await measureSurface(page, surface, unit, cardIndex);
+  let previous = await measureSurface(page, surface, unit, cardIndex, targetId);
   for (;;) {
     await page.waitForTimeout(200);
-    const current = await measureSurface(page, surface, unit, cardIndex);
+    const current = await measureSurface(page, surface, unit, cardIndex, targetId);
     if (!current.animating && sig(current) === sig(previous)) return { measure: current, settled: true };
     if (Date.now() > deadline) return { measure: current, settled: false };
     previous = current;
@@ -385,8 +436,9 @@ export async function judge(
   surface: Surface,
   unit: number,
   cardIndex = -1,
+  targetId: string | null = null,
 ): Promise<SurfaceResult> {
-  const { measure, settled } = await settledMeasure(page, surface, unit, cardIndex);
+  const { measure, settled } = await settledMeasure(page, surface, unit, cardIndex, 8_000, targetId);
   const drawn = measure.canvasPainted && measure.spans.length > 0 && !measure.placeholder;
   let geometryVisible = drawn && measure.visibleFraction >= 0.5;
   if (surface === "panel") {
@@ -402,9 +454,12 @@ export function evidenceLine(m: SurfaceMeasure, pixel: PixelCheck | null): strin
   if (!m.rootFound) return `${bits[0]}: ${m.surface === "peek" ? "no card" : "no panel"}`;
   if (m.surface === "panel") bits.push(`open=${m.panelOpen}`, `invisible=${m.stageInvisible}`, `follow=${m.followPill ? "off" : "on"}`);
   if (m.placeholder) bits.push("placeholder");
+  if (m.errorText) bits.push(`error text "${m.errorText}"`);
+  if (m.peekStateAttr) bits.push(`data-peek-state=${m.peekStateAttr} (client)`);
   if (!m.pageFound) return `${bits.join(" ")}: page not rendered`;
   bits.push(m.canvas ? `canvas ${m.canvas.width}x${m.canvas.height} ink=${m.canvas.ink}` : "no canvas");
-  bits.push(`${m.spans.length} spans`);
+  bits.push(`${m.spans.length} spans${m.targetId ? " for the target" : ""}${m.spanUnits.length > 1 ? ` on pages ${m.spanUnits.join("+")}` : ""}`);
+  if (m.otherSpans) bits.push(`${m.otherSpans} other flash spans`);
   if (m.spans.length) {
     const ys = m.spans.map((s) => [s.rect.y, s.rect.y + s.rect.h]);
     bits.push(`at y=${Math.min(...ys.map((v) => v[0]))}-${Math.max(...ys.map((v) => v[1]))}`);

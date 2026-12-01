@@ -107,6 +107,34 @@ _SEMANTIC = (
     "Semantic memory is general knowledge about the world that is not tied to the "
     "occasion on which it was learned."
 )
+# The whole page-2 paragraph (five lines): a tall passage on the peek card.
+_EPISODIC_PARAGRAPH = (
+    "Episodic memory is the memory of personally experienced events, tied to a "
+    "particular time and place. When you remember your last birthday dinner, including "
+    "where you sat and what was said, you are drawing on episodic memory. Episodic "
+    "memories are encoded together with their context, which is why returning to a place "
+    "can bring an event back to mind."
+)
+
+# The long synthetic document (web/tests/e2e/fixtures/living-document-pdfs.py
+# writes ``memory_textbook_long.pdf`` from these): a target deep in it, one
+# sentence that runs from the last line of one page onto the first line of the
+# next, and a paragraph taller than the peek card's window.
+LONG_PAGES = 32
+LONG_DEEP_PAGE = 25
+LONG_DEEP = (
+    "The deep target sentence on page twenty-five says that sleep consolidates a memory trace."
+)
+LONG_CROSS_PAGE = 27
+LONG_CROSS_HEAD = (
+    "A sentence that crosses the page break starts on the last line of page twenty-seven"
+)
+LONG_CROSS_TAIL = "and ends on the first line of page twenty-eight with a full stop."
+LONG_TALL_PAGE = 30
+LONG_TALL_LINES = tuple(
+    f"Tall paragraph line {i} of page thirty keeps going so the passage outgrows the card."
+    for i in range(1, 25)
+)
 
 # name -> (tool, arguments, final text after the tool result). Reader tool
 # calls are only made in the main loop; see ``reader_reply``.
@@ -152,11 +180,38 @@ READER_SCRIPTS: dict[str, tuple[str, dict[str, Any], str]] = {
         {"state": "focused"},
         "I opened the document beside the chat.",
     ),
+    "reader-paragraph": (
+        "reader_goto",
+        {"locator": 2, "quote": _EPISODIC_PARAGRAPH, "presentation": "peek"},
+        "I marked the paragraph on page 2.",
+    ),
+    "reader-deep": (
+        "reader_goto",
+        {"locator": LONG_DEEP_PAGE, "quote": LONG_DEEP, "presentation": "focused"},
+        "I marked it on page 25.",
+    ),
+    "reader-cross-page": (
+        "reader_goto",
+        {
+            "locator": LONG_CROSS_PAGE,
+            "quote": f"{LONG_CROSS_HEAD} {LONG_CROSS_TAIL}",
+            "presentation": "peek",
+        },
+        "I marked the sentence across pages 27 and 28.",
+    ),
+    "reader-tall": (
+        "reader_goto",
+        {"locator": LONG_TALL_PAGE, "quote": " ".join(LONG_TALL_LINES), "presentation": "peek"},
+        "I marked the tall paragraph on page 30.",
+    ),
 }
 # The same call as ``reader-panel``, streamed after a pause: tells a race with
 # the page settling (a new chat's first turn) from a deterministic drop.
 READER_SCRIPTS["reader-panel-slow"] = READER_SCRIPTS["reader-panel"]
-READER_DELAYS: dict[str, float] = {"reader-panel-slow": 4.0}
+# The same call as ``reader-peek``, after a pause: the harness scrolls the chat
+# up meanwhile, so the card paints below the fold (a ``drawn`` peek receipt).
+READER_SCRIPTS["reader-peek-slow"] = READER_SCRIPTS["reader-peek"]
+READER_DELAYS: dict[str, float] = {"reader-panel-slow": 4.0, "reader-peek-slow": 4.0}
 
 
 def is_enabled() -> bool:

@@ -167,6 +167,33 @@ def test_reader_selection_and_side_calls_untouched() -> None:
     slow = [{"role": "user", "content": "[[e2e:reader-panel-slow]] show"}]
     _, (tool, args, delay) = turn_fixture.reader_reply(_main_loop_kwargs(slow))
     assert args == turn_fixture.READER_SCRIPTS["reader-panel"][1] and delay > 0
+    slow_peek = [{"role": "user", "content": "[[e2e:reader-peek-slow]] show"}]
+    _, (tool, args, delay) = turn_fixture.reader_reply(_main_loop_kwargs(slow_peek))
+    assert args == turn_fixture.READER_SCRIPTS["reader-peek"][1] and delay > 0
+    # The long-document scripts quote what the PDF generator writes.
+    for marker, page, quote in (
+        ("reader-deep", turn_fixture.LONG_DEEP_PAGE, turn_fixture.LONG_DEEP),
+        (
+            "reader-cross-page",
+            turn_fixture.LONG_CROSS_PAGE,
+            f"{turn_fixture.LONG_CROSS_HEAD} {turn_fixture.LONG_CROSS_TAIL}",
+        ),
+        ("reader-tall", turn_fixture.LONG_TALL_PAGE, " ".join(turn_fixture.LONG_TALL_LINES)),
+    ):
+        msgs = [{"role": "user", "content": f"[[e2e:{marker}]] show"}]
+        _, (tool, args, _) = turn_fixture.reader_reply(_main_loop_kwargs(msgs))
+        assert (tool, args["locator"], args["quote"]) == ("reader_goto", page, quote)
+    assert turn_fixture.LONG_DEEP_PAGE < turn_fixture.LONG_CROSS_PAGE < turn_fixture.LONG_PAGES
+    # The paragraph script quotes the fixture PDF's page-2 paragraph verbatim.
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "scripts" / "make_living_document_fixture.py"
+    spec = importlib.util.spec_from_file_location("make_living_document_fixture", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    paragraph = turn_fixture.READER_SCRIPTS["reader-paragraph"][1]["quote"]
+    assert paragraph == " ".join(module.PAGES[1][1].split())
     kind, (tool, args, _) = turn_fixture.reader_reply(
         _main_loop_kwargs([{"role": "user", "content": "[[e2e:reader-present-focused]]"}])
     )

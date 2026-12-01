@@ -6,7 +6,11 @@
 ``scripts/make_living_document_fixture.py``. ``memory_textbook_revised.pdf`` is
 a second, different material for control scenario 3: a different first page
 (so its content hash differs), the same pages 2 and 3 (so the scripted quotes
-verify in it too).
+verify in it too). ``memory_textbook_long.pdf`` is a 32-page synthetic document
+built from the constants in ``deeptutor/testing/turn_fixture.py``: a target on
+page 25, a sentence running from the last line of page 27 onto the first line
+of page 28 (page 28 has no heading, so nothing but the page break separates the
+two halves), and a 24-line paragraph on page 30.
 """
 
 from __future__ import annotations
@@ -19,12 +23,72 @@ import tempfile
 REPO = Path(__file__).resolve().parents[4]
 
 
-def _fixture_module():
-    path = REPO / "scripts" / "make_living_document_fixture.py"
-    spec = importlib.util.spec_from_file_location("make_living_document_fixture", path)
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _fixture_module():
+    return _load(
+        "make_living_document_fixture", REPO / "scripts" / "make_living_document_fixture.py"
+    )
+
+
+def _write_long(out: Path) -> list[str]:
+    """The long document; returns the scripted quotes missing from its extracted text."""
+    import pymupdf
+
+    fx = _load("turn_fixture", REPO / "deeptutor" / "testing" / "turn_fixture.py")
+    doc = pymupdf.open()
+    for k in range(1, fx.LONG_PAGES + 1):
+        page = doc.new_page(width=595, height=842)
+        filler = [
+            f"Page {k} line {i}: ordinary filler text that belongs to page {k} only."
+            for i in range(1, 31)
+        ]
+        if k == fx.LONG_DEEP_PAGE:
+            filler[9] = fx.LONG_DEEP
+        if k == fx.LONG_CROSS_PAGE:
+            # 38 lines then the head: it ends the page near its bottom edge.
+            filler = [
+                f"Page {k} line {i}: ordinary filler text that belongs to page {k} only."
+                for i in range(1, 39)
+            ]
+            filler.append(fx.LONG_CROSS_HEAD)
+        if k == fx.LONG_CROSS_PAGE + 1:
+            filler = [fx.LONG_CROSS_TAIL, *filler[1:]]
+        if k == fx.LONG_TALL_PAGE:
+            filler = [*filler[:4], *fx.LONG_TALL_LINES]
+        y = 130.0
+        if k == fx.LONG_CROSS_PAGE + 1:
+            y = 72.0  # no heading: the sentence resumes as the page's first prose
+        else:
+            title = "Long Synthetic Reader Document" if k == 1 else f"Part {k}"
+            page.insert_text((72, 90), title, fontname="hebo", fontsize=20)
+        for line in filler:
+            page.insert_text((72, y), line, fontname="helv", fontsize=11)
+            y += 16
+    doc.save(str(out))
+    doc.close()
+    extracted = pymupdf.open(str(out))
+    pages = [" ".join(p.get_text().split()) for p in extracted]
+    extracted.close()
+    missing = []
+    for page_no, quote in (
+        (fx.LONG_DEEP_PAGE, fx.LONG_DEEP),
+        (fx.LONG_CROSS_PAGE, fx.LONG_CROSS_HEAD),
+        (fx.LONG_CROSS_PAGE + 1, fx.LONG_CROSS_TAIL),
+        (fx.LONG_TALL_PAGE, " ".join(fx.LONG_TALL_LINES)),
+    ):
+        if quote not in pages[page_no - 1]:
+            missing.append(f"p{page_no}: {quote[:60]}")
+    if not pages[fx.LONG_CROSS_PAGE - 1].endswith(fx.LONG_CROSS_HEAD):
+        missing.append("the cross-page head is not the last text of its page")
+    if not pages[fx.LONG_CROSS_PAGE].startswith(fx.LONG_CROSS_TAIL):
+        missing.append("the cross-page tail is not the first text of its page")
+    return missing
 
 
 def _write(out: Path, pages: list[tuple[str, str]]) -> None:
@@ -61,6 +125,9 @@ def main() -> int:
         *module.PAGES[1:],
     ]
     _write(out_dir / "memory_textbook_revised.pdf", revised)
+    missing = _write_long(out_dir / "memory_textbook_long.pdf")
+    if missing:
+        raise SystemExit(f"long fixture text not extractable: {missing}")
     print(out_dir)
     return 0
 
