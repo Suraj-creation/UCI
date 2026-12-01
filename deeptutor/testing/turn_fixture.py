@@ -69,6 +69,11 @@ CONTINUE_TEXT = "Continue the lesson."
 RECEIPT_LINE_PHRASE = "from your last answer was not seen"
 _RECEIPT_SEEN = "The fixture saw a receipt line."
 _RECEIPT_UNSEEN = "The fixture saw no receipt line."
+# The ``ask-echo`` reply says whether the turn carried the reader's selection
+# as untrusted source text (``pre_loop_seed`` wraps it in this tag), and echoes
+# its first words, so "Ask about this" can be checked end to end without a model.
+SELECTION_TAG = re.compile(r'<selection trust="untrusted">(.*?)</selection>', re.S)
+_SELECTION_UNSEEN = "The fixture saw no selection."
 
 # name -> (text, delay between chunks in seconds)
 SCRIPTS: dict[str, tuple[str, float]] = {
@@ -79,6 +84,7 @@ SCRIPTS: dict[str, tuple[str, float]] = {
     "default": ("This is the fixture reply about the selected passage.", 0.02),
     "lesson-continue": (_CONTINUE, 0.02),
     "receipt-line": (_RECEIPT_UNSEEN, 0.02),
+    "ask-echo": (_SELECTION_UNSEEN, 0.02),
     # Learning actions (Slice 2): chosen by the instruction the server adds to
     # the tutor's system context, so a journey proves that instruction reached
     # the model rather than only the label the learner sees.
@@ -417,6 +423,8 @@ class _Completions:
             if m.get("role") == "system"
         ):
             text = _RECEIPT_SEEN
+        if name == "ask-echo":
+            text = selection_echo(kwargs.get("messages") or [])
         if kwargs.get("stream"):
             return _ScriptStream(text, delay)
         return SimpleNamespace(
@@ -427,6 +435,21 @@ class _Completions:
             ],
             usage=None,
         )
+
+
+def selection_echo(messages: list[dict[str, Any]]) -> str:
+    """The ``ask-echo`` reply: the selection's first words, or that there was none."""
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, list):
+            content = " ".join(
+                str(part.get("text") or "") for part in content if isinstance(part, dict)
+            )
+        found = SELECTION_TAG.search(str(content or ""))
+        if found:
+            words = " ".join(found.group(1).split())[:60]
+            return f"The fixture saw the selection: {words}"
+    return _SELECTION_UNSEEN
 
 
 class ScriptedClient:
