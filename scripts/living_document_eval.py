@@ -61,7 +61,10 @@ PREPASS_STAGE = "context_exploration"
 DETOUR_TOOLS = {"workspace_search", "workspace_read", "workspace_list"}
 _GROUNDING_RANK = {"none": 0, "text": 1, "located": 2}
 
-# (case id, turns, expected). A turn is (text, attach_pdf, explicit_material).
+# (case id, turns, expected). A turn is (text, attach_pdf, explicit_material),
+# optionally with a fourth element: the reader viewport the turn carries with
+# its explicit material (``{"locator": N, "selection": "..."}``), which is what
+# "Ask about this" in chat sends. Without it an explicit turn sends locator 1.
 # ``expected`` is (reader tools any of which passes, page or set of acceptable
 # pages the verified quote must land on); ``None`` means no reader tool may be
 # called. Optional keys: ``passages`` (any-of substrings the marked quote must
@@ -162,6 +165,32 @@ CASES: list[dict[str, Any]] = [
         "passages": ["Semantic memory is general knowledge about the world"],
     },
 ]
+
+# "Ask about this" in chat: the user selected a sentence in the open document
+# and asks about it without naming the topic. The turn carries the selection
+# as the reader viewport with the explicit material, as the chat sends it.
+CASES.append(
+    {
+        "id": "10_ask_about_this",
+        "turns": [
+            ("I attached a textbook chapter.", True, False),
+            (
+                "Why is this true? Give me an everyday example.",
+                False,
+                True,
+                {
+                    "locator": 3,
+                    "selection": (
+                        "Semantic memory is general knowledge about the world that is not "
+                        "tied to the occasion on which it was learned."
+                    ),
+                },
+            ),
+        ],
+        "expect": None,
+        "answer_contains_any": ["semantic", "general knowledge"],
+    }
+)
 
 # Each explicit case also runs in a second phrasing that names "the attached"
 # document; the base phrasing does not (the browser report used no "attached").
@@ -329,7 +358,11 @@ _WS: dict[str, Any] = {"base": "", "trace_dir": None}
 
 
 def _browser_payload(
-    text: str, session_id: str | None, attachment: dict | None, material_id: str
+    text: str,
+    session_id: str | None,
+    attachment: dict | None,
+    material_id: str,
+    viewport: dict | None = None,
 ) -> dict[str, Any]:
     """The start_turn command the web client builds for a plain chat message.
 
@@ -370,7 +403,7 @@ def _browser_payload(
         "reading_material_id": material_id or None,
         "reading_material_revision": None,
         "reading_workspace_id": None,
-        "reading_viewport": {"locator": 1} if material_id else None,
+        "reading_viewport": (viewport or {"locator": 1}) if material_id else None,
         "timed_media_id": None,
         "timed_media_viewport": None,
         "course_id": None,
@@ -450,11 +483,21 @@ def _trace_requests(turn_id: str, session_id: str) -> list[dict[str, Any]]:
 
 
 async def run_turn(
-    app: Any, *, text: str, session_id: str | None, attachment: dict | None, material_id: str
+    app: Any,
+    *,
+    text: str,
+    session_id: str | None,
+    attachment: dict | None,
+    material_id: str,
+    viewport: dict | None = None,
 ) -> dict[str, Any]:
     if _WS["base"]:
         return await _run_turn_ws(
-            text=text, session_id=session_id, attachment=attachment, material_id=material_id
+            text=text,
+            session_id=session_id,
+            attachment=attachment,
+            material_id=material_id,
+            viewport=viewport,
         )
     request: dict[str, Any] = {
         "content": text,
@@ -466,7 +509,7 @@ async def run_turn(
         request["attachments"] = [attachment]
     if material_id:
         request["reading_material_id"] = material_id
-        request["reading_viewport"] = {"locator": 1}
+        request["reading_viewport"] = viewport or {"locator": 1}
     first_request = len(_REQUESTS)
     from deeptutor.services.session.protocol import ActiveTurnConflict
 
@@ -496,9 +539,14 @@ async def run_turn(
 
 
 async def _run_turn_ws(
-    *, text: str, session_id: str | None, attachment: dict | None, material_id: str
+    *,
+    text: str,
+    session_id: str | None,
+    attachment: dict | None,
+    material_id: str,
+    viewport: dict | None = None,
 ) -> dict[str, Any]:
-    events = _ws_events(_browser_payload(text, session_id, attachment, material_id))
+    events = _ws_events(_browser_payload(text, session_id, attachment, material_id, viewport))
     calls, results, answer, errors, meta = await _consume(events)
     sid = meta.get("session_id") or session_id or ""
     return _summarise(
@@ -706,6 +754,20 @@ def tier2_grade(turns: list[dict[str, Any]]) -> str:
 
 def judge(case: dict[str, Any], turns: list[dict[str, Any]]) -> dict[str, Any]:
     last = turns[-1]
+    wanted_words = case.get("answer_contains_any")
+    if wanted_words:
+        # "Ask about this": the question names no topic, so an answer that
+        # speaks of the selected passage's subject started from it. Reader
+        # tools are allowed and recorded, not required.
+        answer = str(last.get("answer_full") or "").lower()
+        hits = [w for w in wanted_words if str(w).lower() in answer]
+        opened = [r for r in last["tool_results"] if r["tool"] in OPENING_TOOLS]
+        return {
+            "pass": bool(hits),
+            "answer_grounded": bool(hits),
+            "answer_hits": hits,
+            "reader_tools": [r["tool"] for r in opened],
+        }
     reader_results = [r for r in last["tool_results"] if r["tool"] in OPENING_TOOLS]
     if case["expect"] is None:
         opened = [r for t in turns for r in t["tool_results"] if r["tool"] in OPENING_TOOLS]
@@ -876,7 +938,12 @@ def load_cases_file(path: str | Path) -> list[dict[str, Any]]:
         if tier not in (1, 2, 3):
             raise ValueError(f"{cid}: tier must be 1, 2 or 3")
         turns = [
-            (str(t["text"]), bool(t.get("attach", False)), bool(t.get("explicit_material", False)))
+            (
+                str(t["text"]),
+                bool(t.get("attach", False)),
+                bool(t.get("explicit_material", False)),
+                *([dict(t["viewport"])] if isinstance(t.get("viewport"), dict) else []),
+            )
             for t in row.get("turns") or []
         ]
         if not turns:
@@ -1103,7 +1170,9 @@ async def main_async(args: argparse.Namespace) -> int:
         session_id: str | None = None
         attachment_id = ""
         turns: list[dict[str, Any]] = []
-        for text, attach, explicit in case["turns"]:
+        for turn_spec in case["turns"]:
+            text, attach, explicit = turn_spec[:3]
+            viewport = turn_spec[3] if len(turn_spec) > 3 else None
             attachment = (
                 {
                     "type": "file",
@@ -1131,6 +1200,7 @@ async def main_async(args: argparse.Namespace) -> int:
                 session_id=session_id,
                 attachment=attachment,
                 material_id=material_id,
+                viewport=viewport,
             )
             result["seconds"] = round(time.monotonic() - started, 1)
             session_id = result["session_id"]

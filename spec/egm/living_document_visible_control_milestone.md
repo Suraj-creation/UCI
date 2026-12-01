@@ -426,3 +426,9 @@ Implemented by an agent; reviewed here.
 - Three reducer cases and an extended Show/Back case. Removing either fix fails its tests.
 - `check:fast` exit 0.
 - Harness with `LD_HARNESS_ASSERT=1`: 22/22, with the new assertion "a reopen with nothing held resumes following" true; agreement 190/190; S1, S2, S2c, S2d, S3 and S4 all 0; the chip, Show and Back pass.
+
+**Live run 2 plan (written 2026-12-01, before running): the remaining 4 of the 14 turns.** Case `10_ask_about_this` ×2. Each run is two turns: an attach-only setup turn, then "Why is this true? Give me an everyday example." with the explicit material and `reading_viewport {locator: 3, selection: <the semantic-memory definition>}`, as the chat sends after "Ask about this".
+- **Pass:** the answer speaks of the selected passage's subject ("semantic" or "general knowledge"), although the question names no topic.
+- **Spares:** this uses the two spares; the cap stays at 14.
+- **Scope:** the browser half (the chip, the request fields, no cross-session leak) is checked in the harness with `[[e2e:ask-echo]]`, not with live turns.
+- **Same isolated-home setup as run 1:** a settings copy, deleted after.
