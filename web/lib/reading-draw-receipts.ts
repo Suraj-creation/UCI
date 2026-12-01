@@ -398,6 +398,38 @@ export function usePeekDrawReceipt({
   useEffect(() => {
     measureRef.current();
   }, [sessionId, turnId, targetId, paint]);
+  // A page can report its paint before its mark is laid out: when the card is
+  // resized mid-paint (the panel going back to the side widens the chat), the
+  // spans arrive a render later and nothing the effect above watches changes.
+  // Until the card has been seen, measure again when the mark's spans appear
+  // or the card's layout moves.
+  useEffect(() => {
+    const element = root.current;
+    if (!element || !targetId) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopLayout: () => void = () => undefined;
+    const observer =
+      typeof MutationObserver === "function"
+        ? new MutationObserver(() => schedule())
+        : null;
+    const stop = () => {
+      observer?.disconnect();
+      stopLayout();
+    };
+    const run = () => {
+      timer = undefined;
+      if (measureRef.current() === "visible") stop();
+    };
+    function schedule() {
+      if (timer === undefined) timer = setTimeout(run, 16);
+    }
+    observer?.observe(element, { childList: true, subtree: true });
+    stopLayout = watchLayout(element, schedule);
+    return () => {
+      stop();
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [root, targetId]);
   useEffect(() => {
     const element = root.current;
     if (!element || !targetId || paint !== "canvas") return;
