@@ -310,5 +310,11 @@ describe("the held-target chip (F2 rule 2)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     await waitFor(() => expect(screen.getByTestId("doc").dataset.locator).toBe("8"));
+    // Back is the user's own navigation: following stops, so the agent's next
+    // target is held for them instead of moving them off the page they chose.
+    expect(harness.state.follow).toBe(false);
+    act(() => harness.dispatch(goto(15)));
+    expect(screen.getByTestId("doc").dataset.locator).toBe("8");
+    expect(harness.state.pending).toMatchObject({ locator: 15 });
   });
 });

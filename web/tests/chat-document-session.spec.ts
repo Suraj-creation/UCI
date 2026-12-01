@@ -622,6 +622,37 @@ describe("the user put the document away (F2 rule 5)", () => {
     expect(wide.heldCount).toBe(1);
   });
 
+  it("a reopen with nothing held restores following as it was before the minimise (owner decision)", () => {
+    const followed = run(goto({ locator: 2, presentation: "focused" }), present("minimized"));
+    expect(followed.follow).toBe(false);
+    const reopened = documentSessionReducer(followed, present("focused"));
+    expect(reopened).toMatchObject({ userHidden: false, follow: true, pending: null, heldCount: 0 });
+    // So the agent's next target moves the view again.
+    const next = documentSessionReducer(reopened, goto({ locator: 9 }));
+    expect(next.target).toMatchObject({ locator: 9 });
+    expect(next.pending).toBeNull();
+  });
+
+  it("a reopen never overrides a scroll the user made before minimising", () => {
+    const scrolled = run(
+      goto({ locator: 2, presentation: "focused" }),
+      { type: "user_navigated" },
+      present("minimized"),
+    );
+    const reopened = documentSessionReducer(scrolled, present("focused"));
+    expect(reopened.follow).toBe(false);
+    expect(reopened.userHidden).toBe(false);
+  });
+
+  it("a second minimise keeps what the first one saw", () => {
+    const twice = run(
+      goto({ locator: 2, presentation: "focused" }),
+      present("minimized"),
+      present("minimized"),
+    );
+    expect(documentSessionReducer(twice, present("focused")).follow).toBe(true);
+  });
+
   it("Open document and Show hand the view back and clear the count", () => {
     const held = run(goto({ presentation: "focused" }), present("minimized"), goto({ locator: 7 }));
     const opened = documentSessionReducer(held, {

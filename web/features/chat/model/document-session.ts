@@ -90,6 +90,13 @@ export interface DocumentSessionState {
   userHidden: boolean;
   /** Agent targets held in `pending` since it was last empty (the chip's count). */
   heldCount: number;
+  /**
+   * Whether the user was following when they minimised. A reopen with nothing
+   * held restores it (owner decision, 2026-12-01): putting the panel away and
+   * back is not a reason to stop following, and never overrides a scroll the
+   * user made before minimising.
+   */
+  followBeforeHide: boolean;
 }
 
 export type DocumentSessionAction =
@@ -128,6 +135,7 @@ export const INITIAL_DOCUMENT_SESSION: DocumentSessionState = {
   seq: 0,
   userHidden: false,
   heldCount: 0,
+  followBeforeHide: false,
 };
 
 /** Presentations that show the document in the side panel. */
@@ -353,15 +361,31 @@ export function documentSessionReducer(
       }
       if (action.presentation === "minimized") {
         return present(
-          { ...state, pendingPresentation: null, follow: false, userHidden: true },
+          {
+            ...state,
+            pendingPresentation: null,
+            follow: false,
+            userHidden: true,
+            // A second minimise (already hidden) keeps what the first saw.
+            followBeforeHide: state.userHidden ? state.followBeforeHide : state.follow,
+          },
           "minimized",
         );
       }
       // The user's own choice of size (or reopening the panel) shows the
-      // document again and supersedes any held agent request. Follow stays as
-      // it was: what was held while hidden is offered, not applied.
+      // document again and supersedes any held agent request. What was held
+      // while hidden is offered (the chip), not applied, so follow stays off;
+      // with nothing held, a reopen restores following as it was before the
+      // minimise.
       return present(
-        { ...state, pendingPresentation: null, userHidden: false },
+        {
+          ...state,
+          pendingPresentation: null,
+          userHidden: false,
+          ...(state.userHidden && !state.pending
+            ? { follow: state.followBeforeHide }
+            : {}),
+        },
         action.presentation,
       );
     case "user_navigated":

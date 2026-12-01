@@ -410,3 +410,19 @@ Implemented by an agent; reviewed here.
 - Back restores the page, not the scroll position.
 - A held target with the same passage id as the one on screen shares its receipt key.
 - About 0.55 KB of new English strings may land in eager JS, because `en/app.json` loads on every route. This is estimated, not measured.
+
+### Owner decisions (2026-12-01)
+
+1. **Reopen with nothing held resumes following.** After a minimise and reopen, when nothing was held, the agent's next target moves the view as before. Implemented as restoring the follow state from before the minimise, so a reopen never overrides an earlier scroll by the user. If something was held, the chip comes first, as built.
+2. **Item 9 (reader state sent with every chat turn) moves to milestone 3**, where source handles make the document explicit. Agreed exception to milestone 2.
+
+### B1 follow-up: owner decision and the Back gap (2026-12-01)
+
+**Changes.**
+- A minimise records `followBeforeHide`. A user reopen while hidden with nothing held restores it, so following resumes and a scroll made before the minimise is never overridden. With something held, the chip comes first, as before.
+- Back, Forward and a history pick in the chat reader now call `onUserNavigate`. Following stops, so the agent's next target is held rather than moving the user off the page they returned to.
+
+**Tests.**
+- Three reducer cases and an extended Show/Back case. Removing either fix fails its tests.
+- `check:fast` exit 0.
+- Harness with `LD_HARNESS_ASSERT=1`: 22/22, with the new assertion "a reopen with nothing held resumes following" true; agreement 190/190; S1, S2, S2c, S2d, S3 and S4 all 0; the chip, Show and Back pass.

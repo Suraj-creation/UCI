@@ -1259,8 +1259,10 @@ test.describe("living document receipts harness (fixture)", () => {
         await page.getByRole("button", { name: "Activity", exact: true }).click({ timeout: 5_000 });
         await expect(panel).toHaveAttribute("data-open", "true", { timeout: 5_000 }).catch(() => undefined);
         step.reopened = await tracker.checkpoint(page, `turn ${i + 2}: reopened`);
-        // The minimise took the view (slice B): the user hands it back before
-        // the next turn, so that turn's target is shown, not held.
+        // Owner decision (2026-12-01): a reopen with nothing held resumes
+        // following as it was before the minimise, so no Follow pill shows.
+        step.follow_resumed = (await followPill(page).count()) === 0;
+        // Kept for robustness: a no-op when following resumed.
         step.handed_back = await handBack(page);
         steps.push(step);
         mergeReport("presentation", { records, steps, partial: true });
@@ -2104,6 +2106,7 @@ test.describe("living document receipts harness (fixture)", () => {
         back_to_side: step("back_to_side"),
         minimised: { ...step("minimised"), note: "visible here is expected false (hidden)" },
         reopened: step("reopened"),
+        follow_resumed_on_reopen: steps.length > 0 && steps.every((s) => s.follow_resumed === true),
       },
       heading_peek: rate((heading.records ?? []).map((r) => r.peek)),
       // Harness health: a turn that emitted no target is not in any rate.
@@ -2181,6 +2184,10 @@ test.describe("living document receipts harness (fixture)", () => {
     }
     expect.soft(aggregate.control.S2c_card_shows_passage, "slice B: after a close, the card shows the passage").toBe(true);
     expect.soft(aggregate.control.S2d_chip, "slice B: reopened on page X, the chip offers page Y with count 1").toBe(true);
+    expect.soft(
+      aggregate.presentation_changes.follow_resumed_on_reopen,
+      "owner decision: a reopen with nothing held resumes following (no Follow pill)",
+    ).toBe(true);
     expect.soft(aggregate.control.chip.ok, "slice B: the chip's page and count, Show, Back (F2 rules 2-3)").toBe(true);
     // Criteria 1-2: every (target, surface) either side reported, on every case.
     expect.soft(agreement.measured, "criterion 1: the harness measured receipts-bearing pairs").toBeGreaterThan(0);

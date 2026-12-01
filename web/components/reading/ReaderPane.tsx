@@ -569,9 +569,12 @@ export function ReaderPane({
       setLocationHistory(next);
       setShowHistory(false);
       markUserMove(entry.materialId);
+      // The user's own navigation: in chat it stops following the agent, as a
+      // scroll does, so the agent's next target does not move them on.
+      guidedUserNavigate?.();
       void openHistoryEntry(entry, "replay");
     },
-    [locationHistory, markUserMove, openHistoryEntry],
+    [guidedUserNavigate, locationHistory, markUserMove, openHistoryEntry],
   );
 
   const stepHistory = useCallback(
@@ -582,9 +585,10 @@ export function ReaderPane({
       if (!entry) return;
       setLocationHistory(next);
       markUserMove(entry.materialId);
+      guidedUserNavigate?.();
       void openHistoryEntry(entry, "replay");
     },
-    [locationHistory, markUserMove, openHistoryEntry],
+    [guidedUserNavigate, locationHistory, markUserMove, openHistoryEntry],
   );
 
   useEffect(() => {
