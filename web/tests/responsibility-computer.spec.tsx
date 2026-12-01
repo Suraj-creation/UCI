@@ -44,13 +44,13 @@ const ownerRun = {
   stage: 'blank',
 }
 const qualification = '1'.repeat(64)
-const view = (run: object | null, scope = 1, readOnly = false, available = true) =>
+const view = (run: object | null, scope = 1, readOnly = false, available = true, sessionControl: object | null = null) =>
   Response.json({
     responsibility_id: parentId,
     scope_version: scope,
     control_version: scope,
     read_only: readOnly,
-    session_control: null,
+    session_control: sessionControl,
     can_start: run === null && !readOnly && available,
     start_blocked: readOnly ? 'read_only' : !available ? 'computer_runtime_unavailable' : run === null ? null : 'computer_busy',
     missing_capabilities: [],
@@ -120,6 +120,48 @@ it('hides the panel and stops polling on an unsupported store', async () => {
   await act(async () => vi.advanceTimersByTimeAsync(30_000))
   expect(fetchMock).toHaveBeenCalledTimes(1)
   expect(region()).toBeNull()
+})
+
+it('keeps the confirmed controller in contact when status reads are busy, and stops on scope loss', async () => {
+  vi.useFakeTimers()
+  const intervalId = parentId
+  let runtimeReads = 0
+  fetchMock.mockImplementation(async (path, request) => {
+    if (path.includes('/control-heartbeat')) {
+      expect(posted(request)).toEqual({ run_id: runId, interval_id: intervalId })
+      return new Response(null, { status: 204 })
+    }
+    return ++runtimeReads === 1
+      ? view(ownerRun, 1, false, true, { role: 'controller', interval_id: intervalId })
+      : new Response(null, { status: 503 })
+  })
+  const screenTree = render(panel())
+  await act(async () => vi.advanceTimersByTimeAsync(13_000))
+  expect(posts()).toHaveLength(4)
+  expect(runtimeReads).toBeGreaterThan(1)
+
+  screenTree.rerender(panel({ gate: { ...gate, current: () => false } }))
+  await act(async () => vi.advanceTimersByTimeAsync(20_000))
+  expect(posts()).toHaveLength(4)
+})
+
+it('hides the previous worksheet as soon as a heartbeat confirms access was withdrawn', async () => {
+  vi.useFakeTimers()
+  let replyToHeartbeat: (reply: Response) => void = () => { throw new Error('Expected a pending heartbeat') }
+  fetchMock.mockImplementation(async (path) => {
+    if (path.includes('/control-heartbeat')) {
+      return new Promise<Response>(resolve => { replyToHeartbeat = resolve })
+    }
+    return view({ ...ownerRun, draft: 'Private draft' }, 1, false, true, { role: 'controller', interval_id: parentId })
+  })
+  render(panel())
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByDisplayValue('Private draft')).toBeVisible()
+  await act(async () => { replyToHeartbeat(new Response(null, { status: 403 })) })
+  expect(region()).toBeNull()
+  expect(screen.queryByDisplayValue('Private draft')).toBeNull()
+  await act(async () => vi.advanceTimersByTimeAsync(20_000))
+  expect(fetchMock).toHaveBeenCalledTimes(2)
 })
 
 it('waits for confirmed takeover and generates only after the server saves the fixture form', async () => {

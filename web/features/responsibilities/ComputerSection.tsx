@@ -47,6 +47,7 @@ type Monitor = {
   working: Set<CommandLane>
   refresh: (invalidate?: boolean) => void
   hide: () => void
+  clearContact: () => void
 }
 type Notice = 'confirmed' | 'takeoverSaved' | 'cancelSaved' | 'refused' | 'downloadFailed'
 
@@ -223,11 +224,14 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
 
   useLayoutEffect(() => {
     const lifetime = new AbortController()
-    const watch: Monitor = { signal: lifetime.signal, refresh, hide, view: null, generation: 0, working: new Set() }
+    const watch: Monitor = {
+      signal: lifetime.signal, refresh, hide, clearContact, view: null, generation: 0, working: new Set(),
+    }
     monitor.current = watch
     let request: AbortController | undefined
     let timer: number | undefined
-    let lastHeartbeat = 0
+    let heartbeatTimer: number | undefined
+    let contact: { run: string; interval: string; requests: AbortController; until: number } | undefined
 
     function publish(next: Read) {
       watch.view = next.kind === 'ready' ? next.view : null
@@ -238,9 +242,15 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
       request?.abort()
       request = undefined
     }
+    function clearContact() {
+      window.clearTimeout(heartbeatTimer)
+      contact?.requests.abort()
+      contact = undefined
+    }
     function hide() {
       lifetime.abort()
       clearRead()
+      clearContact()
       publish({ kind: 'hidden' })
     }
     function live() {
@@ -249,27 +259,70 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
       hide()
       return false
     }
+    async function renewContact(confirmed: NonNullable<typeof contact>) {
+      if (contact !== confirmed || !live() || document.hidden) return
+      if (Date.now() >= confirmed.until) {
+        clearContact()
+        return
+      }
+      let delay = 4_000
+      try {
+        await keepComputerControl(owner, id, confirmed.run, confirmed.interval, confirmed.requests.signal)
+        confirmed.until = Date.now() + 15_000
+      } catch (error) {
+        if (confirmed.requests.signal.aborted || !live()) return
+        if (computerAccessDenied(error) || (error instanceof ReadFailure && error.status === 404)) {
+          hide()
+          return
+        }
+        if (error instanceof ReadFailure && error.status === 409) {
+          clearContact()
+          publish({ kind: 'checking' })
+          refresh(true)
+          return
+        }
+        delay = 750
+      }
+      if (contact === confirmed && !document.hidden && live()) {
+        heartbeatTimer = window.setTimeout(() => void renewContact(confirmed), delay)
+      }
+    }
+    function observeController(value: ComputerView) {
+      const run = value.run
+      const controller = value.session_control
+      if (!run || controller?.role !== 'controller' || !controller.interval_id ||
+          value.read_only || !value.runtime.available || run.mode !== 'owner' ||
+          !['owner_control', 'queued', 'executing'].includes(run.status)) {
+        clearContact()
+        return
+      }
+      if (contact?.run === run.run_id && contact.interval === controller.interval_id) return
+      clearContact()
+      contact = {
+        run: run.run_id,
+        interval: controller.interval_id,
+        requests: new AbortController(),
+        until: Date.now() + 15_000,
+      }
+      void renewContact(contact)
+    }
     async function poll() {
       if (!live() || document.hidden || request) return
       const next = new AbortController()
       const generation = watch.generation
       request = next
-      let delay = 10_000
+      let delay = contact ? 3_000 : 10_000
       try {
         const value = await readComputer(owner, id, next.signal)
         if (next.signal.aborted || !live() || document.hidden || generation !== watch.generation) return
         if (value.scope_version !== scope || value.control_version !== control) {
+          clearContact()
           publish({ kind: 'checking' })
           return
         }
-        if (value.run && value.session_control?.role === 'controller' && value.session_control.interval_id &&
-            !value.read_only && value.runtime.available && Date.now() - lastHeartbeat >= 4_000) {
-          await keepComputerControl(owner, id, value.run.run_id, value.session_control.interval_id, next.signal)
-          if (next.signal.aborted || !live() || document.hidden || generation !== watch.generation) return
-          lastHeartbeat = Date.now()
-        }
+        observeController(value)
         publish({ kind: 'ready', view: value })
-        if (value.run && pollFast(value.run)) delay = 2_000
+        if (value.run && pollFast(value.run)) delay = value.session_control ? 3_000 : 2_000
       } catch (error) {
         if (next.signal.aborted || !live() || generation !== watch.generation) return
         if (computerAccessDenied(error) || (error instanceof ReadFailure && error.status === 404))
@@ -304,6 +357,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
       if (!live()) return
       if (document.hidden) {
         clearRead()
+        clearContact()
         watch.generation += 1
         publish({ kind: 'checking' })
       } else refresh()
@@ -321,6 +375,7 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
     return () => {
       lifetime.abort()
       clearRead()
+      clearContact()
       monitor.current = null
       window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, boundary)
       window.removeEventListener('popstate', boundary)
@@ -376,6 +431,9 @@ function ComputerPanel({ gate, record, writeDisabled, viewHref, focused }: Props
     if (result === 'denied') {
       watch.hide()
       return
+    }
+    if (result === 'confirmed' && (original.operation === 'handback' || original.operation === 'cancel')) {
+      watch.clearContact()
     }
     if (result !== 'unresolved') {
       try {

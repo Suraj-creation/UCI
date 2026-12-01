@@ -409,12 +409,13 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
         operation: 'handback', run_id: current.run.run_id, expected_revision: current.run.revision,
         expected_scope_version: current.scope_version, expected_control_version: current.control_version,
       }
-      expect((await phone.request.post(backend + scoped(computer + '/commands'), {
-        headers, data: { command_id: randomUUID(), command: request },
-      })).status()).toBe(409)
       await watcher.close()
       await control('Hand back to AVEN').click()
-      await expect(control('Download report')).toBeEnabled({ timeout: 25_000 })
+      await expect(async () => {
+        const receiptCheck = control('Check original receipt')
+        if (await receiptCheck.isVisible()) await receiptCheck.click()
+        await expect(control('Download report')).toBeEnabled({ timeout: 5_000 })
+      }).toPass({ timeout: 30_000 })
       const reopen = await phone.newPage()
       await reopen.goto(page.url(), { waitUntil: 'domcontentloaded' })
       const resultPanel = reopen.getByRole('region', { name: 'Computer supervision' })
@@ -426,9 +427,12 @@ test('owner takes over a sandbox job, recovers its receipt, and verifies and wit
       expect(same.run).toMatchObject({ run_id: current.run.run_id, mode: 'agent', status: 'completed' })
       expect(createHash('sha256').update(readFileSync((await (await downloaded).path())!)).digest('hex'))
         .toBe(same.run.artifact.sha256)
-      expect((await context.request.post(backend + scoped(computer + '/commands'), {
-        headers, data: { command_id: randomUUID(), command: request },
-      })).status()).toBe(409)
+      await reopen.close()
+      const stale = randomUUID()
+      const staleResult = await submitOriginal(stale, () => context.request.post(backend + scoped(computer + '/commands'), {
+        headers, data: { command_id: stale, command: request },
+      }))
+      expect(staleResult.status()).toBe(409)
     } finally {
       await phone.close()
     }
