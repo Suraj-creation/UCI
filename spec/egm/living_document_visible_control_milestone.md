@@ -342,3 +342,21 @@ With a held or hidden panel this would have produced a false "was not seen" line
 **Noted, not changed.** 55 of 63 panel `hidden` posts are the frame before the panel slides in, followed by `visible` within 1 s. The fold is last-write-wins with sticky `ever_visible`, so the stored outcome is right, but each costs a request. A settle delay before posting `hidden` would remove them.
 
 **Rerun:** `cd web && LD_HARNESS_ASSERT=1 node scripts/e2e-fixture-stack.mjs --living-document` (about 8 min).
+
+### B0. Eager budget recovered (2026-12-01)
+
+`ChatWorkspace.tsx` and `MasteryStudy.tsx` imported `buildSessionActivity` through a re-export in `SessionActivityPanel.tsx`. That pulled the activity panel body, its book API and icons into the eager `/chat` graph. Both now import it from `@/lib/session-activity`.
+
+Measured on a production build (throwaway dist dir; the copy of `route_budgets.mjs` prints two decimals):
+
+| Route | Before | After |
+| --- | --- | --- |
+| `/chat`, `/chat/[sessionId]` | 1,019.99 KB | **1,005.47 KB** (−14.52 KB) |
+| Mastery session | 933.85 KB | 919.32 KB |
+
+The behaviour is unchanged: `check:fast` exit 0, and a full harness run with `LD_HARNESS_ASSERT=1` gave 20/20, agreement 179/179, and the same counts.
+
+The `/chat` headroom is now 14.53 KB. Further candidates from the same investigation, not taken:
+- the dead replay branches in `ChatStateAdapter.sendMessage` (536 B);
+- `gotoLocator` duplicating `readerPeekFrom` (about 200 B);
+- framer-motion's engine through `ComposerResources` (about 26 KB, needs an animation-parity check).
