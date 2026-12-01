@@ -306,3 +306,22 @@ def test_access_is_enforced_before_the_material_is_looked_up(book, client, monke
         lambda: {"reading": {"material_ids": [book.material_id]}},
     )
     assert client.get(_url(evidence_id)).status_code == 200
+
+
+def test_revision_routes_enforce_learning_material_access(book, client, monkeypatch) -> None:
+    # They used to read any material's retained revisions without the check
+    # every other material route makes.
+    revisions = f"/api/reading/materials/{book.material_id}/revisions"
+    unit = f"{revisions}/1/units/1"
+    monkeypatch.setattr(
+        "deeptutor.multi_user.learning_access.current_learning_policy",
+        lambda: {"reading": {"material_ids": ["someone-else"]}},
+    )
+    assert client.get(revisions).status_code == 403
+    assert client.get(unit).status_code == 403
+
+    monkeypatch.setattr(
+        "deeptutor.multi_user.learning_access.current_learning_policy",
+        lambda: {"reading": {"material_ids": [book.material_id]}},
+    )
+    assert client.get(revisions).status_code == 200

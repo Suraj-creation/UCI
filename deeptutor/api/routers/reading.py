@@ -1431,6 +1431,7 @@ async def list_material_revisions(material_id: str) -> list[dict[str, Any]]:
     """Prior immutable snapshots retained when a URL is cleaned/refetched."""
     store = _store()
     try:
+        assert_learning_material(material_id)
         return [row.to_dict() for row in store.revisions(material_id)]
     except Exception as exc:
         raise _http_error(exc) from exc
@@ -1443,6 +1444,7 @@ async def list_material_revisions(material_id: str) -> list[dict[str, Any]]:
 async def get_revision_unit(material_id: str, revision: int, locator: int) -> UnitText:
     store = _store()
     try:
+        assert_learning_material(material_id)
         manifest = next(
             (row for row in store.revisions(material_id) if row.revision == revision),
             None,

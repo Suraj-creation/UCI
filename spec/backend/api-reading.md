@@ -53,8 +53,8 @@ Transport boundary: 55 explicit mounted method/path registrations. The table bel
 | DELETE | `/api/reading/materials/{material_id}` | `[deeptutor/api/routers/reading.py:delete_material]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material_mutation` |
 | GET | `/api/reading/materials/{material_id}/transcript` | `[deeptutor/api/routers/reading.py:get_transcript]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | GET | `/api/reading/materials/{material_id}/units/{locator}` | `[deeptutor/api/routers/reading.py:get_unit]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
-| GET | `/api/reading/materials/{material_id}/revisions` | `[deeptutor/api/routers/reading.py:list_material_revisions]` | mount: `require_learning_surface` |
-| GET | `/api/reading/materials/{material_id}/revisions/{revision}/units/{locator}` | `[deeptutor/api/routers/reading.py:get_revision_unit]` | mount: `require_learning_surface` |
+| GET | `/api/reading/materials/{material_id}/revisions` | `[deeptutor/api/routers/reading.py:list_material_revisions]` | mount: `require_learning_surface`; `assert_learning_material` (403) |
+| GET | `/api/reading/materials/{material_id}/revisions/{revision}/units/{locator}` | `[deeptutor/api/routers/reading.py:get_revision_unit]` | mount: `require_learning_surface`; `assert_learning_material` (403) |
 | GET | `/api/reading/materials/{material_id}/raw` | `[deeptutor/api/routers/reading.py:get_raw]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | GET | `/api/reading/materials/{material_id}/render` | `[deeptutor/api/routers/reading.py:get_render]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
 | GET | `/api/reading/materials/{material_id}/assets/{asset_name}` | `[deeptutor/api/routers/reading.py:get_snapshot_asset]` | mount: `require_learning_surface`; local policy/scope calls: `assert_learning_material` |
