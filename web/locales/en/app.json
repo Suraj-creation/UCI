@@ -5647,5 +5647,9 @@
   "{{page}}, {{pdf}}": "{{page}}, {{pdf}}",
   "printed page {{label}} appears more than once in this file": "printed page {{label}} appears more than once in this file",
   "Page {{label}}, PDF page {{n}} of {{total}}": "Page {{label}}, PDF page {{n}} of {{total}}",
-  "p. {{label}} · {{n}} / {{total}}": "p. {{label}} · {{n}} / {{total}}"
+  "p. {{label}} · {{n}} / {{total}}": "p. {{label}} · {{n}} / {{total}}",
+  "Found on p. {{page}} · Show ({{count}})": "Found on p. {{page}} · Show ({{count}})",
+  "Found: {{unit}} {{page}} · Show ({{count}})": "Found: {{unit}} {{page}} · Show ({{count}})",
+  "{{count}} passages found while you were reading_one": "{{count}} passage found while you were reading. Show goes to it; Back returns here.",
+  "{{count}} passages found while you were reading_other": "{{count}} passages found while you were reading. Show goes to the latest; Back returns here."
 }

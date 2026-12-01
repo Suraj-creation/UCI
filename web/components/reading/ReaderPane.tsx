@@ -39,6 +39,7 @@ import {
   type AnnotationItem,
   type MaterialDetail,
   type ReadingBookmark,
+  type UnitKind,
 } from "@/lib/reading-api";
 import { AnnotationList } from "./AnnotationList";
 import { AnnotationPopover, type PopoverAiAction } from "./AnnotationPopover";
@@ -161,6 +162,13 @@ export interface ReaderPaneProps {
     /** The material the host's `externalJump` belongs to. */
     materialId: string;
     follow: boolean;
+    /**
+     * The latest agent target held while the user is not following: its page
+     * as the user reads it (printed label, else the PDF page), how many
+     * targets were held, and the unit when it is not a page. The Follow pill
+     * then reads "Found on p. N · Show (n)"; Show applies it.
+     */
+    held?: { page: string; count: number; unit?: UnitKind } | null;
     onFollowChange: (next: boolean) => void;
     onUserNavigate: () => void;
   };
@@ -1450,14 +1458,50 @@ export function ReaderPane({
 
         {guided && !guided.follow && material && (
           // The user took the view over; this hands it back to the agent.
-          <button
-            type="button"
-            onClick={() => guided.onFollowChange(true)}
-            className="absolute left-1/2 top-3 z-20 inline-flex min-h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] px-3 text-[12px] font-medium text-[var(--foreground)] shadow-md transition hover:bg-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
-          >
-            <Crosshair size={13} className="text-[var(--primary)]" />
-            {t("Follow")}
-          </button>
+          // With a target held meanwhile it is the suggestion (F2 rule 2):
+          // where it was found and how many, and Show goes there (Back, in
+          // the header, returns to where the user was).
+          <div className="absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2">
+            {(() => {
+              const held = guided.held;
+              const pill = (
+                <button
+                  type="button"
+                  data-follow-pill=""
+                  data-held-count={held ? held.count : undefined}
+                  data-held-page={held ? held.page : undefined}
+                  onClick={() => guided.onFollowChange(true)}
+                  className="inline-flex min-h-9 min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--background)] px-3 text-[12px] font-medium text-[var(--foreground)] shadow-md transition hover:bg-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+                >
+                  <Crosshair size={13} className="shrink-0 text-[var(--primary)]" />
+                  <span className="truncate">
+                    {!held
+                      ? t("Follow")
+                      : held.unit
+                        ? t("Found: {{unit}} {{page}} · Show ({{count}})", {
+                            unit: t(unitLabel(held.unit)),
+                            page: held.page,
+                            count: held.count,
+                          })
+                        : t("Found on p. {{page}} · Show ({{count}})", {
+                            page: held.page,
+                            count: held.count,
+                          })}
+                  </span>
+                </button>
+              );
+              return held ? (
+                <Tooltip
+                  label={t("{{count}} passages found while you were reading", { count: held.count })}
+                  className="min-w-0 max-w-full"
+                >
+                  {pill}
+                </Tooltip>
+              ) : (
+                pill
+              );
+            })()}
+          </div>
         )}
 
         {material && ownAnnotationList && showAnnotations && (

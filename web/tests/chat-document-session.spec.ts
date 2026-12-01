@@ -465,3 +465,222 @@ describe("carried across the first-session remount", () => {
     expect(documentSessionReducer(live, { type: "resume_carried", session: older })).toBe(live);
   });
 });
+
+describe("the user put the document away (F2 rule 5)", () => {
+  const present = (presentation: DocumentSessionState["presentation"]): DocumentSessionAction => ({
+    type: "present",
+    presentation,
+  });
+  const agentPresent = (presentation: DocumentSessionState["presentation"]): DocumentSessionAction => ({
+    type: "agent",
+    payload: { reader_action: "present", material_id: "abc12345", presentation },
+  });
+
+  it("a user minimise takes control: follow off, nothing revealed", () => {
+    const open = run(goto({ presentation: "focused" }));
+    const minimised = documentSessionReducer(open, present("minimized"));
+    expect(minimised.presentation).toBe("minimized");
+    expect(minimised.follow).toBe(false);
+    expect(minimised.userHidden).toBe(true);
+    expect(minimised.reveal).toBe(open.reveal);
+    expect(minimised.target).toBe(open.target);
+  });
+
+  it("an agent goto asking for the panel is held under a minimised panel: the reader does not move, nothing reopens", () => {
+    const minimised = run(goto({ presentation: "focused" }), present("minimized"));
+    const later = documentSessionReducer(minimised, goto({ locator: 12, presentation: "focused" }));
+    expect(later.presentation).toBe("minimized");
+    expect(later.reveal).toBe(minimised.reveal);
+    expect(later.target).toBe(minimised.target);
+    expect(later.pending).toMatchObject({ locator: 12 });
+    expect(later.pendingPresentation).toBe("focused");
+    expect(later.heldCount).toBe(1);
+    expect(later.userHidden).toBe(true);
+  });
+
+  it("an agent present focused or workspace is held too; tidying (minimise, close) still applies", () => {
+    const minimised = run(goto({ presentation: "focused" }), present("minimized"));
+    for (const size of ["focused", "workspace"] as const) {
+      const held = documentSessionReducer(minimised, agentPresent(size));
+      expect(held.presentation).toBe("minimized");
+      expect(held.reveal).toBe(minimised.reveal);
+      expect(held.pendingPresentation).toBe(size);
+    }
+    expect(documentSessionReducer(minimised, agentPresent("closed")).presentation).toBe("closed");
+    const open = run(goto({ presentation: "focused" }), { type: "user_navigated" });
+    expect(documentSessionReducer(open, agentPresent("minimized")).presentation).toBe("minimized");
+  });
+
+  it("a user close takes control and keeps it across the reset", () => {
+    const open = run(goto({ presentation: "focused" }));
+    const closed = documentSessionReducer(open, present("closed"));
+    expect(hasDocumentTab(closed)).toBe(false);
+    expect(closed.materialId).toBeNull();
+    expect(closed.follow).toBe(false);
+    expect(closed.userHidden).toBe(true);
+    expect(closed.seq).toBe(open.seq);
+    expect(closed.reveal).toBe(open.reveal);
+    // Acted on: a session carried across the first-visit remount never overwrites it.
+    expect(closed).not.toEqual(INITIAL_DOCUMENT_SESSION);
+    expect(documentSessionReducer(closed, { type: "resume_carried", session: open })).toBe(closed);
+  });
+
+  it("after a close, an agent goto asking for the panel is the inline card only", () => {
+    const closed = run(goto({ presentation: "focused" }), present("closed"));
+    for (const presentation of ["focused", "workspace", "minimized", "peek", undefined] as const) {
+      const next = documentSessionReducer(closed, goto({ locator: 3, presentation }));
+      expect(next.presentation).toBe("peek");
+      expect(hasDocumentTab(next)).toBe(false);
+      expect(next.reveal).toBe(closed.reveal);
+      expect(next.follow).toBe(false);
+      expect(next.userHidden).toBe(true);
+      expect(next.pending).toBeNull();
+      expect(next.heldCount).toBe(0);
+    }
+  });
+
+  it("after a close, a peek goto does not turn follow back on for the next focused one", () => {
+    const state = run(
+      goto({ presentation: "focused" }),
+      present("closed"),
+      goto({ locator: 2 }),
+      goto({ locator: 3, presentation: "focused" }),
+      agentPresent("focused"),
+      agentPresent("workspace"),
+      goto({ material_id: "def67890", locator: 4, presentation: "workspace" }),
+    );
+    expect(state.presentation).toBe("peek");
+    expect(hasDocumentTab(state)).toBe(false);
+    expect(state.follow).toBe(false);
+    expect(state.userHidden).toBe(true);
+    expect(state.reveal).toBe(1);
+  });
+
+  it("no agent action brings the document forward while the user has it put away (the reopen effect's guard)", () => {
+    // The panel's reopen effect turns a reveal-opened panel over a minimised
+    // document into a user `present focused`, which clears `userHidden`. The
+    // agent can reach it only by bumping `reveal`: it never does here.
+    const actions: DocumentSessionAction[] = [
+      goto({ presentation: "focused" }),
+      goto({ presentation: "workspace" }),
+      goto({ presentation: "minimized" }),
+      goto({ presentation: "peek" }),
+      goto({}),
+      goto({ material_id: "def67890", presentation: "focused" }),
+      goto({ material_id: "def67890", presentation: "workspace" }),
+      {
+        type: "agent",
+        payload: { reader_action: "annotate", material_id: "abc12345", locator: 4, quote: "q", presentation: "focused" },
+      },
+      agentPresent("focused"),
+      agentPresent("workspace"),
+      agentPresent("minimized"),
+      agentPresent("peek"),
+    ];
+    const hidden = [
+      run(goto({ presentation: "focused" }), present("minimized")),
+      run(goto({ presentation: "workspace" }), { type: "user_navigated" }, present("minimized")),
+      run(goto({ presentation: "focused" }), present("closed")),
+      run(goto({ presentation: "focused" }), present("closed"), goto({ locator: 2 })),
+    ];
+    for (const start of hidden) {
+      const closed = !hasDocumentTab(start);
+      let state = start;
+      for (const action of actions) {
+        state = documentSessionReducer(state, action);
+        expect(state.reveal).toBe(start.reveal);
+        expect(state.userHidden).toBe(true);
+        expect(state.follow).toBe(false);
+        expect(isPanel(state.presentation)).toBe(false);
+        // After a close the agent does not bring a tab back, not even a minimised one.
+        if (closed) expect(hasDocumentTab(state)).toBe(false);
+      }
+    }
+  });
+
+  it("the user's own size choice (the reopen) shows the document and offers what was held", () => {
+    // S2d: minimise on page 2, the agent points at page 7, the user reopens.
+    const opened = run(goto({ locator: 2, presentation: "focused" }));
+    const held = run(
+      goto({ locator: 2, presentation: "focused" }),
+      present("minimized"),
+      goto({ locator: 7, presentation: "focused" }),
+    );
+    const reopened = documentSessionReducer(held, present("focused"));
+    expect(reopened.presentation).toBe("focused");
+    expect(reopened.reveal).toBe(held.reveal + 1);
+    expect(reopened.userHidden).toBe(false);
+    // Still where the user left it: same target, same nonce.
+    expect(reopened.target).toEqual(opened.target);
+    expect(reopened.follow).toBe(false);
+    expect(reopened.pending).toMatchObject({ locator: 7 });
+    expect(reopened.heldCount).toBe(1);
+    // The wide/narrow button is the same act.
+    const wide = documentSessionReducer(held, present("workspace"));
+    expect(wide.userHidden).toBe(false);
+    expect(wide.pendingPresentation).toBeNull();
+    expect(wide.heldCount).toBe(1);
+  });
+
+  it("Open document and Show hand the view back and clear the count", () => {
+    const held = run(goto({ presentation: "focused" }), present("minimized"), goto({ locator: 7 }));
+    const opened = documentSessionReducer(held, {
+      type: "open",
+      materialId: "abc12345",
+      material,
+      presentation: "focused",
+      target: { locator: 9, emphasis: "highlight" },
+    });
+    expect(opened).toMatchObject({ userHidden: false, follow: true, heldCount: 0, pending: null });
+    const closed = run(goto({ presentation: "focused" }), present("closed"), goto({ locator: 2 }));
+    expect(
+      documentSessionReducer(closed, {
+        type: "open",
+        materialId: "abc12345",
+        material,
+        presentation: "focused",
+        target: { locator: 2, emphasis: "highlight" },
+      }),
+    ).toMatchObject({ userHidden: false, follow: true, presentation: "focused" });
+    const shown = documentSessionReducer(documentSessionReducer(held, present("focused")), { type: "resume_follow" });
+    expect(shown).toMatchObject({ userHidden: false, follow: true, heldCount: 0, pending: null });
+    expect(shown.target).toMatchObject({ locator: 7 });
+  });
+
+  it("the count is of targets held since the user took control", () => {
+    let state = run(goto({ presentation: "focused" }), { type: "user_navigated" });
+    expect(state.heldCount).toBe(0);
+    state = documentSessionReducer(state, goto({ locator: 7 }));
+    state = documentSessionReducer(state, goto({ locator: 9, material_id: "def67890" }));
+    expect(state.heldCount).toBe(2);
+    state = documentSessionReducer(state, { type: "resume_follow" });
+    expect(state.heldCount).toBe(0);
+    // Following again: applied, not held, not counted.
+    state = documentSessionReducer(state, goto({ locator: 4, material_id: "def67890" }));
+    expect(state.heldCount).toBe(0);
+    state = documentSessionReducer(state, { type: "user_navigated" });
+    state = documentSessionReducer(state, goto({ locator: 5, material_id: "def67890" }));
+    expect(state.heldCount).toBe(1);
+    expect(documentSessionReducer(state, present("closed")).heldCount).toBe(0);
+    expect(documentSessionReducer(state, { type: "reset" }).heldCount).toBe(0);
+  });
+
+  it("a session carried across the first-visit remount keeps the user's control", () => {
+    const scope = JSON.stringify(["session-hidden", "single-user", ""]);
+    const held = run(goto({ presentation: "focused" }), present("minimized"), goto({ locator: 7 }));
+    carryDocumentSession({ scope, session: held, shown: true }, 1_000);
+    const resumed = documentSessionReducer(INITIAL_DOCUMENT_SESSION, {
+      type: "resume_carried",
+      session: resumableDocumentSession(scope, 1_010)!.session,
+    });
+    dropCarriedDocumentSession();
+    expect(resumed).toMatchObject({ userHidden: true, follow: false, heldCount: 1, presentation: "minimized" });
+    const later = documentSessionReducer(resumed, goto({ locator: 9, presentation: "focused" }));
+    expect(later.presentation).toBe("minimized");
+    expect(later.reveal).toBe(0);
+  });
+});
+
+function isPanel(presentation: DocumentSessionState["presentation"]): boolean {
+  return presentation === "focused" || presentation === "workspace";
+}

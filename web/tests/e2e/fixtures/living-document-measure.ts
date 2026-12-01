@@ -45,7 +45,7 @@ export type SurfaceMeasure = {
   scroller: { rect: Rect; scrollTop: number; scrollHeight: number } | null;
   panelOpen: boolean | null;
   stageInvisible: boolean | null;
-  /** The panel's Follow pill: present means the user is not following. */
+  /** The panel's Follow pill (or the held-target chip): present means the user is not following. */
   followPill: boolean | null;
   documentTab: string | null;
   cardRect: Rect | null;
@@ -162,9 +162,8 @@ export async function measureSurface(
         return match ? match[1] : null;
       };
       if (panel) {
-        out.followPill = Array.from(panel.querySelectorAll("button")).some(
-          (b) => (b.textContent || "").trim() === "Follow",
-        );
+        // The Follow pill, or the held-target chip it becomes (`data-follow-pill`).
+        out.followPill = Boolean(panel.querySelector("[data-follow-pill]"));
         const tab = Array.from(panel.querySelectorAll<HTMLButtonElement>("button[aria-pressed][aria-label]")).find(
           (b) => b.getAttribute("aria-pressed") === "true",
         );

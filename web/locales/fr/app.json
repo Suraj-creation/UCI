@@ -5981,5 +5981,10 @@
   "{{page}}, {{pdf}}": "{{page}}, {{pdf}}",
   "printed page {{label}} appears more than once in this file": "la page imprimée {{label}} apparaît plusieurs fois dans ce fichier",
   "Page {{label}}, PDF page {{n}} of {{total}}": "Page {{label}}, page PDF {{n}} sur {{total}}",
-  "p. {{label}} · {{n}} / {{total}}": "p. {{label}} · {{n}} / {{total}}"
+  "p. {{label}} · {{n}} / {{total}}": "p. {{label}} · {{n}} / {{total}}",
+  "Found on p. {{page}} · Show ({{count}})": "Trouvé p. {{page}} · Afficher ({{count}})",
+  "Found: {{unit}} {{page}} · Show ({{count}})": "Trouvé : {{unit}} {{page}} · Afficher ({{count}})",
+  "{{count}} passages found while you were reading_one": "{{count}} passage trouvé pendant votre lecture. « Afficher » y mène ; « Retour » vous ramène ici.",
+  "{{count}} passages found while you were reading_many": "{{count}} passages trouvés pendant votre lecture. « Afficher » mène au plus récent ; « Retour » vous ramène ici.",
+  "{{count}} passages found while you were reading_other": "{{count}} passages trouvés pendant votre lecture. « Afficher » mène au plus récent ; « Retour » vous ramène ici."
 }

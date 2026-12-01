@@ -5663,5 +5663,11 @@
   "{{page}}, {{pdf}}": "{{page}}, {{pdf}}",
   "printed page {{label}} appears more than once in this file": "strona drukowana {{label}} występuje w tym pliku więcej niż raz",
   "Page {{label}}, PDF page {{n}} of {{total}}": "Strona {{label}}, strona PDF {{n}} z {{total}}",
-  "p. {{label}} · {{n}} / {{total}}": "s. {{label}} · {{n}} / {{total}}"
+  "p. {{label}} · {{n}} / {{total}}": "s. {{label}} · {{n}} / {{total}}",
+  "Found on p. {{page}} · Show ({{count}})": "Znaleziono na s. {{page}} · Pokaż ({{count}})",
+  "Found: {{unit}} {{page}} · Show ({{count}})": "Znaleziono: {{unit}} {{page}} · Pokaż ({{count}})",
+  "{{count}} passages found while you were reading_one": "Podczas czytania znaleziono {{count}} fragment. „Pokaż” przenosi do niego, „Cofnij” wraca tutaj.",
+  "{{count}} passages found while you were reading_few": "Podczas czytania znaleziono {{count}} fragmenty. „Pokaż” przenosi do najnowszego, „Cofnij” wraca tutaj.",
+  "{{count}} passages found while you were reading_many": "Podczas czytania znaleziono {{count}} fragmentów. „Pokaż” przenosi do najnowszego, „Cofnij” wraca tutaj.",
+  "{{count}} passages found while you were reading_other": "Podczas czytania znaleziono {{count}} fragmentu. „Pokaż” przenosi do najnowszego, „Cofnij” wraca tutaj."
 }

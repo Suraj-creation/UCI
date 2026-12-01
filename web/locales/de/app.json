@@ -5647,5 +5647,9 @@
   "{{page}}, {{pdf}}": "{{page}}, {{pdf}}",
   "printed page {{label}} appears more than once in this file": "gedruckte Seite {{label}} kommt in dieser Datei mehrfach vor",
   "Page {{label}}, PDF page {{n}} of {{total}}": "Seite {{label}}, PDF-Seite {{n}} von {{total}}",
-  "p. {{label}} · {{n}} / {{total}}": "S. {{label}} · {{n}} / {{total}}"
+  "p. {{label}} · {{n}} / {{total}}": "S. {{label}} · {{n}} / {{total}}",
+  "Found on p. {{page}} · Show ({{count}})": "Gefunden auf S. {{page}} · Anzeigen ({{count}})",
+  "Found: {{unit}} {{page}} · Show ({{count}})": "Gefunden: {{unit}} {{page}} · Anzeigen ({{count}})",
+  "{{count}} passages found while you were reading_one": "{{count}} Stelle beim Lesen gefunden. „Anzeigen“ springt dorthin, „Zurück“ bringt dich hierher zurück.",
+  "{{count}} passages found while you were reading_other": "{{count}} Stellen beim Lesen gefunden. „Anzeigen“ springt zur neuesten, „Zurück“ bringt dich hierher zurück."
 }

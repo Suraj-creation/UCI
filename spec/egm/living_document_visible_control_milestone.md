@@ -261,9 +261,9 @@ Built in an isolated worktree, so it could not touch the harness runs in the mai
 | `3e5ff1fbf` | Heading redirect (decision 1a). It fires once, on heading-only marks whose section has a statement or definition, unless the request names the section (its dotted number in the message, or its title in the intent's `request_words`). The ledger gains `redirect_reason`. **Open risk:** it assumes `request_words` leave out the topic title for "explain X while showing me"; criterion 15's live turns measure it |
 
 Checks:
-- Full suite in the worktree: 11,076 passed, 117 skipped, the same 2 README failures (baseline 11,021 at `f1049ab2a`, plus 55 new). One order-dependent flake was seen once (`test_loop_registry::test_active_loop_capabilities_includes_external`).
+- Full suite in the worktree: 11,076 passed, 117 skipped, the same 2 README failures (baseline 11,021 at `f1049ab2a`, plus 55 new). One failure was seen once (`test_loop_registry::test_active_loop_capabilities_includes_external`); see the correction below.
 - Main tree after applying the patches: `tests/reading tests/testing tests/capabilities tests/api` 2,830 passed, 30 skipped.
-- Lint at CI's versions: clean, 3 of 3 import contracts kept. Web `contracts:check` clean.
+- Lint at CI's versions: clean, 3 of 3 import contracts kept. Web `contracts:check` passed, but that proved less than claimed: see the correction below.
 - Benches unchanged: book 11/15/15, held-out 11/12/13, navigation 84/91 with contents-first 0, grounding 936/936 with every mutant rejected.
 - Mutation checks: one per group, each failing its test.
 
@@ -360,3 +360,53 @@ The `/chat` headroom is now 14.53 KB. Further candidates from the same investiga
 - the dead replay branches in `ChatStateAdapter.sendMessage` (536 B);
 - `gotoLocator` duplicating `readerPeekFrom` (about 200 B);
 - framer-motion's engine through `ComposerResources` (about 26 KB, needs an animation-parity check).
+
+
+### Corrections (2026-12-01)
+
+Found by the backend implementer of the legacy-scan and resolver work:
+
+- **The web contract check proved less than recorded.** `npm run contracts:check` compares the generated TypeScript with the **committed** `web/contracts/schema/openapi.json`; it does not regenerate the schema from the backend. That committed schema was already missing `/api/reading/receipts`, so "contracts:check clean" (A1–A6) did not show that the web contracts covered the new routes. The schema has to be regenerated (`npm run contracts:generate`) once the backend routes of this milestone have landed.
+- **`test_loop_registry::test_active_loop_capabilities_includes_external` is not an order-dependent flake.** It fails on a clean checkout with no `data/` folder, where an extra `setup` capability is active; it passes once test runs have created `data/`. It is pre-existing, environmental, and unrelated to this milestone.
+- **Open gap, pre-existing, not fixed here:** `GET /materials/{id}/revisions` and `/revisions/{rev}/units/{loc}` have no learning-material access check.
+
+### B1. User control and the held-target chip (2026-12-01)
+
+Implemented by an agent; reviewed here.
+
+**Reducer** (`document-session.ts`, new `userHidden` and `heldCount`):
+- A user minimise sets follow off and `userHidden`. A user close does the same and keeps both across the reset.
+- Agent gotos while minimised are held, along with any size they request. After a close, an agent goto draws only the inline card, and any agent `present` is ignored, so no tab comes back.
+- `userHidden` is cleared only by a user size choice, reopening the panel, selecting the minimised document's tab, "Open document" or Show.
+
+**Dispatch sites.** The four in `SessionViewerPanel` are all user acts. The implementer found and fixed two more:
+- the chat header's close button only flipped `open` and left the document focused, so the agent could reopen it; it is now a user minimise;
+- selecting a minimised document's tab now shows it.
+
+**Chip.** The Follow pill becomes "Found on p. N · Show (n)", in all six locales. The page is the printed label for the open document, else the PDF page; a target in another source falls back to its PDF page.
+
+**Checks.**
+- `check:fast` exit 0: 1,328 unit tests (+21), 0 lint errors.
+- Mutation checks on each reducer rule: minimise 8 tests failed, close 5, the after-close downgrade 4, the `present` guard 1, the header-close effect 1.
+
+**Harness**, two counted runs with `LD_HARNESS_ASSERT=1`: 22/22 each, identical counts.
+
+| Case | Result |
+| --- | --- |
+| S2 (goto focused / present focused), now asserted | 0 / 0 |
+| S2c (tab closed, then agent goto focused) | 0: the panel stays closed, the card is visible |
+| S2d (minimise on p. 2, agent points at p. 3, reopen) | the reader is on p. 2 (scrollTop 680 → 680); the chip reads "Found on p. 3 · Show (1)" |
+| Chip on S1 | after two held targets: "p. 2 · Show (2)", the view unmoved; Show reaches the p. 2 target, visible, follow on; Back returns to p. 1 |
+| S1, S3, S4 | 0, 0, 0/0 |
+| Receipts agreement | **190/190**: visible 174, hidden 6, failed 5, held 3, drawn 2. The new cases add 11 pairs; the S2 goto-focused panel pair moved from visible to hidden, which is the fix seen in the receipts |
+| Peek / panel, size changes, first visit, heading, criteria 6/7/9, long document | unchanged: 32/32, 24/24, 8/8, 12/12 + 6/6, 3/3, pass, pass, pass |
+
+**Criterion 5 (0 control violations in the four scenarios): met.**
+
+**Open, owner decision.** After a bare minimise and reopen with nothing held, follow stays off, so the agent's next target is held behind the chip until the user presses Follow. That is what the design says, but it adds friction.
+
+**Gaps found, not yet fixed:**
+- Back in the chat reader does not turn follow off. After Show then Back, the agent's next goto moves the view the user just returned to.
+- Back restores the page, not the scroll position.
+- A held target with the same passage id as the one on screen shares its receipt key.
+- About 0.55 KB of new English strings may land in eager JS, because `en/app.json` loads on every route. This is estimated, not measured.

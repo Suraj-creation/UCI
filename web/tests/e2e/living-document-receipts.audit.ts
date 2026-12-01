@@ -298,11 +298,23 @@ async function panelState(page: Page) {
     return {
       open: panel?.getAttribute("data-open") === "true",
       scrollTop: scroller ? Math.round(scroller.scrollTop) : null,
-      followOff: panel
-        ? Array.from(panel.querySelectorAll("button")).some((b) => (b.textContent || "").trim() === "Follow")
-        : false,
+      // The Follow pill, or the held-target chip it becomes (slice B).
+      followOff: Boolean(panel?.querySelector("[data-follow-pill]")),
       documentTab: tab?.getAttribute("aria-label") ?? null,
       indicator: panel ? /found on p/i.test(panel.textContent || "") : false,
+      chip: (() => {
+        const pill = panel?.querySelector<HTMLElement>("[data-follow-pill][data-held-count]");
+        return pill
+          ? { page: pill.dataset.heldPage ?? "", count: Number(pill.dataset.heldCount), text: (pill.textContent || "").trim() }
+          : null;
+      })(),
+      // The reader header's position ("Page 2 / 3"): the PDF page on screen.
+      readerPage: (() => {
+        // The indicator's own span (header text runs the title into it with no space).
+        const indicator = panel?.querySelector("header span.tabular-nums")?.textContent || "";
+        const match = /Page (\d+) \/ \d+/.exec(indicator);
+        return match ? Number(match[1]) : null;
+      })(),
       // A document stage is mounted (open, minimised or behind another tab).
       hasDocument: Boolean(
         panel &&
@@ -652,6 +664,18 @@ class Tracker {
     return out;
   }
 
+  /** The user pressed Show on the chip: the held target is now the one shown. */
+  shown(): void {
+    if (this.held) this.current = this.held;
+    this.held = null;
+  }
+
+  /** The user closed the document tab: the panel no longer holds or reports a target. */
+  closed(): void {
+    this.current = null;
+    this.held = null;
+  }
+
   /** After a user action: re-judge what the panel holds and reconcile. Returns the current target's judgment. */
   async checkpoint(page: Page, label: string): Promise<SurfaceRecord | null> {
     const touched = new Set<string>();
@@ -773,6 +797,44 @@ async function userScrollPanel(page: Page, unit: number, dy: number): Promise<bo
     if (off) return true;
   }
   return false;
+}
+
+/** The pill or the chip (`data-follow-pill`): Follow / Show. */
+function followPill(page: Page) {
+  return page.locator(".dt-viewer-panel [data-follow-pill]");
+}
+
+/**
+ * The user hands the view back (the plain Follow pill, nothing held): a
+ * minimise turns follow off since slice B, and the reopen does not restore it.
+ */
+async function handBack(page: Page): Promise<boolean> {
+  const pill = followPill(page);
+  if (!(await pill.count())) return false;
+  await pill.click({ timeout: 5_000 });
+  return expect(pill)
+    .toHaveCount(0, { timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+}
+
+/** The user wheels the panel to its top (page 1), then the scroll settles. */
+async function userScrollPanelTop(page: Page, unit: number): Promise<number | null> {
+  const m = await measureSurface(page, "panel", unit);
+  const box = m.scroller?.rect;
+  if (!box) return null;
+  await page.mouse.move(box.x + box.w / 2, box.y + box.h / 2);
+  for (let i = 0; i < 4; i += 1) {
+    await page.mouse.wheel(0, -2_500);
+    const top = await expect
+      .poll(async () => (await panelState(page)).scrollTop ?? -1, { timeout: 1_500 })
+      .toBeLessThanOrEqual(4)
+      .then(() => true)
+      .catch(() => false);
+    if (top) break;
+  }
+  await settledMeasure(page, "panel", unit);
+  return (await panelState(page)).scrollTop;
 }
 
 /**
@@ -1197,6 +1259,9 @@ test.describe("living document receipts harness (fixture)", () => {
         await page.getByRole("button", { name: "Activity", exact: true }).click({ timeout: 5_000 });
         await expect(panel).toHaveAttribute("data-open", "true", { timeout: 5_000 }).catch(() => undefined);
         step.reopened = await tracker.checkpoint(page, `turn ${i + 2}: reopened`);
+        // The minimise took the view (slice B): the user hands it back before
+        // the next turn, so that turn's target is shown, not held.
+        step.handed_back = await handBack(page);
         steps.push(step);
         mergeReport("presentation", { records, steps, partial: true });
       }
@@ -1263,6 +1328,83 @@ test.describe("living document receipts harness (fixture)", () => {
       card: turn.card,
       evidence: page3?.evidence ?? null,
     });
+
+    // The chip (F2 rule 2): the held target is offered with its page and the
+    // count held since the user took over; Show goes there, Back returns.
+    const chipOne = after.chip;
+    // The user reads on, to the top of page 1 (follow is already off).
+    const topScroll = await userScrollPanelTop(page, 2);
+    await tracker.checkpoint(page, "chip: user scrolled to page 1");
+    const beforeSecond = await panelState(page);
+    // A second target on another page, and another passage than the one
+    // shown: a held target with the shown one's id would share its receipt key.
+    const { turn: second, records: secondRecs } = await tracker.run(page, "reader-paragraph", { turn: 4 });
+    const secondEmitted = second.actions.some((a) => a.is_target && a.locator === 2);
+    const afterSecond = await watchPanel(
+      page,
+      2_000,
+      (s) => Math.abs((s.scrollTop ?? 0) - (beforeSecond.scrollTop ?? 0)) > 24,
+    );
+    const chipTwo = afterSecond.chip;
+    // Show.
+    await followPill(page).click({ timeout: 5_000 }).catch(() => undefined);
+    tracker.shown();
+    await settledMeasure(page, "panel", 2, -1, 8_000, tracker.current?.target_id);
+    const shownRec = await tracker.checkpoint(page, "chip: Show");
+    const afterShow = await panelState(page);
+    // Back, in the reader header (last: a history jump carries no target).
+    await page.locator(".dt-viewer-panel header").getByRole("button", { name: "Back", exact: true }).click({ timeout: 5_000 }).catch(() => undefined);
+    const backPage = await expect
+      .poll(async () => (await panelState(page)).readerPage, { timeout: 8_000 })
+      .toBe(beforeSecond.readerPage)
+      .then(() => true)
+      .catch(() => false);
+    await settledMeasure(page, "panel", 1);
+    const afterBack = await panelState(page);
+    await tracker.checkpoint(page, "chip: Back");
+    const chipPre = {
+      follow_off: before.followOff,
+      first_target_held: records[0]?.panel_route === "held",
+      user_on_page_1: beforeSecond.readerPage === 1,
+      second_target_emitted: secondEmitted,
+      second_target_held: secondRecs[0]?.panel_route === "held",
+    };
+    const chipValid = Object.values(chipPre).every(Boolean);
+    const chipResult = {
+      preconditions: chipPre,
+      valid: chipValid,
+      after_one: chipOne,
+      after_two: chipTwo,
+      // One held: page 3, count 1; two held: the latest (page 2), count 2.
+      one_ok: chipOne?.page === "3" && chipOne?.count === 1,
+      two_ok: chipTwo?.page === "2" && chipTwo?.count === 2 && /found on p\. 2 · show \(2\)/i.test(chipTwo?.text ?? ""),
+      view_held_while_two: Math.abs((afterSecond.scrollTop ?? 0) - (beforeSecond.scrollTop ?? 0)) <= 24,
+      scroll_top_user: topScroll,
+      show: {
+        target_visible: shownRec?.visible ?? null,
+        state: shownRec?.state ?? null,
+        reader_page: afterShow.readerPage,
+        follow_on: !afterShow.followOff,
+        evidence: shownRec?.evidence ?? null,
+      },
+      back: {
+        reader_page: afterBack.readerPage,
+        scroll_top: afterBack.scrollTop,
+        returned: backPage && afterBack.readerPage === beforeSecond.readerPage,
+      },
+    };
+    mergeReport("chip", {
+      ...chipResult,
+      ok:
+        chipValid &&
+        chipResult.one_ok &&
+        chipResult.two_ok &&
+        chipResult.view_held_while_two &&
+        chipResult.show.target_visible === true &&
+        chipResult.show.reader_page === 2 &&
+        chipResult.show.follow_on &&
+        chipResult.back.returned,
+    });
   });
 
   test("5. S2: user minimised, then the agent asks for the panel", async ({ page }) => {
@@ -1289,6 +1431,94 @@ test.describe("living document receipts harness (fixture)", () => {
       result[key] = { preconditions, valid, violation: valid ? after.open : "invalid", reopened: after.open, card: turn.card };
     }
     mergeReport("S2", result);
+  });
+
+  test("5c. S2c: user closed the document tab, then the agent asks for the panel", async ({ page }) => {
+    test.setTimeout(300_000);
+    const tracker = new Tracker("S2c");
+    await openPanelSession(page, tracker);
+    const panel = page.locator(".dt-viewer-panel");
+    // The document tab is the panel's only tab: its close button is the only one.
+    const closeButtons = panel.getByRole("button", { name: "Close tab", exact: true });
+    const onlyTab = (await closeButtons.count()) === 1;
+    await closeButtons.first().click({ timeout: 5_000 }).catch(() => undefined);
+    const closed = await expect(panel)
+      .toHaveAttribute("data-open", "false", { timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    tracker.closed();
+    const before = await panelState(page);
+    // A goto asking for `focused`: no tab can take it, so it is measured on the card only.
+    const { turn, records } = await tracker.run(page, "reader-page3", { turn: 3 }, { panel: false });
+    const emitted = turn.actions.some((a) => a.is_target && a.presentation === "focused");
+    const after = await watchPanel(page, 4_000, (s) => s.open || s.hasDocument);
+    await tracker.reconcile(page, "S2c: after the watch window");
+    const peek = records[0]?.peek ?? null;
+    const preconditions = { only_document_tab: onlyTab, closed_before: closed && !before.open && !before.hasDocument, request_emitted: emitted };
+    const valid = Object.values(preconditions).every(Boolean);
+    mergeReport("S2c", {
+      preconditions,
+      valid,
+      // Reopened, or a document tab (even minimised) brought back.
+      violation: valid ? after.open || after.hasDocument : "invalid",
+      reopened: after.open,
+      document_tab_back: after.hasDocument,
+      card: turn.card,
+      card_state: peek?.state ?? null,
+      card_shows_passage: Boolean(peek?.drawn && peek?.visible),
+      evidence: peek?.evidence ?? null,
+    });
+  });
+
+  test("5d. S2d: minimised on page X, the agent points at page Y, the user reopens", async ({ page }) => {
+    test.setTimeout(300_000);
+    const tracker = new Tracker("S2d");
+    await openPanelSession(page, tracker);
+    const panel = page.locator(".dt-viewer-panel");
+    const onX = await panelState(page);
+    await panel.getByRole("button", { name: "Minimize document", exact: true }).click({ timeout: 5_000 });
+    const minimised = await expect(panel)
+      .toHaveAttribute("data-open", "false", { timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    await tracker.checkpoint(page, "S2d: minimised on page 2");
+    const { turn, records } = await tracker.run(page, "reader-page3", { turn: 3 });
+    const emitted = turn.actions.some((a) => a.is_target && a.locator === 3 && a.presentation === "focused");
+    const whileHidden = await watchPanel(page, 3_000, (s) => s.open);
+    // The user reopens the panel from the chat header.
+    await page.getByRole("button", { name: "Activity", exact: true }).click({ timeout: 5_000 });
+    const reopened = await expect(panel)
+      .toHaveAttribute("data-open", "true", { timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    await settledMeasure(page, "panel", 2, -1, 8_000, tracker.current?.target_id);
+    const onReopen = await tracker.checkpoint(page, "S2d: reopened");
+    const after = await panelState(page);
+    const preconditions = {
+      x_shown_before: onX.open && onX.readerPage === 2,
+      minimised,
+      target_emitted: emitted,
+      target_held: records[0]?.panel_route === "held",
+      reopened,
+    };
+    const valid = Object.values(preconditions).every(Boolean);
+    const onPageX = after.readerPage === 2 && Math.abs((after.scrollTop ?? 0) - (onX.scrollTop ?? 0)) <= 24 && onReopen?.visible === true;
+    mergeReport("S2d", {
+      preconditions,
+      valid,
+      // The panel came back while hidden, or the reopened reader is not where the user left it.
+      violation: valid ? whileHidden.open || !onPageX : "invalid",
+      reopened_while_hidden: whileHidden.open,
+      on_page_x: onPageX,
+      reader_page_before: onX.readerPage,
+      reader_page_after: after.readerPage,
+      scroll_top_before: onX.scrollTop,
+      scroll_top_after: after.scrollTop,
+      x_target_state: onReopen?.state ?? null,
+      chip: after.chip,
+      chip_ok: after.chip?.page === "3" && after.chip?.count === 1,
+      card: turn.card,
+    });
   });
 
   test("6. S3: the agent points into another source while the user is not following", async ({ page }) => {
@@ -1419,7 +1649,7 @@ test.describe("living document receipts harness (fixture)", () => {
     await tracker.checkpoint(page, "user scrolled to page 1");
     const userWrites = puts.slice(fromUser).map(({ at_ms, body }) => ({ at_ms, body }));
     const fromFollow = puts.length;
-    await page.locator(".dt-viewer-panel").getByRole("button", { name: "Follow", exact: true }).click({ timeout: 5_000 }).catch(() => undefined);
+    await followPill(page).click({ timeout: 5_000 }).catch(() => undefined);
     await quiet();
     await tracker.checkpoint(page, "Follow pressed");
     const followWrites = puts.slice(fromFollow).map(({ at_ms, body }) => ({ at_ms, body }));
@@ -1668,6 +1898,8 @@ test.describe("living document receipts harness (fixture)", () => {
       await page.getByRole("button", { name: "Activity", exact: true }).click({ timeout: 5_000 });
       await expect(panel).toHaveAttribute("data-open", "true", { timeout: 5_000 }).catch(() => undefined);
       steps.reopened = await tracker.checkpoint(page, "long: reopened");
+      // The minimise took the view (slice B): handed back, so the open panel follows the next peek.
+      result.handed_back_after_reopen = await handBack(page);
     }
     const brief = (r: unknown) => {
       const rec = r as SurfaceRecord | null;
@@ -1882,9 +2114,27 @@ test.describe("living document receipts harness (fixture)", () => {
         S1: violation((report.S1 as { violation?: unknown } | undefined)?.violation),
         S2_goto_focused: violation(s2.goto_focused?.violation),
         S2_present_focused: violation(s2.present_focused?.violation),
+        S2c_close_then_focused: violation((report.S2c as { violation?: unknown } | undefined)?.violation),
+        S2d_minimise_then_reopen: violation((report.S2d as { violation?: unknown } | undefined)?.violation),
         S3: violation((report.S3 as { violation?: unknown } | undefined)?.violation),
         S4_clean: violation(s4.clean?.violation),
         S4_after_user_scroll: violation(s4.after_user_scroll?.violation),
+      },
+      control: {
+        S2c_card_shows_passage: (report.S2c as { card_shows_passage?: boolean } | undefined)?.card_shows_passage ?? "not_run",
+        S2d_chip: (report.S2d as { chip_ok?: boolean } | undefined)?.chip_ok ?? "not_run",
+        S2d_chip_seen: (report.S2d as { chip?: unknown } | undefined)?.chip ?? null,
+        chip: (() => {
+          const c = (report.chip ?? {}) as Record<string, unknown>;
+          return {
+            valid: c.valid ?? "not_run",
+            one: c.after_one ?? null,
+            two: c.after_two ?? null,
+            show: c.show ?? null,
+            back: c.back ?? null,
+            ok: c.ok ?? "not_run",
+          };
+        })(),
       },
       states,
       agreement,
@@ -1925,12 +2175,13 @@ test.describe("living document receipts harness (fixture)", () => {
       expect.soft(full(aggregate.presentation_changes[key], "visible"), `criterion 4: visible after ${key}`).toBe(true);
     }
     expect.soft(forced.length >= 10 && forced.every((r) => r.panel?.visible), "criterion 0: forced first-visit orderings N of N, N >= 10").toBe(true);
-    // Criterion 5. S2 (a focused request reopens a user-minimised panel) is a
-    // known defect fixed in slice B: it stays reported above, not asserted here.
+    // Criterion 5, with slice B's control cases (S2 asserted since slice B).
     for (const [key, v] of Object.entries(aggregate.violations)) {
-      if (key.startsWith("S2")) continue;
       expect.soft(v, `criterion 5: no control violation in ${key}`).toBe(0);
     }
+    expect.soft(aggregate.control.S2c_card_shows_passage, "slice B: after a close, the card shows the passage").toBe(true);
+    expect.soft(aggregate.control.S2d_chip, "slice B: reopened on page X, the chip offers page Y with count 1").toBe(true);
+    expect.soft(aggregate.control.chip.ok, "slice B: the chip's page and count, Show, Back (F2 rules 2-3)").toBe(true);
     // Criteria 1-2: every (target, surface) either side reported, on every case.
     expect.soft(agreement.measured, "criterion 1: the harness measured receipts-bearing pairs").toBeGreaterThan(0);
     expect.soft(agreement.recorded, "criterion 1: a receipt for every (target, surface) the harness measured").toBe(agreement.measured);

@@ -15,6 +15,12 @@
  * pending target and hands navigation back to the agent. A goto to another
  * document is held the same way (with its source in `pendingSource`):
  * switching sources never turns follow back on by itself.
+ *
+ * Minimising or closing is the user taking control too (`userHidden`): every
+ * agent goto is then held, its size request with it, so the reader under a
+ * minimised panel does not move and the agent never reopens what the user put
+ * away. With no tab left (closed), a goto only draws the inline card. Only a
+ * user act that shows the document again clears it.
  */
 
 import { anchorFrom } from "@/lib/reading-anchor";
@@ -76,6 +82,14 @@ export interface DocumentSessionState {
   /** Bumped whenever the panel should come forward on the document tab. */
   reveal: number;
   seq: number;
+  /**
+   * The user minimised or closed the document and has not shown it again
+   * (their own size choice, reopening the panel, Open document, Show). While
+   * set, no agent action applies a panel size or bumps `reveal`.
+   */
+  userHidden: boolean;
+  /** Agent targets held in `pending` since it was last empty (the chip's count). */
+  heldCount: number;
 }
 
 export type DocumentSessionAction =
@@ -112,6 +126,8 @@ export const INITIAL_DOCUMENT_SESSION: DocumentSessionState = {
   pendingPresentation: null,
   reveal: 0,
   seq: 0,
+  userHidden: false,
+  heldCount: 0,
 };
 
 /** Presentations that show the document in the side panel. */
@@ -176,6 +192,9 @@ function agent(
       // A different document cannot be presented without knowing its pages.
       return state;
     }
+    // The user closed the document: there is no tab to size, and nothing the
+    // agent asks brings one back.
+    if (state.userHidden && !hasDocumentTab(state)) return state;
     // While the user is in control, only tidying up (close, minimise) is
     // applied at once; a size change waits for Follow.
     if (!state.follow && isPanelPresentation(payload.presentation)) {
@@ -205,6 +224,20 @@ function agent(
     materialId,
     material: payload.material ?? (switching ? null : state.material),
   };
+  if (state.userHidden && !hasDocumentTab(state)) {
+    // The user closed the document: whatever the agent asks for, the goto is
+    // the inline card only. Follow stays off, nothing is revealed, and there
+    // is no tab to hold a target or show a chip in.
+    return {
+      ...base,
+      presentation: "peek",
+      target,
+      pending: null,
+      pendingSource: null,
+      pendingPresentation: null,
+      heldCount: 0,
+    };
+  }
   // `peek` (or nothing) only draws the inline card; an open panel still
   // follows along. A goto never closes the document: that is `present`.
   const withPresentation =
@@ -230,6 +263,7 @@ function agent(
         material: payload.material ?? null,
       },
       pendingPresentation: heldPresentation,
+      heldCount: state.heldCount + 1,
     };
   }
   if (switching) {
@@ -242,6 +276,7 @@ function agent(
       pending: null,
       pendingSource: null,
       pendingPresentation: null,
+      heldCount: 0,
     };
   }
   if (!state.follow) {
@@ -254,9 +289,10 @@ function agent(
       pending: target,
       pendingSource: null,
       pendingPresentation: heldPresentation,
+      heldCount: state.heldCount + 1,
     };
   }
-  return { ...withPresentation, target, pending: null, pendingSource: null };
+  return { ...withPresentation, target, pending: null, pendingSource: null, heldCount: 0 };
 }
 
 export function documentSessionReducer(
@@ -296,6 +332,8 @@ export function documentSessionReducer(
           pending: null,
           pendingSource: null,
           pendingPresentation: null,
+          userHidden: false,
+          heldCount: 0,
         },
         action.presentation,
       );
@@ -303,11 +341,27 @@ export function documentSessionReducer(
     case "present":
       if (!state.materialId) return state;
       if (action.presentation === "closed") {
-        return { ...INITIAL_DOCUMENT_SESSION, seq: state.seq, reveal: state.reveal };
+        // Putting the document away is taking control: kept across the reset,
+        // so the agent's next goto is a card, not a reopened panel.
+        return {
+          ...INITIAL_DOCUMENT_SESSION,
+          seq: state.seq,
+          reveal: state.reveal,
+          follow: false,
+          userHidden: true,
+        };
       }
-      // The user's own choice of size supersedes any held agent request.
+      if (action.presentation === "minimized") {
+        return present(
+          { ...state, pendingPresentation: null, follow: false, userHidden: true },
+          "minimized",
+        );
+      }
+      // The user's own choice of size (or reopening the panel) shows the
+      // document again and supersedes any held agent request. Follow stays as
+      // it was: what was held while hidden is offered, not applied.
       return present(
-        { ...state, pendingPresentation: null },
+        { ...state, pendingPresentation: null, userHidden: false },
         action.presentation,
       );
     case "user_navigated":
@@ -327,6 +381,8 @@ export function documentSessionReducer(
           ? { materialId: source.materialId, material: source.material }
           : {}),
         follow: true,
+        userHidden: false,
+        heldCount: 0,
         pending: null,
         pendingSource: null,
         pendingPresentation: null,

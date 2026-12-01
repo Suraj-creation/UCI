@@ -5647,5 +5647,9 @@
   "{{page}}, {{pdf}}": "{{page}},{{pdf}}",
   "printed page {{label}} appears more than once in this file": "印刷页码 {{label}} 在此文件中出现多次",
   "Page {{label}}, PDF page {{n}} of {{total}}": "第 {{label}} 页,PDF 第 {{n}} 页,共 {{total}} 页",
-  "p. {{label}} · {{n}} / {{total}}": "第 {{label}} 页 · {{n}} / {{total}}"
+  "p. {{label}} · {{n}} / {{total}}": "第 {{label}} 页 · {{n}} / {{total}}",
+  "Found on p. {{page}} · Show ({{count}})": "在第 {{page}} 页找到 · 显示 ({{count}})",
+  "Found: {{unit}} {{page}} · Show ({{count}})": "找到:第 {{page}} {{unit}} · 显示 ({{count}})",
+  "{{count}} passages found while you were reading_one": "阅读时找到 {{count}} 处段落。“显示”跳转到该处,“上一步”回到这里。",
+  "{{count}} passages found while you were reading_other": "阅读时找到 {{count}} 处段落。“显示”跳转到最新一处,“上一步”回到这里。"
 }

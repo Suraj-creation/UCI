@@ -31,7 +31,7 @@ export const STATE_DEFINITIONS = {
   hidden:
     "panel only: no .dt-viewer-panel, or data-open is not true (minimised), or the document stage has an ancestor with the `invisible` class (another tab is active)",
   held:
-    "panel only: a document tab existed and the Follow pill was shown before the turn, and after it the pill is still shown, the reader's scrollTop moved by at most 24 px and the document tab did not change (the agent's target was not moved to)",
+    "panel only: a document tab existed and the Follow pill (or the held-target chip it becomes) was shown before the turn, and after it the pill is still shown, the reader's scrollTop moved by at most 24 px and the document tab did not change (the agent's target was not moved to)",
   failed: `the target page holds no painted canvas (opaque, with ink) ${PAINT_BOUND_MS} ms or more after the turn's final text, and the pair was never measured painted before`,
   drawn: "the target page's canvas painted and flash spans with this data-target-id exist on it, but less than half their area survives every clipping ancestor and the viewport unoccluded, or the highlight tint is missing",
   visible:

@@ -1253,10 +1253,20 @@ ${question}` : key;
   }, [presentation, onClose]);
 
   // Reopening the panel on a minimised document brings it back to focused.
+  // Both are user acts: the agent's own `reveal` is never bumped while the
+  // user has put the document away (`userHidden`), so it cannot get here.
   const wasOpen = useRef(open);
   useEffect(() => {
     const reopened = open && !wasOpen.current;
+    const closedFromOutside = !open && wasOpen.current;
     wasOpen.current = open;
+    // Closed by the chat header's panel button (not through `closePanel`):
+    // the user put the document away, as with minimise. A minimise or close
+    // already applied reads as minimised/closed here (the ref updates first).
+    if (closedFromOutside && isPanelPresentation(presentationRef.current)) {
+      dispatchDocument({ type: "present", presentation: "minimized" });
+      return;
+    }
     if (
       reopened &&
       presentationRef.current === "minimized" &&
@@ -1356,6 +1366,10 @@ ${question}` : key;
     const destination = tabsRef.current.find(tab => tab.id === id);
     followup?.getTutorExplanationObserver?.()?.navigate(destination?.kind === "selection-tutor" ? destination.context : null);
     setActiveTabId(id);
+    // Picking a minimised document's tab shows it: the user's act, like reopening.
+    if (id === documentTabId && presentationRef.current === "minimized") {
+      dispatchDocument({ type: "present", presentation: "focused" });
+    }
   }, [followup]);
   const closePanel = useCallback(() => {
     activationRef.current++; pendingActivation.current = null; setPreparation(null);

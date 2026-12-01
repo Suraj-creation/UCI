@@ -5663,5 +5663,11 @@
   "{{page}}, {{pdf}}": "{{page}}, {{pdf}}",
   "printed page {{label}} appears more than once in this file": "надрукована сторінка {{label}} трапляється в цьому файлі більше одного разу",
   "Page {{label}}, PDF page {{n}} of {{total}}": "Сторінка {{label}}, сторінка PDF {{n}} з {{total}}",
-  "p. {{label}} · {{n}} / {{total}}": "с. {{label}} · {{n}} / {{total}}"
+  "p. {{label}} · {{n}} / {{total}}": "с. {{label}} · {{n}} / {{total}}",
+  "Found on p. {{page}} · Show ({{count}})": "Знайдено на с. {{page}} · Показати ({{count}})",
+  "Found: {{unit}} {{page}} · Show ({{count}})": "Знайдено: {{unit}} {{page}} · Показати ({{count}})",
+  "{{count}} passages found while you were reading_one": "Під час читання знайдено {{count}} уривок. «Показати» переходить до нього, «Назад» повертає сюди.",
+  "{{count}} passages found while you were reading_few": "Під час читання знайдено {{count}} уривки. «Показати» переходить до останнього, «Назад» повертає сюди.",
+  "{{count}} passages found while you were reading_many": "Під час читання знайдено {{count}} уривків. «Показати» переходить до останнього, «Назад» повертає сюди.",
+  "{{count}} passages found while you were reading_other": "Під час читання знайдено {{count}} уривка. «Показати» переходить до останнього, «Назад» повертає сюди."
 }

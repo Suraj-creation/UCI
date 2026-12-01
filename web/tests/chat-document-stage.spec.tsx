@@ -12,7 +12,7 @@ import {
 
 initI18n("en");
 
-const material = {
+const material: Record<string, unknown> = {
   material_id: "abc12345",
   title: "Paper",
   filename: "paper.pdf",
@@ -29,6 +29,7 @@ const material = {
 const view = vi.hoisted(() => ({
   jumps: [] as Array<JumpRequest | null>,
   navigate: null as null | (() => void),
+  locate: null as null | ((locator: number) => void),
   position: null as null | Promise<{ locator: number; source_anchor: string }>,
   onDraw: null as unknown,
 }));
@@ -63,14 +64,17 @@ vi.mock("@/components/reading/PdfDocumentView", () => ({
   PdfDocumentView: ({
     jump,
     onUserNavigate,
+    onVisibleLocatorChange,
     onDraw,
   }: {
     jump: JumpRequest | null;
     onUserNavigate?: () => void;
+    onVisibleLocatorChange?: (locator: number) => void;
     onDraw?: unknown;
   }) => {
     view.jumps.push(jump);
     view.navigate = onUserNavigate ?? null;
+    view.locate = onVisibleLocatorChange ?? null;
     view.onDraw = onDraw ?? null;
     return <div data-testid="doc" data-locator={jump?.locator ?? ""} />;
   },
@@ -157,17 +161,18 @@ describe("chat document stage (guided reader)", () => {
     );
     act(() => view.navigate?.());
     expect(harness.state.follow).toBe(false);
+    expect(screen.getByRole("button", { name: "Follow" })).toBeTruthy();
 
     act(() => harness.dispatch(goto(9)));
-    // The viewport stays where the user put it.
+    // The viewport stays where the user put it; the pill names what was found.
     expect(screen.getByTestId("doc").dataset.locator).toBe("5");
 
-    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+    fireEvent.click(screen.getByRole("button", { name: "Found on p. 9 · Show (1)" }));
     await waitFor(() =>
       expect(screen.getByTestId("doc").dataset.locator).toBe("9"),
     );
     expect(harness.state.follow).toBe(true);
-    expect(screen.queryByRole("button", { name: "Follow" })).toBeNull();
+    expect(document.querySelector("[data-follow-pill]")).toBeNull();
   });
 
   it("a stored reading position that arrives after the agent's target does not override it", async () => {
@@ -205,5 +210,105 @@ describe("chat document stage (guided reader)", () => {
       await new Promise((done) => setTimeout(done, 20));
     });
     expect(screen.queryByText("Translate to Chinese")).toBeNull();
+  });
+});
+
+describe("the held-target chip (F2 rule 2)", () => {
+  const otherGoto = (locator: number): DocumentSessionAction => ({
+    type: "agent",
+    payload: {
+      reader_action: "goto",
+      material_id: "def67890",
+      locator,
+      quote: "elsewhere",
+      verified: true,
+      material: { title: "Second", filename: "second.pdf", kind: "pdf", unit_count: 9 },
+    },
+  });
+  const chip = () => document.querySelector<HTMLButtonElement>("[data-follow-pill]");
+  async function takeOver() {
+    render(<Harness initial={[goto(5)]} />);
+    await waitFor(() => expect(screen.getByTestId("doc").dataset.locator).toBe("5"));
+    act(() => view.navigate?.());
+    expect(harness.state.follow).toBe(false);
+  }
+
+  it("with nothing held the pill stays Follow; held targets make it the chip, with the latest page and the count", async () => {
+    view.jumps = [];
+    await takeOver();
+    expect(chip()).toHaveTextContent(/^Follow$/);
+    expect(chip()?.dataset.heldCount).toBeUndefined();
+    act(() => harness.dispatch(goto(9)));
+    expect(screen.getByRole("button", { name: "Found on p. 9 · Show (1)" })).toBeTruthy();
+    act(() => harness.dispatch(goto(12)));
+    const button = screen.getByRole("button", { name: "Found on p. 12 · Show (2)" });
+    expect(button.dataset).toMatchObject({ heldCount: "2", heldPage: "12" });
+    // The hint (shared Tooltip, no native title) says what Show and Back do.
+    expect(button).not.toHaveAttribute("title");
+    expect(document.getElementById(button.getAttribute("aria-describedby")!)).toHaveTextContent(
+      "2 passages found while you were reading. Show goes to the latest; Back returns here.",
+    );
+    // The viewport has not moved.
+    expect(screen.getByTestId("doc").dataset.locator).toBe("5");
+  });
+
+  it("names the printed page when the document has labels", async () => {
+    material.page_label_runs = [[1, 20, 100]];
+    try {
+      view.jumps = [];
+      await takeOver();
+      act(() => harness.dispatch(goto(9)));
+      expect(chip()).toHaveTextContent("Found on p. 109 · Show (1)");
+    } finally {
+      delete material.page_label_runs;
+    }
+  });
+
+  it("a target held in another source falls back to its PDF page (the open document's labels are not its own)", async () => {
+    material.page_label_runs = [[1, 20, 100]];
+    try {
+      view.jumps = [];
+      await takeOver();
+      act(() => harness.dispatch(otherGoto(7)));
+      expect(harness.state.pendingSource?.materialId).toBe("def67890");
+      expect(chip()).toHaveTextContent("Found on p. 7 · Show (1)");
+      act(() => harness.dispatch(goto(9)));
+      // The open document's target supersedes it, and is labelled again.
+      expect(chip()).toHaveTextContent("Found on p. 109 · Show (2)");
+    } finally {
+      delete material.page_label_runs;
+    }
+  });
+
+  it("names the unit when the document is not paged", async () => {
+    material.unit = "section";
+    try {
+      view.jumps = [];
+      await takeOver();
+      act(() => harness.dispatch(goto(9)));
+      expect(chip()).toHaveTextContent("Found: Section 9 · Show (1)");
+    } finally {
+      material.unit = "page";
+    }
+  });
+
+  it("Show goes to the latest held target, and Back returns to where the user was", async () => {
+    view.jumps = [];
+    await takeOver();
+    act(() => view.locate?.(5));
+    // The user reads on to page 8; the agent points at 9, then 12.
+    act(() => view.locate?.(8));
+    act(() => harness.dispatch(goto(9)));
+    act(() => harness.dispatch(goto(12)));
+    expect(screen.getByTestId("doc").dataset.locator).toBe("5");
+
+    fireEvent.click(screen.getByRole("button", { name: "Found on p. 12 · Show (2)" }));
+    await waitFor(() => expect(screen.getByTestId("doc").dataset.locator).toBe("12"));
+    expect(harness.state).toMatchObject({ follow: true, heldCount: 0, pending: null });
+    expect(chip()).toBeNull();
+    act(() => view.locate?.(12));
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(screen.getByTestId("doc").dataset.locator).toBe("8"));
   });
 });
