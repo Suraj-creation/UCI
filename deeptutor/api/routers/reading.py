@@ -1211,6 +1211,73 @@ async def list_receipts(session_id: str = Query(min_length=1, max_length=200)) -
     return [ReceiptRow(**row) for row in rows]
 
 
+class AnchorSection(BaseModel):
+    title: str
+    level: int
+    locator: int
+    offset: int
+    end_locator: int
+
+
+class AnchorInfo(BaseModel):
+    """What an evidence id names (milestone 2, criterion 11).
+
+    ``revision`` is the material's current revision and ``id_revision`` the
+    one the id names. ``stale``: they differ. The current revision's text,
+    rects, page label and section are then left out; ``text`` is the id
+    revision's when that revision is retained (web snapshots), and
+    ``same_text_in_current``/``current_id`` say whether the range still holds
+    it. ``continuation`` is always null: the id names only the first unit's range.
+    """
+
+    evidence_id: str
+    status: Literal["current", "stale"]
+    reason: str = ""
+    material_id: str
+    title: str = ""
+    revision: int
+    id_revision: int
+    unit: str
+    locator: int
+    page_label: str = ""
+    anchored: bool
+    start: int | None = None
+    end: int | None = None
+    text: str = ""
+    rects: list[list[float]] = Field(default_factory=list)
+    continuation: dict[str, Any] | None = None
+    section: AnchorSection | None = None
+    revision_retained: bool | None = None
+    same_text_in_current: bool | None = None
+    current_id: str | None = None
+
+
+@router.get("/anchors/{evidence_id}", response_model=AnchorInfo)
+async def resolve_evidence_anchor(evidence_id: str) -> AnchorInfo:
+    """Resolve ``material_id@revision#locator[:start-end]`` to its passage.
+
+    The id is one path segment. ``@`` and ``:`` are legal there; ``#`` must be
+    sent as ``%23`` (encode the whole id), or the client keeps the range as a
+    URL fragment and the server never sees it. 404 for anything that names no
+    passage (not an id, an unknown material, a revision or range it never
+    had); 403 when the material is not assigned to the caller, checked before
+    the material is looked up.
+    """
+    from deeptutor.reading.anchors import ID_GRAMMAR, parse_target, resolve_anchor
+
+    target = parse_target(evidence_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail=f"Not an evidence id; expected {ID_GRAMMAR}.")
+    try:
+        assert_learning_material(target.material_id)
+        resolution = await asyncio.to_thread(resolve_anchor, _store(), evidence_id)
+    except Exception as exc:
+        raise _http_error(exc) from exc
+    if resolution.status == "not_found":
+        raise HTTPException(status_code=404, detail=resolution.reason)
+    return AnchorInfo(**resolution.to_dict())
+
+
 @router.get("/materials/{material_id}", response_model=MaterialDetail)
 async def get_material(material_id: str) -> MaterialDetail:
     store = _store()

@@ -56,6 +56,9 @@ import threading
 import time
 from typing import Any, Iterable
 
+# The id grammar lives with the resolver; re-exported here for receipt callers.
+from deeptutor.reading.anchors import Target, parse_target
+
 logger = logging.getLogger(__name__)
 
 SURFACES: tuple[str, ...] = ("peek", "panel")
@@ -79,8 +82,6 @@ RECEIPTS_DIR = "_receipts"
 READER_ACTIONS = ("goto", "annotate")
 
 _SAFE_SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-# target_id: material_id@revision#locator, optionally :start-end.
-_TARGET = re.compile(r"^(?P<material>[^@#\s]+)@(?P<revision>\d+)#(?P<locator>\d+)(?::\d+-\d+)?$")
 
 _locks_guard = threading.Lock()
 _locks: dict[str, threading.Lock] = {}
@@ -97,29 +98,6 @@ class TurnTargets:
     turn_id: str
     started_at: float
     targets: frozenset[str]
-
-
-@dataclass(frozen=True)
-class Target:
-    """A ``target_id`` taken apart; ``anchored`` is false for a bare jump."""
-
-    material_id: str
-    revision: int
-    locator: int
-    anchored: bool
-
-
-def parse_target(target_id: str) -> Target | None:
-    """``material_id@revision#locator[:start-end]`` -> :class:`Target`, or None."""
-    match = _TARGET.match(str(target_id or "").strip())
-    if match is None:
-        return None
-    return Target(
-        material_id=match["material"],
-        revision=int(match["revision"]),
-        locator=int(match["locator"]),
-        anchored=":" in str(target_id),
-    )
 
 
 def validate_receipt(*, target_id: Any, surface: Any, state: Any, turn_id: Any = "") -> dict:

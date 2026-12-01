@@ -717,6 +717,21 @@ def _rects_for(
     return ()
 
 
+def range_rects(page: PageChars | None, text: str, start: int, end: int) -> tuple[Rect, ...]:
+    """Rectangles for ``text[start:end]`` of a stored unit, drawn as an anchor there would be.
+
+    For a range named by an evidence id, with no quote to hand: the range's
+    own words stand in for it, at the occurrence that is this range, so a page
+    whose two extractions differ takes the same fallback as :func:`anchor_in_unit`.
+    """
+    words = text[start:end]
+    spans, _ = find_spans(text, words) if words.strip() else ([], None)
+    occurrence = next((n for n, span in enumerate(spans, start=1) if span == (start, end)), 0)
+    return _rects_for(
+        page, text, start, end, quote=words, occurrence=occurrence, occurrences=len(spans)
+    )
+
+
 # --- anchoring --------------------------------------------------------------
 
 
@@ -838,6 +853,7 @@ __all__ = [
     "formula_follows",
     "near_miss",
     "page_chars",
+    "range_rects",
     "readable",
     "span_rects",
 ]
