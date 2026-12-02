@@ -81,18 +81,13 @@ export const Mermaid: React.FC<MermaidProps> = ({ chart, className = "" }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [svg, setSvg] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
-  const [stable, setStable] = useState(false);
+  const [settledChart, setSettledChart] = useState<string | null>(null);
+  const stable = chart === settledChart;
   const [id] = useState(() => `mermaid-${++mermaidIdCounter}`);
   const [themeToken, setThemeToken] = useState(0);
-  const lastChartRef = useRef(chart);
 
   useEffect(() => {
-    lastChartRef.current = chart;
-    setStable(false);
-
-    const timer = window.setTimeout(() => {
-      if (lastChartRef.current === chart) setStable(true);
-    }, DEBOUNCE_MS);
+    const timer = window.setTimeout(() => setSettledChart(chart), DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
   }, [chart]);
@@ -115,6 +110,7 @@ export const Mermaid: React.FC<MermaidProps> = ({ chart, className = "" }) => {
 
       try {
         const mermaid = await loadMermaid();
+        if (cancelled) return;
         applyMermaidTheme(mermaid);
         cleanupMermaidOrphans(id);
         const { svg: renderedSvg } = await mermaid.render(id, chart.trim());
