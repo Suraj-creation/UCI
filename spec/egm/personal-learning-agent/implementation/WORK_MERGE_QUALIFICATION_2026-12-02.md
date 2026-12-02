@@ -71,6 +71,15 @@ compatibility and release guards. The packaged cross-device review also
 passed again with its synthetic provider. End-to-end qualification of the
 pinned live model remains open.
 
+**Configured Azure deployment.** Two independent runs using the operator's
+configured deployment completed the native review. A fresh application process
+reopened revision 1 from both Chat and Inbox. The stored review contained five
+distinct answered questions and eight exact quotations, each matched against
+its named source message. Four questions were visible on return; the fifth
+was reserved for the later private check. The source material and accounts were
+synthetic, and the provider credential was supplied only to the local test
+process. This qualifies the configured Azure path.
+
 ## Repeating the checks
 
 Run the backend tests with a fresh `DEEPTUTOR_HOME`. For the responsibility
@@ -94,5 +103,21 @@ and live external provider actions are recorded in
 The governed-memory browser result applies to the evaluated native workload.
 The [capability status index](../../../../research/research/aven/implementation-status.md)
 tracks the broader A6 cross-store correction, withdrawal and writable-restore work.
-The hosted OS/Python matrix and the configured four-worker browser fixture
-require separate runs. This qualification used local Windows processes.
+The [work-to-main PR checks](https://github.com/Suraj-creation/UCI/pull/4/checks)
+report the hosted OS/Python matrix and four-worker results for each head
+revision. The four-worker job starts four distinct native API processes and
+Redis on loopback and runs the desktop and mobile browser projects against
+the production frontend.
+
+On local build `9Hy5dz0-BSUG4iChBzpqN`, all six scenarios passed in both
+desktop Chromium and iPhone 13-emulated WebKit without retries or skips.
+Each browser project had four distinct native API worker processes and
+Redis 7.4.11. On reload the second worker resumed at sequence 3; the complete
+browser receipt matched SQLite sequences 1 through 7. Owner loss returned a
+retryable terminal result, and a surviving worker completed the retry.
+
+The separate S6.1 check requires the sealed Chromium 143.0.7499.4 image
+on the qualified native AMD64 Windows client. The available local Windows host
+is build 26300, and the repository reported zero self-hosted Actions runners
+during this release check. Hosted Windows Server CI covers other Windows
+tests. S6.1 handback and second-session receipt recovery are still pending.

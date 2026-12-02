@@ -259,6 +259,7 @@ export interface SessionSearchPage {
 }
 
 export interface ActiveTurnSummary {
+  checkpoint_events?: unknown[];
   id: string;
   turn_id: string;
   session_id: string;
@@ -421,8 +422,10 @@ export async function searchSessionHistory(
 export async function getSession(
   sessionId: string,
   signal?: AbortSignal,
+  includeActiveCheckpoint = false,
 ): Promise<SessionDetail> {
-  const response = await apiFetch(apiUrl(`/api/sessions/${sessionId}`), {
+  const query = includeActiveCheckpoint ? "?include_active_checkpoint=true" : "";
+  const response = await apiFetch(apiUrl(`/api/sessions/${sessionId}${query}`), {
     cache: "no-store",
     signal,
   });

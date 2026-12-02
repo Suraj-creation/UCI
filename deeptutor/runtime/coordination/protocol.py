@@ -29,6 +29,8 @@ class RuntimeCoordinator(Protocol):
 
     async def read_events(self, turn_id: str, after_seq: int = 0) -> list[dict[str, Any]]: ...
 
+    async def read_event_prefix(self, turn_id: str, limit: int) -> list[dict[str, Any]]: ...
+
     async def submit_command(
         self,
         turn_id: str,

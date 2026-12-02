@@ -80,6 +80,15 @@ The response excludes titles, preferences, messages, and event payloads.
 Clients use a change in either field to decide when a normal conversation
 snapshot is needed. Active turns use the existing turn-replay endpoint.
 
+On a foreground reload, `GET /api/sessions/{session_id}?include_active_checkpoint=true`
+can hydrate the first running conversational entry in `active_turns`. Its
+`checkpoint_events` contains at most 64 consecutive v2 WebSocket frames starting
+at sequence 1 and up to 128 KiB of serialized JSON. The backend checks the live
+turn against the current session store before consulting the coordinator. A gap,
+identity mismatch, or unavailable coordinator produces an empty list for ordinary
+WebSocket replay. A terminal frame or size cutoff ends the prefix. The default
+session response omits the field.
+
 ### Submission retirement and settlement (I2, 2026-10-31)
 
 `POST /api/sessions/submission-settlement` precedes dynamic session routes and

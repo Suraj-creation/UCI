@@ -463,6 +463,12 @@ An in-flight recovery keeps its socket-bound turn identity across a foreground r
 
 The recovering assistant has a per-turn cursor for the prefix represented in the chat. A foreground history response can supply its native assistant ID and parent even when its text is older than the stream. The adapter keeps accepted text and events when the matching row is absent or its saved cursor falls behind. A current or ahead native row supplies its saved prefix. Replay fills omitted trace events in sequence order and appends answer text only beyond that prefix. The idle resume command uses the represented cursor for this turn.
 
+A cold foreground load requests a bounded checkpoint of the active conversation.
+The client applies consecutive protocol events for the authorized session and turn before
+connecting its recovery socket. The new worker resumes after the last event applied.
+Without a usable prefix the ordinary subscription starts at zero. The socket handles
+waiting-input and terminal transitions. Chat content stays out of browser storage during recovery.
+
 A saved answer without a positive cursor remains available for a textless replay. When a replay from zero supplies answer text, it establishes the prefix for subsequent deltas. A recovered row whose native parent has yet to appear retains its display position until the transcript supplies that parent.
 
 ### Shared playback owner, November 13, 2026 (C4)

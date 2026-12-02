@@ -67238,6 +67238,16 @@
             }
           },
           {
+            "in": "query",
+            "name": "include_active_checkpoint",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Active Checkpoint",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "Authorization",
             "required": false,

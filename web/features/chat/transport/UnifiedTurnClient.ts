@@ -2,6 +2,7 @@ import type {
   ClientCommand,
   ServerEvent,
 } from "@/contracts/generated/turn-protocol";
+import { parseTurnEvent } from "@/contracts/parse/turn-event";
 
 import type {
   ChatMessage,
@@ -89,6 +90,25 @@ function toStreamEvent(event: ServerEvent): StreamEvent | null {
     timestamp:
       typeof raw.timestamp === "number" ? raw.timestamp : Date.now() / 1000,
   };
+}
+
+/** Only advance the new socket through events we can apply to this exact conversation. */
+export function decodeTurnCheckpoint(
+  frames: unknown[], sessionId: string, turnId: string,
+): StreamEvent[] {
+  const events: StreamEvent[] = [];
+  for (const frame of frames) {
+    const parsed = parseTurnEvent(frame);
+    if (!parsed.ok) break;
+    const event = toStreamEvent(parsed.value);
+    if (!event || event.session_id !== sessionId || event.turn_id !== turnId ||
+        event.seq !== events.length + 1 || event.type === "done" ||
+        event.type === "error" || event.type === "wait_for_input" ||
+        (event.metadata?.session_id && event.metadata.session_id !== sessionId) ||
+        (event.metadata?.turn_id && event.metadata.turn_id !== turnId)) break;
+    events.push(event);
+  }
+  return events;
 }
 
 type OutboundTurnCommand = ChatMessage | ClientCommand;

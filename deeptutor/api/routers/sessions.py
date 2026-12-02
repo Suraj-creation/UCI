@@ -5,6 +5,7 @@ Unified session history API.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 from typing import Any, Literal
@@ -12,11 +13,13 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from deeptutor.api.contracts.turn_protocol import PROTOCOL_VERSION, StreamEvent
 from deeptutor.core.turn_request import TurnRequest
 from deeptutor.learning.storage import LearningStore
 from deeptutor.reading.catalog_store import ReadingCatalogStore
 from deeptutor.response_languages import validate_reply_language_override
 from deeptutor.services.session import (
+    SessionStoreProtocol,
     SQLiteSessionStore,
     get_session_store,
     get_sqlite_session_store,
@@ -571,8 +574,79 @@ async def migrate_watching_session(session_id: str):
     return await migrate()
 
 
+_CHECKPOINT_EVENT_LIMIT = 64
+_CHECKPOINT_BYTE_LIMIT = 128 * 1024
+
+
+def _checkpoint_frames(rows: list[dict], session_id: str, turn_id: str) -> list[dict]:
+    frames = []
+    size = 2  # JSON array brackets
+    for seq, row in enumerate(rows, 1):
+        metadata = row.get("metadata", {})
+        if (
+            type(row.get("seq")) is not int
+            or row["seq"] != seq
+            or row.get("turn_id") != turn_id
+            or row.get("session_id") not in (None, "", session_id)
+            or row.get("protocol_version", PROTOCOL_VERSION) != PROTOCOL_VERSION
+            or not isinstance(metadata, dict)
+            or metadata.get("session_id") not in (None, "", session_id)
+            or metadata.get("turn_id") not in (None, "", turn_id)
+            or metadata.get("execution_kind", "conversation") != "conversation"
+        ):
+            return []
+        if row["type"] == "done" or (row["type"] == "error" and metadata.get("turn_terminal")):
+            break
+        if len(row.get("content") or "") > _CHECKPOINT_BYTE_LIMIT - size:
+            break
+        frame = StreamEvent.model_validate(
+            {
+                **row,
+                "session_id": session_id,
+                "protocol_version": PROTOCOL_VERSION,
+                "metadata": {**metadata, "execution_kind": "conversation"},
+            }
+        ).model_dump(mode="json")
+        _redact_provider_state_metadata([frame])
+        encoded = json.dumps(frame, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        size += len(encoded.encode("utf-8")) + bool(frames)
+        if size > _CHECKPOINT_BYTE_LIMIT:
+            break
+        frames.append(frame)
+    return frames
+
+
+async def _active_checkpoint(
+    store: SessionStoreProtocol, request: Request | None, session_id: str, turn_id: str
+) -> list[dict]:
+    try:
+        async with asyncio.timeout(1):
+            current = await store.get_turn(turn_id)
+            if (
+                not current
+                or current.get("session_id") != session_id
+                or (current.get("id") or current.get("turn_id")) != turn_id
+                or current.get("turn_id", turn_id) != turn_id
+                or current.get("status") != "running"
+                or current.get("capability") == "explanation_narration"
+            ):
+                return []
+            container = (
+                getattr(request.app.state, "application_container", None) if request else None
+            )
+            turns = container.turns if container is not None else _turn_application_service()
+            rows = await turns.coordinator.read_event_prefix(turn_id, _CHECKPOINT_EVENT_LIMIT)
+        return _checkpoint_frames(rows, session_id, turn_id)
+    except Exception as exc:
+        # History remains usable when the coordinator or a live frame is unavailable.
+        logger.debug("Active checkpoint unavailable (%s)", type(exc).__name__)
+        return []
+
+
 @router.get("/{session_id}")
-async def get_session(session_id: str):
+async def get_session(
+    session_id: str, request: Request = None, include_active_checkpoint: bool = False
+):
     store = get_session_store()
     session = await store.get_session_with_messages(session_id)
     if session is None:
@@ -582,6 +656,22 @@ async def get_session(session_id: str):
     )
     _redact_private_message_metadata(session.get("messages", []))
     _truncate_oversized_events(session.get("messages", []))
+    if include_active_checkpoint and session.get("id") == session_id:
+        active = list(session.get("active_turns") or [])
+        for index, turn in enumerate(active):
+            if turn.get("status") != "running" or turn.get("capability") == "explanation_narration":
+                continue
+            turn_id = turn.get("id") or turn.get("turn_id")
+            frames = []
+            if (
+                turn_id
+                and turn.get("turn_id", turn_id) == turn_id
+                and turn.get("session_id") in (None, "", session_id)
+            ):
+                frames = await _active_checkpoint(store, request, session_id, turn_id)
+            active[index] = {**turn, "checkpoint_events": frames}
+            session = {**session, "active_turns": active}
+            break
     return session
 
 

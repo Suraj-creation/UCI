@@ -5,6 +5,9 @@ const BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE ||
   "http://localhost:3000";
 const SERIAL_MODE = process.env.PW_SERIAL === "1";
+const multiWorkerSuite = process.env.DEEPTUTOR_MULTI_WORKER_CONFIG
+  ? "**/e2e/multi-worker-local.audit.ts"
+  : "**/e2e/multi-worker-turns.audit.ts";
 // Optional explicit browser for hosts without the pinned Playwright build.
 // Unset (the qualified host), launch behavior is unchanged.
 const CHROMIUM_PATH = process.env.PW_CHROMIUM_PATH;
@@ -31,6 +34,7 @@ export default defineConfig({
         "**/epub-reader.audit.ts",
         "**/e2e/turn-lifecycle.audit.ts",
         "**/e2e/multi-worker-turns.audit.ts",
+        "**/e2e/multi-worker-local.audit.ts",
         "**/e2e/responsibility-lifecycle.audit.ts",
         "**/e2e/responsibility-continuity.audit.ts",
         "**/e2e/companion.audit.ts",
@@ -250,13 +254,13 @@ export default defineConfig({
     },
     {
       name: "multi-worker-turns-desktop",
-      testMatch: "**/e2e/multi-worker-turns.audit.ts",
-      use: { ...devices["Desktop Chrome"], reducedMotion: "reduce" },
+      testMatch: multiWorkerSuite,
+      use: { ...devices["Desktop Chrome"], contextOptions: { reducedMotion: "reduce" } },
     },
     {
       name: "multi-worker-turns-mobile",
-      testMatch: "**/e2e/multi-worker-turns.audit.ts",
-      use: { ...devices["iPhone 13"], reducedMotion: "reduce" },
+      testMatch: multiWorkerSuite,
+      use: { ...devices["iPhone 13"], contextOptions: { reducedMotion: "reduce" } },
     },
     {
       name: "epub-reader-chromium",

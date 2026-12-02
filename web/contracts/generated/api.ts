@@ -44093,7 +44093,9 @@ export interface operations {
   };
   readonly get_session_api_sessions__session_id__get: {
     readonly parameters: {
-      readonly query?: never;
+      readonly query?: {
+        readonly include_active_checkpoint?: boolean;
+      };
       readonly header?: {
         readonly Authorization?: string | null;
       };

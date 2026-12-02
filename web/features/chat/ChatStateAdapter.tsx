@@ -40,7 +40,7 @@ import type {
   ChatMessage,
   LLMSelection,
 } from "@/features/chat/model/protocol";
-import { UnifiedTurnClient } from "@/features/chat/transport/UnifiedTurnClient";
+import { decodeTurnCheckpoint, UnifiedTurnClient } from "@/features/chat/transport/UnifiedTurnClient";
 import { buildStartTurnInput } from "@/features/chat/controllers/buildStartTurnInput";
 import {
   getSession,
@@ -2831,7 +2831,7 @@ export function ChatStateAdapterProvider({
   );
 
   const ensureRunner = useCallback(
-    (key: string, target?: CompanionTarget, initialTurnId?: string | null) => {
+    (key: string, target?: CompanionTarget, initialTurnId?: string | null, checkpoint?: unknown[]) => {
       const existing = runnersRef.current.get(key);
       if (existing && !existing.finished) {
         const session = stateRef.current.sessions[key];
@@ -2951,9 +2951,14 @@ export function ChatStateAdapterProvider({
       runnersRef.current.set(key, record);
       const session = stateRef.current.sessions[key];
       if (initialTurnId) {
-        // Queue the authoritative read before connect. The first B stream
-        // frame establishes its cursor; reconnect before then repeats only B.
-        record.client.send({ type: "subscribe_turn", turn_id: initialTurnId, after_seq: 0 });
+        const prefix = Array.isArray(checkpoint) && checkpoint.length
+          ? decodeTurnCheckpoint(checkpoint, key, initialTurnId) : [];
+        if (prefix.length) {
+          for (const event of prefix) handleRunnerEvent(key, event);
+          record.client.setResumeState(initialTurnId, prefix.length);
+        } else {
+          record.client.send({ type: "subscribe_turn", turn_id: initialTurnId, after_seq: 0 });
+        }
       } else if (!existing?.finished && initialTurnId !== null && session?.activeTurnId) {
         record.client.setResumeState(session.activeTurnId, session.lastSeq);
       }
@@ -3181,7 +3186,8 @@ export function ChatStateAdapterProvider({
       const wasFinished = recovering?.finished;
       const cachedBinding = !recovering?.scope ? stateRef.current.sessions[sessionId]?.companionBinding : undefined;
       const priorBinding = recoveryBinding ?? cachedBinding;
-      const session = await getSession(sessionId, options?.signal);
+      const session = await getSession(sessionId, options?.signal,
+        !recovering && !options?.revalidate && !options?.observing);
       if (options?.signal?.aborted || generation !== runtimeGeneration.current) return;
       const key = session.session_id || session.id;
       const liveOwner = runnersRef.current.get(key);
@@ -3408,7 +3414,8 @@ export function ChatStateAdapterProvider({
         // Every new read owner starts with this response's ID. A cached
         // unanswered card must never seed the successor's first socket.
         if (loadedStatus === "waiting_input") resumedParkedTurnsRef.current.add(`${key}:${activeTurnId}`);
-        ensureRunner(key, undefined, activeTurnId);
+        ensureRunner(key, undefined, activeTurnId,
+          loadedStatus === "running" ? activeTurn?.checkpoint_events : undefined);
       } else if (activeTurnId && recovering && !wasFinished && activeTurnId === recoveryBinding?.turnId &&
           (loadedStatus === "running" || loadedStatus === "waiting_input")) {
         const stillOwned = () => runtimeGeneration.current === generation &&

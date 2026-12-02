@@ -181,13 +181,30 @@ jobs:
   multi-worker-web:
     name: Four-worker browser acceptance
     timeout-minutes: 45
-    if: ${{ !inputs.study_review_linux && vars.DEEPTUTOR_MULTI_WORKER_E2E_URL != '' }}
+    if: ${{ !inputs.study_review_linux }}
     # Pinned: Playwright's browser install does not support ubuntu-latest (26.04) yet.
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Set up Python for the four native workers
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements/cli.txt
+            requirements/server.txt
+
+      - name: Install the native API and Redis server
+        run: |
+          python -m pip install -r requirements/server.txt
+          if ! command -v redis-server >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends redis-server
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -200,31 +217,22 @@ jobs:
         working-directory: web
         run: npm ci --legacy-peer-deps
 
-      - name: Install Playwright Chromium
+      - name: Build the standalone frontend and install both browsers
         working-directory: web
-        run: npx playwright install --with-deps chromium
+        run: |
+          npm run build
+          npx --no-install playwright install --with-deps chromium webkit
 
       - name: Run desktop and mobile four-worker scenarios
-        working-directory: web
-        run: >-
-          npx playwright test
-          --project=multi-worker-turns-desktop
-          --project=multi-worker-turns-mobile
-        env:
-          DEEPTUTOR_MULTI_WORKER_E2E: "1"
-          WEB_BASE_URL: ${{ vars.DEEPTUTOR_MULTI_WORKER_E2E_URL }}
-          NEXT_PUBLIC_API_BASE: ${{ vars.DEEPTUTOR_MULTI_WORKER_E2E_URL }}
-          DEEPTUTOR_MULTI_WORKER_CONTROL_URL: ${{ vars.DEEPTUTOR_MULTI_WORKER_CONTROL_URL || vars.DEEPTUTOR_MULTI_WORKER_E2E_URL }}
+        run: python scripts/verify_multiworker_web.py
 
       - name: Upload browser traces and videos
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: multi-worker-browser-evidence
-          path: |
-            web/playwright-report
-            web/test-results
-          if-no-files-found: ignore
+          path: web/test-results/four-worker
+          if-no-files-found: warn
 
   study-review-linux:
     name: Private learning (${{ matrix.phase }})
@@ -245,16 +253,7 @@ jobs:
 
       - name: Set up CPython with qualified SQLite
         shell: bash
-        run: |
-          # Ubuntu's system SQLite is below the evaluation profile's floor.
-          release=20261110
-          archive="cpython-3.12.16+${release}-x86_64-unknown-linux-gnu-install_only.tar.gz"
-          curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 120 \
-            "https://github.com/astral-sh/python-build-standalone/releases/download/$release/$archive" \
-            --output "$RUNNER_TEMP/$archive"
-          printf '%s  %s\n' c2f87d4b4e8db3abddb0f116c6ccfc503d0cbdbb9ee8faacddad1b679ec12e99 "$RUNNER_TEMP/$archive" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
+        run: bash scripts/ci/setup-qualified-linux-python.sh 3.12
 
       - name: Install Python dependencies
         id: install-python
@@ -519,9 +518,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
+        env:
+          CI_PYTHON_MINOR: ${{ matrix.python-version }}
+        run: bash scripts/ci/setup-qualified-linux-python.sh "$CI_PYTHON_MINOR"
 
       - name: Cache pip packages
         uses: actions/cache@v4
@@ -534,20 +533,20 @@ jobs:
       - name: Install smoke test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements/server.txt
-          pip install -r requirements/partners.txt
-          pip install pytest pytest-asyncio
+          python -m pip install -r requirements/server.txt
+          python -m pip install -r requirements/partners.txt
+          python -m pip install pytest pytest-asyncio
 
       - name: Install optional fastapi-guard
-        run: pip install -r requirements/guard.txt
+        run: python -m pip install -r requirements/guard.txt
 
       - name: Install optional LightRAG SDK
         if: matrix.python-version == '3.12'
-        run: pip install "lightrag-hku==1.5.7"
+        run: python -m pip install "lightrag-hku==1.5.7"
 
       - name: Install optional GraphRAG SDK
         if: matrix.python-version == '3.12'
-        run: pip install "graphrag>=3.0.1,<4.0.0"
+        run: python -m pip install "graphrag>=3.0.1,<4.0.0"
 
       - name: Create minimal runtime config
         run: |
@@ -565,7 +564,7 @@ jobs:
       - name: Run Python tests
         run: |
           echo "🧪 Running Python tests on Python ${{ matrix.python-version }}"
-          pytest -q tests deeptutor/learning/tests
+          python -m pytest -q tests deeptutor/learning/tests
         env:
           PYTHONPATH: ${{ github.workspace }}
           DEEPTUTOR_TEST_REDIS_URL: redis://127.0.0.1:6379/0
@@ -586,7 +585,7 @@ jobs:
           echo "|-------|--------|" >> $GITHUB_STEP_SUMMARY
           echo "| Lint and format | ${{ needs.lint.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Web node tests | ${{ needs.web-tests.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Four-worker browser acceptance | ${{ needs.multi-worker-web.result == 'success' && '✅ Passed' || (needs.multi-worker-web.result == 'skipped' && vars.DEEPTUTOR_MULTI_WORKER_E2E_URL == '') && '⏭️ Fixture not configured' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Four-worker browser acceptance | ${{ needs.multi-worker-web.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Private learning fixtures | ${{ needs.study-review-linux.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Imports and worker checks (Linux 3.11–3.14, Windows sandbox, macOS off PRs) | ${{ needs.import-check.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Python tests (3.11/3.12/3.13/3.14) | ${{ needs.python-tests.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
@@ -596,6 +595,5 @@ jobs:
           needs.lint.result != 'success' || needs.web-tests.result != 'success' ||
           needs.import-check.result != 'success' || needs.python-tests.result != 'success' ||
           needs.study-review-linux.result != 'success' ||
-          (needs.multi-worker-web.result != 'success' &&
-           !(needs.multi-worker-web.result == 'skipped' && vars.DEEPTUTOR_MULTI_WORKER_E2E_URL == ''))
+          needs.multi-worker-web.result != 'success'
         run: exit 1

@@ -139,6 +139,10 @@ class MemoryCoordinator:
                 if int(event["seq"]) > max(0, int(after_seq))
             ]
 
+    async def read_event_prefix(self, turn_id: str, limit: int) -> list[dict[str, Any]]:
+        async with self._lock:
+            return [dict(row) for row in self._events.get(turn_id, [])[: max(0, limit)]]
+
     async def submit_command(
         self,
         turn_id: str,
