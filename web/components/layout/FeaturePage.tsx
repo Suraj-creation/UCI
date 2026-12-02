@@ -52,7 +52,7 @@ export function FeaturePage({
 }
 
 export const PAGE_TITLE_CLASS = 'dt-page-title min-w-0 break-words font-serif font-semibold leading-normal tracking-[-0.02em] text-[var(--foreground)]'
-export const PAGE_DESCRIPTION_CLASS = 'mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-[var(--muted-foreground)]'
+export const PAGE_DESCRIPTION_CLASS = 'mt-1.5 max-w-[65ch] text-sm leading-relaxed text-[var(--muted-foreground)]'
 export const PAGE_SECTION_TITLE_CLASS = 'text-[13.5px] font-semibold text-[var(--foreground)]'
 
 /** No decorative title icon or divider. Icons belong to cards and actions.

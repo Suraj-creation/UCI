@@ -2,6 +2,9 @@
 
 ## Overview
 
+An empty library presents draft creation, template and Word import in the empty state.
+A populated library presents those actions in the page header.
+
 Document workspace with versioned local drafts, grouped undo/redo, selection edit cancellation, synchronized editor/preview scrolling and persisted split preferences.
 
 ## Key files

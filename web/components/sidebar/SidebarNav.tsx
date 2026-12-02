@@ -397,7 +397,7 @@ export function SidebarNav({
       </Fragment>
     );
     const rowClass =
-      "flex min-h-8 items-center gap-2 rounded-md py-1.5 pl-2.5 pr-7 text-[13px] transition-colors";
+      "flex min-h-11 items-center gap-2 rounded-md py-1.5 pl-2.5 pr-7 text-sm transition-colors md:min-h-8 md:text-[13px]";
 
     return (
       <div
@@ -485,7 +485,7 @@ export function SidebarNav({
             // hover here — no surface tint, unlike the feature rows above — so
             // the heading stays a step below them instead of reading as a
             // ninth row.
-            className="group/more flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]"
+            className="group/more flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] md:min-h-8 md:text-[12px]"
           >
             <span className="flex w-[15px] shrink-0 items-center justify-center">
               <ChevronDown
@@ -633,7 +633,7 @@ export function SidebarHome({
     </>
   );
   const className =
-    "flex min-h-8 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] transition-colors";
+    "flex min-h-11 items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors md:min-h-8 md:text-[13px]";
   return (
     <div className="shrink-0 px-2 pb-1 pt-1">
       {locked ? (

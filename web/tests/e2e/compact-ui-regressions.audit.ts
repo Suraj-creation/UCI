@@ -85,6 +85,44 @@ test.describe("compact workspace controls", () => {
     }
   });
 
+  test("the notebook library and reader each use the phone viewport", async ({ page }) => {
+    await setLanguage(page, "en");
+    const name = "Notebook navigation fixture";
+    const created = await page.request.post("/api/notebooks", { data: { name } });
+    expect(created.ok()).toBe(true);
+    const id = (await created.json()).notebook.id;
+    try {
+      await page.goto("/notebooks");
+      const library = page.getByRole("navigation", { name: "Notebooks", exact: true });
+      await library.getByRole("button", { name: new RegExp(name) }).tap();
+      await expect(page).toHaveURL(new RegExp(`/notebooks/${id}$`));
+      await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+      await expect(library).toBeHidden();
+      await expectReachable(page.getByRole("button", { name: "Export as Markdown" }));
+      await expectNoPageOverflow(page);
+      await page.getByRole("link", { name: "Notebooks", exact: true }).tap();
+      await expect(library).toBeVisible();
+      await expect(page).toHaveURL(/\/notebooks$/);
+    } finally {
+      await page.request.delete(`/api/notebooks/${id}`);
+    }
+  });
+
+  test("mobile account rows keep management controls on screen", async ({ page }) => {
+    await setLanguage(page, "en");
+    await page.route(url => url.pathname === "/api/auth/status", route => route.fulfill({
+      json: { enabled: true, authenticated: true, role: "admin", username: "fixture-owner" },
+    }));
+    await page.route(url => url.pathname === "/api/auth/users", route => route.fulfill({
+      json: [{ id: "fixture-member", username: "Reader", role: "user", created_at: "2026-12-02" }],
+    }));
+    await page.goto("/admin/users");
+    await expectReachable(page.getByRole("button", { name: "Add user", exact: true }));
+    await expectReachable(page.getByRole("button", { name: "Manage assignments", exact: true }));
+    await expectReachable(page.getByRole("button", { name: "Delete Reader", exact: true }));
+    await expectNoPageOverflow(page);
+  });
+
   test("memory layer links, selectors, and tools work at 360px", async ({ page }) => {
     await setLanguage(page, "en");
     await page.goto("/memory/l1");

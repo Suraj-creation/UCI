@@ -2,6 +2,11 @@
 
 ## Overview
 
+The Learning Space directory groups its destinations into labeled resource lists.
+Each link includes its description and, when available, a real count. Missing
+counts leave the navigation available. The groups share a row on wide content
+containers and stack on narrow ones.
+
 Personal space, skills/personas/MCP/history/import surfaces; nested mastery learning and question-bank interfaces.
 
 ## Key files

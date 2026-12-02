@@ -1,5 +1,7 @@
 "use client";
 
+import "./users.css";
+
 import Tooltip from "@/shared/ui/Tooltip";
 import { Fragment, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -297,7 +299,7 @@ export default function AdminUsersPage() {
     );
 
   return (
-    <div className="h-screen overflow-y-auto bg-[var(--background)] px-4 py-10 [scrollbar-gutter:stable]">
+    <div className="h-dvh overflow-y-auto bg-[var(--background)] px-4 py-5 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-3xl">
         {/* Header */}
         <div className="mb-8">
@@ -308,21 +310,19 @@ export default function AdminUsersPage() {
             <ArrowLeft size={16} />
             {t("Back")}
           </Link>
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="font-serif text-xl font-semibold text-[var(--foreground)]">
+              <h1 className="font-serif text-[28px] font-semibold leading-tight tracking-tight text-[var(--foreground)]">
                 {t("User Management")}
               </h1>
               <p className="mt-0.5 text-sm text-[var(--muted-foreground)]">
                 {t("Manage registered accounts")}
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 [&>button]:min-h-11 sm:[&>button]:min-h-9">
               <button
                 onClick={openCreateDialog}
-                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm
-                           border border-[var(--border)] text-[var(--foreground)]
-                           hover:bg-[var(--card)] transition-colors"
+                className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
               >
                 <UserPlus size={14} />
                 {t("Add user")}
@@ -478,10 +478,11 @@ export default function AdminUsersPage() {
               </button>
             </div>
           ) : (
-            <table className="w-full text-sm">
+            <table className="admin-user-table w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--border)] text-left text-xs text-[var(--muted-foreground)] uppercase tracking-wider">
                   <th className="w-12 px-5 py-3">
+                    <label className="inline-flex min-h-11 items-center sm:min-h-0">
                     <input
                       type="checkbox"
                       checked={allFilteredSelected}
@@ -504,6 +505,8 @@ export default function AdminUsersPage() {
                       aria-label={t("Select displayed users")}
                       className="h-4 w-4 rounded border-[var(--border)] accent-[var(--foreground)]"
                     />
+                    <span className="ml-2 normal-case tracking-normal sm:hidden">{t("Select displayed users")}</span>
+                    </label>
                   </th>
                   <th className="px-5 py-3 font-medium">{t("Username")}</th>
                   <th className="px-5 py-3 font-medium">{t("Role")}</th>
@@ -520,7 +523,7 @@ export default function AdminUsersPage() {
                   const canManageAssignments = !isAdmin && Boolean(user.id);
                   return (
                     <Fragment key={user.username}>
-                      <tr className="group hover:bg-[var(--background)]/50 transition-colors">
+                      <tr className="admin-user-summary group hover:bg-[var(--background)]/50 transition-colors">
                         <td className="px-5 py-3.5">
                           <input
                             type="checkbox"
@@ -581,6 +584,7 @@ export default function AdminUsersPage() {
                           )}
                         </td>
                         <td className="px-5 py-3.5 text-[var(--muted-foreground)]">
+                          <span className="mr-1 sm:hidden">{t("Joined")}</span>
                           {formatDate(user.created_at, lang)}
                         </td>
                         <td className="px-5 py-3.5">
