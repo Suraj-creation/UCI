@@ -72,6 +72,20 @@ def native(tmp_path, write_marker, write_registration, monkeypatch, require_qual
     )
 
 
+@pytest.mark.parametrize("token_free", [False, True], ids=["request", "worker"])
+def test_admitted_work_keeps_its_provider_timeout(native, token_free):
+    scope = (
+        native.access.current_account(native.users[0].id, "", write=True)
+        if token_free
+        else native.access.current(native.proofs[0], write=True)
+    )
+    timeout = TimeoutError("provider deadline")
+    with pytest.raises(TimeoutError) as failed:
+        with scope:
+            raise timeout
+    assert failed.value is timeout
+
+
 async def admitted(n):
     record = (await n.owner.command(n.proofs[0], admit())).record
     view = await n.owner.planning_handoff(n.proofs[0], record.responsibility_id)

@@ -159,6 +159,8 @@ The preceding source snapshot and historical claims remain unchanged. This dated
 
 `deeptutor/app/container.py` owns NativeResponsibilityAccess and one ResponsibilityOwner using runtime lifecycle mode/profile, worker/reload/native-auth inputs. This facade is separate from TurnApplicationService/TurnEngine; it does not turn accepted tracking into a chat/SDK/execution job. Container start awaits owner start and closes on failure; close awaits actual owner termination. Native current token/workspace/policy reads occur under G, then existing source locks/activity; no user-supplied authority/admin fallback. [Service owner](services/responsibility.md), [API](api-responsibilities.md).
 
+Native request and worker access checks translate workspace setup failures to `workspace_unavailable`. After admission, the operation retains its own failure reason, including a model provider timeout, while the workspace scope remains held.
+
 
 ## Slice 2 implementation delta — 2026-11-15
 

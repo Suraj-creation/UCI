@@ -167,13 +167,12 @@ class NativeResponsibilityAccess:
                 raise AccessError("access_denied")
         except (grants.GrantStorageError, OSError, ValueError):
             raise AccessError("native_source_unavailable") from None
-        try:
-            with (
-                user_context(user),
-                workspace_context(scope.workspace),
-                data_activity(),
-                workspace_context(proof.workspace_id) as current,
-            ):
+        with contextlib.ExitStack() as active:
+            try:
+                active.enter_context(user_context(user))
+                active.enter_context(workspace_context(scope.workspace))
+                active.enter_context(data_activity())
+                current = active.enter_context(workspace_context(proof.workspace_id))
                 assert_no_pending_recovery(reject_unreadable=True)
                 if (
                     current.workspace_id != scope.workspace.workspace_id
@@ -182,9 +181,9 @@ class NativeResponsibilityAccess:
                     or (write and current.archived)
                 ):
                     raise AccessError("access_denied")
-                yield current
-        except (WorkspaceError, OSError):
-            raise AccessError("workspace_unavailable") from None
+            except (WorkspaceError, OSError):
+                raise AccessError("workspace_unavailable") from None
+            yield current
 
     @contextlib.contextmanager
     def current_approval(self, proof, *, write):
@@ -277,20 +276,22 @@ class NativeResponsibilityAccess:
             )
         except (identity.NativeIdentityStorageError, grants.GrantStorageError, OSError, ValueError):
             raise AccessError("native_source_unavailable") from None
-        try:
-            with user_context(user), data_activity():
+        with contextlib.ExitStack() as active:
+            try:
+                active.enter_context(user_context(user))
+                active.enter_context(data_activity())
                 if workspace_id and not any(
                     row["workspace_id"] == workspace_id and row.get("kind") == "workspace"
                     for row in get_content_workspace_service()._catalog()
                 ):
                     raise AccessError("access_denied")
-                with workspace_context(workspace_id) as current:
-                    assert_no_pending_recovery(reject_unreadable=True)
-                    if current.workspace_id != workspace_id or (write and current.archived):
-                        raise AccessError("access_denied")
-                    yield current
-        except (WorkspaceError, OSError):
-            raise AccessError("workspace_unavailable") from None
+                current = active.enter_context(workspace_context(workspace_id))
+                assert_no_pending_recovery(reject_unreadable=True)
+                if current.workspace_id != workspace_id or (write and current.archived):
+                    raise AccessError("access_denied")
+            except (WorkspaceError, OSError):
+                raise AccessError("workspace_unavailable") from None
+            yield current
 
     @contextlib.contextmanager
     def bookkeeping_account(self, account_id, workspace_id, *, write=False):
