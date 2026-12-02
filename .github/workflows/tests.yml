@@ -331,7 +331,7 @@ jobs:
           base="http://127.0.0.1:$port"
           LD_LIBRARY_PATH="$(dirname "$server")" "$server" --model "$model" \
             --host 127.0.0.1 --port "$port" --alias aven-qualification --ctx-size 4096 \
-            --parallel 1 --threads 4 --threads-batch 4 --n-gpu-layers 0 --no-webui \
+            --parallel 1 --threads 4 --threads-batch 4 --n-gpu-layers 0 --no-webui --top-k 1 --seed 42 \
             > "$RUNNER_TEMP/llama-server.log" 2>&1 &
           server_pid=$!
           cleanup() {
@@ -367,6 +367,7 @@ jobs:
             exit 1
           fi
           AVEN_STUDY_REVIEW_LIVE_BASE_URL="$base/v1" \
+            AVEN_STUDY_REVIEW_LIVE_BINDING=llama_cpp \
             AVEN_STUDY_REVIEW_LIVE_MODEL=aven-qualification DEEPTUTOR_HOME="$live_dir/home" \
             timeout --kill-after=5s 180s python -m pytest -q -s --confcutdir=tests/responsibility \
             tests/responsibility/test_study_review_live.py --junitxml "$RUNNER_TEMP/live-study-review.xml" \

@@ -190,7 +190,7 @@ def offer_review_completion(observations, seeded, model_pair, *, layout_question
         "practice": ("What gas do plants release during photosynthesis?", "Oxygen"),
     }
 
-    async def complete(_engine, selection, content, instructions):
+    async def complete(_engine, selection, content, instructions, schema=None):
         try:
             payload = json.loads(content)
             verifying = "draft" in payload

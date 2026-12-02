@@ -32,9 +32,10 @@ class TurnEngine:
             yield event
 
     async def complete_private_study_review(
-        self, selection: dict[str, str], content: str, instructions: str
+        self, selection: dict[str, str], content: str, instructions: str, schema: dict | None = None
     ) -> CompletionReceipt:
         """Invoke the pinned model without chat tools, history, or public events."""
+        from deeptutor.services.llm.capabilities import get_capability
         from deeptutor.services.llm.factory import complete_with_config_receipt
         from deeptutor.services.model_selection.runtime import resolve_llm_config_for_selection
         from deeptutor.services.session.turns.model_selection import resolve_turn_model_selection
@@ -46,10 +47,19 @@ class TurnEngine:
         ):
             raise PermissionError("The selected review model is no longer available.")
         config = resolve_llm_config_for_selection(resolved)
+        response_format = {"type": "json_object"}
+        if schema is not None and get_capability(
+            config.provider_name or config.binding, "supports_json_schema", config.model
+        ):
+            response_format = {
+                "type": "json_schema",
+                "json_schema": {"name": "study_review", "schema": schema},
+            }
         return await complete_with_config_receipt(
             config,
             content,
             system_prompt=instructions,
+            response_format=response_format,
             max_retries=0,
             max_tokens=3072,
             allow_image_fallback=False,

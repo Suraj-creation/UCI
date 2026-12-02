@@ -22,13 +22,15 @@ from tests.utils.filesystem import assert_private_file, restrict_fixture_directo
 pytestmark = pytest.mark.asyncio
 
 
-async def test_private_completion_resolves_pinned_model_without_chat_tools(monkeypatch):
+@pytest.mark.parametrize("binding", ["custom", "llama_cpp"])
+async def test_private_completion_resolves_pinned_model_without_chat_tools(monkeypatch, binding):
     from deeptutor.services.llm import factory
     from deeptutor.services.model_selection import runtime
     from deeptutor.services.session.turns import model_selection
 
     selection = {"profile_id": "pilot-provider", "model_id": "pilot-model"}
-    config = object()
+    config = SimpleNamespace(binding=binding, provider_name=binding, model="qualification")
+    schema = {"type": "object", "properties": {"recap": {"type": "array"}}}
     calls = []
     monkeypatch.setattr(model_selection, "resolve_turn_model_selection", lambda value: value)
     monkeypatch.setattr(runtime, "resolve_llm_config_for_selection", lambda value: config)
@@ -40,7 +42,7 @@ async def test_private_completion_resolves_pinned_model_without_chat_tools(monke
     monkeypatch.setattr(factory, "complete_with_config_receipt", complete)
 
     response = await TurnEngine().complete_private_study_review(
-        selection, "Selected text only", "Write a source-grounded review"
+        selection, "Selected text only", "Write a source-grounded review", schema
     )
 
     assert response.content == "{}"
@@ -50,6 +52,14 @@ async def test_private_completion_resolves_pinned_model_without_chat_tools(monke
             "Selected text only",
             {
                 "system_prompt": "Write a source-grounded review",
+                "response_format": (
+                    {
+                        "type": "json_schema",
+                        "json_schema": {"name": "study_review", "schema": schema},
+                    }
+                    if binding == "llama_cpp"
+                    else {"type": "json_object"}
+                ),
                 "max_retries": 0,
                 "max_tokens": 3072,
                 "allow_image_fallback": False,
@@ -174,12 +184,15 @@ async def test_executor_checks_two_passes_and_projects_only_the_saved_revision(e
     service, ledger, review, *_ = execution
     calls = []
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         payload = json.loads(text)
         calls.append((payload, instructions))
         assert [row["id"] for row in payload["messages"]] == [5]
         if "draft" not in payload:
+            questions = schema["properties"]["questions"]
+            assert questions["minItems"] == questions["maxItems"] == 5
             return _receipt(_draft())
+        assert set(schema["required"]) == {"source_supported", "checks"}
         return _receipt(
             {
                 "source_supported": True,
@@ -238,7 +251,7 @@ async def test_native_review_checks_numbered_passages_before_publishing(
         assert workspace_id == "" and accepted_pin == pin
         return source
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         payload = json.loads(text)
         assert payload["messages"] == source["messages"]
         calls.append(instructions)
@@ -289,7 +302,7 @@ async def test_revocation_during_verification_prevents_publication(execution):
     verifying = asyncio.Event()
     release = asyncio.Event()
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         if "draft" not in json.loads(text):
             return _receipt(_draft())
         verifying.set()
@@ -318,7 +331,7 @@ async def test_unselected_citation_fails_without_calling_verifier(execution):
     service, ledger, review, *_ = execution
     calls = []
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         calls.append(text)
         return _receipt(_draft(message_id=18))
 
@@ -354,7 +367,7 @@ async def test_malformed_verifier_reply_retries_from_the_checked_draft(execution
     service, ledger, review, *_ = execution
     stages = []
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         payload = json.loads(text)
         if "draft" not in payload:
             stages.append("draft")
@@ -495,7 +508,7 @@ async def test_authorized_download_preserves_literal_source_and_review_text(
     draft["worked_example"]["text"] = example
     draft["questions"][0].update(question=question, answer=answer)
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         if "draft" not in json.loads(text):
             return _receipt(draft)
         return _receipt(
@@ -998,7 +1011,7 @@ async def test_heartbeat_renews_the_lease_through_a_200_second_draft_call(execut
     monkeypatch.setattr(ledger, "renew", renew)
     entered, release = asyncio.Event(), asyncio.Event()
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         if "draft" in json.loads(text):
             return _verification()
         entered.set()
@@ -1038,7 +1051,7 @@ async def test_a_busy_renewal_is_retried_at_the_next_tick_and_is_not_a_lost_leas
     monkeypatch.setattr(ledger, "renew", renew)
     release = asyncio.Event()
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         if "draft" in json.loads(text):
             return _verification()
         await _until(lambda: len(seen) >= 3)
@@ -1074,7 +1087,7 @@ async def test_a_lost_lease_cancels_the_stage_writes_nothing_and_keeps_the_loop_
     monkeypatch.setattr(ledger, "renew", renew)
     calls = []
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         calls.append("draft" if "draft" not in json.loads(text) else "verify")
         if len(calls) == 1:
             await asyncio.Event().wait()  # the lost stage hangs until it is cancelled
@@ -1139,7 +1152,7 @@ async def test_cancel_stops_the_heartbeat_and_closes_stopped_when_the_call_retur
 
     monkeypatch.setattr(service, "_heartbeat", heartbeat)
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         entered.set()
         await release.wait()
         return _receipt(_draft())
@@ -1167,7 +1180,7 @@ async def test_cancel_with_a_call_that_times_out_closes_fenced_no_effect_and_hol
     service._heartbeat_seconds = 0.01
     entered = asyncio.Event()
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         entered.set()
         await asyncio.Event().wait()
 
@@ -1191,7 +1204,7 @@ async def test_a_lease_that_lapses_under_a_live_stopping_call_is_stop_not_confir
     service._heartbeat_seconds = 0.01
     entered, release = asyncio.Event(), asyncio.Event()
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         entered.set()
         await release.wait()
         return _receipt(_draft())
@@ -1214,7 +1227,7 @@ async def test_a_provider_timeout_fences_no_effect_holds_spend_and_the_next_clai
     monkeypatch.setattr("deeptutor.app.study_review._PROVIDER_SECONDS", 0.05)
     calls = []
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         calls.append(text)
         if len(calls) == 1:
             await asyncio.Event().wait()
@@ -1248,7 +1261,7 @@ async def test_restart_closes_the_old_attempt_and_the_next_claim_stamps_the_new_
     service, ledger, review, source, *_ = execution
     entered = asyncio.Event()
 
-    async def hang(selection, text, instructions):
+    async def hang(selection, text, instructions, schema):
         entered.set()
         await asyncio.Event().wait()
 
@@ -1260,7 +1273,7 @@ async def test_restart_closes_the_old_attempt_and_the_next_claim_stamps_the_new_
     await asyncio.gather(service._running, return_exceptions=True)
     assert [a["owner_incarnation"] for a in _attempts(ledger, review["id"])] == [1]
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         return _verification() if "draft" in json.loads(text) else _receipt(_draft())
 
     restarted = type(service)(
@@ -1290,7 +1303,7 @@ async def test_account_budget_stops_at_the_od17_ceiling_for_24_hours(
     clock = _synthetic(ledger, monkeypatch, review["created_at"] + 1)
     calls = []
 
-    async def fail(selection, text, instructions):
+    async def fail(selection, text, instructions, schema):
         calls.append(text)
         raise RuntimeError("provider down")
 
@@ -1361,7 +1374,7 @@ async def test_a_second_service_on_one_home_takes_no_lock_runs_no_loop_and_repor
     monkeypatch.setattr("deeptutor.app.study_review._POLL_SECONDS", 0.01)
     entered, release, calls = asyncio.Event(), asyncio.Event(), []
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         calls.append(text)
         entered.set()
         await release.wait()
@@ -1858,7 +1871,7 @@ async def _first_timeout(service, ledger, review, monkeypatch):
     monkeypatch.setattr("deeptutor.app.study_review._PROVIDER_SECONDS", 0.05)
     calls = []
 
-    async def hang(selection, text, instructions):
+    async def hang(selection, text, instructions, schema):
         calls.append(text)
         await asyncio.Event().wait()
 
@@ -1877,7 +1890,7 @@ async def test_provider_timeouts_requeue_below_three_attempts_then_fail_retryabl
     monkeypatch.setattr("deeptutor.app.study_review._PROVIDER_SECONDS", 0.05)
     calls = []
 
-    async def hang(selection, text, instructions):
+    async def hang(selection, text, instructions, schema):
         calls.append(text)
         await asyncio.Event().wait()
 
@@ -1904,7 +1917,7 @@ async def test_provider_timeouts_requeue_below_three_attempts_then_fail_retryabl
     # The learner's explicit retry starts a new cycle; held usage still counts toward the ceiling.
     assert ledger.action("adult", "", review["id"], 1, "retry")["status"] == "queued"
 
-    async def complete(selection, text, instructions):
+    async def complete(selection, text, instructions, schema):
         return _verification() if "draft" in json.loads(text) else _receipt(_draft())
 
     service.engine = SimpleNamespace(complete_private_study_review=complete)
@@ -2114,7 +2127,7 @@ async def test_two_workspaces_of_one_account_share_one_allowance_in_the_loop(
     )
     calls = []
 
-    async def fail(selection, text, instructions):
+    async def fail(selection, text, instructions, schema):
         calls.append(text)
         raise RuntimeError("provider down")
 

@@ -10,6 +10,9 @@ Coworker identifies the shared Chat. Responsibilities gives scope, activity, out
 
 ## Verified delivery
 
+The [December 2 integration checks](../../../spec/egm/personal-learning-agent/implementation/WORK_MERGE_QUALIFICATION_2026-12-02.md)
+record the `work` and `main` revisions, local test coverage and release qualifications.
+
 **November 30 · S3.1 synthetic guardian permission.** A verified guardian can
 propose a private due-Practice check, narrow its end time and revoke it. The
 learner can decline, accept, pause, resume, stop and reopen a pinned result.

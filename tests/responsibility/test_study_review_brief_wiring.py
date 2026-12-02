@@ -135,7 +135,7 @@ def test_canonical_brief_waits_recovers_and_returns_verified_citations(
             "messages": [{"id": 1, "text": paragraph}],
         }
 
-    async def complete(record, payload, instructions):
+    async def complete(record, payload, instructions, output_type):
         assert payload["focus"] == "Explain the key idea and why it matters."
         uses.append(instructions)
         if "draft" in payload:

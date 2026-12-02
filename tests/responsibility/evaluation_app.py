@@ -783,7 +783,7 @@ def study_review_completion(home, observations):
         ("Which gas is released?", "Oxygen.", "oxygen"),
     )
 
-    async def complete(_engine, selection, content, instructions):
+    async def complete(_engine, selection, content, instructions, schema=None):
         try:
             payload = json.loads(content)
             verifying = "draft" in payload

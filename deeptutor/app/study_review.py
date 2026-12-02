@@ -1607,12 +1607,15 @@ class StudyReviewService:
             raise ReviewSourceChanged()
         return source["messages"]
 
-    async def _complete(self, record, payload, instructions):
+    async def _complete(self, record, payload, instructions, output_type):
         if "brief_placement" in record["source"]:
             return await managed_brief.run_stage(record, payload, self.ledger(), self)
         async with asyncio.timeout(_PROVIDER_SECONDS):
             return await self.engine.complete_private_study_review(
-                record["model"], json.dumps(payload, ensure_ascii=False), instructions
+                record["model"],
+                json.dumps(payload, ensure_ascii=False),
+                instructions,
+                output_type.model_json_schema(),
             )
 
     @staticmethod
@@ -1790,7 +1793,7 @@ class StudyReviewService:
                     if not self._reserve(ledger, record, lease, trace, "drafting", "draft"):
                         return
                     known_ended = False
-                    receipt = await self._complete(record, input_, draft_instructions)
+                    receipt = await self._complete(record, input_, draft_instructions, draft_type)
                     known_ended = True
                     self._settle(ledger, lease, trace, "draft", receipt)
                 self._require_finished(receipt)
@@ -1813,7 +1816,10 @@ class StudyReviewService:
                     return
                 known_ended = False
                 receipt = await self._complete(
-                    record, {**input_, "draft": draft.model_dump()}, verify_instructions
+                    record,
+                    {**input_, "draft": draft.model_dump()},
+                    verify_instructions,
+                    _Verification,
                 )
                 known_ended = True
                 self._settle(ledger, lease, trace, "verification", receipt)

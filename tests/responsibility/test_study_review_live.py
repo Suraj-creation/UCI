@@ -3,6 +3,8 @@
 Set AVEN_STUDY_REVIEW_LIVE_BASE_URL and AVEN_STUDY_REVIEW_LIVE_MODEL, and
 optionally set AVEN_STUDY_REVIEW_LIVE_API_KEY_ENV to the name of a token
 environment variable. Use a fresh empty DEEPTUTOR_HOME on qualified storage.
+Set AVEN_STUDY_REVIEW_LIVE_BINDING=llama_cpp for a llama.cpp server. Other
+OpenAI-compatible endpoints use the default custom binding.
 Run with a qualified Python from the checkout root using:
 
     python -m pytest --confcutdir=tests/responsibility -q -s \
@@ -82,7 +84,7 @@ def _configure_provider(monkeypatch, base_url, model, token_env):
                         {
                             "id": MODEL_SELECTION["profile_id"],
                             "name": "Study review qualification",
-                            "binding": "custom",
+                            "binding": os.getenv("AVEN_STUDY_REVIEW_LIVE_BINDING") or "custom",
                             "api_format": "openai_chat",
                             "base_url": base_url,
                             "models": [{"id": MODEL_SELECTION["model_id"], "model": model}],

@@ -161,6 +161,8 @@ The preceding source snapshot and historical claims remain unchanged. This dated
 
 Native request and worker access checks translate workspace setup failures to `workspace_unavailable`. After admission, the operation retains its own failure reason, including a model provider timeout, while the workspace scope remains held.
 
+Private study review supplies its draft or verification schema to the llama.cpp binding. Other providers use JSON object mode when supported. The application still checks the returned content, question count, citations and verification result before publication.
+
 
 ## Slice 2 implementation delta — 2026-11-15
 

@@ -219,10 +219,10 @@ async def test_same_brief_on_enrolled_worker_survives_disconnect_and_replacement
         # Cut the service after the existing draft checkpoint and before verification dispatch.
         original = service._complete
 
-        async def interrupted(record, payload, instructions):
+        async def interrupted(record, payload, instructions, output_type):
             if "draft" in payload:
                 raise asyncio.CancelledError()
-            return await original(record, payload, instructions)
+            return await original(record, payload, instructions, output_type)
 
         service._complete = interrupted
         with pytest.raises(asyncio.CancelledError):
