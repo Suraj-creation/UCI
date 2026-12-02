@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, CalendarCheck, Check, ClipboardList, FileUp, Loader2, X } from "lucide-react";
+import { ArrowRight, CalendarCheck, Check, ChevronRight, ClipboardList, FileUp, Loader2, X } from "lucide-react";
 import { QuestionBankSection } from "@/components/space/question-bank";
 import SpaceSectionHeader from "@/components/space/SpaceSectionHeader";
 import { practiceRoute, questionBankRoute } from "@/lib/learning-routes";
 import { getPracticeQueue, getPracticeSummary, type PracticeSummary } from "@/lib/practice-api";
 import { LearningErrorState, LearningShell } from "../LearningShell";
 import { ReviewHome } from "./ReviewHome";
-import { WorkspaceLabel } from "../LibraryWorkspace";
+import { WorkspaceScopeLabel } from "@/components/workspaces/WorkspaceScopeLabel";
 import { activeWorkspaceId } from "@/lib/workspace-scope";
 import { PracticeImport } from "./PracticeImport";
 import { PracticeSession } from "./PracticeSession";
@@ -135,7 +135,6 @@ function ScopedPracticePage({ mode, initialImport }: { mode: "practice" | "libra
         )
       }
     >
-      {!libraryOnly && <div className="mb-4 flex items-center gap-3 text-xs"><a href="/learning/practice" className="underline">{t("All workspaces")}</a><WorkspaceLabel row={{ content_workspace_id: activeWorkspaceId() }} /></div>}
       {session ? (
         <PracticeSession ids={session} onClose={closeSession} backLabel={libraryOnly ? t("Back to library") : undefined} />
       ) : (
@@ -305,7 +304,11 @@ function PracticePageShell({
   return (
     <LearningShell
       title={t("Practice")}
-      subtitle={t("Collect what you learn. Practice what matters. Remember it for longer.")}
+      subtitle={<span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm">
+        <a href="/learning/practice" className="inline-flex min-h-11 shrink-0 items-center rounded-sm font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:outline-ring">{t("All workspaces")}</a>
+        <ChevronRight aria-hidden size={14} className="shrink-0" />
+        <span className="min-w-0 [overflow-wrap:anywhere]"><WorkspaceScopeLabel workspace={activeWorkspaceId()} /></span>
+      </span>}
       action={action}
       scopeChip={scopeChip}
     >

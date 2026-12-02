@@ -164,7 +164,7 @@ export default function CourseResources({
     <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
       <div className="flex items-baseline justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="font-serif text-[16px] font-semibold text-[var(--foreground)]">
+          <h2 id="course-materials" tabIndex={-1} className="scroll-mt-4 rounded-sm font-serif text-[16px] font-semibold text-[var(--foreground)] focus-visible:outline-ring">
             {t("Materials")}
           </h2>
           <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--muted-foreground)]">

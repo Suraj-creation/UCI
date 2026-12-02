@@ -1,4 +1,4 @@
-import { expect as baseExpect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
+import { expect as baseExpect, test, type APIRequestContext, type BrowserContext, type Page, type Request as BrowserRequest } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
@@ -57,7 +57,26 @@ async function login(page: Page, account: Account, next: string) {
   expect(status.user_id).toBe(account.uid)
 }
 
+type ContinueRequest = { method: string; path: string; duration: number; status?: number; failed?: string }
+const continueRequests = new WeakMap<BrowserContext, ContinueRequest[]>()
+
 async function isolateBrowser(context: BrowserContext, origin: string, outside: string[]) {
+  const requests: ContinueRequest[] = []
+  continueRequests.set(context, requests)
+  const track = (request: BrowserRequest) => {
+    const url = new URL(request.url())
+    return url.origin === origin && (url.pathname === '/api/continue' || url.pathname === '/api/continue/place')
+  }
+  const record = (request: BrowserRequest, outcome: Pick<ContinueRequest, 'status' | 'failed'>) => {
+    requests.push({ method: request.method(), path: new URL(request.url()).pathname, duration: request.timing().responseEnd, ...outcome })
+    if (requests.length > 12) requests.shift()
+  }
+  context.on('requestfinished', async request => {
+    if (track(request)) record(request, { status: (await request.response())?.status() })
+  })
+  context.on('requestfailed', request => {
+    if (track(request)) record(request, { failed: request.failure()?.errorText })
+  })
   await context.route(
     url => ['http:', 'https:'].includes(url.protocol) && url.origin !== origin,
     route => {
@@ -150,7 +169,20 @@ test('Continue restores Coworker and a private review across signed-in browsers'
     expect(userId).toBeGreaterThan(0)
     expect(assistantId).toBeGreaterThan(userId)
     await panel.getByRole('button', { name: 'Keep my place', exact: true }).click()
-    await expect(panel.getByText('Saved for your other devices.', { exact: true })).toBeVisible()
+    try {
+      await expect(panel.getByText('Saved for your other devices.', { exact: true })).toBeVisible()
+    } catch (failure) {
+      await capture(page, 'desktop-place-feedback-unavailable')
+      const focused = await page.evaluate(() => ({ tag: document.activeElement?.tagName, label: document.activeElement?.getAttribute('aria-label') }))
+      const state = {
+        url: page.url(), panels: await panel.count(), focused,
+        statuses: await panel.getByRole('status').allTextContents(), alerts: await panel.getByRole('alert').allTextContents(),
+        saveButtons: await panel.getByRole('button', { name: 'Keep my place', exact: true }).count(),
+        savedLabels: await panel.getByText('Saved for your other devices.', { exact: true }).count(),
+        requests: continueRequests.get(page.context()),
+      }
+      throw new Error(`${String(failure)}\nSaved place feedback: ${JSON.stringify(state)}`)
+    }
     const deviceLink = await panel.getByRole('link', { name: 'Create device link' }).getAttribute('href')
     const next = new URL(origin + deviceLink).searchParams.get('next')
     const target = new URL(origin + next)
@@ -266,6 +298,9 @@ test('Continue restores Coworker and a private review across signed-in browsers'
       await expect(phone).toHaveURL(origin + canonical)
       await expect(phone.getByRole('heading', { name: TITLE })).toBeVisible()
       expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361)
+      await capture(phone, 'phone-review-opening')
+      await phone.getByRole('link', { name: 'Practice', exact: true }).click()
+      await expect(phone.getByRole('heading', { name: 'Practice', exact: true })).toBeInViewport()
       await expect(phone.getByText(QUESTION, { exact: true })).toBeVisible()
       // Four of the five questions: the last is held back from the private result until the later check (S1, AC-10).
       await expect(phone.getByRole('button', { name: 'Show answer', exact: true })).toHaveCount(4)
@@ -273,6 +308,13 @@ test('Continue restores Coworker and a private review across signed-in browsers'
       await phone.getByRole('button', { name: 'Show answer', exact: true }).first().click()
       await expect(phone.getByText(ANSWER, { exact: true })).toBeVisible()
       await capture(phone, 'phone-review')
+      await phone.getByRole('button', { name: 'Ask for changes', exact: true }).click()
+      const correction = phone.getByRole('dialog', { name: 'Ask for changes', exact: true })
+      await expect(correction.getByRole('textbox')).toBeFocused()
+      await correction.getByRole('textbox').fill('Explain the light reaction in one more sentence.')
+      await capture(phone, 'phone-review-correction')
+      await correction.getByRole('button', { name: /close/i }).click()
+      await expect(correction).toHaveCount(0)
 
       await phone.getByRole('button', { name: new RegExp('source message.*' + assistantId, 'i') }).last().click()
       const citation = phone.getByRole('dialog', { name: 'Source message', exact: true })
@@ -316,7 +358,13 @@ test('Continue restores Coworker and a private review across signed-in browsers'
         await login(laptop, fixture.alice, chatStart)
         const list = laptop.getByRole('region', { name: 'Continue', exact: true })
         const resume = list.getByRole('link', { name: 'Open review — ' + TITLE, exact: true })
-        await expect(resume).toHaveAttribute('href', savedPractice)
+        try {
+          await expect(resume).toHaveAttribute('href', savedPractice)
+        } catch (failure) {
+          await capture(laptop, 'laptop-continue-unavailable')
+          const projection = await read<{ items: { kind: string; href: string }[] }>(laptopContext.request, scoped('/api/continue', workspace))
+          throw new Error(`${String(failure)}\nContinue projection: ${JSON.stringify(projection.items.map(({ kind, href }) => ({ kind, href })))}\nVisible links: ${JSON.stringify(await list.getByRole('link').allTextContents())}\nRequests: ${JSON.stringify(continueRequests.get(laptopContext))}`)
+        }
         await capture(laptop, 'laptop-continue')
         await resume.click()
         await expect(laptop).toHaveURL(origin + savedPractice)

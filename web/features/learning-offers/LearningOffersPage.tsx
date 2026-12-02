@@ -17,7 +17,7 @@ import { OfferPreferencesForm } from './OfferPreferencesForm'
 import { offersInboxHref, type OfferHistory, type OfferSourceCheck } from './model'
 import type { LearningOfferController } from './useLearningOffers'
 
-const tabClass = 'inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-medium hover:bg-muted aria-[current=page]:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+const tabClass = 'inline-flex min-h-11 min-w-0 items-center justify-center rounded-lg px-1 text-center text-sm font-medium leading-tight [overflow-wrap:anywhere] hover:bg-muted aria-[current=page]:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3'
 const historyReasons = new Set([
   'shadow', 'holdout', 'quiet_hours', 'daily_cap', 'duplicate_objective', 'available', 'snooze_hour',
   'snooze_tomorrow', 'dismissed', 'already_know', 'wrong_topic', 'stopped_kind', 'opened', 'undone', 'stale',
@@ -103,7 +103,7 @@ export default function LearningOffersPage({
   return <FeaturePage>
     <PageHeader title={<span ref={inboxTitle} tabIndex={-1}>{t('responsibilitiesInbox.title')}</span>}
       meta={<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]"><WorkspaceScopeLabel workspace={workspace} /></span>} />
-    <nav aria-label={t('responsibilitiesInbox.filter')} className="mb-4 flex min-w-0 flex-wrap gap-1 border-b border-border pb-2">
+    <nav aria-label={t('responsibilitiesInbox.filter')} className="mb-4 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,4.25rem),1fr))] gap-0.5 border-b border-border pb-2 sm:flex sm:flex-wrap sm:gap-1">
       {nativeInbox && <Link className={tabClass} href={scopedUrl(home, workspace)} prefetch={false}>{t('responsibilitiesInbox.decisions')}</Link>}
       {(nativeInbox || reviewInbox) && <>
         <Link className={tabClass} href={scopedUrl(home + '&filter=results', workspace)} prefetch={false}>
@@ -121,12 +121,12 @@ export default function LearningOffersPage({
     {data && <div ref={offersRegion} className="max-w-4xl space-y-5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-1">
-          <h2 className="font-serif text-2xl font-semibold tracking-tight">{t('learningOffers.title')}</h2>
+          <h2 className="font-serif text-xl font-semibold tracking-tight sm:text-2xl">{t('learningOffers.title')}</h2>
           {data.phase !== 'visible' && <StatusChip tone="neutral">{t('learningOffers.mode.' + data.phase)}</StatusChip>}
         </div>
-        <Button ref={settingsButton} variant="secondary" className="min-h-11" aria-expanded={settingsOpen}
+        <Button ref={settingsButton} variant="secondary" className="min-h-11" aria-label={t('learningOffers.settings')} aria-expanded={settingsOpen}
           aria-controls={settingsId} onClick={() => setSettingsOpen(open => !open)}>
-          <Settings2 size={16} aria-hidden />{t('learningOffers.settings')}
+          <Settings2 size={16} aria-hidden /><span className="sm:hidden">{t('Settings')}</span><span className="hidden sm:inline">{t('learningOffers.settings')}</span>
         </Button>
       </div>
       <OffersFeedback feedback={feedback} />

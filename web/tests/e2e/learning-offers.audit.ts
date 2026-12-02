@@ -190,8 +190,40 @@ test('scoped study suggestions hand off to real learning records and follow the 
       expect(new URL(phone.url()).searchParams.get('dt_workspace')).toBe(workspace)
       await expect(card(phone, firstMastery.id)).toBeVisible()
       await expect(card(phone, firstPractice.id)).toBeVisible()
+      const filters = phone.getByRole('navigation').filter({ has: phone.getByRole('link', { name: 'Offers', exact: true }) })
+      const bounds = await filters.getByRole('link').evaluateAll(links => links.map(link => {
+        const { top, width, height } = link.getBoundingClientRect()
+        return { top, width, height }
+      }))
+      expect(bounds).toHaveLength(4)
+      expect(new Set(bounds.map(({ top }) => Math.round(top))).size).toBe(1)
+      expect(bounds.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
       expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361)
       await capture(phone, 'phone-inbox-offers')
+      for (const width of [320, 390]) {
+        await phone.setViewportSize({ width, height: 640 })
+        const layout = await filters.evaluate(nav => ({
+          fits: nav.scrollWidth <= nav.clientWidth + 1,
+          targets: Array.from(nav.querySelectorAll('a'), link => {
+            const { width, height } = link.getBoundingClientRect()
+            return width >= 44 && height >= 44
+          }),
+        }))
+        expect(layout.fits && layout.targets.every(Boolean)).toBe(true)
+        await capture(phone, `phone-inbox-offers-${width}`)
+      }
+      await phone.setViewportSize({ width: 360, height: 640 })
+      const oldFont = await phone.evaluate(() => {
+        const previous = document.documentElement.style.fontSize
+        document.documentElement.style.fontSize = '200%'
+        return previous
+      })
+      try {
+        expect(await filters.evaluate(nav => nav.scrollWidth <= nav.clientWidth + 1)).toBe(true)
+        await capture(phone, 'phone-inbox-offers-large-text')
+      } finally {
+        await phone.evaluate(previous => { document.documentElement.style.fontSize = previous }, oldFont)
+      }
     })
 
     await test.step('Open the exact Mastery objective and Practice question without writing learning evidence', async () => {

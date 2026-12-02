@@ -4,6 +4,8 @@
 
 Settings route visibility/navigation, shared staged settings/catalog/UI providers and per-section editors. The central store coordinates saved configuration, editable drafts, diagnostics and service readiness.
 
+Private Practice permission shows the grant state, expiry and last check together. The exact grantor identifier is available under **Granted by**. Only the learner sees the suggested item, and a revoked grant removes it from the view.
+
 Response-language picker data and the canonical `ResponseLanguage` union live in
 the dependency-free `web/lib/response-language-options.ts` module.
 `app-shell-storage` re-exports the union for existing consumers. `SettingsStore` re-exports the

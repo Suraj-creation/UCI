@@ -6,6 +6,7 @@ import { apiFetch, apiUrl } from "@/lib/api";
 import { scopedUrl } from "@/lib/workspace-scope";
 import { newId } from "@/features/responsibilities/pending";
 import { withSessionStorage } from "@/shared/storage";
+import { Button, StatusChip } from "@/shared/ui";
 
 type Permission = {
   entitlement_id: string;
@@ -27,7 +28,7 @@ async function request<T>(url: string, body?: object): Promise<T> {
   return response.json();
 }
 
-const buttonStyle = "rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:bg-[var(--muted)] disabled:opacity-50";
+const fieldStyle = "min-h-11 max-w-full rounded-md border border-border bg-background px-3 py-2 text-base sm:text-sm";
 
 export function PracticePermission({ learnerId }: { learnerId?: string }) {
   const { t } = useTranslation();
@@ -124,8 +125,9 @@ export function PracticePermission({ learnerId }: { learnerId?: string }) {
   const active = view?.report.reason === "available";
   const terminal = grant && ["revoked", "stopped", "declined"].includes(grant.state);
   const button = (action: string, label: string, disabled = false) => (
-    <button type="button" className={buttonStyle} disabled={busy || disabled}
-      onClick={() => void run(action)}>{label}</button>
+    <Button type="button" className="min-h-11" disabled={busy || disabled}
+      variant={["accept", "check", "propose", "resume"].includes(action) ? "primary" : "secondary"}
+      onClick={() => void run(action)}>{label}</Button>
   );
   const future = Date.parse(until) > Date.now();
   const states = {
@@ -134,21 +136,27 @@ export function PracticePermission({ learnerId }: { learnerId?: string }) {
     stopped: t("Stopped by the learner"), revoked: t("Revoked by the guardian"),
   };
   return (
-    <section className="mt-6 space-y-3 border-t border-[var(--border)] pt-4">
-      <h3 className="font-medium">{t("Private Practice suggestions")}</h3>
-      <p className="text-sm">{t("Check due Practice items in the learner’s General workspace when the learner asks. Only the learner can see the suggestion. The guardian can see the permission and the time of the last check.")}</p>
+    <section className="mt-6 min-w-0 space-y-4 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">{t("Private Practice suggestions")}</h3>
+        {grant && <StatusChip tone={active && grant.state === "accepted" ? "success" : "neutral"}>{states[grant.state]}</StatusChip>}
+      </div>
+      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{t("Check due Practice items in the learner’s General workspace when the learner asks. Only the learner can see the suggestion. The guardian can see the permission and the time of the last check.")}</p>
       {view && !grant && <p className="text-sm">{view.report.reason === "no_permission"
         ? t("No permission has been proposed.") : t("A verified age and consent policy is required for this learner.")}</p>}
-      {grant && <div className="space-y-1 text-sm">
-        <p>{states[grant.state]}</p>
-        <p>{t("Granted by")} {grant.granted_by}</p>
-        <p>{t("Expires")} {new Date(grant.expires_at * 1000).toLocaleString()}</p>
-        {grant.last_checked !== null && <p>{t("Last Practice check")} {new Date(grant.last_checked * 1000).toLocaleString()}</p>}
+      {grant && <div className="space-y-2 text-sm">
+        <dl className="flex flex-wrap gap-x-7 gap-y-2">
+          <div><dt className="text-xs text-muted-foreground">{t("Expires")}</dt><dd className="font-medium">{new Date(grant.expires_at * 1000).toLocaleString()}</dd></div>
+          {grant.last_checked !== null && <div><dt className="text-xs text-muted-foreground">{t("Last Practice check")}</dt><dd className="font-medium">{new Date(grant.last_checked * 1000).toLocaleString()}</dd></div>}
+        </dl>
+        <details><summary className="w-fit cursor-pointer rounded-sm py-2 text-xs font-medium text-muted-foreground focus-visible:outline-ring">{t("Granted by")}</summary>
+          <p className="break-all text-sm">{grant.granted_by}</p>
+        </details>
         {!active && !terminal && <p>{t("This permission is currently unavailable.")}</p>}
       </div>}
       {learnerId && view && (view.report.reason === "no_permission" || grant) && <div className="flex flex-wrap items-end gap-2">
         <label className="grid gap-1 text-sm">{t("Permission end time")}
-          <input className={buttonStyle} type="datetime-local" value={until} onChange={e => setUntil(e.target.value)} />
+          <input className={fieldStyle} type="datetime-local" value={until} onChange={e => setUntil(e.target.value)} />
         </label>
         {!grant || terminal || view.report.reason === "permission_ended"
           ? button("propose", t("Propose permission"), !future)
@@ -161,7 +169,7 @@ export function PracticePermission({ learnerId }: { learnerId?: string }) {
         {active && grant.state === "paused" && button("resume", t("Resume"))}
         {grant.state !== "proposed" && button("stop", t("Stop"))}
       </div>}
-      {view?.items.map(item => <p key={item.id}>{item.title} · {item.source_title}</p>)}
+      {view?.items.map(item => <div key={item.id} className="min-w-0 border-l-2 border-primary/50 pl-3 [overflow-wrap:anywhere]"><p className="text-sm font-semibold">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">{item.source_title}</p></div>)}
       {!learnerId && active && grant?.state === "accepted" && grant.last_checked !== null && !view?.items.length &&
         <p>{view?.resultUnavailable ? t("This Practice result is no longer available.") : t("No current Practice suggestion.")}</p>}
       <p role="status" className="text-sm">{notice || (!view ? t("Checking permission…") : "")}</p>

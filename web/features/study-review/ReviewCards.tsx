@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { ArrowRight, ClipboardCheck } from 'lucide-react'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, InlineAlert, StatusChip } from '@/shared/ui'
 import { asDate, hasReviewResult, reviewHref, type ReviewMetadata, type ReviewStatus } from './model'
@@ -42,19 +43,25 @@ export function ReviewProgress({ item }: { item: ReviewMetadata }) {
   )
 }
 
-const cardLink = 'inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-
 export function ReviewCards({ items, workspace }: { items: ReviewMetadata[]; workspace: string }) {
   const { t } = useTranslation()
+  const listId = useId()
   return (
     <ul className="space-y-3">
       {items.map(item => (
         <li key={item.id + ':' + item.revision} data-study-review-id={item.id} data-study-review-revision={item.revision}
           className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-3.5 sm:p-4">
-          <div className="flex items-start gap-3">
+          <div className="flex min-w-0 items-start gap-3">
             <span className="mt-0.5 shrink-0 rounded-lg bg-muted p-2 text-foreground"><ClipboardCheck aria-hidden size={19} /></span>
-            <div className="min-w-0 space-y-0.5 [overflow-wrap:anywhere]">
-              <h3 className="font-semibold leading-snug">{item.title || t('studyReview.title')}</h3>
+            <div className="min-w-0 flex-1 space-y-0.5 [overflow-wrap:anywhere]">
+              {item.status === 'withdrawn' ? <h3 className="font-semibold leading-snug">{item.title || t('studyReview.title')}</h3> :
+                <Link href={reviewHref(item, workspace)} prefetch={false}
+                  aria-label={t(item.status === 'partial' ? 'studyReview.openPartial' : hasReviewResult(item.status) ? 'studyReview.open' : 'studyReview.activity')}
+                  aria-describedby={`${listId}-${item.id}-${item.revision}`}
+                  className="group flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-sm text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <h3 id={`${listId}-${item.id}-${item.revision}`} className="font-semibold leading-snug group-hover:underline underline-offset-4">{item.title || t('studyReview.title')}</h3>
+                  <ArrowRight aria-hidden size={18} className="shrink-0 text-primary" />
+                </Link>}
               {item.status !== 'withdrawn' && item.source_label && <p className="text-sm text-muted-foreground">{item.source_label}</p>}
               {item.status !== 'withdrawn' && item.source_title && <p className="text-sm text-muted-foreground">{item.source_title}</p>}
             </div>
@@ -67,10 +74,6 @@ export function ReviewCards({ items, workspace }: { items: ReviewMetadata[]; wor
               </p>
               {item.older_source && <p className="text-sm text-muted-foreground">{t('studyReview.olderSource')}</p>}
               <ReviewProgress item={item} />
-              <Link className={cardLink} href={reviewHref(item, workspace)} prefetch={false}>
-                {t(item.status === 'partial' ? 'studyReview.openPartial' : hasReviewResult(item.status) ? 'studyReview.open' : 'studyReview.activity')}
-                <ArrowRight aria-hidden size={16} />
-              </Link>
             </>
           )}
         </li>

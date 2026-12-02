@@ -325,6 +325,9 @@ export default function CourseDetailPage() {
         {t("{{count}} active conversations", { count: rootCount })}
       </p>
 
+      {course.status === "active" && <CourseClassroomPanel key={"classroom-" + course.id} courseId={course.id} />}
+      {course.status === "active" && <CourseFeedPanel key={course.id} courseId={course.id} />}
+
       <div className="mt-4">
         <CourseNextStep state={state} courseId={courseId} />
       </div>
@@ -340,9 +343,6 @@ export default function CourseDetailPage() {
           onToggle={toggleUnit}
         />
       </div>
-
-      {course.status === "active" && <CourseFeedPanel key={course.id} courseId={course.id} />}
-      {course.status === "active" && <CourseClassroomPanel key={"classroom-" + course.id} courseId={course.id} />}
 
       <div className={`mt-4 ${pageGridClass(2)}`}>
         <CourseResources

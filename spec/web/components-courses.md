@@ -4,6 +4,8 @@
 
 Course shelves, course resources/conventions/syllabus, progress and next-step presentations, and organized session lists.
 
+An active course shows its authorized classroom worksheet and course feed before the general progress and syllabus panels. When no course resources are attached, **Add material** links to the Materials heading. Shared worksheets remain available independently of attached resources.
+
 ## Key files
 
 This contract owns 9 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
