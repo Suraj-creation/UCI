@@ -1,4 +1,5 @@
-import { expect, test, type APIResponse, type Locator } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
+import { submitOriginal } from './fixtures/responsibility-command'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,16 +16,6 @@ type Fixture = {
 
 const prefix = '/api/responsibilities/v1'
 
-async function submitOriginal(commandId: string, send: () => Promise<APIResponse>) {
-  for (let attempt = 1; ; attempt++) {
-    const response = await send()
-    if (response.status() !== 503 || attempt === 3) return response
-    const error = (await response.json().catch(() => null))?.error
-    if (error?.command_id !== commandId || error.outcome !== 'not_applied' ||
-        !['queue_expired', 'queue_full', 'transaction_deadline'].includes(error.code)) return response
-    await delay(attempt * 400)
-  }
-}
 const contextHeader = (scope: {
   principal_id: string
   workspace_id: string

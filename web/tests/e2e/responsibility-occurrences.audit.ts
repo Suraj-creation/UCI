@@ -1,4 +1,5 @@
 import { openEvaluationTool } from './fixtures/evaluation-navigation'
+import { submitOriginal } from './fixtures/responsibility-command'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -232,7 +233,9 @@ test('closed occurrences retain a bounded grant, a restarted run and an owner-on
       event_id: randomUUID(), slot_at: snapshot.due_slot } }
   }
   const submitSignal = async (signal: ReturnType<typeof signalFor>) => {
-    const reply = await context.request.post(scoped(commandPath), { headers, data: signal, timeout: 8000, maxRedirects: 0 })
+    const reply = await submitOriginal(signal.command_id, () => context.request.post(scoped(commandPath), {
+      headers, data: signal, timeout: 8000, maxRedirects: 0,
+    }))
     expect(reply.status(), await reply.text()).toBe(200)
     return await reply.json() as Receipt
   }

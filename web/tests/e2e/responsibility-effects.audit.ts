@@ -817,6 +817,7 @@ test('exact test review survives lost completion and restart without resending',
         await back.press('Enter')
         await expect(inbox).toBeVisible()
         await page.goto(original)
+        await openEvaluationTool(page, 'Test actions')
         await checkInspection('work')
         expect((await receiver()).operations.filter(item => item.account_id === account.uid)).toEqual(receiverBefore)
       } finally {

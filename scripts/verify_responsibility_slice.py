@@ -1434,7 +1434,13 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
         )
 
     with ExitStack() as stack:
-        project, overrides = stack.enter_context(next_inputs(env, evidence))
+        supplied = env.get("AVEN_TEST_PACKAGED_RUNTIME") if packaged else None
+        # Only building or serving Next from source needs a private mutable project.
+        project, overrides = (
+            (Path(supplied).resolve(strict=True), {})
+            if supplied
+            else stack.enter_context(next_inputs(env, evidence))
+        )
         if effects:
 
             def retain_effects_evidence():
@@ -1506,9 +1512,8 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
             )
             next_env["NEXT_FONT_GOOGLE_MOCKED_RESPONSES"] = str(offline_fonts)
         if packaged:
-            supplied = env.get("AVEN_TEST_PACKAGED_RUNTIME")
             if supplied:
-                runtime = Path(supplied).resolve(strict=True)
+                runtime = project
                 dist = runtime.parent
                 if runtime.name != "standalone" or not (runtime / dist.name / "BUILD_ID").is_file():
                     raise RuntimeError("Expected an AVEN standalone package and packaged BUILD_ID")

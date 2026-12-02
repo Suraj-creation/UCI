@@ -201,6 +201,8 @@ The preceding source snapshot and historical claims remain unchanged. This dated
 
 The final browser runner starts Next from its own validated byte-identical tracked working-tree frontend snapshot plus version metadata, with an exact link to installed ordinary web/node_modules. Source paths/ancestors/file identity/hardlinks/copy and teardown hashes are checked; concurrent edits are preserved and fail verification. Nonce dist/tsconfig/next-env outputs live only inside that project. All owned processes stop before unlink/home cleanup; uncertainty retains the home. Direct contracts/typecheck/check:fast still target the actual worktree. This supersedes the earlier shared declaration snapshot/restore setup for browser startup.
 
+For a prebuilt frontend, `--packaged-runtime` starts the supplied standalone directory directly. The runner checks its build ID against the enclosing distribution and records the build ID and server SHA-256 in `next-runtime.json`. It still runs the checkout’s Playwright tests against a fresh local backend. The private source snapshot applies to runs that compile the frontend.
+
 A2 `web/scripts/generate-contracts.mjs` compares only CRLF-pair/LF representation equivalence before deciding unchanged; both check/generate preserve equivalent raw bytes, and real content drift still fails. This supersedes LF-mirror-only verification; no .superpowers dependency in public runner. Test-only Next heap 1536MiB and private outer one Vitest worker are disclosed host resource choices, not app/canonical budget changes. [Evaluation](../../docs-for-user/responsibility-lifecycle-evaluation.md), [results](../egm/persistent-personal-agent/implementation/slice_01_results.md).
 
 
