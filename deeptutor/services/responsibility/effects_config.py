@@ -209,11 +209,12 @@ def validate_effects(
                 or type(paired["port"]) is not int
                 or not 1024 <= paired["port"] <= 65535
                 or not isinstance(paired["workspace_id"], str)
-                or paired_targets != {(paired["account_id"], "document.update", PAIRED_TARGET, None)}
+                or paired_targets
+                != {(paired["account_id"], "document.update", PAIRED_TARGET, None)}
                 or (calendar and paired["port"] == calendar["port"])
             ):
                 raise ValueError()
-            TypeAdapter(WorkspaceID).validate_python(paired['workspace_id'])
+            TypeAdapter(WorkspaceID).validate_python(paired["workspace_id"])
         elif paired_targets:
             raise ValueError()
         classroom = data.get("synthetic_classroom")
@@ -223,9 +224,8 @@ def validate_effects(
                 or set(classroom) != {"account_id", "class_id"}
                 or not isinstance(classroom["class_id"], str)
                 or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", classroom["class_id"])
-                or (
-                    classroom["account_id"], "document.update", "test-aven-classroom-share", None
-                ) not in identities
+                or (classroom["account_id"], "document.update", "test-aven-classroom-share", None)
+                not in identities
             ):
                 raise ValueError()
         for identity in (data["store_id"], data["instance_id"], receiver["identity"]):

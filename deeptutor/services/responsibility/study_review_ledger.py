@@ -825,7 +825,14 @@ class StudyReviewLedger:
     ):
         with self._transaction(write=True) as connection:
             return self._admit(
-                connection, owner_id, workspace_id, command_id, source, title, criteria, model,
+                connection,
+                owner_id,
+                workspace_id,
+                command_id,
+                source,
+                title,
+                criteria,
+                model,
                 retention_seconds=retention_seconds,
             )
 
@@ -858,9 +865,7 @@ class StudyReviewLedger:
         now = self._clock()
         prior = self._repeat(connection, owner_id, workspace_id, command_id, fingerprint)
         if prior is not None:
-            original = self._render(
-                self._lookup(connection, prior["id"], prior["revision"]), now
-            )
+            original = self._render(self._lookup(connection, prior["id"], prior["revision"]), now)
             if original is None:
                 raise StudyReviewNotFound("The saved study review expired")
             return original
@@ -2603,7 +2608,8 @@ class StudyReviewLedger:
         with self._transaction(write=False) as connection:
             routines = (
                 "UNION SELECT owner_id FROM study_review_routines"
-                if has_routine_schema(connection) else ""
+                if has_routine_schema(connection)
+                else ""
             )
             rows = connection.execute(
                 f"""SELECT owner_id FROM (

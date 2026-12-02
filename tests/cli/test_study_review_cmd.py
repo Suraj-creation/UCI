@@ -917,15 +917,17 @@ def test_the_operator_finishes_after_deleting_the_erased_practice_only_owners_ba
         result = d.purge(cold, "bystander")
         assert result.exit_code == 0, result.output
         assert "Cut: kept" in result.output
-        by_name = {Path(f["path"]).name: f["disposition"] for f in d.inventory()["backups"][0]["files"]}
+        by_name = {
+            Path(f["path"]).name: f["disposition"] for f in d.inventory()["backups"][0]["files"]
+        }
         assert by_name[victim.name] == "delete" and by_name[kept.name] == "kept"
         refused(d.fence(cold), "recovery_set_marked_for_deletion")  # still on disk
     victim.unlink()
     if route == "classified_by_purge_copy":
         assert d.purge(cold, "bystander").exit_code == 0  # the next run reads `deleted`
-        assert {Path(f["path"]).name: f["disposition"] for f in d.inventory()["backups"][0]["files"]}[
-            victim.name
-        ] == "deleted"
+        assert {
+            Path(f["path"]).name: f["disposition"] for f in d.inventory()["backups"][0]["files"]
+        }[victim.name] == "deleted"
     before = d.snapshot()
     refused(d.fence(cold), "disposition_unconfirmed")  # no confirmation, no restore
     refused(d.fence(cold, d.record()), "disposition_unconfirmed")  # a v1 record cannot confirm
@@ -962,7 +964,9 @@ def two_cuts(d):
     return clean, affected
 
 
-def test_a_shared_practice_backup_retires_the_whole_cut_and_keeps_the_unrelated_clean_cut(deployment):
+def test_a_shared_practice_backup_retires_the_whole_cut_and_keeps_the_unrelated_clean_cut(
+    deployment,
+):
     """AC-72 (d), (e): OD-5. The file is listed for two owners: every file of the affected cut
     gets `delete` and the cut is never restorable again; the clean cut is untouched."""
     d = deployment
@@ -1448,7 +1452,9 @@ def test_a_cut_with_no_deleted_file_needs_no_confirmation_and_sidecars_are_exemp
     assert result.exit_code == 0, result.output
 
 
-def test_a_fence_of_a_pre_upgrade_copy_needs_no_inventory_and_prints_no_recovery_set_line(deployment):
+def test_a_fence_of_a_pre_upgrade_copy_needs_no_inventory_and_prints_no_recovery_set_line(
+    deployment,
+):
     d = deployment
     copy = d.v2_copy("pilot-a", "pilot-b")
     result = d.fence(copy)

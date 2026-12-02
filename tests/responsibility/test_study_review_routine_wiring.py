@@ -47,7 +47,6 @@ def test_routine_routes_precede_exact_review_detail():
     assert paths.index("/api/study-reviews/routine") < paths.index("/api/study-reviews/{review_id}")
 
 
-
 def _run_inline(coroutine):
     with pytest.raises(StopIteration) as done:
         try:
@@ -63,7 +62,9 @@ def _profile(mode):
         routine_mode=mode,
         retention_days=7,
         active=lambda: True,
-        member=lambda owner, workspace: member if (owner, workspace) == ("owner", "class") else None,
+        member=lambda owner, workspace: (
+            member if (owner, workspace) == ("owner", "class") else None
+        ),
     )
 
 
@@ -114,7 +115,10 @@ def test_routine_tick_rechecks_due_source_and_current_mode(
     owner_lock = object()
     ledger = SimpleNamespace(
         get_routine=lambda owner, workspace: {
-            "revision": 3, "state": "active", "pin": pin, "expires_at": 2000,
+            "revision": 3,
+            "state": "active",
+            "pin": pin,
+            "expires_at": 2000,
         },
         admit_routine=lambda *args, **kwargs: seen.append((args, kwargs)),
     )
@@ -149,7 +153,12 @@ def test_routine_tick_rechecks_due_source_and_current_mode(
 
 @pytest.mark.parametrize(
     ("mode", "granted", "admissible"),
-    [("enabled", True, True), ("enabled", False, False), ("shadow", True, False), ("off", True, False)],
+    [
+        ("enabled", True, True),
+        ("enabled", False, False),
+        ("shadow", True, False),
+        ("off", True, False),
+    ],
 )
 def test_routine_model_work_requires_enrolled_mode_and_current_grant(mode, granted, admissible):
     record = {
@@ -209,10 +218,16 @@ def test_configure_replays_receipt_after_source_withdrawal(monkeypatch):
 
     def read_receipt(owner, workspace, command_id, expected_revision, config):
         assert (owner, workspace, command_id, expected_revision) == (
-            "owner", "class", str(command.command_id), 0
+            "owner",
+            "class",
+            str(command.command_id),
+            0,
         )
         assert config["pin"] == {
-            "kind": "practice", "resource_id": "", "item_id": "7", "evidence_id": "",
+            "kind": "practice",
+            "resource_id": "",
+            "item_id": "7",
+            "evidence_id": "",
             "digest": "a" * 64,
         }
         assert config["max_occurrences"] == 3
@@ -236,7 +251,10 @@ def test_configure_rejects_changed_source_before_new_grant(monkeypatch):
     async def source(workspace, entry_id):
         assert (workspace, entry_id) == ("class", 7)
         return {
-            "kind": "practice", "resource_id": "", "item_id": "7", "evidence_id": "",
+            "kind": "practice",
+            "resource_id": "",
+            "item_id": "7",
+            "evidence_id": "",
             "digest": "b" * 64,
         }, {}
 
@@ -248,7 +266,6 @@ def test_configure_rejects_changed_source_before_new_grant(monkeypatch):
         _run_inline(study_reviews.configure_routine(None, _schedule_command(), None))
 
     assert refusal.value.status_code == 409
-
 
 
 def test_routine_reopens_the_exact_review_from_a_content_free_pin():
@@ -263,8 +280,13 @@ def test_routine_reopens_the_exact_review_from_a_content_free_pin():
         "created_at": 1000,
         "updated_at": 1100,
         "source": {
-            "kind": "practice", "resource_id": "", "item_id": "7", "evidence_id": "",
-            "digest": "a" * 64, "routine_id": "routine", "routine_authority": "current",
+            "kind": "practice",
+            "resource_id": "",
+            "item_id": "7",
+            "evidence_id": "",
+            "digest": "a" * 64,
+            "routine_id": "routine",
+            "routine_authority": "current",
         },
         "result": {"recap": [], "questions": [], "worked_example": None, "checks": []},
     }

@@ -4,6 +4,10 @@ This evaluation slice pairs one Windows helper with one native account and works
 
 ## Run the synthetic exercise
 
+The server and device helper share the validated copy proposal and signed receipt formats in
+`deeptutor.responsibility_protocol`. The helper owns the Windows file operations and copy
+journal. It can start independently of the server's application and service packages.
+
 1. Prepare separate disposable directories for the helper's private state and the grant. Put a sample **study-notes.txt** in the grant. Keep real accounts and directories outside the evaluation environment.
 2. In the repository's Python environment, run the paired helper module with the local paths the device owner chose.
 

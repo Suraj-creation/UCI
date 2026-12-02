@@ -150,8 +150,7 @@ async def test_partial_workspace_search_counts_only_successful_workspaces(accoun
                 return {
                     "total": 101,
                     "sessions": [
-                        {"session_id": f"offline-{i}", "updated_at": i}
-                        for i in range(limit)
+                        {"session_id": f"offline-{i}", "updated_at": i} for i in range(limit)
                     ],
                 }
             return {

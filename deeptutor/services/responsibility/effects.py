@@ -5,10 +5,17 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 import hashlib
 import hmac
-import json
 import unicodedata
 
 from pydantic import ValidationError
+
+from deeptutor.responsibility_protocol.values import (
+    canonical_json,
+    sign_fact,
+)
+from deeptutor.responsibility_protocol.values import (
+    fact_body as fact_body,
+)
 
 from .effects_models import ACTION_ADAPTER, DRAFT_ADAPTER, ActionContext, ProviderFact
 
@@ -16,12 +23,6 @@ from .effects_models import ACTION_ADAPTER, DRAFT_ADAPTER, ActionContext, Provid
 class EffectValidationError(ValueError):
     def __init__(self):
         super().__init__("invalid_effect_action")
-
-
-def canonical_json(value) -> bytes:
-    return json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
-    ).encode("utf-8")
 
 
 def canonical_action(context: ActionContext, draft, *, binding=None) -> tuple[bytes, str]:
@@ -90,17 +91,6 @@ def outbound_content_refusal(draft):
 
 def command_fingerprint(envelope) -> str:
     return hashlib.sha256(canonical_json(envelope.model_dump(mode="json"))).hexdigest()
-
-
-def fact_body(fact: ProviderFact) -> bytes:
-    return canonical_json(fact.model_dump(mode="json", exclude={"signature"}))
-
-
-def sign_fact(fact: ProviderFact, key: bytes) -> ProviderFact:
-    signature = hmac.new(
-        key, b"aven-effects-receiver-v1\n" + fact_body(fact), hashlib.sha256
-    ).hexdigest()
-    return fact.model_copy(update={"signature": signature})
 
 
 def authenticate_fact(fact: ProviderFact, key: bytes) -> bool:

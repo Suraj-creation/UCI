@@ -173,7 +173,11 @@ async def _capture_model_screen() -> str | None:
             async with asyncio.timeout(_CAPTURE_TIMEOUT):
                 tree = await launch_process_tree(
                     [sys.executable, "-I", "-S", "-c", _ATTACH_TERMINAL, cli],
-                    cwd=workdir, env=env, stdin=slave, stdout=slave, stderr=slave,
+                    cwd=workdir,
+                    env=env,
+                    stdin=slave,
+                    stdout=slave,
+                    stderr=slave,
                 )
                 try:
                     trusted = opened = False

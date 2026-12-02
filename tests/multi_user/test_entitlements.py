@@ -230,9 +230,14 @@ def test_only_the_scoped_practice_suggestion_handler_can_name_a_work_kind():
             ):
                 if path == root / "app" / "learning_offers.py" and name == "current":
                     containing = next(
-                        (fn for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef)
-                         and fn.lineno <= node.lineno <= fn.end_lineno
-                         and fn.name == "learner_practice"), None
+                        (
+                            fn
+                            for fn in ast.walk(tree)
+                            if isinstance(fn, ast.FunctionDef)
+                            and fn.lineno <= node.lineno <= fn.end_lineno
+                            and fn.name == "learner_practice"
+                        ),
+                        None,
                     )
                     if containing is not None:
                         continue

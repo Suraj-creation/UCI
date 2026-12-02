@@ -526,8 +526,9 @@ def _mark_pending(
     if copy.inventory is None or copy.entry is None or "pending" in copy.entry:
         return
     prior = next(
-        member["sha256"] for member in copy.entry["files"] if member["role"] == "study_review"
-        and _real(Path(member["path"])) == copy.path
+        member["sha256"]
+        for member in copy.entry["files"]
+        if member["role"] == "study_review" and _real(Path(member["path"])) == copy.path
     )
     marker: dict[str, Any] = {
         "action": action,
@@ -1001,7 +1002,10 @@ def _check_recovery_set(copy: _Copy, erasure: set[str], record: _OperatorRecord 
     # A deleted file (or a retired cut) needs the operator's confirmation of the disposition.
     deleted = any(
         member["role"] != "sidecar"
-        and (member.get("disposition") in ("delete", "deleted") or not os.path.lexists(member["path"]))
+        and (
+            member.get("disposition") in ("delete", "deleted")
+            or not os.path.lexists(member["path"])
+        )
         for member in files
     )
     if deleted:
@@ -1010,9 +1014,7 @@ def _check_recovery_set(copy: _Copy, erasure: set[str], record: _OperatorRecord 
             for member in files
             if member["role"] == "study_review" and _listed_path(member) == copy.path
         )
-        confirmed = {
-            (item["cut_at"], item["sha256"]) for item in getattr(record, "confirmed", ())
-        }
+        confirmed = {(item["cut_at"], item["sha256"]) for item in getattr(record, "confirmed", ())}
         if (entry["cut_at"], listed) not in confirmed:
             raise Refused("disposition_unconfirmed")
     return verified
@@ -1224,9 +1226,7 @@ def stage_canonical_restore(
                 ResponsibilityOwner.fence_review_participants(
                     (live / _STORE_NAME, live / "responsibilities.sqlite3")
                 ),
-                ResponsibilityOwner.fence_review_participants(
-                    current.values(), practice=True
-                ),
+                ResponsibilityOwner.fence_review_participants(current.values(), practice=True),
             ):
                 if _read_restore_authority(read_authority) != authority:
                     raise Refused("authority_unavailable")

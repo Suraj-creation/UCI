@@ -46,7 +46,8 @@ class DesktopPlacement(BaseModel):
 
 
 @router.get(
-    "/desktop-host", operation_id="responsibility_v1_computer_desktop_host",
+    "/desktop-host",
+    operation_id="responsibility_v1_computer_desktop_host",
     response_model=DesktopPlacement,
 )
 async def desktop_host(request: Request, responsibility_id: UUID4String, actor=Depends(_actor)):

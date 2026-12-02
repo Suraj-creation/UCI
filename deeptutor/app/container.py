@@ -226,6 +226,23 @@ class NativeResponsibilityAccess:
                 distinct_session=isinstance(claims.get("jti"), str) and bool(claims["jti"]),
             )
 
+    def classroom_course_current(self, account, workspace, course):
+        from deeptutor.multi_user.context import get_current_user_or_none
+        from deeptutor.services.courses import CourseNotFoundError, get_course_service
+        from deeptutor.services.responsibility.access import AccessError
+
+        try:
+            with self.current_account(account, workspace, write=False) as scope:
+                actor = get_current_user_or_none()
+                return (
+                    not scope.archived
+                    and actor is not None
+                    and actor.role == "teacher"
+                    and get_course_service().get(course).status == "active"
+                )
+        except (AccessError, CourseNotFoundError, OSError, ValueError):
+            return False
+
     @contextlib.contextmanager
     def current_account(self, account_id, workspace_id, *, write, work_kind=None):
         """Token-free recheck for planner handoff: no JWT is read, so an expired
@@ -503,7 +520,9 @@ class ApplicationContainer:
         from deeptutor.services.workspace.activity import acquire_activity
         from deeptutor.services.workspace.models import WorkspaceError
 
-        await asyncio.to_thread(check_subscribed_courses, self.course_feed, self.responsibility_access)
+        await asyncio.to_thread(
+            check_subscribed_courses, self.course_feed, self.responsibility_access
+        )
         seen: set[str] = set()
         for user in self._local_users():
             with user_context(user):

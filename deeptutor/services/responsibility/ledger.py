@@ -163,9 +163,7 @@ class StudyReviewActivation:
 def _review_storage_failure(error):
     code = (getattr(error, "sqlite_errorcode", 0) or 0) & 0xFF
     busy = code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
-    return StudyReviewMaintenanceError(
-        "participant_busy" if busy else "participant_unavailable"
-    )
+    return StudyReviewMaintenanceError("participant_busy" if busy else "participant_unavailable")
 
 
 def _verify_cold_review_database(path):
@@ -4545,7 +4543,9 @@ class SQLiteLedger:
             self._handoff_writable()
             self._window_open()
 
-    def computer_view(self, actor, responsibility_id, requires, read_only, runtime_ready, session_hash=None):
+    def computer_view(
+        self, actor, responsibility_id, requires, read_only, runtime_ready, session_hash=None
+    ):
         self._computer_check(actor)
         with self._transaction(write=False):
             return self._computer.view(
@@ -4571,7 +4571,13 @@ class SQLiteLedger:
             )
 
     def computer_command(
-        self, actor, responsibility_id, envelope, runtime_ready, session_hash=None, session_expires_at=None
+        self,
+        actor,
+        responsibility_id,
+        envelope,
+        runtime_ready,
+        session_hash=None,
+        session_expires_at=None,
     ):
         self._computer_check(actor, write=True)
         key = (actor.principal_id, actor.workspace_id, responsibility_id)
@@ -4584,8 +4590,11 @@ class SQLiteLedger:
         )
         with self._u2_write():
             return self._computer.command(
-                key, envelope, runtime_ready=runtime_ready,
-                session_hash=session_hash, session_expires_at=session_expires_at,
+                key,
+                envelope,
+                runtime_ready=runtime_ready,
+                session_hash=session_hash,
+                session_expires_at=session_expires_at,
             )
 
     def computer_heartbeat(self, actor, responsibility_id, heartbeat, runtime_ready, session_hash):

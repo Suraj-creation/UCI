@@ -182,10 +182,16 @@ async def test_review_projection_keeps_an_exact_revision_and_hides_a_revocation(
 
 
 @pytest.mark.asyncio
-async def test_continue_reopens_guided_progress_and_a_due_check_without_clues(tmp_path, monkeypatch):
+async def test_continue_reopens_guided_progress_and_a_due_check_without_clues(
+    tmp_path, monkeypatch
+):
     review = {
-        "id": "review-a", "revision": 2, "title": "Answer in the title", "status": "ready",
-        "workspace_id": "biology", "source": {"kind": "practice", "item_id": "42"},
+        "id": "review-a",
+        "revision": 2,
+        "title": "Answer in the title",
+        "status": "ready",
+        "workspace_id": "biology",
+        "source": {"kind": "practice", "item_id": "42"},
     }
     latest = [review]
     progress = {"phase": "in_progress", "updated_at": 1234}
@@ -201,7 +207,12 @@ async def test_continue_reopens_guided_progress_and_a_due_check_without_clues(tm
         return review
 
     async def project(record):
-        return {**record, "source_title": "Another answer cue", "older_source": False, "updated_at": 123}
+        return {
+            **record,
+            "source_title": "Another answer cue",
+            "older_source": False,
+            "updated_at": 123,
+        }
 
     state = {
         "binding": "practice",
@@ -213,7 +224,12 @@ async def test_continue_reopens_guided_progress_and_a_due_check_without_clues(tm
     practised = {"at": None}
 
     async def practised_at(workspace, pin, since, *, exclude):
-        assert (workspace, pin["item_id"], since, exclude) == ("biology", "42", 100.0, ("review-a", 2))
+        assert (workspace, pin["item_id"], since, exclude) == (
+            "biology",
+            "42",
+            100.0,
+            ("review-a", 2),
+        )
         return practised["at"]
 
     def guided(owner, workspace, review_id, revision, binding="private"):
@@ -225,7 +241,10 @@ async def test_continue_reopens_guided_progress_and_a_due_check_without_clues(tm
         project=project,
         port=SimpleNamespace(practised_at=practised_at),
         ledger=lambda: SimpleNamespace(
-            list=lambda *_: latest, get=get, guided_status=guided_status, guided=guided,
+            list=lambda *_: latest,
+            get=get,
+            guided_status=guided_status,
+            guided=guided,
             guided_targets=lambda *_: (
                 [("review-a", 2)] if progress["phase"] in {"due", "submitted"} else []
             ),
@@ -236,14 +255,19 @@ async def test_continue_reopens_guided_progress_and_a_due_check_without_clues(tm
     def actor(request, payload):
         yield service, proof, profile, None
 
-    monkeypatch.setattr(targets, "_container", lambda request: SimpleNamespace(study_reviews=service))
+    monkeypatch.setattr(
+        targets, "_container", lambda request: SimpleNamespace(study_reviews=service)
+    )
     monkeypatch.setattr(targets, "_review_actor", actor)
     (in_progress,) = await targets._reviews(None, None, "biology", [])
     assert in_progress["guided"] == "in_progress"
     assert in_progress["title"] == review["title"]
     assert in_progress["updated_at"] == 1234
     assert parse_qs(urlsplit(in_progress["href"]).query) == {
-        "study_review": ["review-a"], "revision": ["2"], "dt_workspace": ["biology"], "guided": ["1"],
+        "study_review": ["review-a"],
+        "revision": ["2"],
+        "dt_workspace": ["biology"],
+        "guided": ["1"],
     }
 
     places = ResumePlaces(tmp_path / "places.sqlite3")
@@ -268,12 +292,17 @@ async def test_continue_reopens_guided_progress_and_a_due_check_without_clues(tm
     assert "check_outcome" not in due and "practised_at" not in due
 
     # The learner practised the item natively: the notice yields and Continue says so (AC-5).
-    state["notice"] = {"state": "suppressed", "reason": "superseded_by_native", "available_at": None}
+    state["notice"] = {
+        "state": "suppressed",
+        "reason": "superseded_by_native",
+        "available_at": None,
+    }
     practised["at"] = 50000.0
     (superseded,) = await targets._reviews(None, None, "biology", kept)
     assert superseded["guided"] == "due"
     assert (superseded["check_notice"], superseded["check_notice_reason"]) == (
-        "suppressed", "superseded_by_native",
+        "suppressed",
+        "superseded_by_native",
     )
     assert superseded["practised_at"] == 50000.0
     practised["at"] = None
@@ -281,8 +310,10 @@ async def test_continue_reopens_guided_progress_and_a_due_check_without_clues(tm
 
     # A submitted check still saving to Practice stays first, with the link's true state.
     progress.update(phase="submitted", updated_at=43300)
-    state.update(notice={"state": "acknowledged", "reason": None, "available_at": 43300.0},
-                 outcome={"state": "pending"})
+    state.update(
+        notice={"state": "acknowledged", "reason": None, "available_at": 43300.0},
+        outcome={"state": "pending"},
+    )
     (saving,) = await targets._reviews(None, None, "biology", kept)
     assert saving["guided"] == "submitted" and saving["check_outcome"] == "pending"
     assert saving["check_notice"] == "acknowledged" and "practised_at" not in saving
@@ -292,7 +323,9 @@ async def test_continue_reopens_guided_progress_and_a_due_check_without_clues(tm
     (refused,) = await targets._reviews(None, None, "biology", kept)
     assert refused["check_outcome"] == "refused"
     progress.update(phase="due", updated_at=43200)
-    state.update(notice={"state": "available", "reason": None, "available_at": 43300.0}, outcome=None)
+    state.update(
+        notice={"state": "available", "reason": None, "available_at": 43300.0}, outcome=None
+    )
 
     review["status"] = "withdrawn"
     (withdrawn,) = await targets._reviews(None, None, "biology", kept)
@@ -362,7 +395,13 @@ async def test_a_submitted_check_stays_in_continue_and_replaces_older_revisions_
 
     async def reviews(request, payload, workspace, kept):
         return [
-            {"id": "saving", "revision": 2, "kind": "review", "guided": "submitted", "updated_at": 20},
+            {
+                "id": "saving",
+                "revision": 2,
+                "kind": "review",
+                "guided": "submitted",
+                "updated_at": 20,
+            },
             {"id": "saving", "revision": 1, "kind": "review", "updated_at": 500},
         ]
 
@@ -392,7 +431,8 @@ async def test_a_submitted_check_stays_in_continue_and_replaces_older_revisions_
         None, Response(), SimpleNamespace(device_credential_id=None)
     )
     assert [(item["id"], item.get("guided")) for item in result["items"]][0] == (
-        "saving", "submitted",
+        "saving",
+        "submitted",
     )
     assert len(result["items"]) == 3
 
@@ -401,8 +441,14 @@ async def test_a_submitted_check_stays_in_continue_and_replaces_older_revisions_
 async def test_the_check_projection_of_continue_filters_older_revisions_of_a_submitted_check(
     monkeypatch,
 ):
-    review = {"id": "r", "revision": 2, "title": "T", "status": "ready",
-              "workspace_id": "biology", "source": {"kind": "chat"}}
+    review = {
+        "id": "r",
+        "revision": 2,
+        "title": "T",
+        "status": "ready",
+        "workspace_id": "biology",
+        "source": {"kind": "chat"},
+    }
     older = {**review, "revision": 1}
     rows = {1: older, 2: review}
     profile = SimpleNamespace(active=lambda: True)
@@ -414,11 +460,18 @@ async def test_the_check_projection_of_continue_filters_older_revisions_of_a_sub
         list=lambda *_: [older],
         get=lambda owner, workspace, rid, revision: rows[revision],
         guided_status=lambda owner, ws, rid, revision: (
-            {"phase": "submitted", "updated_at": 9} if revision == 2 else {"phase": "checked", "updated_at": 4}
+            {"phase": "submitted", "updated_at": 9}
+            if revision == 2
+            else {"phase": "checked", "updated_at": 4}
         ),
         guided_targets=lambda *_: [("r", 2)],
-        guided=lambda *a, **k: {"binding": "private", "phase": "submitted", "notice": None,
-                                "outcome": None, "scheduled_at": 1.0},
+        guided=lambda *a, **k: {
+            "binding": "private",
+            "phase": "submitted",
+            "notice": None,
+            "outcome": None,
+            "scheduled_at": 1.0,
+        },
     )
     service = SimpleNamespace(profile=lambda: profile, project=project, ledger=lambda: ledger)
 
@@ -426,7 +479,9 @@ async def test_the_check_projection_of_continue_filters_older_revisions_of_a_sub
     def actor(request, payload):
         yield service, SimpleNamespace(principal_id="alice"), profile, None
 
-    monkeypatch.setattr(targets, "_container", lambda request: SimpleNamespace(study_reviews=service))
+    monkeypatch.setattr(
+        targets, "_container", lambda request: SimpleNamespace(study_reviews=service)
+    )
     monkeypatch.setattr(targets, "_review_actor", actor)
     items = await targets._reviews(None, None, "biology", [])
     assert [(item["revision"], item.get("guided")) for item in items] == [(2, "submitted")]

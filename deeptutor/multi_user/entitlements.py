@@ -121,7 +121,9 @@ def _grantor_witness(grantor_id: str, role: str, account_id: str) -> str | None:
 
     try:
         if role == "guardian":
-            return guardians.authorized_relationship_id(grantor_id, account_id, "manage_restrictions")
+            return guardians.authorized_relationship_id(
+                grantor_id, account_id, "manage_restrictions"
+            )
         found = identity.get_user_by_id(grantor_id)
     except Exception:
         return None
@@ -141,10 +143,13 @@ def _current_authority(connection: sqlite3.Connection, item: Entitlement) -> boo
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='entitlement_guardian_links'"
     ).fetchone():
         return False
-    return connection.execute(
-        "SELECT 1 FROM entitlement_guardian_links WHERE entitlement_id=? AND relationship_id=?",
-        (item.entitlement_id, witness),
-    ).fetchone() is not None
+    return (
+        connection.execute(
+            "SELECT 1 FROM entitlement_guardian_links WHERE entitlement_id=? AND relationship_id=?",
+            (item.entitlement_id, witness),
+        ).fetchone()
+        is not None
+    )
 
 
 def _row(row: sqlite3.Row | tuple) -> Entitlement:
@@ -198,8 +203,10 @@ class EntitlementStore:
         if witness is None:
             raise EntitlementError("grantor_authority_required")
         if study_consent is not None and (
-            work_kind != "study_suggestions" or grantor_role != "guardian"
-            or study_consent[0] != witness or not study_consent[1]
+            work_kind != "study_suggestions"
+            or grantor_role != "guardian"
+            or study_consent[0] != witness
+            or not study_consent[1]
         ):
             raise EntitlementError("consent_scope_changed")
         entitlement_id = f"ent_{uuid4().hex}"

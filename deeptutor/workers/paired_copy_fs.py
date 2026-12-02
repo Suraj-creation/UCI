@@ -7,7 +7,7 @@ from hashlib import sha256
 import os
 from pathlib import Path
 
-from .paired_copy_payload import DESTINATION, MAX_BYTES, SOURCE
+from deeptutor.responsibility_protocol.paired_copy import DESTINATION, MAX_BYTES, SOURCE
 
 
 class FileRefusal(ValueError):

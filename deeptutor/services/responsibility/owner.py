@@ -321,12 +321,23 @@ class ResponsibilityOwner:
                     raise ProfileError("unsupported_sqlite_runtime")
                 directory = qualify_storage(self._home)
                 database = directory / "study-reviews-v1.sqlite3"
-                paths = (database, *(directory / (database.name + suffix) for suffix in (
-                    "-wal", "-shm", "-journal",
-                )))
+                paths = (
+                    database,
+                    *(
+                        directory / (database.name + suffix)
+                        for suffix in (
+                            "-wal",
+                            "-shm",
+                            "-journal",
+                        )
+                    ),
+                )
                 if any(
-                    path.is_symlink() or (
-                        os.name == "nt" and path.exists() and path.lstat().st_file_attributes & 0x400
+                    path.is_symlink()
+                    or (
+                        os.name == "nt"
+                        and path.exists()
+                        and path.lstat().st_file_attributes & 0x400
                     )
                     for path in paths
                 ):
@@ -1186,7 +1197,12 @@ class ResponsibilityOwner:
         if not self.effects_enabled:
             raise AccessError("scope_denied")
         return await self._submit(
-            "effect_pairing", proof, responsibility_id, revoke, write=True, reserved=revoke,
+            "effect_pairing",
+            proof,
+            responsibility_id,
+            revoke,
+            write=True,
+            reserved=revoke,
             reviewed_context=reviewed_context,
         )
 
@@ -1352,7 +1368,11 @@ class ResponsibilityOwner:
 
     async def computer_heartbeat(self, proof, responsibility_id, heartbeat, reviewed_context):
         return await self._submit(
-            "computer_heartbeat", proof, responsibility_id, heartbeat, write=True,
+            "computer_heartbeat",
+            proof,
+            responsibility_id,
+            heartbeat,
+            write=True,
             reviewed_context=reviewed_context,
         )
 

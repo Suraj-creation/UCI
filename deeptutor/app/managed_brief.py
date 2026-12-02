@@ -35,8 +35,9 @@ def enrollment_key(master: str, worker_id: str, generation: int) -> str:
         raise WorkerOffline() from None
     if len(key) != 32:
         raise WorkerOffline()
-    identity = json.dumps(["aven-brief-enrollment-v1", worker_id, generation],
-                          separators=(",", ":")).encode()
+    identity = json.dumps(
+        ["aven-brief-enrollment-v1", worker_id, generation], separators=(",", ":")
+    ).encode()
     return hmac.digest(key, identity, "sha256").hex()
 
 
@@ -73,8 +74,11 @@ async def run_stage(record, payload, ledger, service):
         return SimpleNamespace(
             content=json.dumps(content), usage={"output_tokens": 0}, finish_reason="stop"
         )
-    secret = enrollment_key(os.environ.get("AVEN_BRIEF_ENROLLMENT_MASTER", ""),
-                            registration.worker_id, registration.generation)
+    secret = enrollment_key(
+        os.environ.get("AVEN_BRIEF_ENROLLMENT_MASTER", ""),
+        registration.worker_id,
+        registration.generation,
+    )
     writer = None
     disclosed = False
     try:

@@ -45,12 +45,21 @@ def read_file(root: Path, filename: str) -> tuple[str, str]:
             raise StudySourceUnavailable("withdrawn")
         parent = root.lstat()
         before = path.lstat()
-        if not (_direct(parent) and stat.S_ISDIR(parent.st_mode) and _direct(before)
-                and stat.S_ISREG(before.st_mode) and before.st_nlink == 1
-                and 0 < before.st_size <= MAX_BYTES):
+        if not (
+            _direct(parent)
+            and stat.S_ISDIR(parent.st_mode)
+            and _direct(before)
+            and stat.S_ISREG(before.st_mode)
+            and before.st_nlink == 1
+            and 0 < before.st_size <= MAX_BYTES
+        ):
             raise StudySourceUnavailable("withdrawn")
-        flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-                 | getattr(os, "O_NONBLOCK", 0))
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_BINARY", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+        )
         descriptor = os.open(path, flags)
         with closing(os.fdopen(descriptor, "rb")) as handle:
             opened = os.fstat(descriptor)
@@ -58,10 +67,15 @@ def read_file(root: Path, filename: str) -> tuple[str, str]:
                 raise StudySourceUnavailable("withdrawn")
             data = handle.read(MAX_BYTES + 1)
             after = path.lstat()
-            if not (os.path.samestat(parent, root.lstat()) and root.resolve(strict=True) == root
-                    and os.path.samestat(opened, after) and _direct(after) and after.st_nlink == 1
-                    and len(data) == before.st_size == after.st_size
-                    and before.st_mtime_ns == after.st_mtime_ns):
+            if not (
+                os.path.samestat(parent, root.lstat())
+                and root.resolve(strict=True) == root
+                and os.path.samestat(opened, after)
+                and _direct(after)
+                and after.st_nlink == 1
+                and len(data) == before.st_size == after.st_size
+                and before.st_mtime_ns == after.st_mtime_ns
+            ):
                 raise StudySourceUnavailable("withdrawn")
         contents = data.decode("utf-8-sig")
     except (FileNotFoundError, NotADirectoryError, IsADirectoryError, UnicodeDecodeError) as exc:
@@ -74,14 +88,21 @@ def read_file(root: Path, filename: str) -> tuple[str, str]:
     excerpt = next((line for line in lines if line.startswith("# ")), lines[0])[:160]
     # A replacement with identical bytes is a new source. Include the open file's
     # identity alongside its digest so an old request cannot adopt the replacement.
-    identity = json.dumps([before.st_dev, before.st_ino, before.st_mtime_ns, hashlib.sha256(data).hexdigest()])
+    identity = json.dumps(
+        [before.st_dev, before.st_ino, before.st_mtime_ns, hashlib.sha256(data).hexdigest()]
+    )
     return hashlib.sha256(identity.encode()).hexdigest(), excerpt
 
 
 def source_document(workspace: str, filename: str) -> dict:
     scope = get_workspace_scope()
-    if (not workspace or get_current_user_or_none() is None or scope is None
-            or scope.workspace_id != workspace or scope.archived):
+    if (
+        not workspace
+        or get_current_user_or_none() is None
+        or scope is None
+        or scope.workspace_id != workspace
+        or scope.archived
+    ):
         raise StudySourceUnavailable()
     # Resolve the stored lexical root. A newly redirected registration cannot expand the grant.
     catalog = get_content_workspace_service()._catalog()
@@ -92,8 +113,12 @@ def source_document(workspace: str, filename: str) -> dict:
     if root != scope.content_root:
         raise StudySourceUnavailable("withdrawn")
     digest, excerpt = read_file(root, filename)
-    return {"digest": digest, "source_title": registered["display_name"], "source_label": filename,
-            "messages": [{"id": 1, "text": excerpt}]}
+    return {
+        "digest": digest,
+        "source_title": registered["display_name"],
+        "source_label": filename,
+        "messages": [{"id": 1, "text": excerpt}],
+    }
 
 
 async def proposed_result(filename: str, messages: list[dict]) -> dict:
@@ -103,19 +128,37 @@ async def proposed_result(filename: str, messages: list[dict]) -> dict:
     quote = messages[0]["text"]
     program = Path(__file__).resolve().parents[1] / "workers" / "course_file_specialist.py"
     completed = await asyncio.to_thread(
-        subprocess.run, [sys.executable, "-I", "-S", "-B", str(program)],
-        input=json.dumps({"excerpt": quote}).encode(), capture_output=True,
-        cwd=program.parent, env={k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ},
-        check=True, timeout=5,
+        subprocess.run,
+        [sys.executable, "-I", "-S", "-B", str(program)],
+        input=json.dumps({"excerpt": quote}).encode(),
+        capture_output=True,
+        cwd=program.parent,
+        env={k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ},
+        check=True,
+        timeout=5,
     )
     folder = json.loads(completed.stdout)
-    if not isinstance(folder, str) or re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", folder) is None or len(folder) > 48:
+    if (
+        not isinstance(folder, str)
+        or re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", folder) is None
+        or len(folder) > 48
+    ):
         raise ValueError("Invalid proposal destination")
     destination = f"Topics/{folder}/{filename}"
     return {
-        "recap": [{"text": f"Suggested location for {filename}: {destination}",
-                   "citations": [{"message_id": 1, "quote": quote}]}],
-        "questions": [], "worked_example": None,
-        "checks": [{"criterion": CRITERION, "status": "met",
-                    "detail": "The proposed folder is based on the selected source passage."}],
+        "recap": [
+            {
+                "text": f"Suggested location for {filename}: {destination}",
+                "citations": [{"message_id": 1, "quote": quote}],
+            }
+        ],
+        "questions": [],
+        "worked_example": None,
+        "checks": [
+            {
+                "criterion": CRITERION,
+                "status": "met",
+                "detail": "The proposed folder is based on the selected source passage.",
+            }
+        ],
     }

@@ -138,7 +138,9 @@ def bootstrap(
                     write_memory_file(home, marker, occurrence)
                 if n8:
                     write_computer_file(
-                        home, marker, Path(os.environ["N8_TEST_CHROMIUM"]),
+                        home,
+                        marker,
+                        Path(os.environ["N8_TEST_CHROMIUM"]),
                         session_control=os.environ.get("N8_TEST_SESSION_CONTROL") == "1",
                     )
     if mode == "companion":
@@ -410,12 +412,17 @@ def write_effects_file(home, marker, *, classroom_account=None):
         from deeptutor.services.responsibility.classroom_effect import CLASSROOM_TARGET
 
         binding["synthetic_classroom"] = {
-            "account_id": classroom_account, "class_id": "preview-algebra",
+            "account_id": classroom_account,
+            "class_id": "preview-algebra",
         }
-        binding["targets"].append({
-            "account_id": classroom_account, "operation": "document.update",
-            "target": CLASSROOM_TARGET, "audience": None,
-        })
+        binding["targets"].append(
+            {
+                "account_id": classroom_account,
+                "operation": "document.update",
+                "target": CLASSROOM_TARGET,
+                "audience": None,
+            }
+        )
     private_file(path, binding)
     print("Wrote fresh effects binding for deterministic test receiver", flush=True)
     return binding
@@ -1966,9 +1973,7 @@ async def serve(
             import platform
 
             platform.system()
-        profile_cleanup = count_process_actions(
-            observations, platform_probe=platform_probe
-        )
+        profile_cleanup = count_process_actions(observations, platform_probe=platform_probe)
     # The default fixture is built exactly as before.
     if mode == "companion":
         app = make_app(

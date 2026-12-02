@@ -313,8 +313,9 @@ def offer_reviews(setup, tmp_path, monkeypatch):
         "starts_at": (now - timedelta(hours=1)).isoformat(),
         "ends_at": (now + timedelta(hours=1)).isoformat(),
         "retention_days": 7,
-        "members": [{"account_id": "alice", "workspace_id": "biology",
-                     "adult_confirmed": True, **selection}],
+        "members": [
+            {"account_id": "alice", "workspace_id": "biology", "adult_confirmed": True, **selection}
+        ],
     }
     profile_path.write_text(json.dumps(profile), encoding="utf-8")
     ledger = StudyReviewLedger(tmp_path / "reviews.sqlite3")
@@ -327,7 +328,10 @@ def offer_reviews(setup, tmp_path, monkeypatch):
         signal = native["signal"]
         assert workspace == "biology"
         assert (pin["kind"], pin["resource_id"], pin["item_id"], pin["evidence_id"]) == (
-            signal.kind, signal.resource_id, signal.item_id, signal.evidence_id
+            signal.kind,
+            signal.resource_id,
+            signal.item_id,
+            signal.evidence_id,
         )
         if revision["withdrawn"]:
             raise StudySourceUnavailable("withdrawn")
@@ -367,24 +371,33 @@ def test_holdout_can_review_in_practice_without_offer_derived_work(
     (held,) = offer_store.entries()
     offers = client.get("/api/learning-offers").json()
     assert offers["phase"] == "holdout" and offers["items"] == []
-    assert client.get(
-        f"/api/study-reviews/offers/{held['id']}", params={"version": held["version"]}
-    ).status_code == 404
+    assert (
+        client.get(
+            f"/api/study-reviews/offers/{held['id']}", params={"version": held["version"]}
+        ).status_code
+        == 404
+    )
     for action in get_args(OfferAction):
-        assert client.post(
-            f"/api/learning-offers/{held['id']}/action",
-            json={"action": action, "version": held["version"]},
-        ).status_code == 404
-    assert client.post(
-        f"/api/study-reviews/offers/{held['id']}",
-        json={
-            "command_id": str(uuid4()),
-            "offer_version": held["version"],
-            "source_revision": "a" * 64,
-            "title": "A withheld review",
-            "criteria": ["Use the selected question"],
-        },
-    ).status_code == 404
+        assert (
+            client.post(
+                f"/api/learning-offers/{held['id']}/action",
+                json={"action": action, "version": held["version"]},
+            ).status_code
+            == 404
+        )
+    assert (
+        client.post(
+            f"/api/study-reviews/offers/{held['id']}",
+            json={
+                "command_id": str(uuid4()),
+                "offer_version": held["version"],
+                "source_revision": "a" * 64,
+                "title": "A withheld review",
+                "criteria": ["Use the selected question"],
+            },
+        ).status_code
+        == 404
+    )
 
     before = practice_store.state(item["id"])
     response = client.post(
@@ -411,7 +424,9 @@ def test_holdout_can_review_in_practice_without_offer_derived_work(
         assert connection.execute("SELECT COUNT(*) FROM study_review_notices").fetchone() == (0,)
         assert connection.execute("SELECT COUNT(*) FROM study_review_usage").fetchone() == (0,)
     with sqlite3.connect(offer_store.path) as connection:
-        assert connection.execute("SELECT phase FROM daily_reservations").fetchall() == [("holdout",)]
+        assert connection.execute("SELECT phase FROM daily_reservations").fetchall() == [
+            ("holdout",)
+        ]
 
 
 @pytest.mark.parametrize("kind", ["mastery", "practice"])
@@ -420,8 +435,12 @@ def test_prepare_review_pins_the_exact_offer_without_consuming_it(setup, offer_r
     ledger, _, _, revision = offer_reviews
     if kind == "practice":
         native["signal"] = replace(
-            native["signal"], kind=kind, resource_id="", item_id="42",
-            title="Which pigment absorbs light?", source_title="Practice"
+            native["signal"],
+            kind=kind,
+            resource_id="",
+            item_id="42",
+            title="Which pigment absorbs light?",
+            source_title="Practice",
         )
     opt_in(client)
     owner.evaluate_once()
@@ -438,7 +457,12 @@ def test_prepare_review_pins_the_exact_offer_without_consuming_it(setup, offer_r
     assert ledger.list("alice", "biology") == []
     assert client.get("/api/learning-offers").json() == offers
     assert client.get(endpoint, params={"version": offer["version"] + 1}).status_code == 409
-    assert client.get(endpoint, params={"version": offer["version"], "dt_workspace": "other"}).status_code == 404
+    assert (
+        client.get(
+            endpoint, params={"version": offer["version"], "dt_workspace": "other"}
+        ).status_code
+        == 404
+    )
     payload = {
         "command_id": str(uuid4()),
         "offer_version": brief["offer_version"],
@@ -468,9 +492,12 @@ def test_prepare_review_pins_the_exact_offer_without_consuming_it(setup, offer_r
     assert client.post(endpoint, json={**payload, "title": "A new title"}).status_code == 409
     recovered = client.get(f"/api/study-reviews/commands/{payload['command_id']}")
     assert recovered.json() == review
-    assert client.get(
-        f"/api/study-reviews/commands/{payload['command_id']}", params={"dt_workspace": "other"}
-    ).status_code == 404
+    assert (
+        client.get(
+            f"/api/study-reviews/commands/{payload['command_id']}", params={"dt_workspace": "other"}
+        ).status_code
+        == 404
+    )
     revision["withdrawn"] = True
     details = client.get(f"/api/study-reviews/{review['id']}", params={"revision": 1}).json()
     assert details["status"] == "withdrawn"

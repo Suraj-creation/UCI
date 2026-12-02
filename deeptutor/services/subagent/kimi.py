@@ -153,7 +153,9 @@ class KimiBackend(LocalCliBackend):
                     if channel == "exit":
                         if line != "0" and result.success and not result.final_text:
                             result.success = False
-                            suffix = " (transient provider error)" if line == _RETRYABLE_EXIT else ""
+                            suffix = (
+                                " (transient provider error)" if line == _RETRYABLE_EXIT else ""
+                            )
                             result.error = f"kimi exited with code {line}{suffix}"
                             await emit(EVENT_ERROR, result.error, {"returncode": line})
                         continue

@@ -63,10 +63,11 @@ forbidden_modules =
     deeptutor.services.voice
 
 [importlinter:contract:worker-isolation]
-name = Separately run workers import no other deeptutor package
+name = Separately run workers and their wire protocol stay independent of owner services
 type = forbidden
 source_modules =
     deeptutor.workers
+    deeptutor.responsibility_protocol
 forbidden_modules =
     deeptutor.__main__
     deeptutor.__version__

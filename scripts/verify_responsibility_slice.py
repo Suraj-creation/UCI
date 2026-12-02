@@ -1512,7 +1512,9 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
                 dist = runtime.parent
                 if runtime.name != "standalone" or not (runtime / dist.name / "BUILD_ID").is_file():
                     raise RuntimeError("Expected an AVEN standalone package and packaged BUILD_ID")
-                if (dist / "BUILD_ID").read_bytes() != (runtime / dist.name / "BUILD_ID").read_bytes():
+                if (dist / "BUILD_ID").read_bytes() != (
+                    runtime / dist.name / "BUILD_ID"
+                ).read_bytes():
                     raise RuntimeError("The supplied package and build IDs differ")
                 print(f"Testing supplied packaged frontend: {runtime}", flush=True)
             else:
@@ -2074,8 +2076,11 @@ def main():
         required=True,
     )
     p.add_argument("--qualified-python", type=Path, default=Path(sys.executable))
-    p.add_argument("--packaged-runtime", type=Path,
-                   help="Run the packaged browser proof against this existing standalone directory")
+    p.add_argument(
+        "--packaged-runtime",
+        type=Path,
+        help="Run the packaged browser proof against this existing standalone directory",
+    )
     p.add_argument("--check", action="store_true")
     p.add_argument(
         "--companion-dev",

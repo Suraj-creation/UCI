@@ -536,7 +536,9 @@ class PracticeCheckPort:
         started = time.monotonic()
         with self._idle:
             epoch = self._resolver_epoch
-        result = await asyncio.to_thread(self._counted, epoch, workspace_id, pin, op, ledger, settle_as)
+        result = await asyncio.to_thread(
+            self._counted, epoch, workspace_id, pin, op, ledger, settle_as
+        )
         logger.info(
             "study_review.native_write",
             extra={
@@ -619,7 +621,11 @@ class PracticeCheckPort:
     @classmethod
     def reconcile_stopped_copy(cls, ledger, reference, store: PracticeStore) -> NativeResult:
         """Settle from a validated paired copy behind the same key and tx2 path."""
-        review, revision, key = reference["id"], reference["revision"], reference["native_request_id"]
+        review, revision, key = (
+            reference["id"],
+            reference["revision"],
+            reference["native_request_id"],
+        )
         link = ledger.outcome_link(review, revision, key)
         if link is None or link["state"] != "pending":
             return NativeResult("transient", reason="no_pending_link")

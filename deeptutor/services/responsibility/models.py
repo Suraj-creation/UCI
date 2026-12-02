@@ -7,13 +7,10 @@ request bodies. Frozen models and tuple collections preserve scope history.
 
 from __future__ import annotations
 
-from datetime import datetime
 from enum import Enum
 from typing import Annotated, Any, Literal
 
 from pydantic import (
-    AfterValidator,
-    BaseModel,
     ConfigDict,
     Field,
     PrivateAttr,
@@ -25,55 +22,22 @@ from pydantic import (
     model_validator,
 )
 
+from deeptutor.responsibility_protocol.values import (
+    MAX_INTEGER as MAX_INTEGER,
+)
+from deeptutor.responsibility_protocol.values import (
+    Fingerprint,
+    NativeUID,
+    NonnegativeInteger,
+    PositiveInteger,
+    StrictModel,
+    UtcTimestamp,
+    UUID4String,
+    WorkspaceID,
+)
+
 PROTOCOL_VERSION = "1.0"
 PROTOCOL_NAME = "responsibility-v1"
-# Leave headroom below SQLite's signed 64-bit boundary; never wrap or reset.
-MAX_INTEGER = (1 << 63) - 2
-PositiveInteger = Annotated[int, Field(strict=True, ge=1, le=MAX_INTEGER)]
-NonnegativeInteger = Annotated[int, Field(strict=True, ge=0, le=MAX_INTEGER)]
-UUID4String = Annotated[
-    str,
-    StringConstraints(
-        strict=True,
-        pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-    ),
-]
-Fingerprint = Annotated[str, StringConstraints(strict=True, pattern=r"^[0-9a-f]{64}$")]
-
-
-def _utc_timestamp(value: str) -> str:
-    if not (value.endswith("Z") or value.endswith("+00:00")):
-        raise ValueError("timestamp must be RFC3339 UTC")
-    datetime.fromisoformat(value.replace("Z", "+00:00"))
-    return value
-
-
-UtcTimestamp = Annotated[
-    str,
-    StringConstraints(
-        strict=True,
-        pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$",
-    ),
-    AfterValidator(_utc_timestamp),
-]
-
-
-def _native_identity(value: str) -> str:
-    # Opaque native identities (including ws_* and local-admin), never UUID
-    # coercion. Source membership is separately rechecked under the owner gate.
-    if value in {".", ".."} or any(ord(char) < 32 or char in "/\\" for char in value):
-        raise ValueError("invalid native identity")
-    return value
-
-
-NativeUID = Annotated[
-    str,
-    StringConstraints(strict=True, min_length=1, max_length=255),
-    AfterValidator(_native_identity),
-]
-WorkspaceID = Annotated[
-    str, StringConstraints(strict=True, max_length=255), AfterValidator(_native_identity)
-]
 Title = Annotated[
     str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=160)
 ]
@@ -88,12 +52,6 @@ Cursor = Annotated[str, StringConstraints(strict=True, min_length=1, max_length=
 Operation = Literal["admit", "pause", "resume", "cancel", "revise"]
 ControlOperation = Literal["pause", "resume", "cancel", "revise"]
 Mode = Literal["off", "inspection", "evaluation"]
-
-
-class StrictModel(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid", frozen=True, allow_inf_nan=False, validate_default=True
-    )
 
 
 class ResponsibilityState(str, Enum):

@@ -134,9 +134,7 @@ async def test_stage_restore_clears_a_partial_result_cancelled_after_the_cut(rec
 
     active = CanonicalStudyReviewLedger.open_active(live, clock=clock)
     (scope,) = authority.allowed
-    assert active.get(*scope, partial["id"], 1)["result"] == {
-        "recap": "A protected partial result"
-    }
+    assert active.get(*scope, partial["id"], 1)["result"] == {"recap": "A protected partial result"}
     active.action(*scope, partial["id"], 1, "cancel", command_id="cancel-partial")
 
     operator.stage_canonical_restore(cut, live, manifest, lambda: authority, staging)
@@ -250,7 +248,9 @@ async def test_activation_fences_the_current_practice_file_through_commit(port_e
     env = port_env
     directory = tmp_path / "live"
     directory.mkdir()
-    env.ledger = StudyReviewLedger(directory / "study-reviews-v1.sqlite3", clock=lambda: env.clock.now)
+    env.ledger = StudyReviewLedger(
+        directory / "study-reviews-v1.sqlite3", clock=lambda: env.clock.now
+    )
     await _due_check(env)
     practice = _store(env).db_path
     alternate = tmp_path / "alternate-practice.db"
@@ -343,8 +343,14 @@ async def test_stage_preserves_current_routine_or_refuses_a_newer_revocation(rec
         *scope,
         "routine-before-cut",
         0,
-        {"pin": queued["source"], "zone": "UTC", "minute_of_day": 1080, "grace_minutes": 15,
-         "expires_at": now + 7200, "max_occurrences": 3},
+        {
+            "pin": queued["source"],
+            "zone": "UTC",
+            "minute_of_day": 1080,
+            "grace_minutes": 15,
+            "expires_at": now + 7200,
+            "max_occurrences": 3,
+        },
     )
     name = "responsibilities.sqlite3"
     shutil.copyfile(live / name, cut / name)

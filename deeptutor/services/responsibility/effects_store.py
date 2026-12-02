@@ -1691,10 +1691,9 @@ class EffectStore:
         from .paired_copy_payload import paired_bound
 
         attempt_id, charge_id = self._uuid(), self._uuid()
-        durable_provider_id = (
-            calendar_bound(self.binding, actor.principal_id, permission["target"])
-            or paired_bound(self.binding, *key[:2], permission["target"])
-        )
+        durable_provider_id = calendar_bound(
+            self.binding, actor.principal_id, permission["target"]
+        ) or paired_bound(self.binding, *key[:2], permission["target"])
         operation_id = action_id if durable_provider_id else self._uuid()
         self.accounting.reserve(
             charge_id=charge_id,
@@ -2218,10 +2217,10 @@ class EffectStore:
             EffectTargetView(operation=t.operation, target=t.target, audience=t.audience)
             for t in self.binding.targets
             if t.account_id == actor.principal_id
-            and not classroom_bound(self.binding, t.account_id, t.target) and (
-                t.target != PAIRED_TARGET or paired_bound(
-                    self.binding, actor.principal_id, actor.workspace_id, t.target
-                )
+            and not classroom_bound(self.binding, t.account_id, t.target)
+            and (
+                t.target != PAIRED_TARGET
+                or paired_bound(self.binding, actor.principal_id, actor.workspace_id, t.target)
             )
         )
         from .calendar_payload import CALENDAR_TARGET, calendar_bound
@@ -2367,8 +2366,10 @@ class EffectStore:
 
         paired = paired_bound(self.binding, *key[:2], permission["target"])
         receipt = []
-        if attempt and attempt["outcome"] == "succeeded" and (
-            paired or calendar_bound(self.binding, key[0], permission["target"])
+        if (
+            attempt
+            and attempt["outcome"] == "succeeded"
+            and (paired or calendar_bound(self.binding, key[0], permission["target"]))
         ):
             receipt = self._run(
                 """SELECT receipt_id FROM effect_evidence WHERE attempt_id=? AND source='receiver'

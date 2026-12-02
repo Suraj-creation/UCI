@@ -54,6 +54,7 @@ def resolve_cli_command(cmd: Sequence[str], *, path: str | None = None) -> list[
 # item, whose text is the integer return code as a string).
 ProcessLine = tuple[str, str]
 
+
 async def stream_process_lines(
     cmd: Sequence[str],
     *,

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { apiFetch, apiUrl } from "@/lib/api";
 import { scopedUrl } from "@/lib/workspace-scope";
 import { newId } from "@/features/responsibilities/pending";
+import { withSessionStorage } from "@/shared/storage";
 
 type Permission = {
   entitlement_id: string;
@@ -101,10 +102,13 @@ export function PracticePermission({ learnerId }: { learnerId?: string }) {
         await request(path + "/limit", { ...revision, expires_at: Date.parse(until) / 1000 });
       } else if (action === "check" && grant) {
         const key = "aven.practice-check." + grant.entitlement_id + "." + grant.version;
-        const requestId = sessionStorage.getItem(key) || newId();
-        sessionStorage.setItem(key, requestId);
+        const requestId = withSessionStorage((storage) => {
+          const id = storage.getItem(key) || newId();
+          storage.setItem(key, id);
+          return id;
+        });
         await request(path + "/check", { ...revision, request_id: requestId });
-        sessionStorage.removeItem(key);
+        withSessionStorage((storage) => storage.removeItem(key));
       } else if (action === "revoke") {
         await request(path + "/revoke", revision);
       } else {

@@ -313,7 +313,9 @@ def test_admin_settings_do_not_enable_local_connections_on_a_shared_server(clien
     from deeptutor.services import auth
 
     monkeypatch.setattr(auth, "AUTH_ENABLED", True)
-    settings = client.put("/api/subagents/settings", json={"backends": {"codex": {"enabled": True}}})
+    settings = client.put(
+        "/api/subagents/settings", json={"backends": {"codex": {"enabled": True}}}
+    )
     assert settings.status_code == 200
 
     local = client.post(

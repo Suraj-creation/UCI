@@ -38,25 +38,7 @@ def classroom_store(home, *, access=None):
     if access is None:
         return ClassroomStore(directory)
 
-    def course_current(account, workspace, course):
-        from deeptutor.multi_user.context import get_current_user_or_none
-        from deeptutor.services.courses import CourseNotFoundError, get_course_service
-
-        from .access import AccessError
-
-        try:
-            with access.current_account(account, workspace, write=False) as scope:
-                actor = get_current_user_or_none()
-                return (
-                    not scope.archived
-                    and actor is not None
-                    and actor.role == "teacher"
-                    and get_course_service().get(course).status == "active"
-                )
-        except (AccessError, CourseNotFoundError, OSError, ValueError):
-            return False
-
-    return ClassroomStore(directory, course_current=course_current)
+    return ClassroomStore(directory, course_current=access.classroom_course_current)
 
 
 def _scope(binding, action, intent_id):
@@ -75,7 +57,8 @@ def classroom_action_current(store, binding, action, intent_id):
         return True
     try:
         return (
-            store is not None and classroom_draft_valid(action)
+            store is not None
+            and classroom_draft_valid(action)
             and store.current(*_scope(binding, action, intent_id)) is not None
         )
     except (ClassroomDenied, ClassroomUnavailable, OSError):

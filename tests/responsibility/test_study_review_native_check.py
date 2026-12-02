@@ -1701,7 +1701,8 @@ async def test_verify_pages_a_cut_larger_than_the_old_bound_and_reaches_an_older
     store = _store(env)
     with store.connect() as conn:
         conn.execute(
-            "DELETE FROM practice_review_events WHERE request_id=?", (old.frozen["native_request_id"],)
+            "DELETE FROM practice_review_events WHERE request_id=?",
+            (old.frozen["native_request_id"],),
         )
     pages = await _verify_run(env.service, 1000)
     assert [page["covered"] for page in pages] == [1000, 1206]
@@ -1745,7 +1746,11 @@ async def test_verify_an_empty_or_all_pending_cut_is_never_clean(loop_env):
     env = loop_env
     empty = await env.service.verify_outcome_links()
     assert (empty["retained"], empty["checked"], empty["complete"]) == (0, 0, True)
-    assert empty["clean"] is False and empty["run"] == {"checked": 0, "unreadable": 0, "findings": 0}
+    assert empty["clean"] is False and empty["run"] == {
+        "checked": 0,
+        "unreadable": 0,
+        "findings": 0,
+    }
     await _due_check(env)  # a pending link: skipped, nothing is checked
     pending = await env.service.verify_outcome_links()
     assert (pending["retained"], pending["pending"], pending["checked"]) == (1, 1, 0)
@@ -2754,7 +2759,9 @@ async def test_two_authorized_revisions_record_two_native_events_but_one_d6_obse
     older = env.ledger.outcome(*env.scope, rid, 1)
     assert first["state"] == older["state"] == "recorded"
     assert len({row["request_id"] for row in events}) == 2
-    provenance = "SELECT preceded_by_native FROM study_review_check_outcomes WHERE id=? AND revision=?"
+    provenance = (
+        "SELECT preceded_by_native FROM study_review_check_outcomes WHERE id=? AND revision=?"
+    )
     first_link = table(env.ledger, provenance, rid, order[0])
     second_link = table(env.ledger, provenance, rid, order[1])
     assert first_link == [{"preceded_by_native": 0}]
@@ -3240,7 +3247,9 @@ async def test_route_a_process_without_the_store_lock_refuses_check_and_rate_bef
 
 
 @pytest.mark.parametrize("reopen", [False, True])
-async def test_route_close_during_a_practice_read_refuses_before_tx1(route_env, monkeypatch, reopen):
+async def test_route_close_during_a_practice_read_refuses_before_tx1(
+    route_env, monkeypatch, reopen
+):
     env = route_env
     review = await _routed(env)
     command = _check(await _state(env, review))

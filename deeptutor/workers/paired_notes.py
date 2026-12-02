@@ -14,15 +14,24 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter
 
-from deeptutor.services.responsibility.effects import canonical_json, sign_fact
-from deeptutor.services.responsibility.effects_models import ProviderFact
-from deeptutor.services.responsibility.models import (
+from deeptutor.responsibility_protocol.paired_copy import (
+    LOOKUP_IDENTITY,
+    TARGET,
+    CopyProposal,
+    request_signature,
+    response_signature,
+)
+from deeptutor.responsibility_protocol.values import (
     NativeUID,
+    ProviderFact,
     UtcTimestamp,
     UUID4String,
     WorkspaceID,
+    canonical_json,
+    sign_fact,
 )
-from deeptutor.services.responsibility.paired_copy_fs import (
+
+from .paired_copy_fs import (
     FileRefusal,
     destination_state,
     discard_stage,
@@ -30,13 +39,6 @@ from deeptutor.services.responsibility.paired_copy_fs import (
     pinned_notes,
     publish_once,
     stage_body,
-)
-from deeptutor.services.responsibility.paired_copy_payload import (
-    LOOKUP_IDENTITY,
-    TARGET,
-    CopyProposal,
-    request_signature,
-    response_signature,
 )
 
 

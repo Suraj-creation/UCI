@@ -30,13 +30,31 @@ class IndependentWorker:
         self.directory = tmp_path
 
     async def start(self):
-        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP") if key in os.environ}
-        env.update(AVEN_BRIEF_WORKER_SECRET=self.key, PYTHONDONTWRITEBYTECODE="1",
-                   PYTHONPATH=str(Path(__file__).resolve().parents[2]))
+        env = {
+            key: os.environ[key]
+            for key in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP")
+            if key in os.environ
+        }
+        env.update(
+            AVEN_BRIEF_WORKER_SECRET=self.key,
+            PYTHONDONTWRITEBYTECODE="1",
+            PYTHONPATH=str(Path(__file__).resolve().parents[2]),
+        )
         self.process = await asyncio.create_subprocess_exec(
-            sys.executable, "-B", "-m", "deeptutor.workers.managed_brief", "--port", str(self.port),
-            "--worker-id", "w_course", "--generation", "1", cwd=self.directory, env=env,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            sys.executable,
+            "-B",
+            "-m",
+            "deeptutor.workers.managed_brief",
+            "--port",
+            str(self.port),
+            "--worker-id",
+            "w_course",
+            "--generation",
+            "1",
+            cwd=self.directory,
+            env=env,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
         )
         assert (await asyncio.wait_for(self.process.stdout.readline(), 10)).strip() == b"Ready"
 
@@ -48,41 +66,61 @@ class IndependentWorker:
 
 
 @pytest.mark.asyncio
-async def test_same_brief_on_enrolled_worker_survives_disconnect_and_replacement(tmp_path, monkeypatch):
+async def test_same_brief_on_enrolled_worker_survives_disconnect_and_replacement(
+    tmp_path, monkeypatch
+):
     directory = tmp_path / "service"
     directory.mkdir()
     StudyReviewLedger(directory / "study-reviews-v1.sqlite3")
     CanonicalStudyReviewLedger.activate(directory)
     worker = IndependentWorker(tmp_path)
     from deeptutor.app.managed_brief import enrollment_key
+
     master = secrets.token_hex(32)
     monkeypatch.setenv("AVEN_BRIEF_ENROLLMENT_MASTER", master)
     worker.key = enrollment_key(master, "w_course", 1)
     credential = brief_wire.signed(worker.key, "hello", {"worker_id": "w_course", "generation": 2})
     with pytest.raises(ValueError):
         brief_wire.checked(enrollment_key(master, "w_course", 2), "hello", credential)
-    registration = _BriefWorker(worker_id="w_course", generation=1, port=worker.port, expires_at=time.time() + 120)
+    registration = _BriefWorker(
+        worker_id="w_course", generation=1, port=worker.port, expires_at=time.time() + 120
+    )
     send = brief_wire.send
+
     async def verify_deadline(writer, frame):
         if "expires_at" in frame["value"]:
             assert frame["value"]["expires_at"] <= registration.expires_at
         return await send(writer, frame)
+
     monkeypatch.setattr(brief_wire, "send", verify_deadline)
     scope = ("adult", "course")
     member = SimpleNamespace(selection=lambda: {"profile_id": "test", "model_id": "test"})
-    profile = SimpleNamespace(active=lambda: True, member=lambda *pair: member if pair == scope else None,
-                              brief_enabled=True, brief_worker=registration, retention_days=1)
-    source = {"digest": "a" * 64, "source_title": "Geometry", "source_label": "Similar triangles",
-              "messages": [{"id": 1, "text": "Question: What do similar triangles share?"},
-                           {"id": 2, "text": "Explanation: Their corresponding angles are equal."}]}
+    profile = SimpleNamespace(
+        active=lambda: True,
+        member=lambda *pair: member if pair == scope else None,
+        brief_enabled=True,
+        brief_worker=registration,
+        retention_days=1,
+    )
+    source = {
+        "digest": "a" * 64,
+        "source_title": "Geometry",
+        "source_label": "Similar triangles",
+        "messages": [
+            {"id": 1, "text": "Question: What do similar triangles share?"},
+            {"id": 2, "text": "Explanation: Their corresponding angles are equal."},
+        ],
+    }
 
     @contextmanager
     def current(owner, workspace, *, write):
         assert (owner, workspace) == scope
         yield SimpleNamespace(archived=False)
 
-    access = SimpleNamespace(current_account=current, current=lambda proof, write: current(
-        proof.principal_id, proof.workspace_id, write=write))
+    access = SimpleNamespace(
+        current_account=current,
+        current=lambda proof, write: current(proof.principal_id, proof.workspace_id, write=write),
+    )
 
     async def read(workspace, pin):
         assert workspace == scope[1] and pin["item_id"] == "7"
@@ -90,8 +128,14 @@ async def test_same_brief_on_enrolled_worker_survives_disconnect_and_replacement
 
     def restart():
         ledger = CanonicalStudyReviewLedger.open_active(directory)
-        service = StudyReviewService(directory, SimpleNamespace(study_review_ledger=lambda: ledger),
-                                     access, None, None, age_refused=lambda _: False)
+        service = StudyReviewService(
+            directory,
+            SimpleNamespace(study_review_ledger=lambda: ledger),
+            access,
+            None,
+            None,
+            age_refused=lambda _: False,
+        )
         service._incarnation = ledger.start_incarnation()
         service.profile = lambda: profile
         service.learning_source = read
@@ -103,8 +147,11 @@ async def test_same_brief_on_enrolled_worker_survives_disconnect_and_replacement
     app.include_router(study_reviews.router)
     app.dependency_overrides[study_reviews.require_auth] = lambda: "synthetic"
     monkeypatch.setattr(study_reviews, "_container", lambda request: container)
-    monkeypatch.setattr(study_reviews, "_capture", lambda request, payload: SimpleNamespace(
-        principal_id=scope[0], workspace_id=scope[1]))
+    monkeypatch.setattr(
+        study_reviews,
+        "_capture",
+        lambda request, payload: SimpleNamespace(principal_id=scope[0], workspace_id=scope[1]),
+    )
     base = "/api/study-reviews"
 
     def client():
@@ -112,10 +159,16 @@ async def test_same_brief_on_enrolled_worker_survives_disconnect_and_replacement
 
     async def prepare(host):
         async with client() as laptop:
-            preview = (await laptop.post(base + "/briefs/source", json={"practice_entry_id": 7})).json()
+            preview = (
+                await laptop.post(base + "/briefs/source", json={"practice_entry_id": 7})
+            ).json()
             assert preview["worker"] == {"worker_id": "w_course", "generation": 1}
-            command = {"command_id": str(uuid4()), "practice_entry_id": 7, "source_revision": preview["source_revision"],
-                       "placement": {**preview["worker"], "host": host}}
+            command = {
+                "command_id": str(uuid4()),
+                "practice_entry_id": 7,
+                "source_revision": preview["source_revision"],
+                "placement": {**preview["worker"], "host": host},
+            }
             admitted = await laptop.post(base + "/briefs", json=command)
             assert admitted.status_code == 201, admitted.text
             review = admitted.json()
@@ -124,9 +177,15 @@ async def test_same_brief_on_enrolled_worker_survives_disconnect_and_replacement
             await service._work_body(record, ledger)
             held = ledger.get(*scope, review["id"], 1)
             assert held["reason"] == "brief_needs_focus" and held["lease_id"] is None
-            answer = await laptop.post(f"{base}/{review['id']}/brief-answer", json={
-                "command_id": str(uuid4()), "revision": 1, "blocker_id": review["brief"]["blocker_id"], "focus": "explain",
-            })
+            answer = await laptop.post(
+                f"{base}/{review['id']}/brief-answer",
+                json={
+                    "command_id": str(uuid4()),
+                    "revision": 1,
+                    "blocker_id": review["brief"]["blocker_id"],
+                    "focus": "explain",
+                },
+            )
             assert answer.status_code == 200, answer.text
             return review["id"], command
 
@@ -152,7 +211,9 @@ async def test_same_brief_on_enrolled_worker_survives_disconnect_and_replacement
         await work()
         assert (await read_on_phone(remote_id))["reason"] == "brief_worker_offline"
         async with client() as phone:
-            retry = await phone.post(f"{base}/{remote_id}/action", json={"revision": 1, "action": "retry"})
+            retry = await phone.post(
+                f"{base}/{remote_id}/action", json={"revision": 1, "action": "retry"}
+            )
             assert retry.status_code == 200
         await worker.start()
         # Cut the service after the existing draft checkpoint and before verification dispatch.
@@ -179,10 +240,16 @@ async def test_same_brief_on_enrolled_worker_survives_disconnect_and_replacement
         assert (remote["status"], remote["result"]) == (local["status"], local["result"])
         instances = saved["result"]["worker_instances"]
         assert instances["draft"] == checkpoint["worker_instance"] != instances["verification"]
-        assert saved["result"]["usage"] == {"draft": {"output_tokens": 0}, "verification": {"output_tokens": 0}}
+        assert saved["result"]["usage"] == {
+            "draft": {"output_tokens": 0},
+            "verification": {"output_tokens": 0},
+        }
         async with client() as phone:
             assert (await phone.post(base + "/briefs", json=command)).json()["id"] == remote_id
-            conflict = await phone.post(base + "/briefs", json={**command, "placement": {**command["placement"], "host": "local"}})
+            conflict = await phone.post(
+                base + "/briefs",
+                json={**command, "placement": {**command["placement"], "host": "local"}},
+            )
             assert conflict.status_code == 409
         revoked_id, _ = await prepare("managed")
         profile.brief_worker = None

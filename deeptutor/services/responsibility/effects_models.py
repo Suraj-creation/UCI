@@ -11,6 +11,13 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field, StrictBool, StringConstraints, TypeAdapter
 
+from deeptutor.responsibility_protocol.values import (
+    ProviderFact as ProviderFact,
+)
+from deeptutor.responsibility_protocol.values import (
+    TargetID,
+)
+
 from .handoff_models import ExactTrue, HandoffParentCut
 from .models import (
     MAX_INTEGER,
@@ -70,7 +77,6 @@ Text = Annotated[str, StringConstraints(strict=True, max_length=16384), AfterVal
 ShortText = Annotated[
     str, StringConstraints(strict=True, min_length=1, max_length=160), AfterValidator(_utf8)
 ]
-TargetID = Annotated[str, StringConstraints(strict=True, pattern=r"^test-[a-z0-9][a-z0-9-]{0,62}$")]
 
 
 def _amount(value: str) -> str:
@@ -124,7 +130,9 @@ class CanonicalMessageSend(MessageSend, _CanonicalBase):
 
 
 class CanonicalDocumentUpdate(DocumentUpdate, _CanonicalBase):
-    provider: Literal["fake-effects-v1", "sandbox-calendar-v1", "paired-notes-v1", "synthetic-classroom-v1"] = "fake-effects-v1"
+    provider: Literal[
+        "fake-effects-v1", "sandbox-calendar-v1", "paired-notes-v1", "synthetic-classroom-v1"
+    ] = "fake-effects-v1"
 
 
 CanonicalAction = Annotated[
@@ -527,25 +535,6 @@ class EffectAdmission:
     owner_fence: int
     expires_at: str
     charge_id: str
-
-
-class ProviderFact(StrictModel):
-    receipt_id: UUID4String
-    receiver_id: UUID4String
-    store_epoch: UUID4String
-    operation_id: UUID4String
-    action_id: UUID4String
-    attempt_id: UUID4String
-    digest: Fingerprint
-    target: TargetID
-    outcome: Literal["unknown", "succeeded", "failed"] = "unknown"
-    fixture_units: NonnegativeInteger | None = None
-    byte_count: NonnegativeInteger | None = None
-    usage_final: StrictBool = False
-    stopped: StrictBool | None = None
-    observed_invocations: NonnegativeInteger = 0
-    committed_effects: NonnegativeInteger = 0
-    signature: Fingerprint
 
 
 class _PrepIdentity(StrictModel):

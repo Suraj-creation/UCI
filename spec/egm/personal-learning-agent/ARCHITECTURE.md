@@ -367,36 +367,55 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 EvidenceCategory = Literal[
-    "fact", "self_report", "assignment", "activity",
-    "settled_assessment", "inference", "model_summary",
+    "fact",
+    "self_report",
+    "assignment",
+    "activity",
+    "settled_assessment",
+    "inference",
+    "model_summary",
 ]
 SourceOwner = Literal[
-    "mastery", "practice", "reading", "course", "task_board", "journal",
-    "memory", "offer", "study_review", "classroom", "learner_profile",
+    "mastery",
+    "practice",
+    "reading",
+    "course",
+    "task_board",
+    "journal",
+    "memory",
+    "offer",
+    "study_review",
+    "classroom",
+    "learner_profile",
 ]
+
 
 @dataclass(frozen=True)
 class SourceRef:
     owner: SourceOwner
-    kind: str                 # e.g. "objective", "notebook_entry", "material"
-    record_id: str            # path_id:kp_id, entry_id, material_id ...
-    revision: str             # native revision or schedule digest; "" when the owner has none
+    kind: str  # e.g. "objective", "notebook_entry", "material"
+    record_id: str  # path_id:kp_id, entry_id, material_id ...
+    revision: str  # native revision or schedule digest; "" when the owner has none
     category: EvidenceCategory
-    observed_at: float        # when the reader saw it
-    valid_until: float | None # freshness horizon; None means "recheck on every use"
-    available: bool           # current availability at observation time
+    observed_at: float  # when the reader saw it
+    valid_until: float | None  # freshness horizon; None means "recheck on every use"
+    available: bool  # current availability at observation time
     workspace_id: str
     provenance: tuple[str, ...] = ()  # e.g. ("assessment_attempt:<id>", "turn:<id>")
 
+
 @dataclass(frozen=True)
 class LearnerViewPin:
-    purpose: str              # "offer", "study_review", "check", "teacher_report"
+    purpose: str  # "offer", "study_review", "check", "teacher_report"
     refs: tuple[SourceRef, ...]
-    digest: str               # sha256 over canonical refs plus the passages actually used
+    digest: str  # sha256 over canonical refs plus the passages actually used
+
 
 class LearnerViewReader(Protocol):
     def read(self, account_id: str, workspace_id: str, purpose: str) -> tuple[SourceRef, ...]: ...
-    def recheck(self, pin: LearnerViewPin) -> Literal["current", "changed", "withdrawn", "unknown"]: ...
+    def recheck(
+        self, pin: LearnerViewPin
+    ) -> Literal["current", "changed", "withdrawn", "unknown"]: ...
 ```
 
 Revision semantics differ by owner, and the reference records the owner's own revision instead of inventing a new one:
@@ -443,25 +462,29 @@ from typing import Literal
 
 WorkKind = Literal["private_study_review", "guided_check", "study_suggestions"]
 
+
 @dataclass(frozen=True)
 class Entitlement:
     entitlement_id: str
     account_id: str
     workspace_id: str
     work_kind: WorkKind
-    version: int                      # monotonic; any change is a new version
-    granted_by: str                   # guardian or institution-admin account id
+    version: int  # monotonic; any change is a new version
+    granted_by: str  # guardian or institution-admin account id
     grantor_role: Literal["guardian", "institution_admin"]
-    consent_record_id: str            # consent record of the source named per grantor role (below)
-    model_profile_id: str             # pinned, age-appropriate model profile
+    consent_record_id: str  # consent record of the source named per grantor role (below)
+    model_profile_id: str  # pinned, age-appropriate model profile
     issued_at: float
-    expires_at: float                 # finite; no open-ended grant
+    expires_at: float  # finite; no open-ended grant
     revoked_at: float | None
     # No age band is stored. The learning policy (grants/<uid>.json, bands 6-8, 9-12, 13-15,
     # multi_user/grants.py:24) is the single source, read at every use.
 
+
 class EntitlementReader(Protocol):
-    def current(self, account_id: str, workspace_id: str, kind: WorkKind, now: float) -> Entitlement | None: ...
+    def current(
+        self, account_id: str, workspace_id: str, kind: WorkKind, now: float
+    ) -> Entitlement | None: ...
 ```
 
 Table sketch, `learner_entitlements`: primary key `entitlement_id`; `UNIQUE(account_id, workspace_id, work_kind) WHERE revoked_at IS NULL AND expires_at > now` (enforced by the owner, since SQLite partial indexes cannot use `now`); `CHECK(expires_at > issued_at)`; append-only `entitlement_events(entitlement_id, version, action ∈ {issue, revoke, expire, withdraw_consent, decline, pause, resume}, actor, at)`.
@@ -867,15 +890,16 @@ CheckpointMode = Literal["none", "app_state", "native"]
 ContinuationMode = Literal["none", "replan_from_checkpoint", "native_session"]
 ToolClass = Literal["read", "propose", "generate", "act"]
 
+
 @dataclass(frozen=True)
 class HarnessCapabilities:
-    adapter_id: str                      # "pinned_completion", "aven_loop", "remote_worker", "simulated"
+    adapter_id: str  # "pinned_completion", "aven_loop", "remote_worker", "simulated"
     adapter_version: str
-    models: tuple[str, ...]              # validated at save and at dispatch
+    models: tuple[str, ...]  # validated at save and at dispatch
     tool_authority: ToolAuthority
-    tool_classes: frozenset[ToolClass]   # the most the adapter can exercise
+    tool_classes: frozenset[ToolClass]  # the most the adapter can exercise
     deferred_tools: bool
-    events: Literal["normalized_seq"]    # monotonic seq required for unattended use
+    events: Literal["normalized_seq"]  # monotonic seq required for unattended use
     usage: Literal["required", "best_effort", "none"]
     output_evidence: Literal["typed", "prose"]
     checkpoint: CheckpointMode
@@ -884,29 +908,43 @@ class HarnessCapabilities:
     human_input_wait: Literal["durable", "none"]
     effect_mediation: Literal["aven_effects", "none"]
 
+
 @dataclass(frozen=True)
 class AttemptContext:
     attempt_id: str
     fence: int
     work_kind: str
     model_profile_id: str
-    learner_view_pin: str                # digest only; passages travel in `inputs`
-    inputs: tuple[dict, ...]             # pinned passages, criteria, prior checkpoint
-    tool_allowlist: tuple[str, ...]      # already intersected with the unattended profile
+    learner_view_pin: str  # digest only; passages travel in `inputs`
+    inputs: tuple[dict, ...]  # pinned passages, criteria, prior checkpoint
+    tool_allowlist: tuple[str, ...]  # already intersected with the unattended profile
     deadline_at: float
     max_output_tokens: int
+
 
 @dataclass(frozen=True)
 class HarnessEvent:
     seq: int
-    kind: Literal["text_delta", "tool_call", "tool_result", "checkpoint", "usage", "waiting_input", "error", "done"]
+    kind: Literal[
+        "text_delta",
+        "tool_call",
+        "tool_result",
+        "checkpoint",
+        "usage",
+        "waiting_input",
+        "error",
+        "done",
+    ]
     payload: dict
+
 
 class HarnessAdapter(Protocol):
     def capabilities(self) -> HarnessCapabilities: ...
     def run(self, ctx: AttemptContext) -> AsyncIterator[HarnessEvent]: ...
     async def cancel(self, attempt_id: str) -> Literal["confirmed", "requested", "unknown"]: ...
-    async def resume(self, ctx: AttemptContext, mode: ContinuationMode, checkpoint: dict | None) -> AsyncIterator[HarnessEvent]: ...
+    async def resume(
+        self, ctx: AttemptContext, mode: ContinuationMode, checkpoint: dict | None
+    ) -> AsyncIterator[HarnessEvent]: ...
 ```
 
 ### 8.3 Implementations
@@ -995,14 +1033,14 @@ A session's browser profile is **per attempt** in the first browser slice. Persi
 class WorkerEnrollment:
     worker_id: str
     placement_class: Literal["P2", "P3", "P4", "P5", "P6"]
-    public_key: bytes                 # Ed25519; the owner never holds the private key
-    capabilities_digest: str          # digest of the declared HarnessCapabilities plus sandbox features
-    account_id: str | None            # None for an operator pool; set for a paired device (P6)
-    workspace_ids: tuple[str, ...]    # P6 only: folders and workspaces the holder bound
-    issued_by: str                    # operator or account holder
+    public_key: bytes  # Ed25519; the owner never holds the private key
+    capabilities_digest: str  # digest of the declared HarnessCapabilities plus sandbox features
+    account_id: str | None  # None for an operator pool; set for a paired device (P6)
+    workspace_ids: tuple[str, ...]  # P6 only: folders and workspaces the holder bound
+    issued_by: str  # operator or account holder
     issued_at: float
     expires_at: float
-    generation: int                   # bumps on every re-enrollment; old generation fenced
+    generation: int  # bumps on every re-enrollment; old generation fenced
     revoked_at: float | None
 ```
 
@@ -1101,11 +1139,11 @@ A **native operation** that records the learner's own answer in their own Practi
 class ReviewableAction:
     action_id: str
     generation: int
-    operation: str                       # "classroom.share_artifact", "message.send", ...
-    payload_digest: str                  # sha256 over the canonical payload
-    target: str                          # provider target or AVEN resource id
-    target_version: str                  # ETag or resource revision (F5 targetVersion)
-    audience: tuple[str, ...]            # principals or a roster id plus its version
+    operation: str  # "classroom.share_artifact", "message.send", ...
+    payload_digest: str  # sha256 over the canonical payload
+    target: str  # provider target or AVEN resource id
+    target_version: str  # ETag or resource revision (F5 targetVersion)
+    audience: tuple[str, ...]  # principals or a roster id plus its version
     audience_version: str
     requesting_principal: str
     required_principal_role: Literal["self", "guardian", "teacher", "institution_admin"]
@@ -1114,7 +1152,7 @@ class ReviewableAction:
     control_version: int
     permission_version: int
     surface: Literal["native-responsibility-http-v1"]
-    expires_at: float                    # five minutes from presentation (S4-D2)
+    expires_at: float  # five minutes from presentation (S4-D2)
 ```
 
 The approval binds every field above. A change to any of them invalidates the approval (`needs_fresh_review`). `required_principal_role` is new. For a minor, an action with an audience beyond the learner requires a guardian or a teacher, so a learner's valid tap on Approve is not authorization (R2 C2). There is no "allow always" for minors or class audiences (E8, R1 C4).

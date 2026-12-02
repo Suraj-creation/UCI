@@ -30,6 +30,8 @@ class NativeAccess(Protocol):
         """Opt-in original-session revalidation for a new effect handoff."""
         ...
 
+    def classroom_course_current(self, account: str, workspace: str, course: str) -> bool: ...
+
     def current_account(
         self, account_id: str, workspace_id: str, *, write: bool
     ) -> AbstractContextManager:

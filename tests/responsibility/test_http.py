@@ -19,7 +19,12 @@ PREFIX = "/api/responsibilities/v1"
 
 @asynccontextmanager
 async def evaluation_http(
-    tmp_path, write_marker, monkeypatch, *, mode="evaluation", occurrence_clock=None,
+    tmp_path,
+    write_marker,
+    monkeypatch,
+    *,
+    mode="evaluation",
+    occurrence_clock=None,
     roles=("user", "user"),
 ):
     from deeptutor.api.routers import auth as auth_router

@@ -568,21 +568,22 @@ All study-review routes keep the existing guard: `_actor` builds the native acto
 
 ```python
 class GuidedWindow(_Request):
-    tz: Annotated[str, StringConstraints(min_length=1, max_length=64)]   # must load as ZoneInfo
-    start: Annotated[int, Field(ge=0, le=1439, strict=True)]              # local minute of day
-    end: Annotated[int, Field(ge=1, le=1440, strict=True)]                # start < end, end - start >= 60
+    tz: Annotated[str, StringConstraints(min_length=1, max_length=64)]  # must load as ZoneInfo
+    start: Annotated[int, Field(ge=0, le=1439, strict=True)]  # local minute of day
+    end: Annotated[int, Field(ge=1, le=1440, strict=True)]  # start < end, end - start >= 60
+
 
 class StudyReviewGuidedCommand(_Request):
-    command_id: UUID | None = None          # required for check, rate, self_assess, remind
+    command_id: UUID | None = None  # required for check, rate, self_assess, remind
     revision: int
     version: int
-    action: Literal["help","reveal","answer","advance","check","rate","self_assess","remind"]
-    answer: str | None = None               # answer, check; <= 3000 chars, non-blank, no NUL
-    confidence: Annotated[int, Field(ge=1, le=4)] | None = None          # check, practice binding
-    rating: Literal["again","hard","good","easy"] | None = None          # rate
-    self_assessment: Literal["got_it","partly","not_yet"] | None = None  # self_assess
-    remind: bool | None = None              # advance (when it schedules), remind
-    window: GuidedWindow | None = None      # advance; remind with remind=true
+    action: Literal["help", "reveal", "answer", "advance", "check", "rate", "self_assess", "remind"]
+    answer: str | None = None  # answer, check; <= 3000 chars, non-blank, no NUL
+    confidence: Annotated[int, Field(ge=1, le=4)] | None = None  # check, practice binding
+    rating: Literal["again", "hard", "good", "easy"] | None = None  # rate
+    self_assessment: Literal["got_it", "partly", "not_yet"] | None = None  # self_assess
+    remind: bool | None = None  # advance (when it schedules), remind
+    window: GuidedWindow | None = None  # advance; remind with remind=true
 ```
 
 A model validator enforces the field-per-action matrix. A field sent with an action that does not take it is a 422.
@@ -610,34 +611,39 @@ Every accepted action increments `version`, sets `last_command`, and, when `comm
 `StudyReviewGuidedView` keeps every existing field and adds:
 
 ```python
-binding: Literal["private","practice"]
-check: GuidedCheckItem | None          # practice binding in due, submitted, checked
-outcome: GuidedOutcome | None          # practice binding, once an outcome link exists
-needs_rating: bool                      # practice prose item in submitted with no link
-notice: GuidedNotice | None             # the check's notice, if any
+binding: Literal["private", "practice"]
+check: GuidedCheckItem | None  # practice binding in due, submitted, checked
+outcome: GuidedOutcome | None  # practice binding, once an outcome link exists
+needs_rating: bool  # practice prose item in submitted with no link
+notice: GuidedNotice | None  # the check's notice, if any
 remind: bool
 window: GuidedWindow | None
-scheduled_at: float | None              # due_at - 43200
+scheduled_at: float | None  # due_at - 43200
 submitted_at: float | None
-self_assessment: Literal["got_it","partly","not_yet"] | None
-practised_at: float | None              # latest native Practice review after scheduled_at
-can_remind: bool                        # due_notices == "visible" (FINAL F3, V6); no remind control while false
+self_assessment: Literal["got_it", "partly", "not_yet"] | None
+practised_at: float | None  # latest native Practice review after scheduled_at
+can_remind: bool  # due_notices == "visible" (FINAL F3, V6); no remind control while false
+
 
 class GuidedCheckItem(BaseModel):
-    kind: Literal["objective","prose"]
-    options: dict[str, str] | None        # objective choice items only
-    multi: bool                           # multi_choice or multiple_select
+    kind: Literal["objective", "prose"]
+    options: dict[str, str] | None  # objective choice items only
+    multi: bool  # multi_choice or multiple_select
+
+
 class GuidedOutcome(BaseModel):
-    state: Literal["pending","recorded","refused"]
-    refusal: Literal["native_conflict","native_source_unavailable","access_lost"] | None
-    rating: Literal["again","hard","good","easy"]
+    state: Literal["pending", "recorded", "refused"]
+    refusal: Literal["native_conflict", "native_source_unavailable", "access_lost"] | None
+    rating: Literal["again", "hard", "good", "easy"]
     correct: bool | None
     self_report: bool
     recorded_at: float | None
     native_due_at: float | None
     preceded_by_native: bool
+
+
 class GuidedNotice(BaseModel):
-    state: Literal["pending","deferred","available","acknowledged","suppressed"]
+    state: Literal["pending", "deferred", "available", "acknowledged", "suppressed"]
     reason: str | None
     available_at: float | None
 ```
@@ -683,12 +689,14 @@ Local times use `zoneinfo.ZoneInfo(window.tz)` on the server's wall clock (the l
 
 ```python
 class DueNotice(BaseModel):
-    notice_id: str                 # 32 hex
-    review_id: str; revision: int
-    due_at: float; available_at: float
-    href: str                      # /responsibilities?study_review=…&revision=…&guided=1&dt_workspace=…
-    why: dict                      # {"trigger":"check_due","rule_id":"s1.check_due.v1",
-                                   #  "scheduled_at":…, "due_at":…, "window":{tz,start,end}}
+    notice_id: str  # 32 hex
+    review_id: str
+    revision: int
+    due_at: float
+    available_at: float
+    href: str  # /responsibilities?study_review=…&revision=…&guided=1&dt_workspace=…
+    why: dict  # {"trigger":"check_due","rule_id":"s1.check_due.v1",
+    #  "scheduled_at":…, "due_at":…, "window":{tz,start,end}}
 ```
 
 `why` carries no title or source, so a notice never cues the answer [decision]. Both notice POST routes write a receipt with actions `notice:acknowledge` and `notice:stop`; the open action writes `check_open:<entry>` or `check_open_uncounted:<entry>`, and the command receipt lookup (§6.1.3) answers it like any other receipt. The Due checks row appends `entry=due_checks` to `href` and the Continue card `entry=continue`; the guided page reads it once and drops it from the URL. They must be declared before `/{review_id}` in the router, as `/commands` already is (`study_reviews.py:457-505`); otherwise `/notices` is routed to the UUID path.
@@ -705,9 +713,11 @@ class DueNotice(BaseModel):
 
 ```python
 guided: Literal["in_progress", "due", "submitted"] | None = None
-check_notice: Literal["pending","deferred","available","acknowledged","suppressed"] | None = None
+check_notice: Literal["pending", "deferred", "available", "acknowledged", "suppressed"] | None = (
+    None
+)
 check_notice_reason: str | None = None
-check_outcome: Literal["pending","recorded","refused"] | None = None
+check_outcome: Literal["pending", "recorded", "refused"] | None = None
 practised_at: float | None = None
 ```
 

@@ -9,9 +9,9 @@ import pytest
 
 from deeptutor.services.responsibility.effects import canonical_json
 from deeptutor.services.responsibility.effects_models import ProviderFact
-from deeptutor.services.responsibility.paired_copy_fs import FileRefusal, pinned_directory
 from deeptutor.services.responsibility.paired_copy_payload import TARGET, CopyProposal
 from deeptutor.services.responsibility.paired_notes import LOOKUP_IDENTITY
+from deeptutor.workers.paired_copy_fs import FileRefusal, pinned_directory
 from deeptutor.workers.paired_notes import DeviceRefusal, PairedNotes
 
 pytestmark = pytest.mark.skipif(

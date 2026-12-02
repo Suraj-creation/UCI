@@ -48,7 +48,7 @@ test("contract checks preserve CRLF targets and report substantive drift", () =>
   const parent = fs.realpathSync(os.tmpdir());
   const dependencies = fs.realpathSync(path.join(web, "node_modules"));
   const fixture = fs.mkdtempSync(
-    path.join(parent, "deeptutor-contract-check-"),
+    path.join(parent, "deeptutor-contract-check-#"),
   );
   const link = path.join(fixture, "node_modules");
   const script = path.join(fixture, "scripts", "generate-contracts.mjs");

@@ -65,9 +65,9 @@ class ContinueTarget(BaseModel):
     place_changed: bool = False
     older_source: bool = False
     guided: Literal["in_progress", "due", "submitted"] | None = None
-    check_notice: Literal["pending", "deferred", "available", "acknowledged", "suppressed"] | None = (
-        None
-    )
+    check_notice: (
+        Literal["pending", "deferred", "available", "acknowledged", "suppressed"] | None
+    ) = None
     check_notice_reason: str | None = None
     check_outcome: Literal["pending", "recorded", "refused"] | None = None
     practised_at: float | None = None
@@ -273,7 +273,9 @@ async def _reviews(request, payload, workspace, kept: list[ResumePlace]):
     except HTTPException:
         return []
     checks = {item["id"] for item in items if item.get("guided") in _CHECK_PHASES}
-    return [item for item in items if item["id"] not in checks or item.get("guided") in _CHECK_PHASES]
+    return [
+        item for item in items if item["id"] not in checks or item.get("guided") in _CHECK_PHASES
+    ]
 
 
 async def _work(request, payload, workspace):

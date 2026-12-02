@@ -568,7 +568,9 @@ def let_loop_poll(run, incarnation):
     polls has been written by then.
     """
     wait_until(
-        lambda: len(run.incarnations()) >= incarnation, 60, "the restarted loop to start its incarnation"
+        lambda: len(run.incarnations()) >= incarnation,
+        60,
+        "the restarted loop to start its incarnation",
     )
     time.sleep(4.5)
 

@@ -232,8 +232,11 @@ class EffectsOwner:
                 if session.scope != actor.trusted_scope:
                     raise AccessError("scope_denied")
                 return inspect_pairing(
-                    self.binding, account=actor.principal_id, workspace=actor.workspace_id,
-                    responsibility_id=rid, revoke=job.args[1],
+                    self.binding,
+                    account=actor.principal_id,
+                    workspace=actor.workspace_id,
+                    responsibility_id=rid,
+                    revoke=job.args[1],
                 )
         if job.action == "effect_result":
             return ledger.effect_result(actor, *job.args)
@@ -250,9 +253,13 @@ class EffectsOwner:
                 include_review_expiry=include_review_expiry,
             )
             if not self._classroom_current(result):
-                result = result.model_copy(update={
-                    "action": None, "approval": None, "approval_history": (),
-                })
+                result = result.model_copy(
+                    update={
+                        "action": None,
+                        "approval": None,
+                        "approval_history": (),
+                    }
+                )
                 availability, cost = "permission_refused", None
             if availability == "review_expired":
                 with self._session(job.proof, write=False) as session:

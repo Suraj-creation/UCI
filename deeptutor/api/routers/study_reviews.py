@@ -535,8 +535,12 @@ async def availability(request: Request, payload=Depends(require_auth)):
         with _actor(request, payload) as (service, proof, profile, _):
             ledger = _ledger(service)
             status = {"enabled": True, "can_prepare": profile.active(), "reason": ""}
-            if (proof.workspace_id and getattr(profile, "specialist_enabled", False)
-                    and profile.active() and getattr(ledger, "supports_workspace_proposals", False) is True):
+            if (
+                proof.workspace_id
+                and getattr(profile, "specialist_enabled", False)
+                and profile.active()
+                and getattr(ledger, "supports_workspace_proposals", False) is True
+            ):
                 status["specialist_enabled"] = True
             return status
     except HTTPException:
@@ -607,9 +611,7 @@ async def configure_routine(
 
 
 @router.post("/routine/action", dependencies=[Depends(_private)])
-async def control_routine(
-    request: Request, command: _RoutineAction, payload=Depends(require_auth)
-):
+async def control_routine(request: Request, command: _RoutineAction, payload=Depends(require_auth)):
     with _actor(request, payload, write=True) as (service, proof, profile, _):
         ledger = service.routine_ledger(profile)
         routine = ledger.control_routine(
@@ -634,20 +636,26 @@ async def preview_proposal(request: Request, selection: _CourseFile, payload=Dep
         with service.actor(proof, write=True) as (current, _):
             service.specialist_ledger(current)
             return {
-                "workspace_id": proof.workspace_id, "workspace_name": source["source_title"],
-                "filename": selection.filename, "source_revision": source["digest"],
+                "workspace_id": proof.workspace_id,
+                "workspace_name": source["source_title"],
+                "filename": selection.filename,
+                "source_revision": source["digest"],
             }
 
 
 @router.post("/proposals", status_code=201, dependencies=[Depends(_private)])
-async def admit_proposal(request: Request, command: _ProposalAdmission, payload=Depends(require_auth)):
+async def admit_proposal(
+    request: Request, command: _ProposalAdmission, payload=Depends(require_auth)
+):
     with _actor(request, payload, write=True) as (service, proof, profile, _):
         ledger = service.specialist_ledger(profile)
         owner, workspace = proof.principal_id, proof.workspace_id
         command_id = str(command.command_id)
         pin = {
-            "kind": "workspace_file", "work_kind": workspace_specialist.WORK_KIND,
-            "filename": command.filename, "digest": command.source_revision,
+            "kind": "workspace_file",
+            "work_kind": workspace_specialist.WORK_KIND,
+            "filename": command.filename,
+            "digest": command.source_revision,
         }
         receipt = ledger.command(owner, workspace, command_id)
         if receipt:
@@ -656,7 +664,9 @@ async def admit_proposal(request: Request, command: _ProposalAdmission, payload=
                 raise StudyReviewNotFound()
             if receipt["action"] != "admit" or record["source"] != pin:
                 raise StudyReviewConflict()
-            return await _exact_detail(service, proof, record["id"], record["revision"], detail=False)
+            return await _exact_detail(
+                service, proof, record["id"], record["revision"], detail=False
+            )
         try:
             source = await service.specialist_source(workspace, command.filename)
         except StudySourceUnavailable as exc:
@@ -667,8 +677,13 @@ async def admit_proposal(request: Request, command: _ProposalAdmission, payload=
             raise StudyReviewConflict()
         with service.actor(proof, write=True) as (current, _):
             record = service.specialist_ledger(current).admit(
-                owner, workspace, command_id, pin, workspace_specialist.TITLE,
-                [workspace_specialist.CRITERION], workspace_specialist.SPECIALIST,
+                owner,
+                workspace,
+                command_id,
+                pin,
+                workspace_specialist.TITLE,
+                [workspace_specialist.CRITERION],
+                workspace_specialist.SPECIALIST,
                 retention_seconds=current.retention_days * 86400,
             )
         service.notify()
@@ -697,7 +712,11 @@ async def preview_brief_source(
             worker = getattr(current, "brief_worker", None)
             available = worker and worker.expires_at > service._clock()
             return {
-                **({"worker": {"worker_id": worker.worker_id, "generation": worker.generation}} if available else {}),
+                **(
+                    {"worker": {"worker_id": worker.worker_id, "generation": worker.generation}}
+                    if available
+                    else {}
+                ),
                 "practice_entry_id": selection.practice_entry_id,
                 "source_revision": pin["digest"],
                 "source_label": source["source_label"],
@@ -725,7 +744,9 @@ async def admit_brief(request: Request, command: _BriefAdmission, payload=Depend
                 or source.get("brief_placement") != placement
             ):
                 raise StudyReviewConflict()
-            return await _exact_detail(service, proof, record["id"], record["revision"], detail=False)
+            return await _exact_detail(
+                service, proof, record["id"], record["revision"], detail=False
+            )
 
         pin, _ = await service.routine_source(workspace, command.practice_entry_id)
         if pin["digest"] != command.source_revision:
@@ -1214,7 +1235,11 @@ async def detail(
             service, proof, review_id, revision, include_custody=include_custody
         )
         review = found["review"] if include_custody else found
-        if review is not None and review.get("result") and not (review.get("brief") or review.get("specialist")):
+        if (
+            review is not None
+            and review.get("result")
+            and not (review.get("brief") or review.get("specialist"))
+        ):
             held = await _held_back(service, proof, profile, review_id, revision)
             review["held_back"] = int(held)
             if held:
@@ -1257,7 +1282,12 @@ async def _prospective_binding(service, profile, record: dict) -> tuple[str, str
 
 async def _guide_projection(service, proof, review_id, revision):
     reviewed = await _exact_detail(service, proof, review_id, revision)
-    if not reviewed["result"] or reviewed["status"] == "withdrawn" or reviewed.get("brief") or reviewed.get("specialist"):
+    if (
+        not reviewed["result"]
+        or reviewed["status"] == "withdrawn"
+        or reviewed.get("brief")
+        or reviewed.get("specialist")
+    ):
         raise StudyReviewNotFound()
     return reviewed
 
@@ -1629,10 +1659,18 @@ def _literal_review_block(text: str) -> str:
 
 
 def _review_markdown(
-    title: str, revision: int, result: dict, *, learning: bool, held_back: bool = False,
-    brief: bool = False, specialist: bool = False,
+    title: str,
+    revision: int,
+    result: dict,
+    *,
+    learning: bool,
+    held_back: bool = False,
+    brief: bool = False,
+    specialist: bool = False,
 ) -> str:
-    heading = "# Course file proposal" if specialist else "# Study brief" if brief else "# Study review"
+    heading = (
+        "# Course file proposal" if specialist else "# Study brief" if brief else "# Study review"
+    )
     parts = [heading, _literal_review_block(title), f"Revision {revision}", "## Recap"]
     sections = list(result["recap"])
     parts.extend(_literal_review_block(row["text"]) for row in sections)
@@ -1683,7 +1721,9 @@ async def download(
             raise StudyReviewNotFound()
         brief = reviewed.get("brief") is not None
         specialist = reviewed.get("specialist") is True
-        held = not (brief or specialist) and await _held_back(service, proof, profile, review_id, revision)
+        held = not (brief or specialist) and await _held_back(
+            service, proof, profile, review_id, revision
+        )
         if held:
             result = _without_held_question(result)
         return Response(
@@ -1693,8 +1733,10 @@ async def download(
                 result,
                 learning=bool(reviewed.get("source_kind")),
                 held_back=held,
-                brief=brief, specialist=specialist,
-            ) + (f"\nSource revision: {reviewed['source_revision']}\n" if specialist else ""),
+                brief=brief,
+                specialist=specialist,
+            )
+            + (f"\nSource revision: {reviewed['source_revision']}\n" if specialist else ""),
             media_type="text/markdown",
             headers={
                 **_CACHE_HEADERS,

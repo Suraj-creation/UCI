@@ -168,18 +168,43 @@ BASELINE_COMPUTER_VIEW = "1443536322ed9319244431ebe643c9bba63a79b2fef8ee2077cdef
 LEGACY_PATHS = {
     "/api/responsibilities/v1/" + suffix
     for suffix in (
-        "availability", "commands", "commands/{command_id}", "events",
-        "responsibilities/{id}", "snapshot",
+        "availability",
+        "commands",
+        "commands/{command_id}",
+        "events",
+        "responsibilities/{id}",
+        "snapshot",
     )
 } | {INBOX_PATH}
 LEGACY_SCHEMAS = {
-    "AcceptedScope", "Admit", "Availability", "Cancel", "CommandEnvelope", "CommandResult",
-    "CurrentVersions", "HistoryEntry", "InboxDecision", "InboxPage", "InboxReconciliation",
-    "InboxResult", "InboxView", "OccurrenceReport", "Pause", "ResponsibilityDetail",
-    "ResponsibilityErrorDetail", "ResponsibilityState", "ResponsibilitySummary",
-    "ResponsibilityTransportError", "Resume", "Revise", "ScopeInput", "Snapshot",
+    "AcceptedScope",
+    "Admit",
+    "Availability",
+    "Cancel",
+    "CommandEnvelope",
+    "CommandResult",
+    "CurrentVersions",
+    "HistoryEntry",
+    "InboxDecision",
+    "InboxPage",
+    "InboxReconciliation",
+    "InboxResult",
+    "InboxView",
+    "OccurrenceReport",
+    "Pause",
+    "ResponsibilityDetail",
+    "ResponsibilityErrorDetail",
+    "ResponsibilityState",
+    "ResponsibilitySummary",
+    "ResponsibilityTransportError",
+    "Resume",
+    "Revise",
+    "ScopeInput",
+    "Snapshot",
 }
-BASELINE_LEGACY_RESPONSIBILITIES = "6b5e424dfc07c9344c85bbcd38e61c63a7cec165ffe8d26497b451da4dfa0e84"
+BASELINE_LEGACY_RESPONSIBILITIES = (
+    "6b5e424dfc07c9344c85bbcd38e61c63a7cec165ffe8d26497b451da4dfa0e84"
+)
 BASELINE_PROTOCOL = "2905b4c165f9580ca68b25e085835ab3f83a1ff2fd5c33d90f33faa4c37d7f1e"
 
 
@@ -369,13 +394,22 @@ def test_openapi_existing_responsibility_paths_and_components_unchanged():
     assert canonical_digest(schemas["ComputerView"]) == BASELINE_COMPUTER_VIEW
     assert NEW_COMPONENTS <= schemas.keys()
     assert (
-        EFFECT_PATHS | U2_PATHS | OCCURRENCE_PATHS | MEMORY_PATHS | COMPUTER_PATHS
+        EFFECT_PATHS
+        | U2_PATHS
+        | OCCURRENCE_PATHS
+        | MEMORY_PATHS
+        | COMPUTER_PATHS
         | {NEW_PATH, ACCOUNTING_PATH}
     ) <= paths.keys()
-    assert canonical_digest([
-        {path: paths[path] for path in LEGACY_PATHS},
-        {name: schemas[name] for name in LEGACY_SCHEMAS},
-    ]) == BASELINE_LEGACY_RESPONSIBILITIES
+    assert (
+        canonical_digest(
+            [
+                {path: paths[path] for path in LEGACY_PATHS},
+                {name: schemas[name] for name in LEGACY_SCHEMAS},
+            ]
+        )
+        == BASELINE_LEGACY_RESPONSIBILITIES
+    )
     handoff = paths[NEW_PATH]["get"]
     assert handoff["operationId"] == "responsibility_v1_planning_handoff_get"
     assert handoff["responses"]["200"]["content"]["application/json"]["schema"] == {

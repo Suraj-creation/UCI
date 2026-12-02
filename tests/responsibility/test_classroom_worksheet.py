@@ -44,7 +44,9 @@ def test_generic_effect_cannot_change_the_exact_worksheet_revision_or_use_scalar
     store, _ = classroom
     store.save(TEACHER, 0, "Linear graphs", "Draw a linear graph.")
     accepted = review(store)
-    draft = SimpleNamespace(operation="document.update", content=accepted.payload(), expected_version=1)
+    draft = SimpleNamespace(
+        operation="document.update", content=accepted.payload(), expected_version=1
+    )
     assert classroom_draft_valid(draft)
     draft.expected_version = 2
     assert not classroom_draft_valid(draft)

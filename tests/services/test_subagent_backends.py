@@ -107,7 +107,9 @@ async def test_shared_server_consult_cannot_initialize_local_sdk(monkeypatch) ->
 
 
 @pytest.mark.asyncio
-async def test_shared_server_catalog_keeps_remote_discovery_without_local_reads(monkeypatch) -> None:
+async def test_shared_server_catalog_keeps_remote_discovery_without_local_reads(
+    monkeypatch,
+) -> None:
     from deeptutor.services import auth
     from deeptutor.services.subagent import models
 

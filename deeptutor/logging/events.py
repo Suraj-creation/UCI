@@ -95,4 +95,6 @@ def event_fields(record: logging.LogRecord) -> dict[str, Any]:
     event = getattr(record, "event", None)
     if not isinstance(event, str):
         return {}
-    return {key: getattr(record, key) for key in EVENT_FIELDS.get(event, ()) if hasattr(record, key)}
+    return {
+        key: getattr(record, key) for key in EVENT_FIELDS.get(event, ()) if hasattr(record, key)
+    }

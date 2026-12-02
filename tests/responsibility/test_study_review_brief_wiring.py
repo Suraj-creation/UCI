@@ -69,8 +69,13 @@ def test_first_brief_claim_releases_lease_to_wait_for_an_exact_focus():
         _complete=provider,
     )
     record = {
-        "id": "brief", "revision": 2, "lease_id": "attempt", "draft": None,
-        "note": "", "criteria": [], "source": {"kind": "practice", "work_kind": "study_brief"},
+        "id": "brief",
+        "revision": 2,
+        "lease_id": "attempt",
+        "draft": None,
+        "note": "",
+        "criteria": [],
+        "source": {"kind": "practice", "work_kind": "study_brief"},
     }
 
     _resolve(StudyReviewService._work_body(service, record, object()))
@@ -82,7 +87,9 @@ def test_first_brief_claim_releases_lease_to_wait_for_an_exact_focus():
     ]
 
 
-@pytest.mark.parametrize(("check_status", "result_status"), [("met", "ready"), ("not_met", "partial")])
+@pytest.mark.parametrize(
+    ("check_status", "result_status"), [("met", "ready"), ("not_met", "partial")]
+)
 def test_canonical_brief_waits_recovers_and_returns_verified_citations(
     tmp_path, check_status, result_status
 ):
@@ -105,9 +112,13 @@ def test_canonical_brief_waits_recovers_and_returns_verified_citations(
         yield SimpleNamespace(archived=False)
 
     service = StudyReviewService(
-        tmp_path, SimpleNamespace(study_review_ledger=lambda: ledger),
-        SimpleNamespace(current_account=account), None, None,
-        clock=lambda: 1000, age_refused=lambda owner: False,
+        tmp_path,
+        SimpleNamespace(study_review_ledger=lambda: ledger),
+        SimpleNamespace(current_account=account),
+        None,
+        None,
+        clock=lambda: 1000,
+        age_refused=lambda owner: False,
     )
     service.profile = lambda: profile
     service.assert_model = lambda selection: None
@@ -138,15 +149,24 @@ def test_canonical_brief_waits_recovers_and_returns_verified_citations(
                 ],
             }
         else:
-            result = {"recap": [{"text": paragraph, "citations": [{"message_id": 1, "quote": paragraph}]}]}
-        return SimpleNamespace(content=json.dumps(result), usage={"output_tokens": 20}, finish_reason="stop")
+            result = {
+                "recap": [{"text": paragraph, "citations": [{"message_id": 1, "quote": paragraph}]}]
+            }
+        return SimpleNamespace(
+            content=json.dumps(result), usage={"output_tokens": 20}, finish_reason="stop"
+        )
 
     service.learning_source = source
     service._complete = complete
     service._incarnation = ledger.start_incarnation()
     admitted = ledger.admit(
-        *scope, "brief-command", pin, STUDY_BRIEF_TITLE, STUDY_BRIEF_CRITERIA,
-        model, retention_seconds=7200,
+        *scope,
+        "brief-command",
+        pin,
+        STUDY_BRIEF_TITLE,
+        STUDY_BRIEF_CRITERIA,
+        model,
+        retention_seconds=7200,
     )
     key = (*scope, admitted["id"], admitted["revision"])
     first = ledger.claim({scope}, incarnation=service._incarnation)
@@ -154,7 +174,9 @@ def test_canonical_brief_waits_recovers_and_returns_verified_citations(
 
     waiting = ledger.get(*key)
     assert (waiting["status"], waiting["reason"], waiting["lease_id"]) == (
-        "blocked", "brief_needs_focus", None
+        "blocked",
+        "brief_needs_focus",
+        None,
     )
     assert not uses
     question = _resolve(service.project(waiting, detail=True))["brief"]

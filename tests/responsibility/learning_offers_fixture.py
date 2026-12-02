@@ -183,7 +183,10 @@ def offer_review_completion(observations, seeded, model_pair, *, layout_question
     labels = {kind: seeded[kind][0]["title"].splitlines()[0] for kind in ("mastery", "practice")}
     other_labels = {seeded[kind][1]["title"] for kind in labels}
     recall = {
-        "mastery": ("Which colors of visible light does chlorophyll absorb strongly?", "Red and blue"),
+        "mastery": (
+            "Which colors of visible light does chlorophyll absorb strongly?",
+            "Red and blue",
+        ),
         "practice": ("What gas do plants release during photosynthesis?", "Oxygen"),
     }
 
