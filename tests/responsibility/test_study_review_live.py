@@ -3,8 +3,9 @@
 Set AVEN_STUDY_REVIEW_LIVE_BASE_URL and AVEN_STUDY_REVIEW_LIVE_MODEL, and
 optionally set AVEN_STUDY_REVIEW_LIVE_API_KEY_ENV to the name of a token
 environment variable. Use a fresh empty DEEPTUTOR_HOME on qualified storage.
-Set AVEN_STUDY_REVIEW_LIVE_BINDING=llama_cpp for a llama.cpp server. Other
-OpenAI-compatible endpoints use the default custom binding.
+Set AVEN_STUDY_REVIEW_LIVE_BINDING to llama_cpp or azure_openai for those providers.
+Azure accepts AVEN_STUDY_REVIEW_LIVE_API_VERSION. Other OpenAI-compatible endpoints
+use the default custom binding.
 Run with a qualified Python from the checkout root using:
 
     python -m pytest --confcutdir=tests/responsibility -q -s \
@@ -30,6 +31,11 @@ API_KEY_ENV = "AVEN_STUDY_REVIEW_LIVE_API_KEY_ENV"
 TEST_ENV = (BASE_URL_ENV, MODEL_ENV, API_KEY_ENV)
 REVIEWS = "/api/study-reviews"
 MODEL_SELECTION = {"profile_id": "live-study-review", "model_id": "qualification-model"}
+SOURCE_QUESTION = "What is a square number?"
+SOURCE_ANSWER = (
+    "A square number is a whole number multiplied by itself. One squared is 1. "
+    "Two squared is 4. Three squared is 9. Four squared is 16. Five squared is 25."
+)
 
 pytestmark = [
     pytest.mark.integration,
@@ -72,8 +78,10 @@ def _provider_environment():
 
 def _configure_provider(monkeypatch, base_url, model, token_env):
     from deeptutor.services.config import get_model_catalog_service
+    from deeptutor.services.provider_registry import api_format_for_provider
 
     catalog = get_model_catalog_service()
+    binding = os.getenv("AVEN_STUDY_REVIEW_LIVE_BINDING") or "custom"
     catalog.save(
         {
             "services": {
@@ -84,8 +92,9 @@ def _configure_provider(monkeypatch, base_url, model, token_env):
                         {
                             "id": MODEL_SELECTION["profile_id"],
                             "name": "Study review qualification",
-                            "binding": os.getenv("AVEN_STUDY_REVIEW_LIVE_BINDING") or "custom",
-                            "api_format": "openai_chat",
+                            "binding": binding,
+                            "api_format": api_format_for_provider("openai_chat", binding),
+                            "api_version": os.getenv("AVEN_STUDY_REVIEW_LIVE_API_VERSION", ""),
                             "base_url": base_url,
                             "models": [{"id": MODEL_SELECTION["model_id"], "model": model}],
                         }
@@ -208,13 +217,12 @@ async def _source(container, user):
         session_id = session["id"]
         turn_id = (await store.begin_turn(session_id, "chat"))["id"]
         question_id = await store.add_message(
-            session_id, "user", "What is a square number?", metadata={"turn_id": turn_id}
+            session_id, "user", SOURCE_QUESTION, metadata={"turn_id": turn_id}
         )
         answer_id = await store.add_message(
             session_id,
             "assistant",
-            "A square number is a whole number multiplied by itself. One squared is 1. "
-            "Two squared is 4. Three squared is 9. Four squared is 16. Five squared is 25.",
+            SOURCE_ANSWER,
             parent_message_id=question_id,
         )
         assert await store.link_turn_message(turn_id, answer_id)
@@ -262,7 +270,7 @@ async def test_live_provider_review_survives_reopen_in_chat_and_inbox(review_own
         assert ready["status"] == "ready", f"Review ended {ready['status']}: {ready['reason']}"
         assert ready["source_revision"] == preview["source_revision"]
         assert ready["message_ids"] == selected["message_ids"]
-        assert len(ready["result"]["questions"]) == 5
+        assert ready["held_back"] == 1 and len(ready["result"]["questions"]) == 4
         assert "usage" not in ready["result"]
 
     async with _surface() as (client, container):
@@ -275,7 +283,22 @@ async def test_live_provider_review_survives_reopen_in_chat_and_inbox(review_own
         ]
         assert await _json(client, "GET", detail_path) == ready
         stored = container.study_reviews.ledger().get(user.id, "", review_id, revision)
-        usage = stored["result"]["usage"]
+        result = stored["result"]
+        questions = result["questions"]
+        assert len(questions) == len({item["question"].casefold() for item in questions}) == 5
+        assert all(item["answer"].strip() for item in questions)
+        assert ready["result"]["questions"] == questions[:-1]
+        assert result["recap"] and result["worked_example"]["text"].strip()
+        sources = dict(zip(selected["message_ids"], (SOURCE_QUESTION, SOURCE_ANSWER), strict=True))
+        citation_count = 0
+        for section in [*result["recap"], *questions, result["worked_example"]]:
+            assert section["citations"]
+            for citation in section["citations"]:
+                assert citation["message_id"] in sources
+                assert citation["quote"] and citation["quote"] in sources[citation["message_id"]]
+                citation_count += 1
+        assert [check["status"] for check in result["checks"]] == ["met"]
+        usage = result["usage"]
         assert set(usage) == {"draft", "verification"}
         output_tokens = {
             stage: metrics.get("completion_tokens", metrics.get("output_tokens"))
@@ -289,6 +312,8 @@ async def test_live_provider_review_survives_reopen_in_chat_and_inbox(review_own
                 "id": review_id,
                 "revision": revision,
                 "status": "ready",
+                "cited_answers": len(questions),
+                "checked_citations": citation_count,
                 "output_tokens": output_tokens,
             }
         ),

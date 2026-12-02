@@ -4,12 +4,22 @@ from __future__ import annotations
 
 from deeptutor.services.llm.provider_core.openai_responses import (
     adapt_chat_kwargs_to_responses,
+    apply_responses_options,
     convert_messages,
     convert_tool_choice,
 )
 
 
 class TestAdaptChatKwargsToResponses:
+    def test_json_instruction_reaches_input_without_changing_source_messages(self) -> None:
+        source = [{"role": "user", "content": "Study these messages."}]
+        body = {"instructions": "Return only JSON.", "input": source, "max_output_tokens": 100}
+        apply_responses_options(body, {"response_format": {"type": "json_object"}})
+        assert body["input"][0]["role"] == "developer"
+        assert "json" in body["input"][0]["content"].lower()
+        assert body["input"][1:] == source and len(source) == 1
+        assert body["instructions"] == "Return only JSON."
+
     def test_passes_through_unrelated_kwargs(self) -> None:
         result = adapt_chat_kwargs_to_responses({"temperature": 0.2, "tool_choice": "auto"})
         assert result == {"temperature": 0.2, "tool_choice": "auto"}
@@ -17,6 +27,26 @@ class TestAdaptChatKwargsToResponses:
     def test_drops_none_values(self) -> None:
         result = adapt_chat_kwargs_to_responses({"temperature": 0.2, "response_format": None})
         assert result == {"temperature": 0.2}
+
+    def test_json_mode_is_a_responses_text_format(self) -> None:
+        assert adapt_chat_kwargs_to_responses({"response_format": {"type": "json_object"}}) == {
+            "text": {"format": {"type": "json_object"}}
+        }
+
+    def test_json_schema_keeps_native_text_options(self) -> None:
+        schema = {"name": "review", "schema": {"type": "object"}, "strict": True}
+        text = {"verbosity": "low"}
+        result = adapt_chat_kwargs_to_responses(
+            {"response_format": {"type": "json_schema", "json_schema": schema}, "text": text}
+        )
+        assert result == {"text": {"verbosity": "low", "format": {"type": "json_schema", **schema}}}
+        assert text == {"verbosity": "low"}
+
+    def test_explicit_responses_format_wins_over_chat_alias(self) -> None:
+        text = {"format": {"type": "text"}}
+        assert adapt_chat_kwargs_to_responses(
+            {"text": text, "response_format": {"type": "json_object"}, "max_output_tokens": 500}
+        ) == {"text": text, "max_output_tokens": 500}
 
     def test_translates_max_completion_tokens_to_max_output_tokens(self) -> None:
         # Regression for AVEN#437: gpt-5.x callers pass

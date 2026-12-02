@@ -35,7 +35,7 @@ from deeptutor.services.llm.openai_http_client import (
 from deeptutor.services.llm.provider_core.base import LLMProvider, LLMResponse, ToolCallRequest
 from deeptutor.services.llm.provider_core.openai_responses import (
     ToolArgsDeltaHook,
-    adapt_chat_kwargs_to_responses,
+    apply_responses_options,
     consume_sdk_stream,
     convert_messages,
     convert_tool_choice,
@@ -1027,7 +1027,7 @@ class OpenAICompatProvider(LLMProvider):
                         reasoning_effort,
                         tool_choice,
                     )
-                    body.update(adapt_chat_kwargs_to_responses(extra_kwargs))
+                    apply_responses_options(body, extra_kwargs)
                     result = parse_response_output(
                         await self._create_responses_with_status_retry(body)
                     )
@@ -1143,7 +1143,7 @@ class OpenAICompatProvider(LLMProvider):
                         reasoning_effort,
                         tool_choice,
                     )
-                    body.update(adapt_chat_kwargs_to_responses(extra_kwargs))
+                    apply_responses_options(body, extra_kwargs)
                     body["stream"] = True
                     stream = await self._create_responses_with_status_retry(body)
 
