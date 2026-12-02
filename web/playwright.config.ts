@@ -35,6 +35,8 @@ export default defineConfig({
         "**/e2e/responsibility-continuity.audit.ts",
         "**/e2e/companion.audit.ts",
         "**/e2e/study-review.audit.ts",
+        "**/e2e/learning-offers.audit.ts",
+        "**/e2e/offer-review.audit.ts",
         "**/e2e/planning-handoff.audit.ts",
         "**/e2e/responsibility-accounting.audit.ts",
         "**/e2e/responsibility-effects.audit.ts",

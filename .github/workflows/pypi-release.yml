@@ -19,7 +19,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: pypi-release-${{ github.event.release.tag_name }}
@@ -56,6 +55,10 @@ jobs:
   build-and-publish:
     name: Build and Publish PyPI Package
     needs: validate-release-tag
+    if: github.repository == 'HKUDS/DeepTutor'
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: pypi

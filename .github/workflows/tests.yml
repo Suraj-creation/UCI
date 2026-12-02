@@ -20,8 +20,11 @@ on:
       - "requirements/**"
       - "requirements.txt"
       - "pyproject.toml"
+      - ".importlinter"
+      - "scripts/**"
+      - "packaging/**"
       - "web/**"
-      - ".github/workflows/tests.yml"
+      - ".github/workflows/**"
   pull_request:
     branches:
       - main
@@ -33,8 +36,11 @@ on:
       - "requirements/**"
       - "requirements.txt"
       - "pyproject.toml"
+      - ".importlinter"
+      - "scripts/**"
+      - "packaging/**"
       - "web/**"
-      - ".github/workflows/tests.yml"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
@@ -172,10 +178,15 @@ jobs:
           if-no-files-found: ignore
 
   study-review-linux:
-    name: Private study review qualification (Linux)
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.study_review_linux }}
+    name: Private learning (${{ matrix.phase }})
     timeout-minutes: 45
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: >-
+          ${{ fromJSON(inputs.study_review_linux && '["study-review-browser"]' ||
+          '["learning-offers-browser","offer-review-browser"]') }}
 
     steps:
       - name: Checkout code
@@ -215,6 +226,7 @@ jobs:
           npx --no-install playwright install --with-deps chromium
 
       - name: Exercise native CLI process ownership
+        if: inputs.study_review_linux
         env:
           DEEPTUTOR_HOME: ${{ runner.temp }}/study-review-process-tests
         run: >-
@@ -222,14 +234,26 @@ jobs:
           tests/services/test_subagent_process_tree.py -k 'not test_windows_'
           --junitxml "$RUNNER_TEMP/linux-process-tree.xml"
 
-      - name: Run the packaged study review browser audit
-        if: ${{ !cancelled() && steps.install-frontend.outcome == 'success' }}
+      - name: Check classroom, worker and calendar flows on qualified storage
+        if: matrix.phase == 'learning-offers-browser'
+        env:
+          DEEPTUTOR_HOME: ${{ runner.temp }}/scoped-learning-tests
+        run: |
+          mkdir "$DEEPTUTOR_HOME"
+          python -m pytest -q --confcutdir=tests/responsibility --require-qualified-storage \
+            tests/responsibility/test_classroom_worksheet.py tests/responsibility/test_course_feed_http.py \
+            tests/responsibility/test_managed_study_brief.py tests/responsibility/test_workspace_specialist.py \
+            tests/responsibility/test_study_calendar.py --junitxml "$RUNNER_TEMP/scoped-learning.xml"
+
+      - name: Run the packaged browser audit with its owned fixture
+        if: ${{ !cancelled() && steps.install-python.outcome == 'success' && steps.install-frontend.outcome == 'success' }}
         env:
           TMPDIR: ${{ runner.temp }}
-        run: python scripts/verify_responsibility_slice.py --phase study-review-browser
+          AUDIT_PHASE: ${{ matrix.phase }}
+        run: python scripts/verify_responsibility_slice.py --phase "$AUDIT_PHASE"
 
       - name: Run study review with the local live model
-        if: ${{ !cancelled() && steps.install-python.outcome == 'success' }}
+        if: ${{ !cancelled() && inputs.study_review_linux && steps.install-python.outcome == 'success' }}
         env:
           no_proxy: 127.0.0.1
         shell: bash
@@ -303,8 +327,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: study-review-linux-evidence
+          name: ${{ inputs.study_review_linux && 'study-review-linux-evidence' || format('{0}-linux-evidence', matrix.phase) }}
           path: |
+            ${{ runner.temp }}/scoped-learning.xml
             ${{ runner.temp }}/linux-process-tree.xml
             ${{ runner.temp }}/aven-browser-evidence-*
             ${{ runner.temp }}/live-study-review.xml
@@ -390,7 +415,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Verify Windows sandbox isolation and browser policy
+      - name: Verify Windows sandbox and NTFS paired notes
         if: runner.os == 'Windows'
         shell: pwsh
         env:
@@ -398,7 +423,7 @@ jobs:
           DEEPTUTOR_HOME: ${{ runner.temp }}/computer-sandbox-tests
         run: |
           New-Item -ItemType Directory -Force -Path $env:DEEPTUTOR_HOME | Out-Null
-          python -m pytest -q --confcutdir=tests/responsibility tests/responsibility/test_computer_sandbox.py
+          python -m pytest -q --confcutdir=tests/responsibility --require-qualified-storage tests/responsibility/test_computer_sandbox.py tests/responsibility/test_paired_notes.py
 
   python-tests:
     name: Python Tests (Python ${{ matrix.python-version }})
@@ -480,7 +505,7 @@ jobs:
     name: Test Summary
     timeout-minutes: 5
     runs-on: ubuntu-latest
-    needs: [lint, web-tests, multi-worker-web, import-check, python-tests]
+    needs: [lint, web-tests, multi-worker-web, study-review-linux, import-check, python-tests]
     if: ${{ always() && !inputs.study_review_linux }}
 
     steps:
@@ -492,10 +517,16 @@ jobs:
           echo "|-------|--------|" >> $GITHUB_STEP_SUMMARY
           echo "| Lint and format | ${{ needs.lint.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Web node tests | ${{ needs.web-tests.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Four-worker browser acceptance | ${{ needs.multi-worker-web.result == 'success' && '✅ Passed' || needs.multi-worker-web.result == 'skipped' && '⏭️ Fixture not configured' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Four-worker browser acceptance | ${{ needs.multi-worker-web.result == 'success' && '✅ Passed' || (needs.multi-worker-web.result == 'skipped' && vars.DEEPTUTOR_MULTI_WORKER_E2E_URL == '') && '⏭️ Fixture not configured' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Private learning fixtures | ${{ needs.study-review-linux.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Imports and worker checks (Linux 3.11–3.14, Windows sandbox, macOS off PRs) | ${{ needs.import-check.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Python tests (3.11/3.12/3.13/3.14) | ${{ needs.python-tests.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
 
-      - name: Fail if tests failed
-        if: needs.lint.result == 'failure' || needs.web-tests.result == 'failure' || needs.multi-worker-web.result == 'failure' || needs.import-check.result == 'failure' || needs.python-tests.result == 'failure'
+      - name: Require successful checks
+        if: >-
+          needs.lint.result != 'success' || needs.web-tests.result != 'success' ||
+          needs.import-check.result != 'success' || needs.python-tests.result != 'success' ||
+          needs.study-review-linux.result != 'success' ||
+          (needs.multi-worker-web.result != 'success' &&
+           !(needs.multi-worker-web.result == 'skipped' && vars.DEEPTUTOR_MULTI_WORKER_E2E_URL == ''))
         run: exit 1

@@ -30,8 +30,8 @@ used for learning materials.
 For a new full-app source installation (macOS/Linux example):
 
 ```bash
-git clone https://github.com/HKUDS/DeepTutor.git
-cd AVEN
+git clone https://github.com/Suraj-creation/UCI.git
+cd UCI
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip

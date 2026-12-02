@@ -62,7 +62,7 @@ AVEN is an agent-native learning workspace that connects tutoring, problem solvi
 Copy this prompt into your terminal-capable AI agent (such as Codex or Claude Code):
 
 ```text
-Help me install and configure AVEN locally from https://github.com/HKUDS/DeepTutor.
+Help me install and configure AVEN locally from https://github.com/Suraj-creation/UCI.
 Clone the repository, or reuse my existing checkout, and read SKILL.md and
 docs-for-user/AGENT_SETUP.md first. Follow that guide to prepare the environment,
 configure my model provider, verify the setup, and start the Web app.
@@ -75,6 +75,8 @@ The [Agent Setup guide](docs-for-user/AGENT_SETUP.md) covers the full flow, incl
 
 AVEN ships four installation paths. They all share one runtime-home layout: private settings live in `data/user/settings/` under the directory you launch from (or under `DEEPTUTOR_HOME` / `deeptutor start --home` if you set one explicitly). For the full app, the recommended flow is **pick a runtime-home directory → install → `deeptutor init` → `deeptutor start`**.
 
+For the Coworker and Personal Agent implementation on a branch, build the checkout with `python scripts/docker_compose.py -f docker-compose.yml up -d --build`. The PyPI package follows upstream DeepTutor. The GHCR commands below require a published UCI image.
+
 ### One-Command Docker Trial
 
 If Docker is not installed yet, [install Docker](https://docs.docker.com/get-docker/) first. Then try the full app without setting up Python or Node.js:
@@ -83,7 +85,7 @@ If Docker is not installed yet, [install Docker](https://docs.docker.com/get-doc
 docker run --rm --name deeptutor \
   -p 127.0.0.1:3782:3782 \
   -v deeptutor-data:/app/data \
-  ghcr.io/hkuds/deeptutor:latest
+  ghcr.io/suraj-creation/uci:latest
 ```
 
 Open [http://127.0.0.1:3782](http://127.0.0.1:3782), configure model providers in **Settings → Providers**, and press `Ctrl+C` when you are done. The named `deeptutor-data` volume keeps settings and local data for the next run.
@@ -152,8 +154,8 @@ After `deeptutor start`, open the frontend URL printed in the terminal — by de
 For development against a checkout. Use **Python 3.11–3.14** and **Node.js 22 LTS** to match CI and Docker.
 
 ```bash
-git clone https://github.com/HKUDS/DeepTutor.git
-cd AVEN
+git clone https://github.com/Suraj-creation/UCI.git
+cd UCI
 
 # Create a venv (macOS/Linux). Windows PowerShell:
 #   py -3.11 -m venv .venv ; .\.venv\Scripts\Activate.ps1
@@ -218,8 +220,8 @@ deeptutor start --dev
 
 One container for the full Web app. Images on GitHub Container Registry:
 
-- `ghcr.io/hkuds/deeptutor:latest` — latest stable release
-- `ghcr.io/hkuds/deeptutor:<version>` — exact release without the leading `v` (for example `:1.6.3`); pre-releases receive only their version tag
+- `ghcr.io/suraj-creation/uci:latest` — latest stable release
+- `ghcr.io/suraj-creation/uci:<version>` — exact release without the leading `v` (for example `:1.6.3`); pre-releases receive only their version tag
 
 > See [CONTAINERIZATION.md](./docs-for-user/CONTAINERIZATION.md) for podman/rootless/read-only-rootfs deployments and the full per-installation guide.
 
@@ -227,7 +229,7 @@ One container for the full Web app. Images on GitHub Container Registry:
 docker run --rm --name deeptutor \
   -p 127.0.0.1:3782:3782 \
   -v deeptutor-data:/app/data \
-  ghcr.io/hkuds/deeptutor:latest
+  ghcr.io/suraj-creation/uci:latest
 ```
 
 To choose a host content folder at container startup, mount it at the stable
@@ -241,7 +243,7 @@ docker run --rm --name deeptutor \
   -v "$PWD/deeptutor-workspace:/workspace" \
   -e DEEPTUTOR_WORKSPACE_ROOT=/workspace \
   -e DEEPTUTOR_WORKSPACE_ALLOWED_ROOTS=/workspace \
-  ghcr.io/hkuds/deeptutor:latest
+  ghcr.io/suraj-creation/uci:latest
 ```
 
 For Compose, set `DEEPTUTOR_WORKSPACE_HOST=/absolute/host/folder` before
@@ -292,7 +294,7 @@ docker run --rm --name deeptutor \
   -p 127.0.0.1:3782:3782 -p 127.0.0.1:8001:8001 \
   --add-host=host.docker.internal:host-gateway \
   -v deeptutor-data:/app/data \
-  ghcr.io/hkuds/deeptutor:latest
+  ghcr.io/suraj-creation/uci:latest
 ```
 
 Then in **Settings → Providers**, point the provider Base URL at `host.docker.internal`:
@@ -317,8 +319,8 @@ Docker Desktop (macOS/Windows) usually resolves `host.docker.internal` without `
 When you don't need the Web UI. The CLI-only package is installed from a source checkout, not from PyPI.
 
 ```bash
-git clone https://github.com/HKUDS/DeepTutor.git
-cd AVEN
+git clone https://github.com/Suraj-creation/UCI.git
+cd UCI
 
 # Create a venv (macOS/Linux). Windows PowerShell:
 #   py -3.11 -m venv .venv-cli ; .\.venv-cli\Scripts\Activate.ps1

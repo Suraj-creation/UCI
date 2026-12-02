@@ -3,10 +3,10 @@ name: Docker Release
 # Triggered when a GitHub Release is published.
 # Builds a multi-platform Docker image and pushes it to GitHub Container Registry (GHCR).
 #
-# Image: ghcr.io/hkuds/deeptutor
+# Image: ghcr.io/<owner>/<repository>
 # Tags:
 #   - Version tag stripped of 'v' prefix (e.g. release v1.2.3 → image tag 1.2.3)
-#   - latest (always points to the most recently published release)
+#   - latest for stable releases
 #
 # Platforms: linux/amd64, linux/arm64
 
@@ -16,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   validate-release-tag:
@@ -62,6 +61,9 @@ jobs:
   build-and-push:
     name: Build and Push Multi-Platform Docker Image
     needs: validate-release-tag
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
 
     steps:
@@ -89,7 +91,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/hkuds/deeptutor
+          images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=${{ needs.validate-release-tag.outputs.image_tag }}
             type=raw,value=latest,enable=${{ github.event.release.prerelease == false && needs.validate-release-tag.outputs.is_stable == 'true' }}
