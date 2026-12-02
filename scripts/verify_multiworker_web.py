@@ -316,7 +316,8 @@ def main():
     redis_server = shutil.which(args.redis_server)
     if not node or not redis_server:
         parser.error("Node and a Redis server executable are required")
-    args.redis_server = str(Path(redis_server).resolve())
+    # Debian's Redis multicall binary selects server mode from the invoked symlink name.
+    args.redis_server = os.path.abspath(redis_server)
     failures = []
     for project in [args.project] if args.project else PROJECTS:
         try:

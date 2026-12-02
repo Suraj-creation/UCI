@@ -1337,6 +1337,8 @@ class SQLiteLedger:
                 if self._run(f"PRAGMA max_page_count={maximum}")[0][0] != maximum:
                     raise LedgerError("unsupported_storage_settings")
             self._settings()
+            anchors = _anchor_statements(self.schema_version)
+            schema = _schema_statements(self.schema_version)
             if not existing:
                 # This tiny identity anchor survives an interrupted atomic schema
                 # build. An empty/foreign existing file is never a fresh store.
@@ -1354,7 +1356,7 @@ class SQLiteLedger:
                             self._now(),
                         ),
                     )
-                    for statement in _anchor_statements(self.schema_version):
+                    for statement in anchors:
                         self._run(statement)
                     if handoff is not None:
                         self._run(
@@ -1384,8 +1386,10 @@ class SQLiteLedger:
             if not meta[6]:
                 if not initialize or read_only:
                     raise LedgerError("store_initialization_incomplete")
+                anchored = frozenset(anchors)
+                additions = [statement for statement in schema if statement not in anchored]
                 with self._transaction(write=True):
-                    self._verify_schema(anchor_only=True)
+                    self._verify_schema(anchors)
                     if handoff is not None:
                         self._verify_registration()
                     if accounting is not None:
@@ -1400,10 +1404,8 @@ class SQLiteLedger:
                         self._verify_memory_binding()
                     if computer is not None:
                         self._verify_computer_binding()
-                    anchored = _anchor_statements(self.schema_version)
-                    for statement in _schema_statements(self.schema_version):
-                        if statement not in anchored:
-                            self._run(statement)
+                    for statement in additions:
+                        self._run(statement)
                     self._run(f"PRAGMA user_version={self.schema_version}")
                     if handoff is not None:
                         self._run("INSERT INTO handoff_usage VALUES (1,0,0)")
@@ -1429,8 +1431,8 @@ class SQLiteLedger:
                                     (payer.payer_id,),
                                 )
                     self._run("UPDATE store_meta SET initialized=1 WHERE singleton=1")
-                    self._verify_schema()
-            self._verify_schema()
+                    self._verify_schema(schema)
+            self._verify_schema(schema)
             if effects is not None:
                 self._compose_effects()
             with self._transaction(write=False):
@@ -1542,6 +1544,13 @@ class SQLiteLedger:
                 raise
             if isinstance(error, LedgerError) and not commit_attempted:
                 raise
+            if (
+                not commit_attempted
+                and isinstance(error, sqlite3.OperationalError)
+                and getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_INTERRUPT
+                and time.monotonic() >= deadline
+            ):
+                raise LedgerError("transaction_deadline") from None
             raise LedgerError(
                 "storage_outcome_unknown" if commit_attempted else "storage_unavailable",
                 outcome="unknown" if commit_attempted else "not_applied",
@@ -1599,11 +1608,9 @@ class SQLiteLedger:
         except Exception:
             raise LedgerError("incompatible_store_identity_or_schema") from None
 
-    def _verify_schema(self, *, anchor_only=False):
-        anchor = [_META_SQL, *_anchor_statements(self.schema_version)]
-        expected = anchor if anchor_only else [_META_SQL, *_schema_statements(self.schema_version)]
+    def _verify_schema(self, statements):
         expected_objects = []
-        for statement in expected:
+        for statement in (_META_SQL, *statements):
             match = re.match(r"CREATE (TABLE|TRIGGER|VIEW|UNIQUE INDEX|INDEX) (\w+)", statement)
             expected_objects.append(
                 (match[1].split()[-1].lower(), match[2], " ".join(statement.split()))

@@ -312,8 +312,12 @@ child.unref();
             if handle is not None:
                 assert handle.wait(timeout=0) != 0
             else:
-                stat = Path(f"/proc/{pid}/stat")
-                assert not stat.exists() or stat.read_text().rsplit(")", 1)[1].split()[0] == "Z"
+                try:
+                    stat = Path(f"/proc/{pid}/stat").read_bytes()
+                except (FileNotFoundError, ProcessLookupError):
+                    pass  # The kernel has already removed the child.
+                else:
+                    assert stat.rsplit(b")", 1)[1].split()[0] == b"Z"
         finally:
             if handle is not None:
                 handle.close()

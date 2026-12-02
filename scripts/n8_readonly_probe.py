@@ -13,7 +13,7 @@ import socket
 import ssl
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import mkdtemp
 import time
 from uuid import uuid4
 
@@ -166,8 +166,7 @@ def inspect_offline(executable, scratch_root, document):
 
 @contextmanager
 def probe_workspace():
-    temporary = TemporaryDirectory(prefix="aven-n8-probe-", delete=False)
-    root = Path(temporary.name)
+    root = Path(mkdtemp(prefix="aven-n8-probe-"))
     retained = False
     try:
         yield root
@@ -179,7 +178,7 @@ def probe_workspace():
         deadline = time.monotonic() + 4
         while not retained:
             try:
-                temporary.cleanup()
+                shutil.rmtree(root)
                 break
             except OSError as exc:
                 if exc.winerror not in (5, 32) or time.monotonic() >= deadline:

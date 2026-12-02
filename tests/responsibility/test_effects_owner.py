@@ -199,6 +199,32 @@ async def test_approve_once_full_session_rechecks_and_completion_off_owner(v4):
 
 
 @pytest.mark.asyncio
+async def test_schema_planning_does_not_consume_the_storage_transaction_deadline(v4, monkeypatch):
+    from types import SimpleNamespace
+
+    from deeptutor.services.responsibility import ledger
+
+    owner, *_ = v4()
+    elapsed = 0
+    statements = ledger._schema_statements
+
+    def plan(level):
+        nonlocal elapsed
+        elapsed += 2  # The configured SQLite transaction deadline is one second.
+        return statements(level)
+
+    monkeypatch.setattr(
+        ledger, "time", SimpleNamespace(monotonic=lambda: elapsed, time=ledger.time.time)
+    )
+    monkeypatch.setattr(ledger, "_schema_statements", plan)
+    await owner.start()
+    try:
+        assert (await owner.command(actor("u_alice"), admit())).outcome == "applied"
+    finally:
+        await owner.close()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "cut_kind", ["control_first", "native_denied", "expiry_after_commit", "scope_after_commit"]
 )

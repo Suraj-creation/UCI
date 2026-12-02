@@ -926,8 +926,9 @@ def test_vm_deadline_interrupts_and_rolls_back_without_statement_retry(factory, 
 
     with monkeypatch.context() as patch:
         patch.setattr(ledger, "_run", expensive)
-        with pytest.raises(module().LedgerError):
+        with pytest.raises(module().LedgerError, match="transaction_deadline") as error:
             ledger.execute(actor, admit())
+        assert error.value.outcome == "not_applied"
     assert cuts == [1]
     assert set(counts(ledger).values()) == {0}
     assert not ledger._connection.in_transaction
