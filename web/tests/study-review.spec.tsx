@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ChatStudyReview from '@/features/study-review/ChatStudyReview'
 import StudyReviewInbox from '@/features/study-review/StudyReviewInbox'
@@ -46,6 +46,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cleanup()
   updateRecoveryPrincipal(null)
   vi.unstubAllGlobals()
 })
