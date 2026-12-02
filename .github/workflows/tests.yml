@@ -411,9 +411,28 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Python ${{ matrix.python-version }}
+        if: runner.os != 'Windows'
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+
+      - name: Set up Windows Python 3.14 with qualified SQLite
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = "cpython-3.14.10+20261110-x86_64-pc-windows-msvc-install_only.tar.gz"
+          $target = Join-Path $env:RUNNER_TEMP "qualified-cpython"
+          New-Item -ItemType Directory -Path $target | Out-Null
+          $download = Join-Path $target $archive
+          Invoke-WebRequest "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/$archive" -OutFile $download
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $download).Hash -ne "b9bee0a6f590914a495a8305701951e543b4475bb620d11661b49052b990456b") { throw "Python archive checksum mismatch" }
+          tar -xzf $download -C $target
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $pythonDir = Join-Path $target "python"
+          & (Join-Path $pythonDir "python.exe") -c "import sqlite3,sys; assert sys.version_info[:2] == (3, 14) and sqlite3.sqlite_version_info >= (3, 51, 3), (sys.version, sqlite3.sqlite_version)"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $pythonDir >> $env:GITHUB_PATH
+          (Join-Path $pythonDir "Scripts") >> $env:GITHUB_PATH
 
       - name: Cache pip packages
         uses: actions/cache@v4
@@ -426,9 +445,9 @@ jobs:
       - name: Install minimal dependencies for import check
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements/server.txt
+          python -m pip install -r requirements/server.txt
           # Exercise project metadata too, especially `requires-python`.
-          pip install -e . --no-deps
+          python -m pip install -e . --no-deps
 
       - name: Check module imports
         run: |

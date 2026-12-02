@@ -275,6 +275,8 @@ async def test_native_classroom_course_review_and_effect_after_restart(
             assert (await client.get(paths[1], headers=learner)).json()["shared"] is None
             assert (await client.get(paths[0], headers=stranger)).status_code == 404
 
+            worker = await hello(surface.owner)
+
             async def stage_native(draft):
                 response = await client.post(
                     paths[0],
@@ -303,7 +305,6 @@ async def test_native_classroom_course_review_and_effect_after_restart(
                 staged = response.json()["reviewed"]
                 parent, intent = staged["parent_id"], staged["intent_id"]
                 assert parent and intent
-                worker = await hello(surface.owner)
                 claimed = await surface.owner.worker_effect_command(
                     worker,
                     EffectPreparationEnvelope(**command("claim", intent_id=intent, generation=1)),
