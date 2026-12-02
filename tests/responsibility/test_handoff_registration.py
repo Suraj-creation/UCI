@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.responsibility.conftest import HANDOFF_LIMITS, handoff_registration
+from tests.utils.filesystem import create_test_link
 
 
 def profile_for(marker_path):
@@ -145,11 +146,11 @@ def test_registration_path_rejects_symlink_wrong_mode_or_owner(
     if fault == "file_symlink":
         target = tmp_path / "elsewhere.json"
         path.rename(target)
-        path.symlink_to(target)
+        create_test_link(path, target)
     elif fault == "dir_symlink":
         moved = tmp_path / "moved"
         directory.rename(moved)
-        directory.symlink_to(moved, target_is_directory=True)
+        create_test_link(directory, moved, directory=True)
     elif fault == "file_mode":
         os.chmod(path, 0o640)
     elif fault == "dir_mode":

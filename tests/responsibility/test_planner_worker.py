@@ -10,7 +10,6 @@ from importlib import import_module
 import json
 import os
 from pathlib import Path
-import shutil
 import signal
 import socket
 import subprocess
@@ -689,11 +688,17 @@ def test_run_hooks_fire_in_order():
 # ----------------------------------------------------------- worker subprocess
 
 
+def isolated_python_env():
+    env = {"PYTHONPATH": str(REPO), "PYTHONDONTWRITEBYTECODE": "1"}
+    if os.name == "nt":
+        env["SystemRoot"] = os.environ["SystemRoot"]  # Required by Winsock.
+    return env
+
+
 def worker_env(port, **extra):
     env = {
-        "PYTHONPATH": str(REPO),
+        **isolated_python_env(),
         "PYTHONUNBUFFERED": "1",
-        "PYTHONDONTWRITEBYTECODE": "1",
         "AVEN_WORKER_ID": WORKER,
         "AVEN_WORKER_SECRET": SECRET,
         "AVEN_LISTENER_PORT": str(port),
@@ -771,7 +776,7 @@ def test_run_loop_releases_on_sigterm(tmp_path):
 def run_guarded(code, tmp_path, port=1, home=None):
     cwd = tmp_path / "cwd"
     cwd.mkdir(exist_ok=True)
-    env = {"PYTHONPATH": str(REPO), "PYTHONDONTWRITEBYTECODE": "1"}
+    env = isolated_python_env()
     if home is not None:
         env["DEEPTUTOR_HOME"] = str(home)
     prelude = (
@@ -813,11 +818,7 @@ def test_guard_terminates_on_open_outside_allowlist(tmp_path):
 
 
 def test_guard_terminates_on_socket_to_other_address(tmp_path):
-    # AF_UNIX paths are limited to 107 bytes; a long TMPDIR must not turn the
-    # unix-socket case into an address error raised before the audit event.
-    short = Path(tempfile.mkdtemp(prefix="ag", dir="/tmp"))
     with socket.socket() as listener, socket.socket() as other, contextlib.ExitStack() as cleanup:
-        cleanup.callback(shutil.rmtree, short, True)
         listener.bind(("127.0.0.1", 0))
         other.bind(("127.0.0.1", 0))
         listener.listen(1)
@@ -828,8 +829,13 @@ def test_guard_terminates_on_socket_to_other_address(tmp_path):
             f"import socket\ns = socket.socket()\ns.connect(('127.0.0.1', {other_port}))",
             "import socket\nsocket.create_connection(('203.0.113.9', 80))",
             "import socket\nsocket.getaddrinfo('example.com', 80)",
-            f"import socket\ns = socket.socket(socket.AF_UNIX)\ns.connect('{short}/x.sock')",
         ]
+        if hasattr(socket, "AF_UNIX"):
+            # Keep the path under the Unix-domain socket length limit.
+            short = cleanup.enter_context(tempfile.TemporaryDirectory(prefix="ag", dir="/tmp"))
+            cases.append(
+                f"import socket\ns = socket.socket(socket.AF_UNIX)\ns.connect('{short}/x.sock')"
+            )
         for code in cases:
             result = run_guarded(code + "\nprint('survived')", tmp_path, port=port)
             assert result.returncode == 70 and "survived" not in result.stdout, code
@@ -845,18 +851,20 @@ def test_guard_terminates_on_storage_effects_other_than_open(tmp_path):
     store.write_bytes(b"ledger")
     before = sorted(str(p.relative_to(home)) for p in home.rglob("*"))
     modes = (data.stat().st_mode, store.stat().st_mode)
-    for code in (
+    cases = [
         "os.listdir(DATA)",
         "list(os.scandir(DATA))",
         "os.remove(STORE)",
         "os.rename(STORE, STORE + '.x')",
         "os.truncate(STORE, 0)",
         "os.chmod(DATA, 0o777)",
-        "os.chown(STORE, -1, -1)",
         "os.mkdir(DATA + '/new')",
         "os.rmdir(DATA + '/empty')",
         "import shutil\nshutil.rmtree(DATA)",
-    ):
+    ]
+    if hasattr(os, "chown"):
+        cases.append("os.chown(STORE, -1, -1)")
+    for code in cases:
         prelude = f"DATA, STORE = {str(data)!r}, {str(store)!r}\n"
         result = run_guarded(prelude + code + "\nprint('survived')", tmp_path, home=home)
         assert result.returncode == 70 and "survived" not in result.stdout, (code, result.stderr)
@@ -873,9 +881,17 @@ def test_guard_terminates_on_storage_effects_other_than_open(tmp_path):
         "import subprocess\nsubprocess.Popen(['true'])",
         "import subprocess\nsubprocess.run(['true'])",
         "import os\nos.system('true')",
-        "import os\nos.fork()",
+        pytest.param(
+            "import os\nos.fork()",
+            marks=pytest.mark.skipif(not hasattr(os, "fork"), reason="fork is unavailable"),
+        ),
         "import os\nos.execv('/bin/true', ['true'])",
-        "import os\nos.posix_spawn('/bin/true', ['true'], {})",
+        pytest.param(
+            "import os\nos.posix_spawn('/bin/true', ['true'], {})",
+            marks=pytest.mark.skipif(
+                not hasattr(os, "posix_spawn"), reason="posix_spawn is unavailable"
+            ),
+        ),
     ],
 )
 def test_guard_terminates_on_subprocess_exec_or_fork(tmp_path, code):

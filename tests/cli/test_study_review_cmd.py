@@ -16,7 +16,6 @@ import logging
 import os
 from pathlib import Path
 import sqlite3
-import stat
 from types import SimpleNamespace
 
 import pytest
@@ -33,6 +32,7 @@ from tests.responsibility.test_study_review_ledger import (
     seed_v3_rows,
     shape_of,
 )
+from tests.utils.filesystem import assert_private_file, create_test_link, restrict_fixture_directory
 
 runner = CliRunner()
 LOG = "deeptutor_cli.study_review_cmd"
@@ -411,7 +411,7 @@ def test_purge_refuses_a_malformed_operator_record(deployment, document):
 
 
 def test_purge_refuses_while_the_copy_is_not_stopped_or_the_store_lock_is_held(deployment):
-    import fcntl
+    from deeptutor.app.study_review import StudyReviewService
 
     d = deployment
     copy = d.v2_copy("pilot-a")
@@ -426,10 +426,13 @@ def test_purge_refuses_while_the_copy_is_not_stopped_or_the_store_lock_is_held(d
     journal.write_bytes(b"hot")
     refused(d.purge(copy, "pilot-a", record=record), "copy_not_cold")
     journal.unlink()
-    with (d.directory / "study-reviews.lock").open("a+b") as held:
-        fcntl.flock(held.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)  # the study-review process
+    service = StudyReviewService(d.home, None, None, None, None)
+    assert service._take_lock()
+    try:
         refused(d.purge(copy, "pilot-a", record=record), "store_locked")
         refused(d.fence(copy, record), "store_locked")
+    finally:
+        service._release_lock()
     assert copy.read_bytes() == before
     assert d.purge(copy, "pilot-a", record=record).exit_code == 0  # the lock was released
 
@@ -438,18 +441,18 @@ def test_purge_refuses_the_live_store_a_link_and_an_unlisted_file(deployment):
     d = deployment
     copy = d.v2_copy("pilot-a", "pilot-b")
     d.keep_only("pilot-b", "bystander")
-    link = d.directory / "study-reviews-v1.sqlite3.pre-v3-20990101T000000Z"
-    link.symlink_to(copy)
     stray = d.home / "stray.sqlite3"
     stray.write_bytes(copy.read_bytes())
     for argument, code in (
         (d.live, "copy_is_live"),
-        (link, "copy_unavailable"),
         (stray, "generation_unknown"),
         (d.home / "missing.sqlite3", "copy_unavailable"),
     ):
         refused(d.purge(argument, "pilot-a", record=d.record("pilot-a")), code)
     assert stray.read_bytes() == copy.read_bytes()
+    link = d.directory / "study-reviews-v1.sqlite3.pre-v3-20990101T000000Z"
+    create_test_link(link, copy)
+    refused(d.purge(link, "pilot-a", record=d.record("pilot-a")), "copy_unavailable")
 
 
 # -- purge-copy: the cold backup, its inventory and its recovery set ---------------------------------
@@ -459,6 +462,7 @@ def test_purge_a_cold_backup_lists_the_recovery_set_and_rewrites_the_inventory(
     deployment, caplog, log_key
 ):
     d = deployment
+    restrict_fixture_directory(d.directory)
     d.v3_live("pilot-a", "pilot-b")
     cold = d.cold(practice=("pilot-a", "pilot-b"), sidecars=("-shm",))
     d.keep_only("pilot-b")
@@ -497,7 +501,7 @@ def test_purge_a_cold_backup_lists_the_recovery_set_and_rewrites_the_inventory(
     assert by_name["chat_history-pilot-a.db"]["disposition"] == "delete"
     assert by_name["chat_history-pilot-b.db"]["disposition"] == "kept"
     assert entry["purged_accounts"] == 1 and entry["purged_at"]
-    assert stat.S_IMODE(d.inventory_path.stat().st_mode) == 0o600
+    assert_private_file(d.inventory_path)
     assert not list(d.directory.glob(".study-review-backups.json.*"))  # atomic: no temp left
     event = [r for r in caplog.records if getattr(r, "event", None) == "study_review.copy_purged"][
         0
@@ -530,9 +534,10 @@ def test_purge_refuses_a_cold_backup_that_is_not_in_a_private_matching_inventory
         raw.execute("CREATE TABLE touched (x)")
     refused(d.purge(cold, "pilot-a", record=record), "inventory_mismatch")
     # An inventory that others can read is refused as a whole.
-    d.inventory_path.chmod(0o644)
-    refused(d.purge(cold, "pilot-a", record=record), "inventory_invalid")
-    d.inventory_path.chmod(0o600)
+    if os.name == "posix":
+        d.inventory_path.chmod(0o644)
+        refused(d.purge(cold, "pilot-a", record=record), "inventory_invalid")
+        d.inventory_path.chmod(0o600)
     d.inventory_path.write_text("{ not json")
     refused(d.purge(cold, "pilot-a", record=record), "inventory_invalid")
 

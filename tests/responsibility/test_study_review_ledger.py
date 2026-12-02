@@ -6,7 +6,6 @@ import logging
 import os
 from pathlib import Path
 import sqlite3
-import stat
 from threading import Barrier
 from types import SimpleNamespace
 
@@ -19,6 +18,7 @@ from deeptutor.services.responsibility.study_review_ledger import (
     StudyReviewNotFound,
     StudyReviewUnavailable,
 )
+from tests.utils.filesystem import assert_private_file, create_test_link, restrict_fixture_directory
 
 OWNER = "owner-adult"
 WORKSPACE = ""
@@ -633,6 +633,7 @@ def test_fresh_store_is_v3_in_wal_without_a_pre_upgrade_copy(tmp_path):
 
 
 def test_v2_store_upgrades_in_place_with_a_private_pre_upgrade_copy(tmp_path):
+    restrict_fixture_directory(tmp_path)
     path = legacy_store(tmp_path / "old.sqlite3", items=("alpha", "beta"), guidance=True)
     with closing(sqlite3.connect(path)) as raw:
         before_rows = raw.execute("SELECT * FROM study_review_guidance ORDER BY id").fetchall()
@@ -642,7 +643,7 @@ def test_v2_store_upgrades_in_place_with_a_private_pre_upgrade_copy(tmp_path):
 
     [copy] = copies(path)
     assert copy.name == path.name + ".pre-v3-20260101T000000Z"
-    assert stat.S_IMODE(os.stat(copy).st_mode) == 0o600
+    assert_private_file(copy)
     assert pragma(copy, "user_version") == 2
     with closing(sqlite3.connect(copy)) as raw:
         assert (
@@ -716,7 +717,7 @@ def test_the_upgrade_refuses_a_copy_path_that_is_a_symlink(tmp_path, monkeypatch
     clock.now = 1_767_225_600
     target = tmp_path / "elsewhere"
     target.write_bytes(b"")
-    (tmp_path / "old.sqlite3.pre-v3-20260101T000000Z").symlink_to(target)
+    create_test_link(tmp_path / "old.sqlite3.pre-v3-20260101T000000Z", target)
     monkeypatch.setattr(study_review_ledger, "_COPY_RETRY_SECONDS", 0)
     with pytest.raises(StudyReviewUnavailable):
         StudyReviewLedger(path, clock=clock)
@@ -1750,16 +1751,16 @@ def test_fence_restored_copy_refuses_anything_but_a_stopped_study_review_copy(tm
     with pytest.raises(StudyReviewConflict):
         ledger.fence_restored_copy(odd)
     [copy] = copies(path)
-    link = tmp_path / "link.sqlite3"
-    link.symlink_to(copy)
-    with pytest.raises(StudyReviewConflict):
-        ledger.fence_restored_copy(link)
     wal = Path(str(copy) + "-wal")
     wal.write_bytes(b"x")
     with pytest.raises(StudyReviewConflict):
         ledger.fence_restored_copy(copy)
     wal.unlink()
     assert ledger.fence_restored_copy(copy)["cancelled"] == 1
+    link = tmp_path / "link.sqlite3"
+    create_test_link(link, copy)
+    with pytest.raises(StudyReviewConflict):
+        ledger.fence_restored_copy(link)
 
 
 def test_fence_restored_copy_is_idempotent(tmp_path):
@@ -1949,10 +1950,6 @@ def test_purge_copy_refuses_what_is_not_a_stopped_recognised_copy_and_changes_no
     with pytest.raises(StudyReviewConflict):
         StudyReviewLedger.purge_copy(odd, [OWNER])
     assert odd.read_bytes() == odd_bytes
-    link = tmp_path / "link.sqlite3"
-    link.symlink_to(path)
-    with pytest.raises(StudyReviewConflict):
-        StudyReviewLedger.purge_copy(link, [OWNER])
     for suffix in ("-wal", "-journal"):
         hot = Path(str(path) + suffix)
         hot.write_bytes(b"x")
@@ -1964,6 +1961,10 @@ def test_purge_copy_refuses_what_is_not_a_stopped_recognised_copy_and_changes_no
             StudyReviewLedger.purge_copy(path, bad)
     assert path.read_bytes() == before
     assert counts(path, "study_review_items", owner_id=OWNER) == 1
+    link = tmp_path / "link.sqlite3"
+    create_test_link(link, path)
+    with pytest.raises(StudyReviewConflict):
+        StudyReviewLedger.purge_copy(link, [OWNER])
 
 
 def test_purge_copy_is_all_or_nothing_when_the_copy_breaks_foreign_keys(tmp_path):

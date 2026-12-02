@@ -908,20 +908,25 @@ def fence_restore_run(home: Path, copy_argument: Path, operator_record: Path | N
 def _file_is_locked(path: Path) -> bool:
     """Whether another process holds a SQLite lock on the file (a probe that never writes).
 
-    SQLite's byte-range locks sit at 0x40000000: PENDING, RESERVED, then the SHARED range. An
-    exclusive probe of the whole range fails while any reader or writer holds one; a file we
-    cannot open for writing is probed for the writer's PENDING and RESERVED bytes only. An
-    unexpected error counts as locked.
+    SQLite's byte-range locks sit at 0x40000000: PENDING, RESERVED, then the SHARED range.
+    An exclusive probe of the whole range fails while any reader or writer holds one. On POSIX
+    a read-only descriptor can probe the writer's PENDING and RESERVED bytes. An unexpected
+    error counts as locked.
     """
+    base = 0x40000000
     if os.name == "nt":
+        import msvcrt
+
         try:
-            path.open("r+b").close()
+            with path.open("r+b", buffering=0) as handle:
+                handle.seek(base)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 512)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 512)
             return False
         except OSError:
             return True
     import fcntl
 
-    base = 0x40000000
     try:
         try:
             handle, mode, length = path.open("r+b"), fcntl.LOCK_EX, 512

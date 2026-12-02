@@ -1572,23 +1572,21 @@ class StudyReviewService:
         owner, workspace = record["owner_id"], record["workspace_id"]
         profile = self.profile()
         member = profile.member(owner, workspace) if profile else None
-        specialist = record["source"].get("work_kind") == workspace_specialist.WORK_KIND
-        placement = record["source"].get("brief_placement")
-        expected_model = member.selection() if member and not specialist and not placement else None
-        if specialist:
-            expected_model = workspace_specialist.SPECIALIST
+        if not member or not profile.active() or self._age_refused(owner):
+            raise PilotUnavailable()
+        source = record["source"]
+        specialist = source.get("work_kind") == workspace_specialist.WORK_KIND
+        placement = source.get("brief_placement")
         if placement:
             expected_model = managed_brief.wire.MODEL
             managed_brief.selected(profile, placement)
-        if (
-            not member
-            or not profile.active()
-            or expected_model != record["model"]
-            or self._age_refused(owner)
-        ):
+        elif specialist:
+            expected_model = workspace_specialist.SPECIALIST
+        else:
+            expected_model = member.selection()
+        if expected_model != record["model"]:
             raise PilotUnavailable()
         with self.access.current_account(owner, workspace, write=True):
-            source = record["source"]
             if source.get("work_kind") == "study_brief":
                 self.brief_ledger(profile)
             if "routine_id" in source or "routine_authority" in source:

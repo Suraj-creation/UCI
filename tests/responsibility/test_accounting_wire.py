@@ -518,7 +518,7 @@ async def test_level3_listener_requires_reports_and_level2_refuses_them(
 
 @pytest.mark.asyncio
 async def test_real_worker_counts_reach_the_ledger_and_survive_a_pause(
-    tmp_path, require_qualified_storage
+    tmp_path, require_qualified_storage, monkeypatch
 ):
     qualified(require_qualified_storage)
     client_module = import_module("deeptutor.workers.synthetic_planner.client")
@@ -556,9 +556,10 @@ async def test_real_worker_counts_reach_the_ledger_and_survive_a_pause(
             attempt.units[2].uncertain,
         ) == (2, 2, 14, 0)
 
-        # A slow worker whose lease lapsed: its own next checkpoint finds the lapse, settles it in the
-        # same transaction, and the one release after that adds nothing.
+        # Exercise worker-detected expiry before the owner's scheduled sweep.
         later, later_aid = await admitted(s.owner)
+        monkeypatch.setattr(s.owner, "_maybe_sweep", lambda: None)
+        monkeypatch.setattr(s.owner, "_sweep_wait", lambda: None)
         s.port.commands.clear()
         s.clock.offset += 1  # past the discovery interval
 

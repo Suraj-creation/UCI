@@ -17,6 +17,7 @@ import pytest
 
 from deeptutor.runtime.turn_engine import TurnEngine
 from deeptutor.services.responsibility.access import AccessError
+from tests.utils.filesystem import assert_private_file, restrict_fixture_directory
 
 pytestmark = pytest.mark.asyncio
 
@@ -1670,15 +1671,17 @@ async def test_availability_reasons_are_reported_once_per_change_and_never_swall
     assert service.availability_reason() == "auth_disabled"
 
 
-async def test_owner_hash_is_a_keyed_stable_pseudonym_and_the_key_is_private(execution, tmp_path):
+async def test_owner_hash_is_a_keyed_stable_pseudonym_and_the_key_is_private(tmp_path):
     from deeptutor.app.study_review import StudyReviewService
 
-    service, *_ = execution
+    service = StudyReviewService(tmp_path, None, None, None, None)
+    restrict_fixture_directory(service._key_path.parent)
     digest = service.owner_hash("adult")
     assert len(digest) == 16 and int(digest, 16) >= 0 and "adult" not in digest
     assert service.owner_hash("adult") == digest != service.owner_hash("neighbor")
     key = service._key_path
-    assert key.read_bytes() and len(key.read_bytes()) == 32 and key.stat().st_mode & 0o777 == 0o600
+    assert len(key.read_bytes()) == 32
+    assert_private_file(key)
     again = StudyReviewService(tmp_path, service.owner, service.access, None, None)
     assert again.owner_hash("adult") == digest  # stable across restarts
     elsewhere = StudyReviewService(tmp_path / "other", service.owner, service.access, None, None)

@@ -378,6 +378,8 @@ def _venv_python(root: Path) -> Path:
 
 def _clean_env() -> dict[str, str]:
     keep = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR")
+    if os.name == "nt":
+        keep += ("SystemRoot",)
     env = {key: os.environ[key] for key in keep if key in os.environ}
     for key in ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy"):
         if key in os.environ:

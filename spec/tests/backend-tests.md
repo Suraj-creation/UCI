@@ -60,6 +60,8 @@ Test layout, runner configuration and shared test infrastructure. Individual tes
 
 ### Shared infrastructure and reusable fixtures
 
+- `[tests/conftest.py:_restore_process_env]` restores variables a test added, changed or removed. Untouched variables retain their original OS representation, including empty values used by Git on Windows.
+- Study-review file tests check `0600` on POSIX. On Windows they check the new file’s access control list under a fixture directory restricted to the test user. Directory link tests exercise Windows junctions. File symlink cases require the Windows account to have symlink creation privilege.
 - `[tests/conftest.py:_guard_real_owner_secrets]` snapshots real owner-state file names before each test. On teardown it removes newly created files and fails the test if production owner state was touched; it does not establish a generic read-only sandbox or restore changes to pre-existing files.
 - `[tests/conftest.py:_guard_legacy_multi_user_migration]` redirects the legacy root to a nonexistent path and resets the migration flag; migration-specific tests can explicitly opt back in through monkeypatching.
 - `[tests/conftest.py:_isolate_codebuddy_login]` points OAuth/local-storage discovery at nonexistent fixture paths and removes relevant CodeBuddy process variables so real operator sign-in does not influence tests.

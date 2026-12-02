@@ -4,6 +4,8 @@
 
 Plugins separate declarative manifests, installation/registry state, entry-point discovery, permissions, and isolated worker execution. Runtime adapters turn enabled extension records into tools or turn capabilities; plugin HTTP dispatch remains owned by the API contracts.
 
+On Windows, the plugin installer and worker subprocesses inherit `SystemRoot` so Python can load the operating system components they use.
+
 ## Key files
 
 Every eligible source/resource file in this boundary is listed below; nested prompt and skill assets are intentionally retained.
