@@ -6342,6 +6342,8 @@
   "continue.keepPlace": "Garder ma place",
   "continue.placeSaved": "Enregistré pour vos autres appareils.",
   "continue.placeError": "Impossible d’enregistrer cet emplacement. Réessayez.",
+  "continue.placeChecking": "Vérification du repère enregistré…",
+  "continue.placeUnconfirmed": "Ce repère n’a pas encore pu être confirmé.",
   "continue.deviceLink": "Créer un lien pour un autre appareil",
   "continue.handoffDestination": "Le lien ouvre l’emplacement enregistré après la connexion.",
   "continue.savedMessage": "Message enregistré",

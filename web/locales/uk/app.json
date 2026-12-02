@@ -6024,6 +6024,8 @@
   "continue.keepPlace": "Зберегти місце",
   "continue.placeSaved": "Збережено для ваших інших пристроїв.",
   "continue.placeError": "Не вдалося зберегти місце. Спробуйте ще раз.",
+  "continue.placeChecking": "Перевіряємо збережене місце…",
+  "continue.placeUnconfirmed": "Поки що не вдалося підтвердити це місце.",
   "continue.deviceLink": "Створити посилання для пристрою",
   "continue.handoffDestination": "Після входу посилання відкриє збережене місце.",
   "continue.savedMessage": "Збережене повідомлення",

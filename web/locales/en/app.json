@@ -6008,6 +6008,8 @@
   "continue.keepPlace": "Keep my place",
   "continue.placeSaved": "Saved for your other devices.",
   "continue.placeError": "Couldn’t save this place. Try again.",
+  "continue.placeChecking": "Checking the saved place…",
+  "continue.placeUnconfirmed": "Couldn’t confirm this place yet.",
   "continue.deviceLink": "Create device link",
   "continue.handoffDestination": "The link opens your saved place after sign-in.",
   "continue.savedMessage": "Saved message",

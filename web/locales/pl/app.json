@@ -6024,6 +6024,8 @@
   "continue.keepPlace": "Zapisz miejsce",
   "continue.placeSaved": "Zapisano dla Twoich innych urządzeń.",
   "continue.placeError": "Nie udało się zapisać miejsca. Spróbuj ponownie.",
+  "continue.placeChecking": "Sprawdzanie zapisanego miejsca…",
+  "continue.placeUnconfirmed": "Nie udało się jeszcze potwierdzić tego miejsca.",
   "continue.deviceLink": "Utwórz link dla innego urządzenia",
   "continue.handoffDestination": "Po zalogowaniu link otworzy zapisane miejsce.",
   "continue.savedMessage": "Zapisana wiadomość",

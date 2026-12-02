@@ -6,6 +6,8 @@ Chat home uses the active account and URL workspace to render the server's three
 
 An idle activity check cannot navigate away from an open editor on `401`. The normal login route preserves the saved destination. Coworker's unsent editor stays in memory on that device and is available while that editor remains open.
 
+When **Keep my place** loses its save acknowledgment, it reads the current account’s Continue list in the original workspace. It confirms a save only for an explicitly kept entry whose destination matches the original message, branch and view, or the original review revision and section. An absent or changed entry leaves the result unconfirmed. **Check saved result** repeats only the read. A workspace or account change retires the pending result and its device link.
+
 ## Isolated Interactive candidate (2026-11-02)
 
 The coordinator accepts VOICE_ONSET only for the matching Interactive experience,

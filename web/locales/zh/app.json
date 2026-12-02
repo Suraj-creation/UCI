@@ -6008,6 +6008,8 @@
   "continue.keepPlace": "保存当前位置",
   "continue.placeSaved": "已保存，可在其他设备继续。",
   "continue.placeError": "无法保存当前位置，请重试。",
+  "continue.placeChecking": "正在核对保存的位置…",
+  "continue.placeUnconfirmed": "暂时无法确认是否已保存此位置。",
   "continue.deviceLink": "创建设备链接",
   "continue.handoffDestination": "登录后，链接将打开您保存的位置。",
   "continue.savedMessage": "已保存的消息",

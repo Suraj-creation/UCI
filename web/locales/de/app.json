@@ -6008,6 +6008,8 @@
   "continue.keepPlace": "Stelle merken",
   "continue.placeSaved": "Für Ihre anderen Geräte gespeichert.",
   "continue.placeError": "Die Stelle konnte nicht gespeichert werden. Versuche es erneut.",
+  "continue.placeChecking": "Die gespeicherte Stelle wird geprüft…",
+  "continue.placeUnconfirmed": "Diese Stelle konnte noch nicht bestätigt werden.",
   "continue.deviceLink": "Gerätelink erstellen",
   "continue.handoffDestination": "Nach der Anmeldung öffnet der Link die gespeicherte Stelle.",
   "continue.savedMessage": "Gespeicherte Nachricht",

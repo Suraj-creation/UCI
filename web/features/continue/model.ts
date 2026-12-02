@@ -13,7 +13,7 @@ export function reviewSection(value: string | null): ReviewSection | undefined {
   return reviewSections.find(section => section === value)
 }
 
-export function deviceLink(workspace: string, place: ContinuePlace): string {
+function placePath(workspace: string, place: ContinuePlace): string {
   const path = place.kind === 'conversation' ? '/chat/' + encodeURIComponent(place.id) : '/responsibilities'
   const params = new URLSearchParams({ dt_workspace: workspace })
   if (place.kind === 'conversation') {
@@ -25,7 +25,11 @@ export function deviceLink(workspace: string, place: ContinuePlace): string {
     params.set('revision', String(place.revision))
     if (place.section !== 'overview') params.set('section', place.section)
   }
-  return '/session-handoff?' + new URLSearchParams({ next: `${path}?${params}` })
+  return `${path}?${params}`
+}
+
+export function deviceLink(workspace: string, place: ContinuePlace): string {
+  return '/session-handoff?' + new URLSearchParams({ next: placePath(workspace, place) })
 }
 
 export function savedMessageId(value: string | null): number | undefined {
@@ -72,10 +76,35 @@ export function messageAtReadingPosition(container: HTMLElement | null): number 
   return closest
 }
 
-export async function keepPlace(workspace: string, place: ContinuePlace, signal: AbortSignal) {
+export type PlaceOutcome = 'saved' | 'unconfirmed' | 'rejected'
+
+export async function keepPlace(workspace: string, place: ContinuePlace, signal: AbortSignal): Promise<PlaceOutcome> {
   const response = await apiFetch(scopedUrl('/api/continue/place', workspace), {
-    method: 'PUT', cache: 'no-store', signal,
+    method: 'PUT', cache: 'no-store', signal, skipAuthRedirect: true,
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(place),
   })
-  if (!response.ok) throw new Error('Could not keep place')
+  if (response.status === 204) return 'saved'
+  return response.status >= 400 && response.status < 500 && response.status !== 408 ? 'rejected' : 'unconfirmed'
+}
+
+export async function checkPlace(workspace: string, place: ContinuePlace, signal: AbortSignal): Promise<PlaceOutcome> {
+  const response = await apiFetch(scopedUrl('/api/continue', workspace), {
+    cache: 'no-store', signal, skipAuthRedirect: true,
+  })
+  if ([401, 403, 404].includes(response.status)) return 'rejected'
+  if (!response.ok) return 'unconfirmed'
+  const data: unknown = await response.json()
+  if (!data || typeof data !== 'object' || !('items' in data) || !Array.isArray(data.items)) return 'unconfirmed'
+  const expected = new URL(placePath(workspace, place), window.location.origin)
+  expected.searchParams.sort()
+  for (const row of data.items) {
+    if (!row || row.kept !== true || row.place_changed === true || row.id !== place.id || row.kind !== place.kind || typeof row.href !== 'string') continue
+    if (place.kind === 'review' && (row.revision !== place.revision || row.section !== place.section)) continue
+    if (!row.href.startsWith('/') || row.href.startsWith('//')) continue
+    const actual = new URL(row.href, window.location.origin)
+    actual.searchParams.sort()
+    if (actual.href === expected.href) return 'saved'
+  }
+  // Continue is a ranked projection. An absent entry cannot establish that the write failed.
+  return 'unconfirmed'
 }
