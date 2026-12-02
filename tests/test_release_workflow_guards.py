@@ -123,6 +123,10 @@ def test_release_destinations_follow_repository_ownership() -> None:
         step for step in docker["jobs"][docker_job]["steps"] if step.get("id") == "meta"
     )
     assert metadata["with"]["images"] == "ghcr.io/${{ github.repository }}"
+    build = next(
+        step for step in docker["jobs"][docker_job]["steps"] if step["name"] == "Build and push"
+    )
+    assert build["with"]["build-args"] == "RELEASE_REPOSITORY=${{ github.repository }}"
 
     pypi, pypi_job = _workflow("pypi")
     assert pypi["jobs"][pypi_job]["if"] == "github.repository == 'HKUDS/DeepTutor'"

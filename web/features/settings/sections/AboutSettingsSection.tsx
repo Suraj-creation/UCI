@@ -395,7 +395,7 @@ export default function AboutSettingsPage() {
         <ResourceRow
           title={t("GitHub")}
           description={t("Source code, issues, and contributions")}
-          href="https://github.com/HKUDS/DeepTutor"
+          href={`https://github.com/${status?.installation.release_repository ?? "HKUDS/DeepTutor"}`}
           icon={<Github className="h-4 w-4" />}
         />
         <ResourceRow

@@ -41,6 +41,7 @@ export interface AppUpdateStatus {
   release: UpdateRelease | null;
   installation: {
     mode: InstallMode;
+    release_repository?: string;
     automatic_update: boolean;
     command: string;
     reason: string;

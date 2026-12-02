@@ -191,6 +191,7 @@ def _update_payload(
         ),
         "installation": {
             "mode": installation.mode,
+            "release_repository": installation.release_repository,
             "automatic_update": installation.automatic_update,
             "command": installation.command,
             "reason": installation.reason,

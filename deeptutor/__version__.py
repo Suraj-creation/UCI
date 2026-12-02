@@ -7,5 +7,6 @@ file directly.
 """
 
 __version__ = "1.6.15"
+SOURCE_RELEASE_REPOSITORY = "Suraj-creation/UCI"
 
 __all__ = ("__version__",)

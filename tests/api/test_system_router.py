@@ -106,6 +106,7 @@ async def test_update_status_combines_cached_release_and_installation(
     assert payload["release"]["version"] == "1.7.0"
     assert payload["update_available"] is True
     assert payload["installation"]["mode"] == "pypi"
+    assert payload["installation"]["release_repository"] == "HKUDS/DeepTutor"
     assert version_service.forces == [False]
 
 

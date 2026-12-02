@@ -102,6 +102,7 @@ jobs:
           context: .
           file: ./Dockerfile
           target: production
+          build-args: RELEASE_REPOSITORY=${{ github.repository }}
           platforms: linux/amd64,linux/arm64
           push: true
           provenance: mode=max
