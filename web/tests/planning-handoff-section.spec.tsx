@@ -30,15 +30,15 @@ const errorBody = (code: string) => ({
 })
 const view = (over: Json = {}) => Response.json(handoffView(over))
 const flush = (ms = 0) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
-function mount(record = summary(1), g = gate()) {
-  const tree = (r: typeof record, gt: Qualified) => (
+function mount(record = summary(1), g = gate(), expanded = true) {
+  const tree = (r: typeof record, gt: Qualified, open: boolean) => (
     <I18nextProvider i18n={language}>
       <p data-testid="parent">{r.state}</p>
-      <PlanningHandoffSection gate={gt} record={r} />
+      <PlanningHandoffSection gate={gt} record={r} expanded={open} />
     </I18nextProvider>
   )
-  const out = render(tree(record, g))
-  return { ...out, update: (r: typeof record, gt = g) => out.rerender(tree(r, gt)) }
+  const out = render(tree(record, g, expanded))
+  return { ...out, update: (r: typeof record, gt = g, open = expanded) => out.rerender(tree(r, gt, open)) }
 }
 beforeEach(async () => {
   language = createInstance()
@@ -68,6 +68,19 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+it('checks a closed disclosure once and revalidates it when opened', async () => {
+  const record = summary(1), access = gate()
+  const { update } = mount(record, access, false)
+  await flush(10_000)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText(word('handoffSyntheticNotice'))).toBeNull()
+  fetch.mockImplementation(async () => Response.json(errorBody('not_found'), { status: 404 }))
+  update(record, access, true)
+  expect(screen.queryByText(word('handoffSyntheticNotice'))).toBeNull()
+  await flush()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('region')).toBeNull()
+})
 it('never reads more often than every 2 s', async () => {
   fetch.mockImplementation(async () => view({ min_read_interval_ms: 500 }))
   mount()

@@ -159,10 +159,10 @@ function Assignment({ a }: { a: HandoffAssignment }) {
     </article>
   )
 }
-export function PlanningHandoffSection({ gate, record }: { gate: Qualified; record: Summary }) {
+export function PlanningHandoffSection({ gate, record, expanded = true }: { gate: Qualified; record: Summary; expanded?: boolean }) {
   const { t, i18n } = useTranslation()
   const stringsReady = useHandoffStrings()
-  const { status, view, stale, parentAhead } = useHandoff(gate, record.responsibility_id, record)
+  const { status, view, stale, parentAhead } = useHandoff(gate, record.responsibility_id, record, expanded)
   if (!stringsReady || status === 'hidden') return null
   const observed = view && new Date(view.observed_at).toLocaleString(i18n.language)
   return (

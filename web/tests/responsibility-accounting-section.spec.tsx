@@ -81,14 +81,14 @@ let live = true
 const gate = (): Qualified => ({ owner, availability, current: () => live })
 const view = (over: Json = {}) => Response.json(accountingView(over))
 const flush = (ms = 0) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
-function mount(record = summary(1), g = gate()) {
-  const tree = (r: typeof record, gt: Qualified) => (
+function mount(record = summary(1), g = gate(), expanded = true) {
+  const tree = (r: typeof record, gt: Qualified, open: boolean) => (
     <I18nextProvider i18n={language}>
-      <AccountingSection gate={gt} record={r} />
+      <AccountingSection gate={gt} record={r} expanded={open} />
     </I18nextProvider>
   )
-  const out = render(tree(record, g))
-  return { ...out, update: (r: typeof record, gt = g) => out.rerender(tree(r, gt)) }
+  const out = render(tree(record, g, expanded))
+  return { ...out, update: (r: typeof record, gt = g, open = expanded) => out.rerender(tree(r, gt, open)) }
 }
 const card = (title: string) => screen.getByRole('article', { name: word(title) })
 const cell = (article: HTMLElement, label: string) =>
@@ -264,6 +264,19 @@ it('explains each waiting reason without worker or lease words', async () => {
     expect(Object.keys(bundle).sort()).toEqual(Object.keys(en).sort())
 })
 
+it('checks a closed disclosure once and revalidates it when opened', async () => {
+  const record = summary(1), access = gate()
+  const { update } = mount(record, access, false)
+  await flush(10_000)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('article')).toBeNull()
+  fetch.mockImplementation(async () => Response.json(errorBody('not_found'), { status: 404 }))
+  update(record, access, true)
+  expect(screen.queryByRole('article')).toBeNull()
+  await flush()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('region')).toBeNull()
+})
 it('loads its strings lazily and never reads more often than every 2 s', async () => {
   // The floor holds across a fresh gate object (as after each availability read) and a view
   // that carries no interval of its own.

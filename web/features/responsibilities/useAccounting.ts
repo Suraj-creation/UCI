@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { readResponsibilityAccounting } from './accountingApi'
 import { acceptAccountingView, type AccountingView } from './combinedAccountingModel'
 import type { Summary } from './model'
@@ -16,9 +16,10 @@ export type AccountingState = {
 }
 const initial: AccountingState = { status: 'loading', view: null, stale: false, parentAhead: false }
 
-export function useAccounting(gate: Qualified, selected: string, known: Summary) {
-  const [state, setState] = useState<{ key: string; value: AccountingState } | null>(null)
+export function useAccounting(gate: Qualified, selected: string, known: Summary, expanded: boolean) {
   const key = JSON.stringify([gate.owner, selected])
+  const observation = useMemo(() => ({ key, expanded }), [key, expanded])
+  const [state, setState] = useState<{ observation: typeof observation; value: AccountingState } | null>(null)
   const knownRef = useRef(known)
   const kick = useRef<(() => void) | null>(null)
   // A fresh availability read hands in a new `gate` object for the same principal;
@@ -39,7 +40,7 @@ export function useAccounting(gate: Qualified, selected: string, known: Summary)
     let shown: AccountingView | null = null
     let reading = false
     const live = () => !abort.signal.aborted && gateRef.current.current()
-    const publish = (value: AccountingState) => live() && setState({ key, value })
+    const publish = (value: AccountingState) => live() && setState({ observation, value })
     function schedule(delay: number) {
       clearTimeout(timer)
       timer = setTimeout(() => void read(), Math.max(0, delay))
@@ -66,7 +67,7 @@ export function useAccounting(gate: Qualified, selected: string, known: Summary)
           shown = accepted.view
           publish({
             status: 'ready',
-            view: shown,
+            view: expanded ? shown : null,
             stale: false,
             parentAhead: accepted.parentAhead,
           })
@@ -77,11 +78,11 @@ export function useAccounting(gate: Qualified, selected: string, known: Summary)
           publish({ status: 'hidden', view: null, stale: false, parentAhead: false })
           return
         }
-        if (shown) publish({ status: 'ready', view: shown, stale: true, parentAhead: false })
+        if (shown) publish({ status: 'ready', view: expanded ? shown : null, stale: true, parentAhead: false })
       } finally {
         reading = false
       }
-      if (live()) schedule(due())
+      if (live() && (expanded || !shown)) schedule(due())
     }
     kick.current = () => {
       // The feed advanced the parent: read at the earliest moment the floor allows.
@@ -95,6 +96,6 @@ export function useAccounting(gate: Qualified, selected: string, known: Summary)
       kick.current = null
     }
     // `key` covers the principal and the selection; `gate` is read through its ref.
-  }, [selected, key])
-  return state?.key === key ? state.value : initial
+  }, [selected, key, expanded, observation])
+  return state?.observation === observation ? state.value : initial
 }

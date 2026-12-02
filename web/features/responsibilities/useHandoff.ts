@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { readPlanningHandoff } from './handoffApi'
 import { acceptView, type PlanningHandoff } from './handoffModel'
 import type { Summary } from './model'
@@ -15,15 +15,16 @@ export type HandoffState = {
 }
 const initial: HandoffState = { status: 'loading', view: null, stale: false, parentAhead: false }
 
-export function useHandoff(gate: Qualified, selected: string, known: Summary) {
-  const [state, setState] = useState<{ key: string; value: HandoffState } | null>(null)
+export function useHandoff(gate: Qualified, selected: string, known: Summary, expanded: boolean) {
   const key = JSON.stringify([gate.owner, selected])
+  const observation = useMemo(() => ({ key, expanded }), [key, expanded])
+  const [state, setState] = useState<{ observation: typeof observation; value: HandoffState } | null>(null)
   const knownRef = useRef(known)
   const kick = useRef<(() => void) | null>(null)
   // A fresh availability read hands in a new `gate` object for the same principal;
   // that must not restart the reader, or the read floor would not hold.
   const gateRef = useRef(gate)
-  const lastStart = useRef<{ key: string; at: number } | null>(null)
+  const lastStart = useRef<{ key: string; at: number; interval: number } | null>(null)
   useEffect(() => {
     gateRef.current = gate
   }, [gate])
@@ -35,11 +36,11 @@ export function useHandoff(gate: Qualified, selected: string, known: Summary) {
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
     let startedAt = lastStart.current?.key === key ? lastStart.current.at : -Infinity
-    let interval = HANDOFF_FLOOR_MS
+    let interval = lastStart.current?.key === key ? lastStart.current.interval : HANDOFF_FLOOR_MS
     let shown: PlanningHandoff | null = null
     let reading = false
     const live = () => !abort.signal.aborted && gateRef.current.current()
-    const publish = (value: HandoffState) => live() && setState({ key, value })
+    const publish = (value: HandoffState) => live() && setState({ observation, value })
     function schedule(delay: number) {
       clearTimeout(timer)
       timer = setTimeout(() => void read(), Math.max(0, delay))
@@ -49,7 +50,7 @@ export function useHandoff(gate: Qualified, selected: string, known: Summary) {
       if (!live() || reading) return
       reading = true
       startedAt = Date.now()
-      lastStart.current = { key, at: startedAt }
+      lastStart.current = { key, at: startedAt, interval }
       try {
         const reply = await readPlanningHandoff(gateRef.current.owner, selected, abort.signal)
         if (!live()) return
@@ -61,9 +62,10 @@ export function useHandoff(gate: Qualified, selected: string, known: Summary) {
         if (accepted) {
           shown = accepted.view
           interval = Math.max(HANDOFF_FLOOR_MS, shown.min_read_interval_ms)
+          lastStart.current.interval = interval
           publish({
             status: 'ready',
-            view: shown,
+            view: expanded ? shown : null,
             stale: false,
             parentAhead: accepted.parentAhead,
           })
@@ -74,11 +76,11 @@ export function useHandoff(gate: Qualified, selected: string, known: Summary) {
           publish({ status: 'hidden', view: null, stale: false, parentAhead: false })
           return
         }
-        if (shown) publish({ status: 'ready', view: shown, stale: true, parentAhead: false })
+        if (shown) publish({ status: 'ready', view: expanded ? shown : null, stale: true, parentAhead: false })
       } finally {
         reading = false
       }
-      if (live()) schedule(due())
+      if (live() && (expanded || !shown)) schedule(due())
     }
     kick.current = () => {
       // The feed advanced the parent: read at the earliest moment the floor allows.
@@ -92,6 +94,6 @@ export function useHandoff(gate: Qualified, selected: string, known: Summary) {
       kick.current = null
     }
     // `key` covers the principal and the selection; `gate` is read through its ref.
-  }, [selected, key])
-  return state?.key === key ? state.value : initial
+  }, [selected, key, expanded, observation])
+  return state?.observation === observation ? state.value : initial
 }

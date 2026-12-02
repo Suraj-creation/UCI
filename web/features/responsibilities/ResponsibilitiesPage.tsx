@@ -550,10 +550,10 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                           readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail} startDisabled={controlDisabled} />
                       </EvaluationTool>
                       <EvaluationTool kind="planning" open={requestedTool === 'planning'} onChoose={chooseTool}>
-                        <PlanningHandoffSection gate={gate} record={detail.record} />
+                        <PlanningHandoffSection gate={gate} record={detail.record} expanded={requestedTool === 'planning'} />
                       </EvaluationTool>
                       <EvaluationTool kind="usage" open={requestedTool === 'usage'} onChoose={chooseTool}>
-                        <AccountingSection gate={gate} record={detail.record} />
+                        <AccountingSection gate={gate} record={detail.record} expanded={requestedTool === 'usage'} />
                       </EvaluationTool>
                       <EvaluationTool kind="actions" open={requestedTool === 'actions' || (!requestedTool && uuid(intent))} onChoose={chooseTool}>
                       <ExactReview

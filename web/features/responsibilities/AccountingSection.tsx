@@ -125,10 +125,10 @@ function Attempt({ attempt }: { attempt: AccountingAttempt }) {
     </li>
   )
 }
-export function AccountingSection({ gate, record }: { gate: Qualified; record: Summary }) {
+export function AccountingSection({ gate, record, expanded = true }: { gate: Qualified; record: Summary; expanded?: boolean }) {
   const { t, i18n } = useTranslation()
   const stringsReady = useAccountingStrings()
-  const { status, view, stale, parentAhead } = useAccounting(gate, record.responsibility_id, record)
+  const { status, view, stale, parentAhead } = useAccounting(gate, record.responsibility_id, record, expanded)
   if (!stringsReady || status === 'hidden') return null
   if (view?.protocol_version === '1.1')
     return <CombinedAccountingSection view={view} stale={stale} parentAhead={parentAhead} />
