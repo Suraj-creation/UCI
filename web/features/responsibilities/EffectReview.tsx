@@ -222,7 +222,7 @@ export function EffectReview({
       aria-label={t(P + 'exactReview')}
       data-testid="effect-review"
     >
-      <h4 ref={heading} tabIndex={-1} className="text-sm font-medium">{t(P + 'exactReview')}</h4>
+      <h4 ref={heading} tabIndex={-1} className="font-serif text-xl font-semibold leading-tight outline-offset-4">{t(P + 'exactReview')}</h4>
       {d.historical && <InlineAlert>{t(P + 'historicalNote')}</InlineAlert>}
       {outboundRefused && (
         <InlineAlert tone="warning">
@@ -276,43 +276,11 @@ export function EffectReview({
           </Button>
         </InlineAlert>
       )}
-      <section ref={permissionRecord} tabIndex={-1} aria-label={t(P + 'actionPermission')} className="outline-offset-4">
-        <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-          <Fact label={t(P + 'permissionName')}>{p.name}</Fact>
-          <Fact label={t(P + 'permissionVersion')}>{p.version}</Fact>
-          <Fact label={t(P + 'permissionIdentity')}>{p.permission_id}</Fact>
-          <Fact label={t(P + 'intentIdentity')}>{d.intent.intent_id}</Fact>
-          <Fact label={t(P + 'actionVersion')}>{savedIdentity?.generation ?? d.intent.generation}</Fact>
-          {!a && savedIdentity && (
-            <>
-              <Fact label={t(P + 'actionIdentity')}>{savedIdentity.action_id}</Fact>
-              <Fact label={t(P + 'digest')}>{savedIdentity.digest}</Fact>
-            </>
-          )}
-          <Fact label={t(P + (p.operation === 'message.send' ? 'approvedRecipient' : 'target'))}>{p.target}</Fact>
-          {p.audience && <Fact label={t(P + 'audience')}>{p.audience}</Fact>}
-          <Fact label={t(P + 'forwardDeadline')}>{format(p.forward_expires_at)}</Fact>
-          <Fact label={t(P + 'recoveryDeadline')}>{format(p.recovery_expires_at)}</Fact>
-        </dl>
-      </section>
       {!forward && availability !== 'permission_refused' && <InlineAlert tone="warning">{t(P + 'forwardStopped')}</InlineAlert>}
       {!recovery && <InlineAlert tone="warning">{t(P + 'recoveryStopped')}</InlineAlert>}
       {a && (
-        <>
-          <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-            <Fact label={t(P + 'account')}>{a.payload.account_id}</Fact>
-            <Fact label={t(P + 'workspace')}>{a.payload.workspace_id}</Fact>
-            <Fact label={t(P + 'parentIdentity')}>{a.payload.responsibility_id}</Fact>
-            <Fact label={t(P + 'storeIdentity')}>{a.payload.store_epoch}</Fact>
-            <Fact label={t(P + 'scopeVersion')}>{a.payload.scope_version}</Fact>
-            <Fact label={t(P + 'actionIdentity')}>{a.action_id}</Fact>
-            <Fact label={t(P + 'provider')}>{a.payload.provider}</Fact>
-            <Fact label={t(P + 'catalogue')}>{a.payload.catalogue_version}</Fact>
-            <Fact label={t(P + 'schemaVersion')}>{a.payload.schema_version}</Fact>
-            <Fact label={t(P + 'actionPermissionVersion')}>{a.payload.permission_version}</Fact>
-            <Fact label={t(P + 'digest')}>{a.digest}</Fact>
-          </dl>
-          <p ref={savedAction} tabIndex={-1} className="text-sm font-medium outline-offset-4">
+        <section className="space-y-3 rounded-lg border border-border bg-muted/25 p-4">
+          <p ref={savedAction} tabIndex={-1} className="text-base font-semibold outline-offset-4">
             {classroomShare ? t('classroomWorksheet.approveShare') : calendar ? t('Study session') : t(
               P +
                 (a.payload.operation === 'message.send'
@@ -320,6 +288,10 @@ export function EffectReview({
                   : 'documentOperation')
             )}
           </p>
+          <dl className="grid min-w-0 gap-3 border-b border-border pb-3 sm:grid-cols-2">
+            <Fact label={t(P + (p.operation === 'message.send' ? 'approvedRecipient' : 'target'))}>{p.target}</Fact>
+            {p.audience && <Fact label={t(P + 'audience')}>{p.audience}</Fact>}
+          </dl>
           <dl className="space-y-3">
             {a.payload.operation === 'message.send' ? (
               <>
@@ -360,7 +332,44 @@ export function EffectReview({
               </>
             )}
           </dl>
-        </>
+        </section>
+      )}
+      <section ref={permissionRecord} tabIndex={-1} aria-label={t(P + 'actionPermission')} className="outline-offset-4">
+        <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <Fact label={t(P + 'permissionName')}>{p.name}</Fact>
+          <Fact label={t(P + 'permissionVersion')}>{p.version}</Fact>
+          <Fact label={t(P + 'permissionIdentity')}>{p.permission_id}</Fact>
+          <Fact label={t(P + 'intentIdentity')}>{d.intent.intent_id}</Fact>
+          <Fact label={t(P + 'actionVersion')}>{savedIdentity?.generation ?? d.intent.generation}</Fact>
+          {!a && savedIdentity && (
+            <>
+              <Fact label={t(P + 'actionIdentity')}>{savedIdentity.action_id}</Fact>
+              <Fact label={t(P + 'digest')}>{savedIdentity.digest}</Fact>
+            </>
+          )}
+          {!a && <Fact label={t(P + (p.operation === 'message.send' ? 'approvedRecipient' : 'target'))}>{p.target}</Fact>}
+          {!a && p.audience && <Fact label={t(P + 'audience')}>{p.audience}</Fact>}
+          <Fact label={t(P + 'forwardDeadline')}>{format(p.forward_expires_at)}</Fact>
+          <Fact label={t(P + 'recoveryDeadline')}>{format(p.recovery_expires_at)}</Fact>
+        </dl>
+      </section>
+      {a && (
+        <details className="rounded-md border border-border px-3">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('Reference')}</summary>
+          <dl className="grid min-w-0 grid-cols-1 gap-3 border-t border-border py-3 sm:grid-cols-2">
+            <Fact label={t(P + 'account')}>{a.payload.account_id}</Fact>
+            <Fact label={t(P + 'workspace')}>{a.payload.workspace_id}</Fact>
+            <Fact label={t(P + 'parentIdentity')}>{a.payload.responsibility_id}</Fact>
+            <Fact label={t(P + 'storeIdentity')}>{a.payload.store_epoch}</Fact>
+            <Fact label={t(P + 'scopeVersion')}>{a.payload.scope_version}</Fact>
+            <Fact label={t(P + 'actionIdentity')}>{a.action_id}</Fact>
+            <Fact label={t(P + 'provider')}>{a.payload.provider}</Fact>
+            <Fact label={t(P + 'catalogue')}>{a.payload.catalogue_version}</Fact>
+            <Fact label={t(P + 'schemaVersion')}>{a.payload.schema_version}</Fact>
+            <Fact label={t(P + 'actionPermissionVersion')}>{a.payload.permission_version}</Fact>
+            <Fact label={t(P + 'digest')}>{a.digest}</Fact>
+          </dl>
+        </details>
       )}
       {!a && d.historical && <InlineAlert>{t(P + 'outboundSavedTextHidden')}</InlineAlert>}
       {!a && !d.historical && !attempt && !isOutboundHold(d.decision_availability) && (

@@ -14,8 +14,8 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, ArrowUpRight, ClipboardPlus, Mic } from "lucide-react";
-import PartnerAvatar from "@/components/partners/PartnerAvatar";
+import { ArrowUp, ArrowUpRight, ChevronDown, ClipboardPlus, Folder, Mic, SlidersHorizontal, UserRound } from "lucide-react";
+import styles from "./Companion.module.css";
 import { WorkspaceScopeLabel } from "@/components/workspaces/WorkspaceScopeLabel";
 import {
   useChatStateAdapter,
@@ -190,13 +190,13 @@ function TrackingActions({
     }
   }
   return (
-    <div className="space-y-2 border-t border-border pt-3">
-      <div className="space-y-0.5">
-        <p className="text-sm font-semibold">{t("responsibilities.title")}</p>
-        {canDraft && <p className="text-xs leading-5 text-muted-foreground">{t("companion.trackingHint")}</p>}
+    <div className={styles.tracking}>
+      <div>
+        <h3>{t("responsibilities.title")}</h3>
+        {canDraft && <p className={styles.note}>{t("companion.trackingHint")}</p>}
       </div>
       {failed && <InlineAlert tone="warning">{t("responsibilities.draftUnavailable")}</InlineAlert>}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className={styles.actions}>
         {canDraft && (
           <Button variant="secondary" className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]" disabled={busy} onClick={() => void draft(false)}>
             <ClipboardPlus aria-hidden className="size-4 shrink-0" />
@@ -617,7 +617,7 @@ function Panel({
       : null);
 
   return (
-    <div data-companion-dialog-owner={dialogOwner}>
+    <div data-companion-dialog-owner={dialogOwner} className={styles.shell}>
       <Dialog
         open
         title={t("companion.name")}
@@ -625,7 +625,7 @@ function Panel({
         closeLabel={t("companion.close")}
         onClose={minimize}
         size="md"
-        className="max-h-[calc(100dvh-2rem)] self-end pb-[env(safe-area-inset-bottom)] sm:ml-auto sm:max-w-[28rem] [&>header]:items-center [&>header]:px-4 [&>header]:py-2.5 [&>header_button]:min-h-11 [&>header_button]:min-w-11 [&>header+div]:px-4"
+        className={`${styles.panel} [&>header_button]:min-h-11 [&>header_button]:min-w-11`}
       >
         {!ready ? (
           <div className="flex flex-col gap-4">
@@ -637,34 +637,21 @@ function Panel({
             </div>
           </div>
         ) : (
-          <div className="flex min-w-0 flex-col gap-3.5">
-            <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-2">
-              <div className="flex min-w-0 items-center gap-2.5 sm:flex-1">
-              <PartnerAvatar
-                name={t("companion.name")}
-                color="var(--primary)"
-                size={30}
-              />
-              <div className="min-w-0">
-                <p className="break-words text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
-                  {conversationTitle}
-                </p>
-                <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  <WorkspaceScopeLabel workspace={rawWorkspace} />
-                </p>
-                {account && <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {t("responsibilities.ownerAccount", { name: account })}
-                </p>}
-                {chatPath === null ? (
-                  <p className="break-words text-xs leading-5 text-muted-foreground">
-                    {t("Continue in the workspace conversation")}
-                  </p>
-                ) : null}
+          <div className={styles.body}>
+            <div className={styles.context}>
+              <div className={styles.topicRow}>
+                <div className={styles.scope}>
+                  <span><Folder aria-hidden /><WorkspaceScopeLabel workspace={rawWorkspace} /></span>
+                  {account && <span><UserRound aria-hidden />{t("responsibilities.ownerAccount", { name: account })}</span>}
+                </div>
+                {editor.sessionId && ordinary && !needsNative && !editor.notice && openConversation}
               </div>
-              </div>
-              {editor.sessionId && ordinary && !needsNative && !editor.notice && (
-                <div className="ps-8 sm:ps-0">{openConversation}</div>
-              )}
+              <p className={styles.topic}>{conversationTitle}</p>
+              {chatPath === null ? (
+                <p className={styles.note}>
+                  {t("Continue in the workspace conversation")}
+                </p>
+              ) : null}
             </div>
             {!ordinary ? (
               <InlineAlert tone="info" action={openConversation}>
@@ -673,8 +660,9 @@ function Panel({
             ) : (
               <>
                 {shownReply ? (
-                  <div className="max-h-36 min-w-0 overflow-y-auto rounded-lg bg-muted/60 px-3 py-2.5">
-                    <p className="whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
+                  <div className={styles.reply}>
+                    <p>{t("Response")}</p>
+                    <p className={styles.replyText}>
                       {shownReply.content}
                     </p>
                   </div>
@@ -684,163 +672,157 @@ function Panel({
                     {t("companion.scheduleLocation")}
                   </InlineAlert>
                 )}
-                {editor.sessionId && chatPath && shownReply?.id && shownReply.id > 0 && (
-                  <KeepPlaceButton key={shownReply.id} workspace={rawWorkspace} place={{
-                    kind: "conversation", id: editor.sessionId, message_id: shownReply.id,
-                    branch_id: tail?.id && tail.id > 0 ? tail.id : undefined, view: "companion",
-                  }} />
-                )}
-                {reply ? (
-                  access.companion.tts ? (
-                    <div className="flex flex-wrap gap-2">
-                      {speech.state === "idle" ? (
-                        <Button
-                          variant="secondary"
-                          className="min-h-11"
-                          disabled={busy !== null || capturing}
-                          onClick={() => void play()}
-                        >
-                          {t("Play aloud")}
-                        </Button>
+                <div className={styles.readerTools}>
+                  {editor.sessionId && chatPath && shownReply?.id && shownReply.id > 0 && (
+                    <KeepPlaceButton key={shownReply.id} workspace={rawWorkspace} place={{
+                      kind: "conversation", id: editor.sessionId, message_id: shownReply.id,
+                      branch_id: tail?.id && tail.id > 0 ? tail.id : undefined, view: "companion",
+                    }} />
+                  )}
+                  {reply ? (
+                    access.companion.tts ? (
+                      <div className="flex flex-wrap gap-2">
+                        {speech.state === "idle" ? (
+                          <Button
+                            variant="secondary"
+                            className="min-h-11"
+                            disabled={busy !== null || capturing}
+                            onClick={() => void play()}
+                          >
+                            {t("Play aloud")}
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="secondary"
+                            className="min-h-11"
+                            onClick={speech.stop}
+                          >
+                            {t("Stop audio")}
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs leading-5 text-muted-foreground">
+                        {t("Speech playback is unavailable for this account")}
+                      </p>
+                    )
+                  ) : null}
+                </div>
+                <div className={styles.composer}>
+                  <label>
+                    <span className="sr-only">{t("Message draft")}</span>
+                    <textarea
+                      data-autofocus
+                      rows={2}
+                      placeholder={t("How can I help you today?")}
+                      value={editor.draft}
+                      onChange={(event) => {
+                        const draft = event.target.value;
+                        setEditor((prev) => ({
+                          ...prev,
+                          draft,
+                          revision: prev.revision + 1,
+                        }));
+                      }}
+                    />
+                  </label>
+                  <div className={styles.toolbar}>
+                    <label className={styles.model}>
+                      <span className="sr-only">{t("Conversation model")}</span>
+                      <SlidersHorizontal aria-hidden />
+                      <select
+                        className="min-h-11"
+                        title={model ? `${model.model_name} · ${model.profile_name}` : t("Choose a model")}
+                        value={choice ?? ""}
+                        onChange={(event) =>
+                          setEditor((prev) => ({
+                            ...prev,
+                            choice: event.target.value,
+                          }))
+                        }
+                      >
+                        <option value="">{t("Choose a model")}</option>
+                        {access.options.map((row) => (
+                          <option key={pairId(row)} value={pairId(row)}>
+                            {row.model_name + " · " + row.profile_name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown aria-hidden />
+                    </label>
+                    {access.companion.stt && recorderSupported ? (
+                      capturing ? (
+                        <>
+                          <Button
+                            variant="ghost"
+                            className="min-h-11"
+                            onClick={recorder.discard}
+                          >
+                            {t("Discard recording")}
+                          </Button>
+                          {recorder.state === "recording" ? (
+                            <Button
+                              variant="secondary"
+                              className="min-h-11"
+                              onClick={recorder.stop}
+                            >
+                              {t("Finish and transcribe")}
+                            </Button>
+                          ) : null}
+                        </>
                       ) : (
                         <Button
                           variant="secondary"
                           className="min-h-11"
-                          onClick={speech.stop}
+                          disabled={busy !== null}
+                          onClick={() => void record()}
                         >
-                          {t("Stop audio")}
+                          <Mic aria-hidden className="size-4 shrink-0" />
+                          {t("Record a message")}
                         </Button>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-xs leading-5 text-muted-foreground">
-                      {t("Speech playback is unavailable for this account")}
-                    </p>
-                  )
-                ) : null}
-                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
-                  {t("Message draft")}
-                  <textarea
-                    data-autofocus
-                    rows={2}
-                    className="min-h-16 w-full min-w-0 resize-y rounded-xl border border-input bg-background px-3 py-2 text-base leading-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
-                    value={editor.draft}
-                    onChange={(event) => {
-                      const draft = event.target.value;
-                      setEditor((prev) => ({
-                        ...prev,
-                        draft,
-                        revision: prev.revision + 1,
-                      }));
-                    }}
-                  />
-                </label>
-                <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-                  {t("Conversation model")}
-                  <select
-                    className="min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
-                    value={choice ?? ""}
-                    onChange={(event) =>
-                      setEditor((prev) => ({
-                        ...prev,
-                        choice: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">{t("Choose a model")}</option>
-                    {access.options.map((row) => (
-                      <option key={pairId(row)} value={pairId(row)}>
-                        {row.model_name + " · " + row.profile_name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {!access.companion.stt ? (
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    {t("Recording is unavailable for this account")}
-                  </p>
-                ) : !recorderSupported ? (
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    {t("Recording is unavailable in this browser")}
-                  </p>
-                ) : null}
-                {needsNative ? (
-                  <InlineAlert tone="warning" action={openConversation}>
-                    {t("Open the conversation to check this message")}
-                  </InlineAlert>
-                ) : editor.notice ? (
-                  <InlineAlert tone="info" action={openConversation}>
-                    {t(editor.notice)}
-                  </InlineAlert>
-                ) : null}
-                {error ? <InlineAlert tone="danger">{t(error)}</InlineAlert> : null}
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  {access.companion.stt && recorderSupported ? (
-                    capturing ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          className="min-h-11"
-                          onClick={recorder.discard}
-                        >
-                          {t("Discard recording")}
-                        </Button>
-                        {recorder.state === "recording" ? (
-                          <Button
-                            variant="secondary"
-                            className="min-h-11"
-                            onClick={recorder.stop}
-                          >
-                            {t("Finish and transcribe")}
-                          </Button>
-                        ) : null}
-                      </>
-                    ) : (
+                      )
+                    ) : null}
+                    {binding?.phase === "running" && binding.turnId ? (
                       <Button
                         variant="secondary"
                         className="min-h-11"
-                        disabled={busy !== null}
-                        onClick={() => void record()}
+                        disabled={
+                          busy !== null ||
+                          cancelState === "requested" ||
+                          cancelState === "acknowledged"
+                        }
+                        onClick={() => void cancel()}
                       >
-                        <Mic aria-hidden className="size-4 shrink-0" />
-                        {t("Record a message")}
+                        {t("Cancel response")}
                       </Button>
-                    )
-                  ) : null}
-                  {binding?.phase === "running" && binding.turnId ? (
+                    ) : null}
                     <Button
-                      variant="secondary"
-                      className="min-h-11"
+                      className={`${styles.send} min-h-11`}
                       disabled={
                         busy !== null ||
-                        cancelState === "requested" ||
-                        cancelState === "acknowledged"
+                        !editor.draft.trim() ||
+                        !selection ||
+                        needsNative ||
+                        capturing ||
+                        state.isStreaming ||
+                        editor.tracked?.status === "sending"
                       }
-                      onClick={() => void cancel()}
+                      onClick={() => void send()}
                     >
-                      {t("Cancel response")}
+                      {t("Send")}
+                      <ArrowUp aria-hidden className="size-4 shrink-0" />
                     </Button>
-                  ) : null}
-                  <Button
-                    className="min-h-11"
-                    disabled={
-                      busy !== null ||
-                      !editor.draft.trim() ||
-                      !selection ||
-                      needsNative ||
-                      capturing ||
-                      state.isStreaming ||
-                      editor.tracked?.status === "sending"
-                    }
-                    onClick={() => void send()}
-                  >
-                    {t("Send")}
-                    <ArrowUp aria-hidden className="size-4 shrink-0" />
-                  </Button>
+                  </div>
                 </div>
+                {needsNative ? (
+                  <InlineAlert tone="warning" action={openConversation}>{t("Open the conversation to check this message")}</InlineAlert>
+                ) : editor.notice ? (
+                  <InlineAlert tone="info" action={openConversation}>{t(editor.notice)}</InlineAlert>
+                ) : null}
+                {error && <InlineAlert tone="danger">{t(error)}</InlineAlert>}
               </>
             )}
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <div className={styles.status}>
               <p
                 role="status"
                 aria-live="polite"
@@ -850,6 +832,9 @@ function Panel({
                 {model ? " · " + model.model_name : ""}
               </p>
               {editor.draft.trim() && <p className="text-xs leading-5 text-muted-foreground">{t("companion.draftLocal")}</p>}
+              {ordinary && (!access.companion.stt || !recorderSupported) && (
+                <p>{t(!access.companion.stt ? "Recording is unavailable for this account" : "Recording is unavailable in this browser")}</p>
+              )}
             </div>
             {principal.startsWith("user:") && !auth.learningPolicy && !access.companion.learningRestricted ? (
               <>

@@ -647,6 +647,29 @@ it('renders the waiting blocker, immutable accepted scope, version labels, and d
   expect(h.posts).toHaveLength(0)
 })
 
+it('closes the current work tool without discarding its workspace or pinned action', async () => {
+  const h = await selected(detail())
+  const url = new URL(window.location.href)
+  url.searchParams.set('view', 'tools')
+  url.searchParams.set('intent', commandId)
+  window.history.replaceState(null, '', url)
+  const renderCurrent = () => act(async () => {
+    h.view.rerender(<I18nextProvider i18n={language}><ResponsibilitiesRoute /></I18nextProvider>)
+  })
+  await renderCurrent()
+  const actions = screen.getByText(text('responsibilities.tools.actions'), { selector: 'summary span[id]' }).closest('summary')!
+  expect(actions.parentElement).toHaveAttribute('open')
+  fireEvent.click(actions)
+  await renderCurrent()
+  expect(actions.parentElement).not.toHaveAttribute('open')
+  expect(new URLSearchParams(window.location.search).get('intent')).toBe(commandId)
+  expect(new URLSearchParams(window.location.search).get('dt_workspace')).toBe('ws_test')
+  fireEvent.click(actions)
+  await renderCurrent()
+  expect(actions.parentElement).toHaveAttribute('open')
+  expect(h.posts).toHaveLength(0)
+})
+
 it('shows the latest accepted scope beside the retained revision and requires deliberate version rebinding', async () => {
   const h = await selected(detail(), 'rejected')
   fireEvent.click(screen.getByRole('button', { name: text('responsibilities.revise') }))

@@ -15,7 +15,8 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import PartnerAvatar from "@/components/partners/PartnerAvatar";
+import { ArrowUpRight, Folder, MessageCircle } from "lucide-react";
+import styles from "./Companion.module.css";
 import { WorkspaceScopeLabel } from "@/components/workspaces/WorkspaceScopeLabel";
 import type { AuthStatusState } from "@/hooks/useAuthStatus";
 import {
@@ -367,55 +368,53 @@ function EligibleHost({
           onClick={() => {
             void act(false);
           }}
-          className="min-h-11 min-w-11 rounded-full px-3"
+          className={styles.launcher}
         >
-          <PartnerAvatar
-            name={t("companion.name")}
-            color="var(--primary)"
-            size={26}
-          />
+          <span aria-hidden className={styles.mark} />
           <span>{t("companion.name")}</span>
+          <MessageCircle aria-hidden />
         </Button>
       ) : null}
       {mode === "workspace" ? (
         children
       ) : open && !obscured ? (
-        <div data-companion-dialog-owner={dialogOwner}>
+        <div data-companion-dialog-owner={dialogOwner} className={styles.shell}>
           <Dialog
             open={open}
             title={t("companion.name")}
             closeLabel={t("companion.close")}
             onClose={minimize}
             size="sm"
-            className="max-h-[calc(100dvh-2rem)] pb-[env(safe-area-inset-bottom)] [&>header_button]:min-h-11 [&>header_button]:min-w-11"
+            className={styles.panel}
           >
-            <div className="mb-3 space-y-1 rounded-lg border border-border px-3 py-2 text-sm">
-              <p className="font-medium">{t("New conversation")}</p>
-              <p className="text-muted-foreground [overflow-wrap:anywhere]">
-                <WorkspaceScopeLabel workspace={access.companion.requestedWorkspace} />
+            <div className={styles.handoff}>
+              <div className={styles.context}>
+                <p className={styles.scope}><span><Folder aria-hidden /><WorkspaceScopeLabel workspace={access.companion.requestedWorkspace} /></span></p>
+                <p className={styles.topic}>{t("New conversation")}</p>
+              </div>
+              <p>
+                {t("companion.handoffDescription")}
               </p>
-            </div>
-            <p className="text-sm leading-6 text-muted-foreground">
-              {t("companion.handoffDescription")}
-            </p>
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <Button
-                variant="secondary"
-                className="min-h-11"
-                onClick={minimize}
-              >
-                {t("companion.close")}
-              </Button>
-              <Button
-                className="min-h-11"
-                disabled={pending}
-                aria-busy={pending || undefined}
-                onClick={() => {
-                  void act(true);
-                }}
-              >
-                {t("companion.openConversation")}
-              </Button>
+              <div className={styles.handoffActions}>
+                <Button
+                  variant="secondary"
+                  className="min-h-11"
+                  onClick={minimize}
+                >
+                  {t("companion.close")}
+                </Button>
+                <Button
+                  className="min-h-11"
+                  disabled={pending}
+                  aria-busy={pending || undefined}
+                  onClick={() => {
+                    void act(true);
+                  }}
+                >
+                  {t("companion.openConversation")}
+                  <ArrowUpRight aria-hidden size={16} />
+                </Button>
+              </div>
             </div>
           </Dialog>
         </div>
@@ -532,14 +531,14 @@ export function ConversationUnavailable() {
   const host = useCompanionHost();
   if (!host.open) return null;
   return (
-    <div data-companion-dialog-owner={host.dialogOwner}>
+    <div data-companion-dialog-owner={host.dialogOwner} className={styles.shell}>
       <Dialog
         open
         title={t("companion.name")}
         closeLabel={t("companion.close")}
         onClose={host.minimize}
         size="sm"
-        className="max-h-[calc(100dvh-2rem)] pb-[env(safe-area-inset-bottom)] [&>header_button]:min-h-11 [&>header_button]:min-w-11"
+        className={styles.panel}
       >
         <p className="text-sm leading-6 text-muted-foreground">
           {t("companion.handoffDescription")}

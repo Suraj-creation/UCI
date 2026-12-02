@@ -84,20 +84,22 @@ export function EffectsSection({
       )}
       {view && (
         <>
-          <p className="break-words text-xs text-muted-foreground">
+          <details className="text-xs text-muted-foreground">
+            <summary className="min-h-11 w-fit cursor-pointer rounded-sm py-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {t(P + 'versions', {
+                record: view.parent.record_version,
+                scope: view.parent.scope_version,
+                control: view.parent.control_version,
+              })}
+            </summary>
+          <p className="mb-2 break-words [overflow-wrap:anywhere]">
             {t(P + 'context', {
               account: gate.availability.principal_id,
               workspace: gate.owner.workspace,
               parent: record.responsibility_id,
             })}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {t(P + 'versions', {
-              record: view.parent.record_version,
-              scope: view.parent.scope_version,
-              control: view.parent.control_version,
-            })}
-          </p>
+          </details>
           {controller.stale && (
             <InlineAlert
               tone="warning"

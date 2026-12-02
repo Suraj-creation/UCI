@@ -6,7 +6,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ArrowUpRight, ChevronRight, CirclePause, ClipboardCheck, FileCheck2, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ChevronRight, CirclePause, ClipboardCheck, Folder, Inbox as InboxIcon, ListChecks, Plus, ReceiptText } from 'lucide-react'
 import type { SchemaResponsibilityDetail, SchemaSnapshot } from '@/contracts/generated/api'
 import { FeaturePage, PageHeader, PAGE_SECTION_TITLE_CLASS } from '@/components/layout/FeaturePage'
 import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel'
@@ -26,6 +26,7 @@ import { EmptyEvaluationTools, EvaluationTool, isEvaluationTool, type Evaluation
 import { useAvailability, type Qualified } from './useAvailability'
 import { admissionPhaseLabel, canReadOriginalReceipt, useLifecycle } from './useLifecycle'
 import { uuid, type Summary } from './model'
+import styles from './Responsibilities.module.css'
 
 const ExactReview = dynamic(() => import('./EffectsSection').then(module => module.EffectsSection))
 const OccurrencesSection = dynamic(() => import('./OccurrencesSection'))
@@ -45,7 +46,7 @@ const viewNames = {
   outputs: 'responsibilities.outputsView',
   tools: 'responsibilities.toolsView',
 } as const
-const detailLinkClass = 'inline-flex min-h-11 min-w-0 items-center justify-center rounded-lg px-2 text-center text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm'
+const detailLinkClass = 'inline-flex min-h-11 min-w-0 items-center border-b-2 border-transparent px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-[current=page]:border-primary aria-[current=page]:text-foreground sm:px-3'
 
 const historyKeys: Record<string, string> = {
   tracking_accepted: 'accepted',
@@ -155,15 +156,16 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
   const controlDisabled =
     baseDisabled || lifecycle.loadingDetail || lifecycle.pending.some(p => p.target_id === selected)
   const admitDisabled = baseDisabled || lifecycle.pending.some(p => p.operation === 'admit')
-  function chooseTool(tool: EvaluationToolKind) {
+  function chooseTool(tool: EvaluationToolKind | null) {
     if (!gate.current()) return
     const location = new URL(window.location.href)
     const currentView = location.searchParams.get('view')
     if (location.pathname !== '/responsibilities' || location.searchParams.get('responsibility') !== selected ||
-      (currentView !== 'tools' && !(currentView === null && uuid(location.searchParams.get('intent')))) ||
-      location.searchParams.get('tool') === tool) return
+      (currentView !== 'tools' && !(currentView === null && uuid(location.searchParams.get('intent'))))) return
     location.searchParams.set('view', 'tools')
-    location.searchParams.set('tool', tool)
+    if (tool) location.searchParams.set('tool', tool)
+    else if (uuid(location.searchParams.get('intent'))) location.searchParams.set('tool', 'none')
+    else location.searchParams.delete('tool')
     window.history.replaceState(null, '', location.pathname + location.search)
   }
   useEffect(() => () => {
@@ -250,13 +252,12 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
   }, [admitDisabled, draftHint, gate, inboxOpen, selected])
   return (
     <FeaturePage>
-      <div className={selected ? 'sr-only sm:not-sr-only' : undefined}>
-      <PageHeader
+      {!selected && <PageHeader
         title={t(inboxOpen ? 'responsibilitiesInbox.title' : 'responsibilities.title')}
-        description={!selected && t(inboxOpen ? 'responsibilitiesInbox.intro' : 'responsibilities.intro')}
-        meta={<span className="max-w-full rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]"><WorkspaceScopeLabel workspace={gate.owner.workspace} /></span>}
+        description={t(inboxOpen ? 'responsibilitiesInbox.intro' : 'responsibilities.intro')}
+        meta={<span className="inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]"><Folder aria-hidden className="size-3.5 shrink-0" /><WorkspaceScopeLabel workspace={gate.owner.workspace} /></span>}
         action={
-          !gate.availability.read_only && !inboxOpen && !selected && (
+          !gate.availability.read_only && !inboxOpen && (
             <Button
               className="min-h-11 max-w-full whitespace-normal"
               disabled={admitDisabled}
@@ -267,19 +268,37 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
             </Button>
           )
         }
-      />
-      </div>
-      <nav aria-label={t('responsibilitiesInbox.navigation')} className="mb-5 flex min-w-0 flex-wrap gap-x-5 border-b border-border">
+      />}
+      {selected ? (
+        <nav aria-label={t('responsibilitiesInbox.navigation')} className="mb-5 flex min-w-0 flex-wrap items-center justify-between gap-x-3 border-b border-border">
+          <Link href={fromInbox ? inboxHref : href(null)} prefetch={false}
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+            {t(fromInbox ? 'responsibilitiesInbox.backToInbox' : 'responsibilities.backToList')}
+          </Link>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              <Folder aria-hidden className="size-3.5 shrink-0" />
+              <WorkspaceScopeLabel workspace={gate.owner.workspace} />
+            </span>
+            <Link href={fromInbox ? href(null) : inboxHref} prefetch={false}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {fromInbox ? <><ListChecks aria-hidden className="size-4" /><span className="sr-only sm:not-sr-only">{t('responsibilities.title')}</span></> :
+                <><InboxIcon aria-hidden className="size-4" />{t('responsibilitiesInbox.title')}</>}
+            </Link>
+          </div>
+        </nav>
+      ) : <nav aria-label={t('responsibilitiesInbox.navigation')} className="mb-5 flex min-w-0 flex-wrap gap-x-5 border-b border-border">
         {[
           { label: t('responsibilities.title'), target: href(null), active: !inboxOpen && !fromInbox },
           { label: t('responsibilitiesInbox.title'), target: inboxHref, active: inboxOpen || fromInbox },
         ].map(entry => (
           <Link key={entry.target} href={entry.target} prefetch={false} aria-current={entry.active ? 'page' : undefined}
             className="inline-flex min-h-11 items-center border-b-2 border-transparent px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none aria-[current=page]:border-primary aria-[current=page]:text-foreground">
-            {entry.label}
+            {entry.target === inboxHref ? <InboxIcon aria-hidden className="me-2 size-4" /> : <ListChecks aria-hidden className="me-2 size-4" />}{entry.label}
           </Link>
         ))}
-      </nav>
+      </nav>}
       <div className="mb-4 space-y-2">
         {gate.availability.read_only && (
           <InlineAlert>{t('responsibilities.inspectionOnly')}</InlineAlert>
@@ -359,7 +378,7 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
             selected ? 'grid min-w-0 gap-6 xl:grid-cols-[minmax(12rem,15.5rem)_minmax(0,1fr)] xl:gap-9' : ''
           }
         >
-          <div ref={listRoot} className={selected ? 'hidden min-w-0 xl:block' : 'min-w-0'}>
+          <div ref={listRoot} className={`${styles.list} ${selected ? 'hidden min-w-0 xl:block' : 'min-w-0'}`}>
             {!cut.records.length && (
               <EmptyState
                 title={t('responsibilities.emptyTitle')}
@@ -367,7 +386,17 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                 icon={<ClipboardCheck aria-hidden className="size-5" />}
               />
             )}
-            <ul className={cut.records.length ? 'divide-y divide-border overflow-hidden rounded-xl border border-border' : undefined}>
+            {selected && cut.records.length > 0 && (
+              <p className="mb-2 px-3 text-sm font-semibold">{t('responsibilities.title')}</p>
+            )}
+            {!selected && cut.records.length > 0 && (
+              <div aria-hidden="true" className={`${styles.columns} px-3 pb-2 text-xs font-medium text-muted-foreground sm:px-4`}>
+                <span>{t('responsibilitiesInbox.responsibility')}</span>
+                <span>{t('Status')}</span>
+                <span>{t('Updated')}</span>
+              </div>
+            )}
+            <ul className={cut.records.length ? 'divide-y divide-border border-y border-border' : undefined}>
               {cut.records.map(record => (
                 <li key={record.responsibility_id}>
                   <Link
@@ -385,18 +414,17 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                     }}
                     aria-current={record.responsibility_id === selected ? 'page' : undefined}
                     aria-label={t('responsibilities.openDetail', { title: record.title })}
-                      className="group flex min-h-16 min-w-0 items-center gap-3 px-3 py-3 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none aria-[current=page]:bg-muted sm:px-4"
+                    className={`${styles.row} group min-h-16 min-w-0 px-3 py-3.5 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none aria-[current=page]:bg-muted sm:px-4`}
                   >
-                    <span className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-2 [overflow-wrap:anywhere]">
-                      <span className="min-w-0 space-y-1">
-                        <span className="block font-semibold">{record.title}</span>
-                        <time className="block text-xs text-muted-foreground" dateTime={record.updated_at}>
-                        {t('responsibilities.updatedAt', { date: new Date(record.updated_at).toLocaleDateString(i18n.language) })}
-                        </time>
-                      </span>
-                      <StatusChip tone={record.state === 'waiting' || record.state === 'paused' ? 'warning' : 'neutral'} className="max-w-full leading-4">{t('responsibilities.' + stateKey(record))}</StatusChip>
+                    <span className={`${styles.title} min-w-0 text-[0.9375rem] font-semibold leading-snug [overflow-wrap:anywhere]`}>{record.title}</span>
+                    <span className={styles.facts}>
+                      <StatusChip tone={record.state === 'waiting' || record.state === 'paused' ? 'warning' : 'neutral'} className={`${styles.state} max-w-full leading-4`}>{t('responsibilities.' + stateKey(record))}</StatusChip>
+                      <time className={`${styles.date} text-xs text-muted-foreground`} dateTime={record.updated_at}>
+                        <span className={styles.dateLabel}>{t('Updated')}{' '}</span>
+                        {new Date(record.updated_at).toLocaleDateString(i18n.language, { dateStyle: 'medium' })}
+                      </time>
                     </span>
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground rtl:rotate-180" />
+                    <ChevronRight aria-hidden className={`${styles.arrow} size-4 shrink-0 text-muted-foreground group-hover:text-foreground rtl:rotate-180`} />
                   </Link>
                 </li>
               ))}
@@ -404,19 +432,6 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
           </div>
           {selected && (
             <section className="min-w-0 space-y-5" aria-label={t('responsibilities.currentScope')}>
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
-              <Link
-                href={fromInbox ? inboxHref : href(null)}
-                prefetch={false}
-                className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-                {t(fromInbox ? 'responsibilitiesInbox.backToInbox' : 'responsibilities.backToList')}
-              </Link>
-              <span className="max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere] sm:hidden">
-                <WorkspaceScopeLabel workspace={gate.owner.workspace} />
-              </span>
-              </div>
               {lifecycle.detailError && (
                 <InlineAlert
                   tone="warning"
@@ -433,9 +448,9 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
               {detail && (
                 <>
                   <header>
-                    <h2 className="max-w-[34ch] break-words font-serif text-2xl font-semibold leading-tight tracking-tight sm:text-3xl [overflow-wrap:anywhere]">
+                    <h1 className="max-w-[34ch] break-words font-serif text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-[2.125rem] [overflow-wrap:anywhere]">
                       {detail.scope.title}
-                    </h2>
+                    </h1>
                     <p className="mt-2 text-xs text-muted-foreground">
                       {t('responsibilities.recordVersion', {
                         version: detail.record.record_version,
@@ -460,7 +475,7 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                       </>
                     )}
                   </header>
-                  {!fromInbox && <nav aria-label={t('responsibilities.detailNavigation')} className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-muted/70 p-1 sm:grid-cols-4">
+                  {!fromInbox && <nav aria-label={t('responsibilities.detailNavigation')} className="flex min-w-0 flex-wrap gap-x-1 border-b border-border sm:gap-x-3">
                     {detailViews.map(section => {
                       const active = (computerFocus ? 'tools' : detailView) === section
                       return (
@@ -486,6 +501,20 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                     </InlineAlert>
                   )}
                   {overview && <div className="space-y-5">
+                    <section className="space-y-4 border-b border-border pb-5">
+                      <div className="space-y-1.5">
+                        <h2 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.outcomeLabel')}</h2>
+                        <p className="max-w-[68ch] whitespace-pre-wrap text-base leading-7 [overflow-wrap:anywhere]">{detail.scope.outcome}</p>
+                      </div>
+                      <div className="space-y-1.5">
+                        <h3 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.criteriaGroup')}</h3>
+                        <ul className="max-w-[72ch] list-disc space-y-1 ps-5 text-sm marker:text-muted-foreground">
+                          {detail.scope.completion_criteria.map((criterion, i) => (
+                            <li className="whitespace-pre-wrap ps-1 leading-6 [overflow-wrap:anywhere]" key={i}>{criterion}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </section>
                   <div role="status" className={`flex min-w-0 items-start gap-3 rounded-xl border px-4 py-3.5 ${detail.record.state === 'waiting' ? 'border-warning/20 bg-warning-surface text-warning-foreground' : 'border-border bg-muted/40'}`}>
                     <CirclePause aria-hidden className="mt-0.5 size-5 shrink-0 opacity-75" />
                     <div className="min-w-0 space-y-1">
@@ -506,29 +535,6 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                       }
                     />
                   )}
-                  <div className="space-y-5 rounded-xl border border-border px-4 py-4 sm:px-5">
-                  <div className="space-y-2">
-                    <h3 className={PAGE_SECTION_TITLE_CLASS}>
-                      {t('responsibilities.outcomeLabel')}
-                    </h3>
-                    <p className="max-w-[70ch] whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
-                      {detail.scope.outcome}
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className={PAGE_SECTION_TITLE_CLASS}>
-                      {t('responsibilities.criteriaGroup')}
-                    </h3>
-                    <ul className="divide-y divide-border rounded-lg bg-muted/40 text-sm">
-                      {detail.scope.completion_criteria.map((criterion, i) => (
-                        <li className="flex min-w-0 items-start gap-2.5 whitespace-pre-wrap px-3 py-2.5 leading-5 [overflow-wrap:anywhere]" key={i}>
-                          <FileCheck2 aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                          {criterion}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  </div>
                   </div>}
                   {computerFocus && <DesktopPlacement gate={gate} id={detail.record.responsibility_id} />}
                   {computerFocus && <ComputerSection
@@ -541,10 +547,10 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                   {tools && (
                     <section aria-label={t('responsibilities.toolsView')} className="space-y-4">
                       <div className="space-y-1">
-                        <h3 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.evaluationToolsTitle')}</h3>
+                        <h2 className="font-serif text-xl font-semibold leading-tight">{t('responsibilities.evaluationToolsTitle')}</h2>
                         <p className="max-w-[66ch] text-sm leading-5 text-muted-foreground">{t('responsibilities.evaluationToolsDescription')}</p>
                       </div>
-                      <div className="space-y-2">
+                      <div className="min-w-0">
                       <EvaluationTool kind="study" open={requestedTool === 'study'} onChoose={chooseTool}>
                         <U2Section gate={gate} record={detail.record}
                           readCurrent={lifecycle.readCurrent && !lifecycle.loadingDetail} startDisabled={controlDisabled} />
@@ -555,7 +561,7 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                       <EvaluationTool kind="usage" open={requestedTool === 'usage'} onChoose={chooseTool}>
                         <AccountingSection gate={gate} record={detail.record} expanded={requestedTool === 'usage'} />
                       </EvaluationTool>
-                      <EvaluationTool kind="actions" open={requestedTool === 'actions' || (!requestedTool && uuid(intent))} onChoose={chooseTool}>
+                      <EvaluationTool kind="actions" open={requestedTool === 'actions' || (toolParam === null && uuid(intent))} onChoose={chooseTool}>
                       <ExactReview
                         gate={gate}
                         record={detail.record}
@@ -612,34 +618,34 @@ function Workspace({ gate, ownerAccount, studyReviewScope, showOffers }: { gate:
                       writeDisabled={controlDisabled} focus={result} />
                   ) : <InlineAlert tone="warning">{t('responsibilitiesInbox.selectedResultUnavailable')}</InlineAlert>)}
                   {view === 'activity' && (
-                  <section className="space-y-2 rounded-xl border border-border px-4 py-4 sm:px-5">
-                    <h3 className={PAGE_SECTION_TITLE_CLASS}>{t('responsibilities.history')}</h3>
+                  <section className="space-y-4">
+                    <h2 className="font-serif text-xl font-semibold leading-tight">{t('responsibilities.history')}</h2>
                     {!detail.history.length && (
                       <p className="text-sm">{t('responsibilities.historyEmpty')}</p>
                     )}
-                    <ol className="divide-y divide-border">
+                    <ol className="ms-1.5 border-s border-border">
                       {detail.history.map(h => (
-                        <li key={h.transition_seq} className="space-y-1 py-3 text-sm">
-                          <p>
+                        <li key={h.transition_seq} className="relative min-w-0 space-y-1 pb-5 ps-5 text-sm last:pb-0 before:absolute before:-start-[4.5px] before:top-1.5 before:size-2 before:rounded-full before:border before:border-muted-foreground before:bg-background first:before:bg-muted-foreground">
+                          <p className="font-medium leading-5">
                             {historyKeys[h.reason]
                               ? t('responsibilities.' + historyKeys[h.reason])
                               : h.reason}
                           </p>
                           <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                            <time className="tabular-nums" dateTime={h.committed_at}>
+                              {new Date(h.committed_at).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'medium' })}
+                            </time>
                             <span>
                               {t('responsibilities.scopeVersion', { version: h.scope_version })}
                             </span>
-                            <time dateTime={h.committed_at}>
-                              {new Date(h.committed_at).toLocaleString(i18n.language)}
-                            </time>
                           </div>
                           {canReadOriginalReceipt(h) && (
                             <div className="space-y-1">
-                              <Button variant="ghost" className="min-h-11 px-1.5"
+                              <Button variant="ghost" className="min-h-11 gap-2 px-1 text-primary"
                                 disabled={!lifecycle.readCurrent || lifecycle.loadingDetail ||
                                   (lifecycle.originalReceipt?.commandId === h.command_id && lifecycle.originalReceipt.phase === 'checking')}
                                 onClick={() => void lifecycle.readOriginalReceipt(h)}>
-                                {t('responsibilities.openOriginalReceipt')}
+                                <ReceiptText aria-hidden className="size-4" />{t('responsibilities.openOriginalReceipt')}
                               </Button>
                               {lifecycle.originalReceipt?.commandId === h.command_id && lifecycle.readCurrent && (
                                 <InlineAlert title={t(

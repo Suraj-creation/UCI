@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { ArrowRight, ClipboardCheck, FileText, ReceiptText, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { scopedUrl } from '@/lib/workspace-scope'
 import { offersInboxHref } from '@/features/learning-offers/model'
@@ -288,10 +289,10 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
   }
   return (
     <section ref={section} tabIndex={-1} aria-label={t('responsibilitiesInbox.title')} className="space-y-4 outline-offset-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <div role="group" aria-label={t('responsibilitiesInbox.filter')} className="flex min-w-0 flex-wrap gap-1 rounded-xl bg-muted/70 p-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border pb-3">
+        <div role="group" aria-label={t('responsibilitiesInbox.filter')} className="flex min-w-0 flex-wrap gap-0.5 rounded-lg bg-muted p-1">
           {filters.map(option => (
-            <Button key={option} variant="ghost" className="min-h-11 max-w-full whitespace-normal rounded-lg aria-pressed:bg-background aria-pressed:shadow-sm"
+            <Button key={option} variant="ghost" className="min-h-11 max-w-full whitespace-normal rounded-md px-2.5 text-foreground/75 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm sm:px-3"
               aria-pressed={filter === option} onClick={() => choose(option)}>
               {t(prefix + option)}
             </Button>
@@ -303,8 +304,9 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
             {t('learningOffers.tab')}
           </Link>}
         {phase !== 'unsupported' && (
-          <Button variant="ghost" className="min-h-11" disabled={phase === 'loading'} onClick={refresh}>
-            {t('responsibilitiesInbox.refresh')}
+          <Button variant="ghost" className="min-h-11 min-w-11 gap-2 px-2 sm:px-3" title={t('responsibilitiesInbox.refresh')} disabled={phase === 'loading'} onClick={refresh}>
+            <RefreshCw aria-hidden className="size-4" />
+            <span className="sr-only sm:not-sr-only">{t('responsibilitiesInbox.refresh')}</span>
           </Button>
         )}
         </div>
@@ -329,7 +331,10 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
                   {entry.target_id && parents.has(entry.target_id) && (
                     <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{parents.get(entry.target_id)?.title}</p>
                   )}
-                  <p className="break-all font-mono text-xs text-muted-foreground">{entry.command_id}</p>
+                  <details className="text-sm text-muted-foreground">
+                    <summary className="w-fit cursor-pointer rounded-sm py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('Reference')}</summary>
+                    <code className="block break-all text-xs">{entry.command_id}</code>
+                  </details>
                 </div>
                 <Button variant="secondary" disabled={lifecycle.busy} onClick={() => void lifecycle.recover(entry.command_id)}>
                   {t('responsibilities.checkReceipt')}
@@ -358,18 +363,18 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
             </div>
           )}
           {currentRows.length ? (
-            <ul className="divide-y divide-border rounded-xl border border-border">
+            <ul className="divide-y divide-border border-b border-border">
               {currentRows.map(item => (
-                <li key={keyOf(item)} className="flex min-w-0 flex-wrap items-center justify-between gap-3 px-4 py-4">
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-sm font-medium [overflow-wrap:anywhere]">
+                <li key={keyOf(item)} className="grid min-w-0 items-start gap-x-5 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <div className="min-w-0 space-y-1.5">
+                    <p className="text-base font-semibold leading-snug [overflow-wrap:anywhere]">
                       {parents.get(item.responsibility_id)?.title ?? t('responsibilitiesInbox.responsibility')}
                     </p>
-                    {item.kind === 'decision' && <StatusChip>{t(prefix + 'pendingReview')}</StatusChip>}
-                    {item.kind === 'result' && <StatusChip>{t(prefix + (item.report ? 'resultReady' : 'reportUnavailable'))}</StatusChip>}
+                    {item.kind === 'decision' && <StatusChip tone="warning">{t(prefix + 'pendingReview')}</StatusChip>}
+                    {item.kind === 'result' && <StatusChip tone={item.report ? 'success' : 'warning'}>{t(prefix + (item.report ? 'resultReady' : 'reportUnavailable'))}</StatusChip>}
                     {item.kind === 'reconciliation' && (
                       <>
-                        <StatusChip>{t(prefix + reconciliationStatus(item))}</StatusChip>
+                        <StatusChip tone="warning">{t(prefix + reconciliationStatus(item))}</StatusChip>
                         <p className="text-sm">{t(prefix + (item.operation === 'message.send' ? 'operationMessage' : 'operationDocument'))}</p>
                       </>
                     )}
@@ -385,7 +390,7 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
                     )}
                     <p className="text-xs text-muted-foreground">{t('responsibilities.scopeVersion', { version: item.scope_version })}</p>
                   </div>
-                  <Link href={subjectLink(item, owner.workspace)} prefetch={false} data-inbox-focus={keyOf(item)} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:underline"
+                  <Link href={subjectLink(item, owner.workspace)} prefetch={false} data-inbox-focus={keyOf(item)} className="inline-flex min-h-11 max-w-full items-center gap-2 justify-self-start rounded-md border border-border px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={event => {
                       if (!current() || (item.kind === 'decision' && Date.parse(item.expires_at) <= Date.now())) {
                         event.preventDefault()
@@ -398,16 +403,17 @@ export default function Inbox({ gate, lifecycle, initialFilter = 'decisions', in
                     {item.kind === 'decision' && t(prefix + 'reviewAction')}
                     {item.kind === 'result' && t(prefix + 'viewResult')}
                     {item.kind === 'reconciliation' && t(prefix + 'viewOperation')}
+                    <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
                   </Link>
                 </li>
               ))}
             </ul>
           ) : !view?.has_more && (
             <>
-              {filter === 'decisions' && <EmptyState compact title={t(prefix + 'noDecisions')} />}
-              {filter === 'results' && <EmptyState compact title={t(prefix + 'noResults')} />}
+              {filter === 'decisions' && <EmptyState compact title={t(prefix + 'noDecisions')} icon={<ClipboardCheck aria-hidden className="size-5" />} />}
+              {filter === 'results' && <EmptyState compact title={t(prefix + 'noResults')} icon={<FileText aria-hidden className="size-5" />} />}
               {filter === 'reconciliation' && !lifecycle.pending.length && !lifecycle.storageFailed && (
-                <EmptyState compact title={t(prefix + 'noReconciliation')} />
+                <EmptyState compact title={t(prefix + 'noReconciliation')} icon={<ReceiptText aria-hidden className="size-5" />} />
               )}
             </>
           )}
