@@ -135,7 +135,13 @@ def adopted(env, account="u_alice"):
         command_id=uid(),
         command=dict(operation="claim", intent_id=item.result.intent_id, generation=1),
     )
-    reply = ledger.effect_prepare_execute(worker, claim, lease_view={})
+    try:
+        reply = ledger.effect_prepare_execute(worker, claim, lease_view={})
+    except env.m.LedgerError as error:
+        if (error.code, error.outcome) != ("transaction_deadline", "not_applied"):
+            raise
+        # This is setup: a rolled-back preparer claim has no provider handoff or receipt.
+        reply = ledger.effect_prepare_execute(worker, claim, lease_view={})
     assert reply.result.outcome == "applied", reply.result
     lease = {(item.result.intent_id, 1, reply.result.preparation_no): LeaseFact(False, 1.0, None)}
     propose = m.EffectPreparationEnvelope(
@@ -839,6 +845,59 @@ def test_oversized_preparer_proposal_gets_durable_refusal_not_storage_rollback(e
         == "invalid_effect_action"
     )
     verify_all(ledger)
+
+
+def test_fixture_claim_reuses_its_id_after_a_confirmed_deadline_rollback(eenv, monkeypatch):
+    ledger = eenv.ledger
+    execute = ledger.effect_prepare_execute
+    insert = ledger._effects._insert
+    claims = []
+
+    def record_claim(worker, envelope, **kwargs):
+        if envelope.command.operation == "claim":
+            claims.append(envelope.command_id)
+        return execute(worker, envelope, **kwargs)
+
+    def interrupt_first_claim(table, values, *args):
+        result = insert(table, values, *args)
+        if table == "effect_preparations" and len(claims) == 1:
+            ledger._run(
+                "WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n "
+                "WHERE x<100000000) SELECT sum(x) FROM n"
+            )
+        return result
+
+    monkeypatch.setattr(ledger, "effect_prepare_execute", record_claim)
+    monkeypatch.setattr(ledger._effects, "_insert", interrupt_first_claim)
+    adopted(eenv)
+    assert len(claims) == 2 and claims[0] == claims[1]
+    assert sql(ledger, "SELECT count(*) FROM effect_preparations") == [(1,)]
+    assert sql(ledger, "SELECT count(*) FROM effect_charges WHERE kind='preparation'") == [(1,)]
+    verify_all(ledger)
+
+
+@pytest.mark.parametrize(
+    ("code", "outcome", "expected_calls"),
+    [
+        ("transaction_deadline", "not_applied", 2),
+        ("transaction_deadline", "unknown", 1),
+        ("storage_outcome_unknown", "unknown", 1),
+        ("storage_unavailable", "not_applied", 1),
+    ],
+)
+def test_fixture_claim_propagates_other_or_repeated_storage_failures(
+    eenv, monkeypatch, code, outcome, expected_calls
+):
+    calls = []
+
+    def reject(worker, envelope, **kwargs):
+        calls.append(envelope.command_id)
+        raise eenv.m.LedgerError(code, outcome=outcome)
+
+    monkeypatch.setattr(eenv.ledger, "effect_prepare_execute", reject)
+    with pytest.raises(eenv.m.LedgerError, match=code):
+        adopted(eenv)
+    assert len(calls) == expected_calls and len(set(calls)) == 1
 
 
 def test_stop_outcome_checks_blocks_new_queries_without_releasing_original_exposure(eenv):

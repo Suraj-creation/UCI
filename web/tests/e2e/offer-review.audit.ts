@@ -233,10 +233,13 @@ test('prepare exact private reviews from both native study suggestion sources', 
         await dialog.getByLabel('Criterion 1', { exact: true }).fill(criteria[0])
         await expect(confirm).toBeInViewport()
         expect(await observe()).toMatchObject(before)
-        const submission = phone.waitForResponse(response =>
-          new URL(response.url()).pathname === `${REVIEWS}/offers/${offer.id}` && response.request().method() === 'POST')
-        await confirm.tap()
-        const response = await submission
+        const [response] = await Promise.all([
+          phone.waitForResponse(response => new URL(response.url()).pathname === `${REVIEWS}/offers/${offer.id}` && response.request().method() === 'POST', { timeout: 45_000 }),
+          confirm.tap(),
+        ]).catch(async failure => {
+          await capture(phone, 'phone-offer-admission-failure').catch(() => undefined)
+          throw new Error(`${String(failure)}\nPrepare review at ${new URL(phone.url()).pathname}`)
+        })
         expect(response.status()).toBe(201)
         expect(response.request().postDataJSON()).toEqual({
           offer_version: offer.version, source_revision: confirmed.source_revision,

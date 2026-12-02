@@ -109,7 +109,7 @@ jobs:
 
       - name: Install Playwright Chromium
         working-directory: web
-        run: npx playwright install --with-deps chromium
+        run: bash ../scripts/ci/install-browser-runtime.sh chromium
 
       - name: Set up Python for the native audit API
         uses: actions/setup-python@v5
@@ -221,7 +221,7 @@ jobs:
         working-directory: web
         run: |
           npm run build
-          npx --no-install playwright install --with-deps chromium webkit
+          bash ../scripts/ci/install-browser-runtime.sh chromium webkit
 
       - name: Run desktop and mobile four-worker scenarios
         run: python scripts/verify_multiworker_web.py
@@ -271,7 +271,7 @@ jobs:
         working-directory: web
         run: |
           npm ci --legacy-peer-deps
-          npx --no-install playwright install --with-deps chromium
+          bash ../scripts/ci/install-browser-runtime.sh chromium
 
       - name: Exercise native CLI process ownership
         if: inputs.study_review_linux

@@ -69,6 +69,10 @@ Workflow runs install dependencies, start test services/application processes, g
 
 ## Verification
 
+Browser CI installs the pinned Playwright browsers and checks that each engine can launch a
+page headlessly. When a runner lacks a system library, it invokes the distribution package
+installer with bounded mirror timeouts, then repeats the launch check.
+
 Run `python -m pytest tests/test_release_workflow_guards.py tests/test_packaging_metadata.py` for release destinations, tag gates and package metadata. List the frontend projects with `npx playwright test --list` in `web`. Dispatch the live-model Linux qualification with `gh workflow run tests.yml --ref work -f study_review_linux=true`.
 
 After building the frontend and installing Chromium and WebKit with the project's Playwright CLI, run `python scripts/verify_multiworker_web.py` from the repository root. It uses `redis-server` on PATH or the executable given by `--redis-server`. Per-project JSON reports, native worker logs and failure traces are saved under `web/test-results/four-worker/`. The browser receipts record turn event sequence numbers independently of the relay and are compared with the native journal.

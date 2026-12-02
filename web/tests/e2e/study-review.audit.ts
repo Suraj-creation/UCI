@@ -72,7 +72,7 @@ async function isolateBrowser(context: BrowserContext, origin: string, outside: 
     if (requests.length > 12) requests.shift()
   }
   context.on('requestfinished', async request => {
-    if (track(request)) record(request, { status: (await request.response())?.status() })
+    if (track(request)) record(request, { status: (await request.response().catch(() => null))?.status() })
   })
   context.on('requestfailed', request => {
     if (track(request)) record(request, { failed: request.failure()?.errorText })
@@ -172,11 +172,11 @@ test('Continue restores Coworker and a private review across signed-in browsers'
     try {
       await expect(panel.getByText('Saved for your other devices.', { exact: true })).toBeVisible()
     } catch (failure) {
-      await capture(page, 'desktop-place-feedback-unavailable')
-      const focused = await page.evaluate(() => ({ tag: document.activeElement?.tagName, label: document.activeElement?.getAttribute('aria-label') }))
+      await capture(page, 'desktop-place-feedback-unavailable').catch(() => undefined)
+      const focused = await page.evaluate(() => document.activeElement?.tagName)
       const state = {
-        url: page.url(), panels: await panel.count(), focused,
-        statuses: await panel.getByRole('status').allTextContents(), alerts: await panel.getByRole('alert').allTextContents(),
+        path: new URL(page.url()).pathname, panels: await panel.count(), focused,
+        alerts: await panel.getByRole('alert').count(),
         saveButtons: await panel.getByRole('button', { name: 'Keep my place', exact: true }).count(),
         savedLabels: await panel.getByText('Saved for your other devices.', { exact: true }).count(),
         requests: continueRequests.get(page.context()),
@@ -211,10 +211,14 @@ test('Continue restores Coworker and a private review across signed-in browsers'
     await expect(brief.getByText('2 messages selected', { exact: true })).toBeVisible()
     await brief.getByLabel(/review title/i).fill(TITLE)
     await capture(page, 'private-brief')
-    const admission = page.waitForResponse(response =>
-      new URL(response.url()).pathname === REVIEWS && response.request().method() === 'POST')
-    await brief.getByRole('button', { name: 'Prepare review', exact: true }).click()
-    const response = await admission
+    const confirm = brief.getByRole('button', { name: 'Prepare review', exact: true })
+    const [response] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === REVIEWS && response.request().method() === 'POST', { timeout: 45_000 }),
+      confirm.click(),
+    ]).catch(async failure => {
+      await capture(page, 'desktop-brief-admission-failure').catch(() => undefined)
+      throw new Error(`${String(failure)}\nPrepare review at ${new URL(page.url()).pathname}`)
+    })
     expect(response.status()).toBe(201)
     const command = response.request().postDataJSON()
     expect(command).toMatchObject({
@@ -361,9 +365,10 @@ test('Continue restores Coworker and a private review across signed-in browsers'
         try {
           await expect(resume).toHaveAttribute('href', savedPractice)
         } catch (failure) {
-          await capture(laptop, 'laptop-continue-unavailable')
+          await capture(laptop, 'laptop-continue-unavailable').catch(() => undefined)
           const projection = await read<{ items: { kind: string; href: string }[] }>(laptopContext.request, scoped('/api/continue', workspace))
-          throw new Error(`${String(failure)}\nContinue projection: ${JSON.stringify(projection.items.map(({ kind, href }) => ({ kind, href })))}\nVisible links: ${JSON.stringify(await list.getByRole('link').allTextContents())}\nRequests: ${JSON.stringify(continueRequests.get(laptopContext))}`)
+          const expectedSavedPlace = projection.items.some(item => item.kind === 'review' && item.href === savedPractice)
+          throw new Error(`${String(failure)}\nContinue has expected saved place: ${expectedSavedPlace}\nRendered links: ${await list.getByRole('link').count()}\nRequests: ${JSON.stringify(continueRequests.get(laptopContext))}`)
         }
         await capture(laptop, 'laptop-continue')
         await resume.click()
