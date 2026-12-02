@@ -183,6 +183,13 @@ test("invalid credentials announce the native login error in the form", async ({
 });
 
 test("registration announces a localized password mismatch in the form", async ({ page }) => {
+  // An auth-disabled deployment treats the visitor as signed in and redirects to Chat.
+  await page.route(url => url.pathname === "/api/auth/status", route => route.fulfill({
+    json: { enabled: true, authenticated: false },
+  }));
+  await page.route(url => url.pathname === "/api/auth/is_first_user", route => route.fulfill({
+    json: { is_first_user: true },
+  }));
   await setLanguage(page, "de");
   await page.goto("/register");
   const form = page.locator("form");

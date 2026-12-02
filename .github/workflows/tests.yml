@@ -111,23 +111,72 @@ jobs:
         working-directory: web
         run: npx playwright install --with-deps chromium
 
+      - name: Set up Python for the native audit API
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements/cli.txt
+            requirements/server.txt
+
+      - name: Install native audit API dependencies
+        run: python -m pip install -r requirements/server.txt
+
       - name: Run interaction, accessibility, and visual matrix audits
         working-directory: web
+        shell: bash
+        env:
+          DEEPTUTOR_API_BASE_URL: http://127.0.0.1:8001
+          DEEPTUTOR_VERSION_CHECK_ENABLED: "false"
+          WEB_BASE_URL: http://127.0.0.1:3000
         run: |
-          npm start -- --hostname 127.0.0.1 --port 3000 > /tmp/deeptutor-web-audit.log 2>&1 &
-          audit_server_pid=$!
-          trap 'kill "$audit_server_pid"' EXIT
-          for attempt in $(seq 1 100); do
-            if curl --fail --silent http://127.0.0.1:3000/ > /dev/null; then
-              break
+          wait_ready() {
+            for attempt in {1..120}; do
+              if ! kill -0 "$api_pid" 2>/dev/null || ! kill -0 "$web_pid" 2>/dev/null; then
+                break
+              fi
+              if curl --fail --silent --max-time 2 "$DEEPTUTOR_API_BASE_URL/health/ready" > /dev/null &&
+                 curl --fail --silent --max-time 2 "$WEB_BASE_URL/api/auth/status" |
+                   jq -e --argjson auth "$AUTH_ENABLED" '.enabled == $auth' > /dev/null; then
+                return 0
+              fi
+              sleep 1
+            done
+            tail -n 60 "$audit_dir/api.log" "$audit_dir/web.log"
+            return 1
+          }
+
+          run_profile() (
+            export AUTH_ENABLED="$1" DEEPTUTOR_AUTH_ENABLED="$1"
+            audit_dir=$(mktemp -d "$RUNNER_TEMP/deeptutor-web-audit.XXXXXXXX")
+            export DEEPTUTOR_HOME="$audit_dir/home"
+            mkdir "$DEEPTUTOR_HOME"
+            python -m uvicorn deeptutor.api.main:app --app-dir .. --host 127.0.0.1 --port 8001 > "$audit_dir/api.log" 2>&1 &
+            api_pid=$!
+            node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > "$audit_dir/web.log" 2>&1 &
+            web_pid=$!
+            cleanup() {
+              kill "$web_pid" "$api_pid" 2>/dev/null || true
+              wait "$web_pid" "$api_pid" 2>/dev/null || true
+              rm -rf -- "$audit_dir"
+            }
+            trap cleanup EXIT
+            trap 'exit 130' INT
+            trap 'exit 143' TERM
+            wait_ready
+            login_test='invalid credentials announce the native login error'
+            if [[ "$AUTH_ENABLED" == true ]]; then
+              python -c 'import json, secrets; print(json.dumps({"username":"audit-owner","password":secrets.token_urlsafe(24)}))' |
+                curl --fail --silent --show-error --max-time 15 --json @- "$WEB_BASE_URL/api/auth/register" > /dev/null
+              curl --fail --silent --max-time 5 "$WEB_BASE_URL/api/auth/is_first_user" | jq -e '.is_first_user == false' > /dev/null
+              npm run audit -- tests/e2e/compact-ui-regressions.audit.ts --grep "$login_test"
+            else
+              npm run audit -- --grep-invert "$login_test"
             fi
-            if ! kill -0 "$audit_server_pid" 2>/dev/null; then
-              cat /tmp/deeptutor-web-audit.log
-              exit 1
-            fi
-            sleep 0.1
-          done
-          WEB_BASE_URL=http://127.0.0.1:3000 npm run audit
+          )
+          run_profile false
+          run_profile true
 
   multi-worker-web:
     name: Four-worker browser acceptance
