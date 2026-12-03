@@ -113,6 +113,45 @@ export function getReadingTurnState(): ReadingTurnState {
 }
 
 /**
+ * "Ask about this" in chat: the passage the user asked about in the chat's
+ * document panel. It travels once, as the turn's selection with its explicit
+ * material, on the next plain chat turn of the conversation it was asked in;
+ * it is never pasted into the user's text. Set and cleared by the lazy
+ * document stage and the composer chip; read here at send time.
+ */
+export interface ReadingAsk {
+  sessionId: string;
+  /** The passage's page as the user reads it, for the composer chip only. */
+  page: string;
+  fields: {
+    reading_material_id: string;
+    reading_material_revision?: number;
+    reading_viewport: { locator?: number; selection: string };
+  };
+}
+
+let ask: ReadingAsk | null = null;
+const askListeners = new Set<() => void>();
+
+export function setReadingAsk(next: ReadingAsk | null): void {
+  if (next === ask) return;
+  ask = next;
+  askListeners.forEach((listener) => listener());
+}
+
+/** The stored object itself (a `useSyncExternalStore` snapshot). */
+export function getReadingAsk(): ReadingAsk | null {
+  return ask;
+}
+
+export function subscribeReadingAsk(listener: () => void): () => void {
+  askListeners.add(listener);
+  return () => {
+    askListeners.delete(listener);
+  };
+}
+
+/**
  * Turn fields to merge into a `start_turn` payload.
  *
  * Empty unless the conversation belongs to the immersive-reading workspace.
@@ -126,9 +165,17 @@ export function getReadingTurnState(): ReadingTurnState {
  * attached the reader to *every* later turn: a fresh chat session, in Chat mode,
  * would open with "I see you're reading …" and cite pages from a document the
  * user had moved on from.
+ *
+ * Outside every workspace mode the only reader fields are an asked passage
+ * (`setReadingAsk`), and only for `askSessionId`: the caller passes its
+ * session id for a plain chat turn the user sends, `null` for any other turn
+ * (another capability or a lesson would not read it). The passage must have
+ * been asked in that same conversation, checked now, at send time. Sending it
+ * consumes it.
  */
 export function readingTurnFields(
   workspaceMode: WorkspaceMode | null | undefined,
+  askSessionId?: string | null,
 ): {
   reading_workspace_id?: string;
   reading_material_id?: string;
@@ -139,6 +186,12 @@ export function readingTurnFields(
     time_seconds?: number;
   };
 } {
+  if (!workspaceMode) {
+    const asked = ask;
+    if (!asked || !askSessionId || asked.sessionId !== askSessionId) return {};
+    setReadingAsk(null);
+    return asked.fields;
+  }
   if (workspaceMode !== READING_WORKSPACE_MODE) return {};
   const viewport: {
     locator?: number;
@@ -166,4 +219,5 @@ export function resetReadingTurnState(): void {
   state.locator = 0;
   state.selection = "";
   state.timeSeconds = null;
+  setReadingAsk(null);
 }

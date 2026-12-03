@@ -438,8 +438,14 @@ class _Completions:
 
 
 def selection_echo(messages: list[dict[str, Any]]) -> str:
-    """The ``ask-echo`` reply: the selection's first words, or that there was none."""
-    for message in messages:
+    """The ``ask-echo`` reply: this turn's selection's first words, or that there was none.
+
+    Only the latest user message is read: ``pre_loop_seed`` puts this turn's
+    selection there, while earlier turns' seeded selections come back as
+    replayed history and must not count as sent again.
+    """
+    latest = next((m for m in reversed(messages or []) if m.get("role") == "user"), None)
+    for message in [latest] if latest is not None else []:
         content = message.get("content")
         if isinstance(content, list):
             content = " ".join(

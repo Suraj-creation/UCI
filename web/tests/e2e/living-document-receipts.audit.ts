@@ -1841,6 +1841,256 @@ test.describe("living document receipts harness (fixture)", () => {
     mergeReport("toolbar", { side, wide });
   });
 
+  /**
+   * Criterion 10, in the browser: a passage selected on the panel, "Ask about
+   * this", and the next chat turn starts from it. The scripted model
+   * (`[[e2e:ask-echo]]`, turn_fixture.selection_echo) answers with the first
+   * words of the untrusted selection block the server built, or says it saw
+   * none. Not tracked: its reader turns add no receipt pairs to the agreement.
+   */
+  test("11. Ask about this in chat (criterion 10)", async ({ page }) => {
+    test.setTimeout(420_000);
+    // Every start_turn the page sends (the socket opens at load: listen first).
+    const starts: Array<Record<string, unknown>> = [];
+    page.on("websocket", (ws) =>
+      ws.on("framesent", (frame) => {
+        try {
+          const message = JSON.parse(String(frame.payload)) as Record<string, unknown>;
+          if (message?.type === "start_turn") starts.push(message);
+        } catch {
+          /* not a JSON command */
+        }
+      }),
+    );
+    const wireOf = (text: string) => {
+      const m = starts.filter((s) => String(s.content ?? "").includes(text)).at(-1);
+      return m
+        ? {
+            reading_material_id: (m.reading_material_id as string | null | undefined) ?? null,
+            reading_material_revision: (m.reading_material_revision as number | null | undefined) ?? null,
+            reading_viewport: (m.reading_viewport as { locator?: number; selection?: string } | null | undefined) ?? null,
+          }
+        : null;
+    };
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    // The echo's first words of the sentence (it echoes 60 characters, whitespace collapsed).
+    const FIRST_WORDS = EPISODIC.split(" ").slice(0, 5).join(" ");
+    const SAW = "The fixture saw the selection: ";
+    const NONE = "The fixture saw no selection.";
+    const chip = page.locator("[data-reading-ask-chip]");
+    const composer = composerOf(page);
+    const panel = page.locator(".dt-viewer-panel");
+    const result: Record<string, unknown> = {};
+
+    /**
+     * Select the page-2 sentence on the panel and press "Ask about this". A
+     * user's press on the page takes focus out of the composer first; a range
+     * added while a text box has focus is not the page's selection. The
+     * toolbar closes on any scroll (AnnotationPopover), and the chat may still
+     * be settling after a turn, so a vanished toolbar is selected again, like a
+     * user would (at most 3 tries). Each try's outcome is kept; a pressed Ask
+     * with no chip (`clicked_no_chip`) is a defect, never a retry reason.
+     */
+    const askAbout = async () => {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      const focusBefore = await composer.evaluate((el) => el === document.activeElement);
+      const dialog = page.getByRole("dialog", { name: "Annotate selection" });
+      let selected = { ok: false, why: "not tried" };
+      let toolbar = false;
+      let shown = false;
+      let tries = 0;
+      const outcomes: string[] = [];
+      while (!shown && tries < 3 && !outcomes.includes("clicked_no_chip")) {
+        tries += 1;
+        selected = await selectSentence(page, 2, EPISODIC);
+        toolbar = await expect(dialog)
+          .toBeVisible({ timeout: 5_000 })
+          .then(() => true)
+          .catch(() => false);
+        const clicked = toolbar
+          ? await dialog
+              .getByRole("button", { name: "Ask about this" })
+              .click({ timeout: 3_000 })
+              .then(() => true)
+              .catch(() => false)
+          : false;
+        shown = clicked
+          ? await expect(chip)
+              .toBeVisible({ timeout: 15_000 })
+              .then(() => true)
+              .catch(() => false)
+          : false;
+        outcomes.push(!toolbar ? "toolbar_missing" : !clicked ? "click_detached" : shown ? "chip" : "clicked_no_chip");
+        if (!shown) await page.waitForTimeout(750);
+      }
+      return {
+        composer_focused_before: focusBefore,
+        tries,
+        outcomes,
+        ask_ok: shown && !outcomes.includes("clicked_no_chip"),
+        selected: selected.ok,
+        why: selected.why,
+        toolbar,
+        chip_shown: shown,
+        chip_text: shown ? flat((await chip.locator("p").textContent()) ?? "") : "",
+        chip_page: shown ? await chip.getAttribute("data-page") : null,
+      };
+    };
+
+    // Session A: the fixture PDF bound (peek), then the panel open on page 2.
+    await newChat(page);
+    await runTurn(page, "reader-peek", { attach: PDF_A, turn: 1 });
+    const panelTurn = await runTurn(page, "reader-panel", { turn: 2 });
+    await settledMeasure(page, "panel", 2);
+    const sessionA = sessionIdOf(page);
+    const materialId = panelTurn.actions.find((a) => a.is_target)?.material_id ?? "";
+
+    // (a) A half-typed question survives Ask; the chip shows the passage and
+    // its page; Ask focuses the composer. Then the question is sent.
+    const draft = "a half-typed question";
+    await composer.fill(draft);
+    const a = await askAbout();
+    const draftKept = (await composer.inputValue()) === draft;
+    const focused = await composer.evaluate((el) => el === document.activeElement);
+    const askText = "why is this true?";
+    const answerA = a.chip_shown ? await textTurn(page, "ask-echo", askText) : null;
+    const bubble = flat((await page.locator("[data-turn-bubble]").last().textContent()) ?? "");
+    result.a = {
+      ...a,
+      draft_kept: draftKept,
+      composer_focused: focused,
+      answer: answerA,
+      bubble_quotes_passage: bubble.includes(FIRST_WORDS),
+      ok: Boolean(
+        a.ask_ok &&
+          a.chip_text.includes(FIRST_WORDS) &&
+          a.chip_page === "2" &&
+          draftKept &&
+          !a.composer_focused_before &&
+          focused &&
+          bubble.includes(FIRST_WORDS) &&
+          answerA?.content.startsWith(`${SAW}${FIRST_WORDS}`),
+      ),
+    };
+
+    // (b) The request carried the passage, its page and the panel's document.
+    const wireA = wireOf(`[[e2e:ask-echo]] ${askText}`);
+    result.b = {
+      wire: wireA,
+      material_id_expected: materialId,
+      ok: Boolean(
+        materialId &&
+          wireA?.reading_material_id === materialId &&
+          wireA.reading_viewport?.locator === 2 &&
+          flat(wireA.reading_viewport?.selection ?? "").startsWith(FIRST_WORDS),
+      ),
+    };
+
+    // (c) Sent once: the chip is gone, and the next turn's request carries no
+    // passage, so its bubble quotes none. The scripted echo cannot judge this
+    // turn: the server replays each earlier turn's prepared input as history
+    // (services/session/model_history.replay_group), seeded selection block
+    // included, and selection_echo scans every message. Its answer is kept as
+    // evidence only.
+    const chipCleared = await expect(chip)
+      .toHaveCount(0, { timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    const nextText = "and this one?";
+    const answerC = await textTurn(page, "ask-echo", nextText);
+    const wireC = wireOf(`[[e2e:ask-echo]] ${nextText}`);
+    const bubbleC = page.locator("[data-turn-bubble]").last();
+    const bubbleCQuote = (await bubbleC.locator("a, div.border-l-2").count()) > 0;
+    result.c = {
+      chip_cleared: chipCleared,
+      wire: wireC,
+      bubble_quotes_passage: bubbleCQuote,
+      answer: answerC,
+      // The fixture reads only this turn's user message (earlier turns'
+      // selections come back as replayed history), so a later turn must
+      // report no selection.
+      answer_no_selection: (answerC?.content ?? "").includes(NONE),
+      ok:
+        chipCleared &&
+        Boolean(wireC) &&
+        wireC?.reading_material_id === null &&
+        wireC?.reading_viewport === null &&
+        !bubbleCQuote &&
+        (answerC?.content ?? "").includes(NONE),
+    };
+
+    // (d) Ask again, then minimise the panel: the chip stays above the
+    // composer, so the passage can never go unseen.
+    const d = await askAbout();
+    if ((await panelState(page)).open) {
+      await panel.getByRole("button", { name: "Minimize document", exact: true }).click({ timeout: 5_000 }).catch(() => undefined);
+    }
+    const minimised = await expect(panel)
+      .toHaveAttribute("data-open", "false", { timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    const chipVisible = await chip.isVisible();
+    const box = chipVisible ? await chip.boundingBox() : null;
+    const composerBox = await composer.boundingBox();
+    const viewport = page.viewportSize() ?? { width: 0, height: 0 };
+    const onScreen = Boolean(
+      box && box.y >= 0 && box.x >= 0 && box.y + box.height <= viewport.height && box.x + box.width <= viewport.width,
+    );
+    const aboveComposer = Boolean(box && composerBox && box.y + box.height <= composerBox.y + 1);
+    result.d = {
+      ...d,
+      minimised,
+      chip_visible_after_minimise: chipVisible,
+      chip_box: box && { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) },
+      on_screen: onScreen,
+      above_composer_text: aboveComposer,
+      ok: d.ask_ok && minimised && chipVisible && onScreen && aboveComposer,
+    };
+
+    // (e) With that passage waiting in A, the user starts a new chat B in the
+    // app (no reload, so the page's state lives on): nothing reaches B.
+    await page.evaluate(() => {
+      (window as unknown as { __ldNoReload?: boolean }).__ldNoReload = true;
+    });
+    const home = page.locator('a[href="/chat"]:visible').first();
+    const clicked = await home
+      .click({ timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    await expect(page).toHaveURL(/\/chat(?:[?#]|$)/, { timeout: 15_000 }).catch(() => undefined);
+    await expect(composer).toBeVisible({ timeout: 30_000 }).catch(() => undefined);
+    const noReload = await page.evaluate(
+      () => (window as unknown as { __ldNoReload?: boolean }).__ldNoReload === true,
+    );
+    const chipAbsent = await expect(chip)
+      .toHaveCount(0, { timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    const otherText = "what did I select?";
+    const answerE = await textTurn(page, "ask-echo", otherText);
+    const wireE = wireOf(`[[e2e:ask-echo]] ${otherText}`);
+    const sessionB = sessionIdOf(page);
+    const valid = clicked && noReload && Boolean(sessionB) && sessionB !== sessionA;
+    result.e = {
+      clicked,
+      no_reload: noReload,
+      session_a: sessionA,
+      session_b: sessionB,
+      chip_absent_in_b: chipAbsent,
+      answer: answerE,
+      wire: wireE,
+      valid,
+      ok:
+        valid &&
+        chipAbsent &&
+        answerE.content === NONE &&
+        Boolean(wireE) &&
+        wireE?.reading_material_id === null &&
+        wireE?.reading_viewport === null,
+    };
+    mergeReport("ask_about_this", result);
+  });
+
   // -- tall passages, a long document, one passage in two turns ------------------------
 
   /** The client's posts and the server's row for one pair: what the card showed against what was posted. */
@@ -2150,6 +2400,13 @@ test.describe("living document receipts harness (fixture)", () => {
         c_two_turns_later_no_line: line.c_two_turns_later?.ok ?? "not_run",
       },
       toolbar: { side: toolbar.side?.ok ?? "not_run", wide: toolbar.wide?.ok ?? "not_run" },
+      // Criterion 10: "Ask about this" in chat, cases (a)-(e) of case 11.
+      ask_about_this: Object.fromEntries(
+        ["a", "b", "c", "d", "e"].map((k) => [
+          k,
+          ((report.ask_about_this ?? {}) as Record<string, { ok?: boolean }>)[k]?.ok ?? "not_run",
+        ]),
+      ),
       // Reported, not asserted: the coordinator's additional coverage.
       long_document: {
         deep_visible_after_each_change: longDoc.deep?.visible_after_each_change ?? "not_run",
@@ -2211,5 +2468,16 @@ test.describe("living document receipts harness (fixture)", () => {
     // Criterion 9.
     expect.soft(aggregate.toolbar.side, "criterion 9: the selection toolbar is on screen in the side panel").toBe(true);
     expect.soft(aggregate.toolbar.wide, "criterion 9: the selection toolbar is on screen in wide view").toBe(true);
+    // Criterion 10 (the browser half; the live "answer starts from it" run is separate).
+    const askCases: Record<string, string> = {
+      a: "the chip shows the passage and page, the draft survives, Ask focuses the composer, the bubble quotes it, the answer starts from the selection",
+      b: "the request carries reading_material_id (the panel's document) and reading_viewport.selection with its locator",
+      c: "the chip clears after the send, and the next turn's request carries no passage (no bubble quote)",
+      d: "after Ask, a minimised panel leaves the chip visible above the composer",
+      e: "a passage asked in one conversation never reaches a new one",
+    };
+    for (const [key, what] of Object.entries(askCases)) {
+      expect.soft(aggregate.ask_about_this[key], `criterion 10 (${key}): ${what}`).toBe(true);
+    }
   });
 });

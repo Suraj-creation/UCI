@@ -3831,6 +3831,65 @@
         "title": "DocumentResponse",
         "type": "object"
       },
+      "DocumentSessionRequest": {
+        "additionalProperties": false,
+        "description": "``document`` null clears what was stored (the user closed the document).",
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentSessionState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "DocumentSessionRequest",
+        "type": "object"
+      },
+      "DocumentSessionState": {
+        "additionalProperties": false,
+        "description": "Where the user left the chat's document (living document, continuity).\n\nOnly user-owned state: the page the user read to and the size they chose,\nnever an agent jump. The web restores it as a chip on reopening the\nconversation and never opens the document by itself.",
+        "properties": {
+          "locator": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Locator",
+            "type": "integer"
+          },
+          "material_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Material Id",
+            "type": "string"
+          },
+          "presentation": {
+            "default": "focused",
+            "enum": [
+              "focused",
+              "workspace",
+              "minimized"
+            ],
+            "title": "Presentation",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "material_id",
+          "revision",
+          "locator"
+        ],
+        "title": "DocumentSessionState",
+        "type": "object"
+      },
       "DocumentSummaryResponse": {
         "properties": {
           "created_at": {
@@ -50578,6 +50637,89 @@
           }
         },
         "summary": "Update Branch Selection",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/document-session": {
+      "put": {
+        "description": "Store, or clear, where the user left the conversation's document.\n\nKept in the session preferences blob under ``document_session``, like the\nbranch selection, so it comes back with the session on any device.",
+        "operationId": "update_document_session_api_sessions__session_id__document_session_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Document Session",
         "tags": [
           "sessions"
         ]

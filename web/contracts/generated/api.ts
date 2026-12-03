@@ -7580,6 +7580,29 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/sessions/{session_id}/document-session": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    /**
+     * Update Document Session
+     * @description Store, or clear, where the user left the conversation's document.
+     *
+     *     Kept in the session preferences blob under ``document_session``, like the
+     *     branch selection, so it comes back with the session on any device.
+     */
+    readonly put: operations["update_document_session_api_sessions__session_id__document_session_put"];
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/sessions/{session_id}/explorations": {
     readonly parameters: {
       readonly query?: never;
@@ -13028,6 +13051,35 @@ export interface components {
       /** Updated At */
       readonly updated_at: number;
     };
+    /**
+     * DocumentSessionRequest
+     * @description ``document`` null clears what was stored (the user closed the document).
+     */
+    readonly DocumentSessionRequest: {
+      readonly document?: components["schemas"]["DocumentSessionState"] | null;
+    };
+    /**
+     * DocumentSessionState
+     * @description Where the user left the chat's document (living document, continuity).
+     *
+     *     Only user-owned state: the page the user read to and the size they chose,
+     *     never an agent jump. The web restores it as a chip on reopening the
+     *     conversation and never opens the document by itself.
+     */
+    readonly DocumentSessionState: {
+      /** Locator */
+      readonly locator: number;
+      /** Material Id */
+      readonly material_id: string;
+      /**
+       * Presentation
+       * @default focused
+       * @enum {string}
+       */
+      readonly presentation: "focused" | "workspace" | "minimized";
+      /** Revision */
+      readonly revision: number;
+    };
     /** DocumentSummaryResponse */
     readonly DocumentSummaryResponse: {
       /** Created At */
@@ -18197,6 +18249,10 @@ export type SchemaDocumentParsingTest =
 export type SchemaDocumentParsingUpdate =
   components["schemas"]["DocumentParsingUpdate"];
 export type SchemaDocumentResponse = components["schemas"]["DocumentResponse"];
+export type SchemaDocumentSessionRequest =
+  components["schemas"]["DocumentSessionRequest"];
+export type SchemaDocumentSessionState =
+  components["schemas"]["DocumentSessionState"];
 export type SchemaDocumentSummaryResponse =
   components["schemas"]["DocumentSummaryResponse"];
 export type SchemaDocWriteRequest = components["schemas"]["DocWriteRequest"];
@@ -35531,6 +35587,45 @@ export interface operations {
     readonly requestBody: {
       readonly content: {
         readonly "application/json": components["schemas"]["BranchSelectionRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly update_document_session_api_sessions__session_id__document_session_put: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["DocumentSessionRequest"];
       };
     };
     readonly responses: {

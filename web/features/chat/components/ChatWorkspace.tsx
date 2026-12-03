@@ -20,8 +20,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useChatRouteSession } from "@/features/chat/controllers/useChatRouteSession";
+import { getReadingAsk, subscribeReadingAsk } from "@/lib/reading-turn-state";
 import { waitForReplyLanguageSave } from "@/features/chat/controllers/reply-language-save";
 
 import {
@@ -176,6 +178,8 @@ const QuietLessonPlayer = dynamic(
   () => import("@/features/chat/components/QuietLessonPlayer").then((m) => m.QuietLessonPlayer),
   { ssr: false },
 );
+// "Ask about this" from the document panel: loaded once a passage is asked about.
+const ReadingAskChip = dynamic(() => import("@/components/chat/home/ReadingAskChip"), { ssr: false });
 const NotebookRecordPicker = dynamic(
   () => import("@/components/notebook/NotebookRecordPicker"),
   {
@@ -597,6 +601,7 @@ export default function ChatWorkspace() {
    * effect below.
    */
   const viewerPanelRef = useRef<SessionViewerPanelHandle | null>(null);
+  const readingAsk = useSyncExternalStore(subscribeReadingAsk, getReadingAsk, () => null);
   const ensureActivityPanelOpen = useCallback(() => {
     setViewerOpen(true);
     viewerPanelRef.current?.focusActivityHome();
@@ -3162,6 +3167,8 @@ export default function ChatWorkspace() {
                 prefillInputRef={prefillInputRef}
                 inputPlaceholder={askHint || undefined}
                 inputPlaceholderCompletion={askHint}
+                inputHeader={readingAsk?.sessionId === state.sessionId && !state.workspaceMode
+                  ? <ReadingAskChip ask={readingAsk} /> : null}
               />
               {/* Starter chips sit between the composer and the spacer, so they
                 ride up with the composer on the empty screen and disappear the

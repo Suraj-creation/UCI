@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { Loader2 } from "lucide-react";
 import { ReadingProvider, useReading } from "@/context/ReadingContext";
-import { ReaderPane } from "@/components/reading/ReaderPane";
-import { setReadingMaterial } from "@/lib/reading-turn-state";
+import {
+  ReaderPane,
+  type ReaderAskDetail,
+} from "@/components/reading/ReaderPane";
+import {
+  normalizeReadingMaterialId,
+  normalizeReadingMaterialRevision,
+  setReadingAsk,
+  setReadingMaterial,
+} from "@/lib/reading-turn-state";
 import { labelFor, runsOfMaterial } from "@/lib/reading-page-labels";
 import type {
   DrawReport,
@@ -20,6 +28,8 @@ export interface ChatDocumentStageProps {
   dispatch: (action: DocumentSessionAction) => void;
   /** Paint of the target's page, for the panel's draw receipts. */
   onDraw?: (report: DrawReport) => void;
+  /** The chat's session: "Ask about this" belongs to this conversation only. */
+  sessionId?: string | null;
 }
 
 /**
@@ -37,6 +47,11 @@ export default function ChatDocumentStage(props: ChatDocumentStageProps) {
   // state. Clear it on the way out so a later Reading-workspace turn is not
   // sent with the chat's document attached.
   useEffect(() => () => setReadingMaterial(null), []);
+  // An asked passage belongs to the conversation it was asked in: dropped when
+  // the conversation changes or the document tab goes. (The send also checks
+  // the session, so a missed clear still cannot leak it.)
+  const sessionId = props.sessionId ?? null;
+  useEffect(() => () => setReadingAsk(null), [sessionId]);
   return (
     <ReadingProvider>
       <Stage {...props} />
@@ -44,9 +59,36 @@ export default function ChatDocumentStage(props: ChatDocumentStageProps) {
   );
 }
 
-function Stage({ session, dispatch, onDraw }: ChatDocumentStageProps) {
+function Stage({ session, dispatch, onDraw, sessionId }: ChatDocumentStageProps) {
   const { material, loading, error, openMaterial } = useReading();
   const materialId = session.materialId;
+
+  // "Ask about this": the passage waits above the chat composer (the chip)
+  // and goes with the next chat turn as the selection, with this document
+  // named explicitly. The words are the document's own; the server wraps them
+  // as untrusted quoted text.
+  const onAsk = useCallback(
+    (detail: ReaderAskDetail) => {
+      const selection = detail.quote.trim();
+      const id = normalizeReadingMaterialId(material?.material_id);
+      if (!material || !id || !selection || !sessionId) return;
+      const locator = detail.locator > 0 ? Math.floor(detail.locator) : 0;
+      const revision = normalizeReadingMaterialRevision(material.revision);
+      setReadingAsk({
+        sessionId,
+        page:
+          locator && material.unit === "page"
+            ? labelFor(runsOfMaterial(material), locator) || String(locator)
+            : "",
+        fields: {
+          reading_material_id: id,
+          ...(revision ? { reading_material_revision: revision } : {}),
+          reading_viewport: { ...(locator ? { locator } : {}), selection },
+        },
+      });
+    },
+    [material, sessionId],
+  );
 
   useEffect(() => {
     if (!materialId || material?.material_id === materialId) return;
@@ -135,6 +177,7 @@ function Stage({ session, dispatch, onDraw }: ChatDocumentStageProps) {
         ownAnnotationList={false}
         guided={guided}
         onDraw={onDraw}
+        onAsk={onAsk}
       />
     </div>
   );

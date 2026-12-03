@@ -1,5 +1,5 @@
 import { useEffect, useReducer } from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { initI18n } from "@/i18n/init";
 import type { JumpRequest } from "@/components/reading/PdfDocumentView";
@@ -32,6 +32,7 @@ const view = vi.hoisted(() => ({
   locate: null as null | ((locator: number) => void),
   position: null as null | Promise<{ locator: number; source_anchor: string }>,
   onDraw: null as unknown,
+  select: null as null | ((payload: unknown) => void),
 }));
 
 vi.mock("@/lib/reading-api", async (importOriginal) => ({
@@ -66,13 +67,16 @@ vi.mock("@/components/reading/PdfDocumentView", () => ({
     onUserNavigate,
     onVisibleLocatorChange,
     onDraw,
+    onSelection,
   }: {
     jump: JumpRequest | null;
     onUserNavigate?: () => void;
     onVisibleLocatorChange?: (locator: number) => void;
     onDraw?: unknown;
+    onSelection?: (payload: unknown) => void;
   }) => {
     view.jumps.push(jump);
+    view.select = onSelection ?? null;
     view.navigate = onUserNavigate ?? null;
     view.locate = onVisibleLocatorChange ?? null;
     view.onDraw = onDraw ?? null;
@@ -83,6 +87,12 @@ vi.mock("@/components/reading/PdfDocumentView", () => ({
 vi.mock("@/components/reading/AnnotationList", () => ({ AnnotationList: () => null }));
 
 import ChatDocumentStage from "@/components/chat/home/ChatDocumentStage";
+import { READER_ASK_EVENT } from "@/components/reading/ReaderPane";
+import {
+  getReadingAsk,
+  resetReadingTurnState,
+  setReadingAsk,
+} from "@/lib/reading-turn-state";
 
 const harness: {
   dispatch: (action: DocumentSessionAction) => void;
@@ -316,5 +326,67 @@ describe("the held-target chip (F2 rule 2)", () => {
     act(() => harness.dispatch(goto(15)));
     expect(screen.getByTestId("doc").dataset.locator).toBe("8");
     expect(harness.state.pending).toMatchObject({ locator: 15 });
+  });
+});
+
+describe("Ask about this (milestone 2, criterion 10)", () => {
+  const opened = documentSessionReducer(INITIAL_DOCUMENT_SESSION, goto(5));
+  async function askAbout(sessionId: string | null, text = "Episodic memory is the memory of events.") {
+    const rendered = render(
+      <ChatDocumentStage session={opened} dispatch={vi.fn()} sessionId={sessionId} />,
+    );
+    await waitFor(() => expect(view.select).not.toBeNull());
+    act(() =>
+      view.select?.({ locator: 9, quote: text, rects: [], anchor: { x: 100, y: 200 } }),
+    );
+    const popover = await screen.findByRole("dialog", { name: "Annotate selection" });
+    fireEvent.click(within(popover).getByRole("button", { name: "Ask about this" }));
+    return rendered;
+  }
+
+  it("puts the passage, its page and the open document in the slot for this conversation, and fires no window event", async () => {
+    resetReadingTurnState();
+    view.select = null;
+    material.page_label_runs = [[1, 20, 100]];
+    const events: unknown[] = [];
+    const onWindowAsk = (event: Event) => events.push(event);
+    window.addEventListener(READER_ASK_EVENT, onWindowAsk);
+    try {
+      await askAbout("s1");
+    } finally {
+      window.removeEventListener(READER_ASK_EVENT, onWindowAsk);
+      delete material.page_label_runs;
+    }
+    expect(getReadingAsk()).toEqual({
+      sessionId: "s1",
+      page: "109",
+      fields: {
+        reading_material_id: "abc12345",
+        reading_material_revision: 1,
+        // The document's own words: never rewritten into a prompt.
+        reading_viewport: { locator: 9, selection: "Episodic memory is the memory of events." },
+      },
+    });
+    expect(events).toEqual([]);
+  });
+
+  it("is dropped when the conversation changes and when the document tab goes", async () => {
+    resetReadingTurnState();
+    view.select = null;
+    const { rerender, unmount } = await askAbout("s1");
+    expect(getReadingAsk()?.sessionId).toBe("s1");
+    rerender(<ChatDocumentStage session={opened} dispatch={vi.fn()} sessionId="s2" />);
+    expect(getReadingAsk()).toBeNull();
+
+    setReadingAsk({ sessionId: "s2", page: "", fields: { reading_material_id: "abc12345", reading_viewport: { selection: "x" } } });
+    unmount();
+    expect(getReadingAsk()).toBeNull();
+  });
+
+  it("does nothing before the conversation has a session", async () => {
+    resetReadingTurnState();
+    view.select = null;
+    await askAbout(null);
+    expect(getReadingAsk()).toBeNull();
   });
 });

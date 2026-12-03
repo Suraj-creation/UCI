@@ -3076,7 +3076,11 @@ export function ChatStateAdapterProvider({
         exactReplay ? replaySnapshot?.questionNotebookReferences :
         replaySnapshot?.questionNotebookReferences ??
         questionNotebookReferences;
-      const liveReadingFields = exactReplay ? {} : readingTurnFields(effectiveWorkspaceMode);
+      // An asked passage ("Ask about this") rides only on a plain chat turn:
+      // other capabilities and lesson turns would not read it.
+      const liveReadingFields = exactReplay ? {} : readingTurnFields(effectiveWorkspaceMode,
+        (effectiveCapability || "chat") === "chat" && !lessonStart && !lessonContinue && !learningMode
+          ? session.sessionId : null);
       const replaySelection = replaySnapshot?.readingSelection;
       const effectiveReadingTurnFields = exactReplay
         ? (replaySnapshot?.readingTurnFields ?? (replaySnapshot?.readingMaterialId

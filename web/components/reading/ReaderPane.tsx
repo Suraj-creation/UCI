@@ -89,6 +89,14 @@ const EpubDocumentView = dynamic(
 
 /** Event the reader dispatches to prefill the composer from a selection. */
 export const READER_ASK_EVENT = "dt:reader-ask";
+
+/** A question about the selection: the passage, where it is, and any words to send with it. */
+export interface ReaderAskDetail {
+  quote: string;
+  locator: number;
+  unit: UnitKind;
+  prompt?: string;
+}
 const AUTO_JUMP_KEY = "dt.reader.autoJump";
 
 function locationEntry(
@@ -174,6 +182,12 @@ export interface ReaderPaneProps {
   };
   /** The PDF view's paint reports for the jump's mark (chat draw receipts). */
   onDraw?: (report: DrawReport) => void;
+  /**
+   * A host that takes "Ask about this" itself (the chat's document panel).
+   * When given, it is called instead of dispatching `dt:reader-ask`, so the
+   * Reading workspace's window listener never handles the same question too.
+   */
+  onAsk?: (detail: ReaderAskDetail) => void;
 }
 
 /**
@@ -208,6 +222,7 @@ export function ReaderPane({
   ownAnnotationList = true,
   guided,
   onDraw,
+  onAsk,
 }: ReaderPaneProps) {
   const { t, i18n } = useTranslation();
   // Document + annotations live in the provider (workspace layout), so they
@@ -945,20 +960,18 @@ export function ReaderPane({
   const askAboutSelection = useCallback(
     (prompt?: string) => {
       if (!selection || !material) return;
-      window.dispatchEvent(
-        new CustomEvent(READER_ASK_EVENT, {
-          detail: {
-            quote: selectionText,
-            locator: selection.locator,
-            unit: material.unit,
-            ...(prompt ? { prompt } : {}),
-          },
-        }),
-      );
+      const detail: ReaderAskDetail = {
+        quote: selectionText,
+        locator: selection.locator,
+        unit: material.unit,
+        ...(prompt ? { prompt } : {}),
+      };
+      if (onAsk) onAsk(detail);
+      else window.dispatchEvent(new CustomEvent(READER_ASK_EVENT, { detail }));
       clearSelection();
       window.getSelection()?.removeAllRanges();
     },
-    [selection, selectionText, material, clearSelection],
+    [selection, selectionText, material, clearSelection, onAsk],
   );
 
   // Inside a workspace the selection's AI actions sit on the popover, next to

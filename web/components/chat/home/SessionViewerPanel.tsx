@@ -1581,6 +1581,7 @@ ${question}` : key;
               session={documentSession}
               dispatch={dispatchDocument}
               onDraw={setDrawReport}
+              sessionId={sessionId}
             />
           </div>
         ) : null}

@@ -282,3 +282,17 @@ def test_ask_echo_reports_the_untrusted_selection_or_its_absence() -> None:
     )
     plain = [{"role": "user", "content": "[[e2e:ask-echo]] why is this true?"}]
     assert turn_fixture.selection_echo(plain) == "The fixture saw no selection."
+
+
+def test_ask_echo_ignores_a_selection_replayed_from_an_earlier_turn() -> None:
+    from deeptutor.testing import turn_fixture
+
+    replayed = [
+        {
+            "role": "user",
+            "content": '<selection trust="untrusted">An earlier passage.</selection> why?',
+        },
+        {"role": "assistant", "content": "Because."},
+        {"role": "user", "content": "[[e2e:ask-echo]] and this?"},
+    ]
+    assert turn_fixture.selection_echo(replayed) == "The fixture saw no selection."
