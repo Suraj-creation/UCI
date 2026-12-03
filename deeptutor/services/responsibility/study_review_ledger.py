@@ -3239,7 +3239,8 @@ class StudyReviewLedger:
         """Reserve one dispatch and report the refusal reason decided in the same transaction.
 
         Checks run in this order: `lost` (stale or fenced lease, wrong phase or draft state),
-        `duplicate` (a reservation of this lease and stage exists), `budget_exhausted` (OD-17: the
+        `duplicate` (a reservation of this lease and stage exists; for a research connection, a
+        reservation of this revision and stage on any lease), `budget_exhausted` (OD-17: the
         account's reserved output tokens over the rolling day, every workspace, held included).
         Only `budget_exhausted` is a budget refusal.
         """
@@ -3259,10 +3260,21 @@ class StudyReviewLedger:
                 or (row["draft"] is not None) != (stage == "verification")
             ):
                 return "lost"
-            if connection.execute(
-                "SELECT 1 FROM study_review_usage WHERE lease_id=? AND stage=?",
-                (lease_id, stage),
-            ).fetchone():
+            if json.loads(row["source"]).get("work_kind") == "research_connection":
+                # A paid research stage is sent once per revision: a reservation left by an
+                # earlier lease means its outcome is unknown, so no later lease resends it.
+                taken = connection.execute(
+                    """SELECT 1 FROM study_review_usage AS u
+                       JOIN study_review_attempts AS a USING(lease_id)
+                       WHERE a.id=? AND a.revision=? AND u.stage=?""",
+                    (review_id, revision, stage),
+                ).fetchone()
+            else:
+                taken = connection.execute(
+                    "SELECT 1 FROM study_review_usage WHERE lease_id=? AND stage=?",
+                    (lease_id, stage),
+                ).fetchone()
+            if taken:
                 return "duplicate"
             if (
                 self._reserved_tokens(connection, row["owner_id"], now) + max_output_tokens

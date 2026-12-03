@@ -1037,23 +1037,6 @@ async def test_retired_research_is_hidden_from_review_custody(tmp_path, monkeypa
     assert ledger.receipt(OWNER, WORKSPACE, command_id, kind="research")["id"] == created["id"]
 
 
-async def test_worker_stub_spends_nothing(world):
-    created, _, _ = await admit(world)
-    work_id = created.json()["id"]
-    world.service._incarnation = world.ledger.start_incarnation()
-
-    record = world.ledger.claim({(OWNER, WORKSPACE)}, incarnation=world.service._incarnation)
-    assert record["id"] == work_id
-    await world.service._work_body(record, world.ledger)
-
-    finished = world.ledger.get(OWNER, WORKSPACE, work_id, 1, kind="research")
-    assert (finished["status"], finished["reason"]) == ("failed", "research_unavailable")
-    assert stored_rows(world.ledger, "SELECT count(*) FROM study_review_usage") == [(0,)]
-    no_outbound_calls(world)
-    shown = await world.client.get(f"{ENDPOINT}/{work_id}", params={"revision": 1})
-    assert shown.json()["status"] == "failed" and shown.json()["result"] is None
-
-
 async def test_worker_blocks_when_research_is_switched_off(world):
     created, _, _ = await admit(world)
     world.service._incarnation = world.ledger.start_incarnation()

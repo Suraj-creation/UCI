@@ -104,3 +104,19 @@ class ResearchConnections:
                 now,
             )
             return self._render(self._lookup(connection, work_id, revision), now)
+
+    def research_stages(self, review_id, revision) -> frozenset[str]:
+        """Paid stages ever reserved for this revision, on any lease, settled or still held."""
+        _check_text(review_id)
+        if type(revision) is not int or revision < 1:
+            raise ValueError("Invalid research connection revision")
+        with self._transaction(write=False) as connection:
+            return frozenset(
+                row[0]
+                for row in connection.execute(
+                    """SELECT DISTINCT u.stage FROM study_review_usage AS u
+                       JOIN study_review_attempts AS a USING(lease_id)
+                       WHERE a.id=? AND a.revision=?""",
+                    (review_id, revision),
+                )
+            )
