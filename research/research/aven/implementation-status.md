@@ -57,7 +57,7 @@ Each row describes the remaining work for that capability. The [implementation p
 | B2 | Live change monitoring | Pending | One authorized external source with a saved cursor, deduplication, bounded catch-up, and revocation. |
 | B3 | Schedule and wake | Pending | Real-clock occurrence through timezone, quiet hours, grace, restart, host replacement, and explained skips. |
 | B4 | General responsibility execution | Pending | Additional owner-authorized work types with versioned execution scope, status, controls, and receipts. |
-| B5 | Background and contextual research | Pending | An accepted brief on authorized sources, block checkpoints, conflicting or missing evidence, work questions, recovery, and verified stop. |
+| B5 | Background and contextual research | Pending | An accepted brief on authorized sources, block checkpoints, conflicting or missing evidence, work questions, recovery, and verified stop. A fixture-backed research connection candidate (one learner-approved arXiv abstract connection from all four home modes, with exact return) awaits independent review. A live source, owner data approval and broader research remain open. [Candidate record](../../../spec/egm/personal-learning-agent/implementation/RESEARCH_CONNECTION_CANDIDATE_2026-12-03.md) |
 | B6 | Durable plans | Pending | Accepted ordered assignments, dependency and cycle handling, scoped retry, revision, and partial outcomes. |
 | B7 | Verified closure | Pending | Owner acceptance and criteria across broader work, with evidence retained through revision and reopening. |
 | B8 | Adaptive follow-up | Pending | Bounded waiting, backoff, quiet timing, and independent decision notices and acknowledgments. |
