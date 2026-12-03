@@ -214,7 +214,10 @@ async def resolve_research_origin(
 ) -> dict[str, Any]:
     """Resolve the settled home Chat reply that a research connection starts from.
 
-    Only the reply's ID comes from the caller. The question, the branch and the learning mode
+    The session must be a home conversation: not imported, not a child of another session and
+    not a Selection Tutor, exploration or reading session. An archived home conversation keeps
+    the access of `resolve_study_review_source`; archiving adds no refusal. Only the reply's ID
+    comes from the caller. The question, the branch and the learning mode
     come from storage: the reply must be the completed, linked answer of a native Chat turn
     whose immediately preceding row is the learner's question. The result carries IDs and the
     digest of exactly those two messages, never their text.
@@ -228,8 +231,16 @@ async def resolve_research_origin(
         raise StudySourceUnavailable()
     try:
         session = await _authorized_session(store, workspace_id, session_id)
-        # Imported conversations and exploration threads are not native home Chat.
-        if session["preferences"].get("import") or session["preferences"].get("exploration_anchor"):
+        # Imported conversations, exploration threads and every child or non-Chat session
+        # (Selection Tutor, reading) are not the home conversation. Home Chat carries no
+        # parent and a session kind that is absent, empty or "chat".
+        preferences = session["preferences"]
+        if (
+            preferences.get("import")
+            or preferences.get("exploration_anchor")
+            or str(preferences.get("parent_session_id") or "").strip()
+            or preferences.get("session_kind") not in (None, "", "chat")
+        ):
             raise StudySourceUnavailable()
         path = await _branch(store, session_id, answer_message_id)
         if not path or path[-1]["id"] != answer_message_id:

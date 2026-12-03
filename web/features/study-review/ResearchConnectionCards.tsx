@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { ArrowRight, Microscope } from 'lucide-react'
-import { useCallback, useId } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { listResearchConnections } from './researchApi'
 import { ReviewDate, ReviewLoadState, ReviewStatusChip } from './ReviewCards'
@@ -27,6 +27,24 @@ export function ResearchProgress({ item }: { item: Pick<ResearchItem, 'status' |
       ))}
     </ol>
   )
+}
+
+/**
+ * One line once a queued or running item is past its time limit. It only reads the clock, re-checking at the
+ * deadline itself, and never sends a request: the server ends the item.
+ */
+export function ResearchDeadlineNote({ item }: { item: Pick<ResearchItem, 'status' | 'deadline_at'> }) {
+  const { t } = useTranslation()
+  // The deadline (ms) the clock has reached; the clock is read only in the timer, never during render.
+  const [passed, setPassed] = useState<number | null>(null)
+  const running = item.status === 'queued' || item.status === 'working' || item.status === 'stopping'
+  const deadline = item.deadline_at * 1000
+  useEffect(() => {
+    if (!running) return
+    const timer = setTimeout(() => setPassed(deadline), Math.max(0, deadline - Date.now()) + 1)
+    return () => clearTimeout(timer)
+  }, [running, deadline])
+  return running && passed === deadline ? <p className="text-sm text-muted-foreground">{t('researchConnection.pastDeadline')}</p> : null
 }
 
 /** The status chip, or the withdrawn chip when the learner's source is gone. */
@@ -71,6 +89,7 @@ export function ResearchConnectionCards({ items, workspace }: { items: ResearchI
                 {item.origin?.older_source && <p className="text-sm text-muted-foreground">{t('researchConnection.olderSource')}</p>}
                 {reason && <p className="text-sm text-muted-foreground">{t(reason)}</p>}
                 <ResearchProgress item={item} />
+                <ResearchDeadlineNote item={item} />
               </>
             )}
           </li>

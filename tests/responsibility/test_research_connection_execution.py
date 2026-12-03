@@ -1074,9 +1074,18 @@ async def test_withdrawal_during_a_stage_publishes_nothing(tmp_path, monkeypatch
         assert (await detail(w))["result"] is None
 
 
-@pytest.mark.parametrize(
-    "change", ["member_model", "identity_host", "flag_off", "profile_disabled", "access_denied"]
-)
+_CHANGES = [
+    "member_model",
+    "identity_host",
+    "identity_endpoint",
+    "flag_off",
+    "profile_disabled",
+    "access_denied",
+]
+_OTHER_ENDPOINT = "https://model.fixture.invalid:443/v2"  # the same host, another path
+
+
+@pytest.mark.parametrize("change", _CHANGES)
 async def test_access_model_or_flag_change_blocks_dispatch(tmp_path, monkeypatch, change):
     async with open_world(tmp_path, monkeypatch, "ready") as w:
 
@@ -1087,6 +1096,8 @@ async def test_access_model_or_flag_change_blocks_dispatch(tmp_path, monkeypatch
                 w.profile.member(OWNER, WORKSPACE).model_id = "other"
             elif change == "identity_host":
                 w.service.identity["host"] = "other.fixture.invalid"
+            elif change == "identity_endpoint":
+                w.service.identity["endpoint"] = _OTHER_ENDPOINT
             elif change == "flag_off":
                 w.profile.research_enabled = False
             elif change == "profile_disabled":
@@ -1104,15 +1115,15 @@ async def test_access_model_or_flag_change_blocks_dispatch(tmp_path, monkeypatch
         assert saved(w)["result"] is None and claim(w) is None
 
 
-@pytest.mark.parametrize(
-    "change", ["member_model", "identity_host", "flag_off", "profile_disabled", "access_denied"]
-)
+@pytest.mark.parametrize("change", _CHANGES)
 async def test_a_change_before_the_attempt_crosses_no_boundary(tmp_path, monkeypatch, change):
     async with open_world(tmp_path, monkeypatch, "ready") as w:
         if change == "member_model":
             w.profile.member(OWNER, WORKSPACE).model_id = "other"
         elif change == "identity_host":
             w.service.identity["host"] = "other.fixture.invalid"
+        elif change == "identity_endpoint":
+            w.service.identity["endpoint"] = _OTHER_ENDPOINT
         elif change == "flag_off":
             w.profile.research_enabled = False
         elif change == "profile_disabled":
@@ -1152,6 +1163,35 @@ async def test_deadline_expiry_during_an_await(tmp_path, monkeypatch, during):
         )
         assert saved(w)["result"] is None and claim(w) is None
         assert (await detail(w))["result"] is None
+
+
+@pytest.mark.parametrize(
+    ("scenario", "last_read"),
+    [
+        ("ready", 4),  # start, after the search, before the verification, before publishing
+        ("two_claims_one_supported", 4),
+        ("weak", 4),
+        ("no_evidence", 2),  # start, before publishing
+    ],
+)
+async def test_deadline_during_the_last_source_read_publishes_nothing(
+    tmp_path, monkeypatch, scenario, last_read
+):
+    async with open_world(tmp_path, monkeypatch, scenario) as w:
+
+        async def pass_the_deadline(number):
+            if number == last_read:
+                w.clock.advance(301)  # past created_at + 300 s during the final read
+
+        seen = watch_source(w, monkeypatch, pass_the_deadline)
+        await attempt(w)
+
+        assert seen["calls"] == last_read  # that read was the last, so nothing could recheck
+        assert outcome(w) == ("failed", "deadline_expired")
+        assert saved(w)["result"] is None and claim(w) is None
+        assert (await detail(w))["result"] is None
+        stages = {"ready": 2, "two_claims_one_supported": 2, "weak": 2, "no_evidence": 0}
+        assert len(w.engine.calls) == stages[scenario]  # no dispatch was added by the late finish
 
 
 async def test_a_late_claim_makes_no_calls(tmp_path, monkeypatch):

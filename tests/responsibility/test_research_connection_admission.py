@@ -73,6 +73,13 @@ REVIEWS = "/api/study-reviews"
 UNAVAILABLE = "This review is unavailable."
 TEMPORARY = "Study review is temporarily unavailable."
 GENERIC_CONFLICT = "The request or review version changed. Refresh and check the current status."
+CAPACITY_REACHED = {
+    "code": "capacity_reached",
+    "message": (
+        "You already have 3 research connections in progress. "
+        "Stop one or wait for one to finish, then try again."
+    ),
+}
 QUERY = "time dependent A* potentials road routing"
 ZERO = "0" * 64
 
@@ -271,7 +278,18 @@ async def test_admit_pins_origin_and_replays_original(world):
 
 @pytest.mark.parametrize(
     "change",
-    ["query", "goal", "depth", "answer_text", "model_id", "identity_host", "retention_days"],
+    [
+        "query",
+        "goal",
+        "depth",
+        "answer_text",
+        "model_id",
+        "identity_host",
+        "endpoint_scheme",
+        "endpoint_port",
+        "endpoint_path",
+        "retention_days",
+    ],
 )
 async def test_changed_inputs_reject_admission(world, change):
     approved = (await preview(world)).json()["proposal_digest"]
@@ -291,6 +309,13 @@ async def test_changed_inputs_reject_admission(world, change):
         world.profile.members[0].model_id = "another-model"
     elif change == "identity_host":
         world.service.identity["host"] = "another.fixture.invalid"
+    elif change.startswith("endpoint_"):
+        # The same host, as the learner was shown it, with another scheme, port or path.
+        world.service.identity["endpoint"] = {
+            "endpoint_scheme": "http://model.fixture.invalid:443/v1",
+            "endpoint_port": "https://model.fixture.invalid:8443/v1",
+            "endpoint_path": "https://model.fixture.invalid:443/v2",
+        }[change]
     else:
         world.profile.retention_days = 3
     before = stored_state(world.ledger)
@@ -341,6 +366,9 @@ async def test_profile_change_during_admission_is_refused(world, change):
         "other_capability",
         "imported",
         "exploration",
+        "selection_tutor_child",
+        "child_session",
+        "reading_session",
         "lesson_continue",
         "no_snapshot",
         "no_turn_id",
@@ -355,6 +383,17 @@ async def test_origin_requires_completed_home_chat_pair(world, case):
         options["preferences"] = {"import": {"source": "partner"}}
     elif case == "exploration":
         options["preferences"] = {"exploration_anchor": {"parent_session_id": "parent"}}
+    elif case == "selection_tutor_child":
+        # A Selection Tutor thread with the explorations flag off carries no anchor.
+        options["preferences"] = {
+            "parent_session_id": world.sid,
+            "session_kind": "selection_tutor",
+            "course_id": "",
+        }
+    elif case == "child_session":
+        options["preferences"] = {"parent_session_id": world.sid}
+    elif case == "reading_session":
+        options["preferences"] = {"session_kind": "immersive_reading"}
     sid = await chat_session(store, **options)
     if case == "running_turn":
         _, answer = await chat_turn(store, sid, "Q", "A", status="running")
@@ -388,8 +427,14 @@ async def test_origin_requires_completed_home_chat_pair(world, case):
         answer = await store.add_message(sid, "assistant", "An orphan reply")
         assert await store.link_turn_message(turn, answer)
         assert await store.transition_turn(turn, "completed", expected_status="running")
-    else:  # imported and exploration: a settled pair in a session that is not home Chat
-        assert case in {"imported", "exploration"}
+    else:  # a settled pair in a session that is not the home conversation
+        assert case in {
+            "imported",
+            "exploration",
+            "selection_tutor_child",
+            "child_session",
+            "reading_session",
+        }
         _, answer = await chat_turn(store, sid, "Q", "A")
     before = stored_state(world.ledger)
     selected = {"session_id": sid, "answer_message_id": answer}
@@ -404,11 +449,22 @@ async def test_origin_requires_completed_home_chat_pair(world, case):
     no_outbound_calls(world)
 
 
-async def test_a_valid_pair_is_the_control_for_the_origin_cases(world):
-    """The same helpers on a settled pair are accepted, so the cases above fail for their reason."""
-    sid = await chat_session(world.store)
+@pytest.mark.parametrize(
+    "preferences",
+    [None, {"session_kind": "chat"}, {"session_kind": ""}, {"archived": True}],
+    ids=["plain", "kind_chat", "kind_empty", "archived"],
+)
+async def test_a_valid_pair_is_the_control_for_the_origin_cases(world, preferences):
+    """The same helpers on a settled pair are accepted, so the cases above fail for their reason.
+
+    An archived home conversation keeps the private access of the review source: archiving
+    adds no refusal.
+    """
+    sid = await chat_session(world.store, preferences=preferences)
     _, answer = await chat_turn(world.store, sid, "Q", "A")
     assert (await preview(world, session_id=sid, answer_message_id=answer)).status_code == 200
+    created, _, _ = await admit(world, session_id=sid, answer_message_id=answer)
+    assert created.status_code == 201
 
 
 @pytest.mark.parametrize(
@@ -789,6 +845,8 @@ async def test_capacity_is_per_kind(world, first):
 
     fourth, _, _ = await admit(world)
     assert fourth.status_code == 409
+    assert fourth.json()["detail"] == CAPACITY_REACHED
+    assert fourth.headers["cache-control"] == "private, no-store"
     with pytest.raises(StudyReviewConflict, match="capacity"):
         await admit_review(world)
 
@@ -802,6 +860,43 @@ async def test_capacity_is_per_kind(world, first):
     with pytest.raises(StudyReviewConflict, match="capacity"):
         await admit_review(world)
     assert len((await world.client.get(ENDPOINT)).json()["items"]) == 4
+
+
+async def test_capacity_is_coded_for_research_and_unchanged_for_reviews(world):
+    for _ in range(3):
+        assert (await admit(world))[0].status_code == 201
+    for _ in range(3):
+        await admit_review(world)
+    before = stored_state(world.ledger)
+
+    refused, command_id, _ = await admit(world)
+    assert (refused.status_code, refused.json()) == (409, {"detail": CAPACITY_REACHED})
+    assert stored_state(world.ledger) == before
+    assert world.ledger.command(OWNER, WORKSPACE, command_id, kind="research") is None
+    # The same body is a new explicit approval once a slot is free: nothing was stored for it.
+    stop = await world.client.post(
+        f"{ENDPOINT}/{(await world.client.get(ENDPOINT)).json()['items'][0]['id']}/stop",
+        json={"revision": 1, "command_id": str(uuid4())},
+    )
+    assert stop.status_code == 200
+    retry, _, _ = await admit(world)
+    assert retry.status_code == 201
+
+    # A review at its own capacity is still the plain version conflict, with no code.
+    source = await review_pin(world)
+    review = await world.client.post(
+        REVIEWS,
+        json={
+            "session_id": world.sid,
+            "branch_id": world.aid,
+            "message_ids": [world.qid, world.aid],
+            "command_id": str(uuid4()),
+            "source_revision": source["digest"],
+            "title": "One more",
+            "criteria": ["Explain the concept"],
+        },
+    )
+    assert (review.status_code, review.json()["detail"]) == (409, GENERIC_CONFLICT)
 
 
 async def test_withdrawn_origin_redacts_reads(world):
@@ -1063,7 +1158,12 @@ async def test_model_identity_resolves_provider_and_host(monkeypatch):
     monkeypatch.setattr(model_selection, "resolve_turn_model_selection", lambda value: value)
     monkeypatch.setattr(runtime, "resolve_llm_config_for_selection", lambda value: config)
     identity = StudyReviewService.research_model_identity(SELECTION)
-    assert identity == {"provider": "custom", "model": "qualified", "host": "model.example"}
+    assert identity == {
+        "provider": "custom",
+        "model": "qualified",
+        "host": "model.example",
+        "endpoint": "https://model.example:8443/v1",
+    }
 
     monkeypatch.setattr(model_selection, "resolve_turn_model_selection", lambda value: None)
     with pytest.raises(PilotUnavailable):
@@ -1075,6 +1175,66 @@ async def test_model_identity_resolves_provider_and_host(monkeypatch):
     monkeypatch.setattr(model_selection, "resolve_turn_model_selection", broken)
     with pytest.raises(PilotUnavailable):
         StudyReviewService.research_model_identity(SELECTION)
+
+
+@pytest.mark.parametrize(
+    ("configured", "normalized"),
+    [
+        ("https://Model.Example/v1", "https://model.example:443/v1"),
+        ("https://model.example:443/v1/", "https://model.example:443/v1"),
+        ("http://model.example/v1", "http://model.example:80/v1"),
+        ("https://model.example:8443/v1", "https://model.example:8443/v1"),
+        ("https://user:secret@model.example/v1?key=token#top", "https://model.example:443/v1"),
+        ("https://model.example", "https://model.example:443"),
+        ("http://[::1]:11434/v1", "http://[::1]:11434/v1"),
+        ("", ""),
+    ],
+)
+async def test_endpoint_is_normalized_without_credentials(configured, normalized):
+    assert research.normalize_endpoint(configured) == normalized
+    assert "secret" not in normalized and "token" not in normalized
+
+
+@pytest.mark.parametrize(
+    "unreadable",
+    [
+        "model.example/v1",
+        "localhost:11434/v1",
+        "ftp://model.example/v1",
+        "https:///v1",
+        "https://m:99999/v1",
+    ],
+)
+async def test_unreadable_endpoint_is_never_approvable(unreadable, monkeypatch):
+    from deeptutor.services.model_selection import runtime
+    from deeptutor.services.session.turns import model_selection
+
+    config = SimpleNamespace(provider_name="custom", binding="", model="m", base_url=unreadable)
+    monkeypatch.setattr(model_selection, "resolve_turn_model_selection", lambda value: value)
+    monkeypatch.setattr(runtime, "resolve_llm_config_for_selection", lambda value: config)
+    with pytest.raises(ValueError):
+        research.normalize_endpoint(unreadable)
+    with pytest.raises(PilotUnavailable):
+        StudyReviewService.research_model_identity(SELECTION)
+
+
+async def test_endpoint_alone_changes_the_digest_and_shows_the_same_host(world):
+    first = (await preview(world)).json()
+    for endpoint in (
+        "http://model.fixture.invalid:443/v1",
+        "https://model.fixture.invalid:8443/v1",
+        "https://model.fixture.invalid:443/v2",
+    ):
+        world.service.identity["endpoint"] = endpoint
+        other = (await preview(world)).json()
+        assert other["proposal_digest"] != first["proposal_digest"]
+        assert other["destinations"] == first["destinations"]  # the learner sees the host only
+    world.service.identity["endpoint"] = IDENTITY["endpoint"]
+    assert (await preview(world)).json() == first
+    created, _, _ = await admit(world)
+    pin = world.ledger.get(OWNER, WORKSPACE, created.json()["id"], 1, kind="research")["source"]
+    assert pin["model_identity"] == IDENTITY
+    assert "endpoint" not in created.text and "model.fixture.invalid:443" not in created.text
 
 
 async def test_ready_fixture_is_the_real_arxiv_record():

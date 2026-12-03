@@ -10,7 +10,7 @@ import { newId } from '@/features/responsibilities/pending'
 import { Button, InlineAlert } from '@/shared/ui'
 import { StudyReviewHttpError, studyReviewDenied } from './api'
 import { readResearchConnection, stopResearchConnection } from './researchApi'
-import { ResearchProgress, ResearchStatusChip } from './ResearchConnectionCards'
+import { ResearchDeadlineNote, ResearchProgress, ResearchStatusChip } from './ResearchConnectionCards'
 import { ReviewDate, ReviewLoadState } from './ReviewCards'
 import { asDate, reviewInboxHref, type ReviewScope, type ReviewTarget } from './model'
 import {
@@ -28,9 +28,14 @@ function SourceDate({ value, fetched }: { value: string | number | null; fetched
   return <time dateTime={date.toISOString()}>{fetched ? t('researchConnection.fetched', { date: shown }) : shown}</time>
 }
 
-/** The checked connections. Every field renders as text; a link exists only for a validated arXiv abstract URL. */
+/**
+ * The checked connections and the papers they came from. Every field renders as text; a link exists only for a
+ * validated arXiv abstract URL. A result with no claim still shows the papers it captured, as dated evidence
+ * from abstracts alone, and says nothing was concluded from them.
+ */
 function Findings({ result }: { result: ResearchResult }) {
   const { t } = useTranslation()
+  const claimed = result.claims.length > 0
   const sources = new Map(result.sources.map(source => [source.source_id, source]))
   const identity = (source: ResearchSource) => {
     const href = arxivLink(source)
@@ -39,9 +44,9 @@ function Findings({ result }: { result: ResearchResult }) {
       : <span>{label}</span>
   }
   return <section aria-labelledby="research-findings" className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-    <h2 id="research-findings" className="font-serif text-2xl font-semibold">{t('researchConnection.claims')}</h2>
-    <p className="text-sm text-muted-foreground">{t('researchConnection.abstractBased')}</p>
-    {result.claims.length > 0 && <ol className="space-y-4">
+    <h2 id="research-findings" className="font-serif text-2xl font-semibold">{t(claimed ? 'researchConnection.claims' : 'researchConnection.sources')}</h2>
+    <p className="text-sm text-muted-foreground">{t(claimed ? 'researchConnection.abstractBased' : 'researchConnection.sourcesOnly')}</p>
+    {claimed && <ol className="space-y-4">
       {result.claims.map(claim => {
         const source = sources.get(claim.source_id)
         return <li key={claim.claim_id} data-research-claim={claim.claim_id} className="min-w-0 space-y-2 rounded-xl border border-border p-3.5">
@@ -54,7 +59,7 @@ function Findings({ result }: { result: ResearchResult }) {
       })}
     </ol>}
     {result.sources.length > 0 && <div className="space-y-2">
-      <h3 className="text-sm font-semibold">{t('researchConnection.sources')}</h3>
+      {claimed && <h3 className="text-sm font-semibold">{t('researchConnection.sources')}</h3>}
       <ul className="space-y-2">
         {result.sources.map(source => <li key={source.source_id} className="min-w-0 space-y-0.5 rounded-xl border border-border px-3 py-2.5 text-sm">
           <p className="font-medium">{source.title}</p>
@@ -165,7 +170,8 @@ export default function ResearchConnectionResult({ scope, target, workspace, che
         ? <Button variant="secondary" onClick={refresh}>{t('studyReview.checkStatus')}</Button> : undefined}>{t('researchConnection.' + stopFailure)}</InlineAlert>}
       <Summary detail={detail} />
       <ResearchProgress item={detail} />
-      {detail.result && detail.result.claims.length > 0 && <Findings result={detail.result} />}
+      <ResearchDeadlineNote item={detail} />
+      {detail.result && (detail.result.claims.length > 0 || detail.result.sources.length > 0) && <Findings result={detail.result} />}
       {stopControl}
     </div>}
   </FeaturePage>

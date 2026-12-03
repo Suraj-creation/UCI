@@ -5,6 +5,10 @@ class StudyReviewConflict(RuntimeError):
     """A command or result revision cannot be applied."""
 
 
+class StudyReviewCapacity(StudyReviewConflict):
+    """The owner already has the most open items of this kind."""
+
+
 class StudyReviewMaintenanceError(StudyReviewConflict):
     """The current maintenance cut could not be fenced or verified."""
 

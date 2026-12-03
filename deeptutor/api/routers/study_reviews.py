@@ -44,6 +44,7 @@ from deeptutor.services.responsibility.config import ProfileError
 from deeptutor.services.responsibility.owner import OwnerError
 from deeptutor.services.responsibility.study_review_checks import Window
 from deeptutor.services.responsibility.study_review_errors import (
+    StudyReviewCapacity,
     StudyReviewConflict,
     StudyReviewNotFound,
     StudyReviewUnavailable,
@@ -465,6 +466,20 @@ def _proposal_changed() -> HTTPException:
         {
             "code": "proposal_changed",
             "message": "This research request changed. Review it again.",
+        },
+        headers=_CACHE_HEADERS,
+    )
+
+
+def _research_capacity_reached() -> HTTPException:
+    return HTTPException(
+        409,
+        {
+            "code": "capacity_reached",
+            "message": (
+                "You already have 3 research connections in progress. "
+                "Stop one or wait for one to finish, then try again."
+            ),
         },
         headers=_CACHE_HEADERS,
     )
@@ -1135,14 +1150,17 @@ async def admit_research(
                 raise _proposal_changed()
             service.research_ledger(current)
             service.assert_model(current_member.selection())
-            record = ledger.admit_research(
-                owner,
-                workspace,
-                command_id,
-                research.research_pin(origin, requested, identity, proposal["proposal_digest"]),
-                current_member.selection(),
-                retention_seconds=research.retention_days(current.retention_days) * 86400,
-            )
+            try:
+                record = ledger.admit_research(
+                    owner,
+                    workspace,
+                    command_id,
+                    research.research_pin(origin, requested, identity, proposal["proposal_digest"]),
+                    current_member.selection(),
+                    retention_seconds=research.retention_days(current.retention_days) * 86400,
+                )
+            except StudyReviewCapacity as exc:
+                raise _research_capacity_reached() from exc
         service.notify()
         return research.project(record, origin, detail=True)
 

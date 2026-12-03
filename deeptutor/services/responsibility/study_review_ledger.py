@@ -33,7 +33,12 @@ from .study_review_checks import (
 from .study_review_checks import (
     notice_id as make_notice_id,
 )
-from .study_review_errors import StudyReviewConflict, StudyReviewNotFound, StudyReviewUnavailable
+from .study_review_errors import (
+    StudyReviewCapacity,
+    StudyReviewConflict,
+    StudyReviewNotFound,
+    StudyReviewUnavailable,
+)
 from .study_review_guidance import (
     ANSWER_LIMIT,
     CHECK_DELAY_SECONDS,
@@ -800,7 +805,7 @@ class StudyReviewLedger:
             (owner_id, workspace_id, now, now, _MAX_ATTEMPTS, now),
         ).fetchone()[0]
         if open_count >= _MAX_OPEN:
-            raise StudyReviewConflict("Study review capacity reached")
+            raise StudyReviewCapacity("Study review capacity reached")
 
     @staticmethod
     def _repeat(connection, owner_id, workspace_id, command_id, fingerprint):

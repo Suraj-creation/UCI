@@ -33,7 +33,12 @@ from deeptutor.services.workspace.context import WorkspaceScope, workspace_conte
 OWNER = "adult"
 WORKSPACE = "science"
 SELECTION = {"profile_id": "pilot", "model_id": "qualified"}
-IDENTITY = {"provider": "fixture", "model": "qualified", "host": "model.fixture.invalid"}
+IDENTITY = {
+    "provider": "fixture",
+    "model": "qualified",
+    "host": "model.fixture.invalid",
+    "endpoint": "https://model.fixture.invalid:443/v1",
+}
 AUTO = object()  # the store appends a new message to the latest one
 _ACCOUNT: ContextVar[str] = ContextVar("research_fixture_account", default=OWNER)
 

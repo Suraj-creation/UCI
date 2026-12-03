@@ -59,7 +59,7 @@ const LABEL: Record<Mode, string> = { chat: 'Chat', lesson: 'Step by step', quie
 const ADMIT = '/api/study-reviews/research-connections'
 const RELEASE = 'research-connection-release'
 const LOST = 'We could not confirm the request was saved.'
-const STALE = 'Your conversation or request changed. Review the request again.'
+const CAPACITY = 'You already have the maximum number of research connections in progress. Stop one or wait for one to finish, then try again.'
 const ABSTRACT_ONLY = 'Checked by a model against paper abstracts. Not an independent confirmation.'
 const OLDER = 'Your conversation changed after this request.'
 const PARTIAL_REASON = 'The abstracts did not support a claim strong enough to show.'
@@ -325,9 +325,14 @@ async function approve(page: Page, mode: Mode, fixture: Fixture['research_connec
   }
   if (how.refused) {
     // The product allows three open research connections per learner and workspace.
-    expect((await saved!).status()).toBe(409)
+    const refused = await saved!
+    expect(refused.status()).toBe(409)
+    expect((await refused.json()).detail.code).toBe('capacity_reached')
     await page.unroute(isAdmit, intercept)
-    await expect(page.getByRole('alert').filter({ hasText: STALE })).toBeVisible()
+    // The full queue is named as such, and the form and the exact disclosure stay for a later, explicit retry.
+    await expect(page.getByRole('alert').filter({ hasText: CAPACITY })).toBeVisible()
+    await expect(disclosure).toBeVisible()
+    await expect(start).toBeEnabled()
     await expect(page.locator('li[data-research-connection-id]')).toHaveCount(0)
     return null
   }

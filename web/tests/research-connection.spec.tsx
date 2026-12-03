@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatMessageList } from '@/features/chat/messages'
 import { branchAtMessage } from '@/features/continue/model'
 import ChatResearchConnection, { type ResearchLaunch } from '@/features/study-review/ChatResearchConnection'
+import { ResearchConnectionCards } from '@/features/study-review/ResearchConnectionCards'
 import ResearchConnectionResult from '@/features/study-review/ResearchConnectionResult'
 import StudyReviewInbox from '@/features/study-review/StudyReviewInbox'
 import { reviewEnabled } from '@/features/study-review/api'
@@ -480,6 +481,66 @@ describe('inline review', () => {
     expect(second).not.toBe(first)
   })
 
+  it.each(['proposal_changed', 'source_changed'])('a 409 %s asks for a fresh review', async code => {
+    research({ admit: () => Response.json({ detail: { code, message: 'x' } }, { status: 409 }) })
+    render(<Host />)
+    await review()
+    await act(async () => { fireEvent.click(startButton()) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your conversation or request changed. Review the request again.')
+    expect(screen.queryByRole('region', { name: 'What will be shared' })).toBeNull()
+    expect(sessionStorage.length).toBe(0)
+  })
+
+  it('a full queue (409 capacity_reached) keeps the form and preview, and a later Start is a new approval', async () => {
+    research({
+      admit: (_call, n) => n === 1
+        ? Response.json({ detail: { code: 'capacity_reached', message: 'You already have 3 research connections in progress.' } }, { status: 409 })
+        : Response.json(item({ status: 'queued', phase: 'queued', result: null }), { status: 201 }),
+    })
+    const closed = vi.fn()
+    render(<Host onClose={closed} />)
+    await review('  time dependent   A* potentials  ')
+    await act(async () => { fireEvent.click(startButton()) })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You already have the maximum number of research connections in progress. Stop one or wait for one to finish, then try again. Your request is still here.',
+    )
+    expect(screen.queryByText(/changed/)).toBeNull()
+    // Nothing was saved, so nothing is pending and the learner's words and the exact disclosure are still on screen.
+    expect(sessionStorage.length).toBe(0)
+    expect(screen.queryByRole('button', { name: 'Check whether it was saved' })).toBeNull()
+    expect(queryBox()).toHaveValue('  time dependent   A* potentials  ')
+    expect(disclosure()).toBeVisible()
+    expect(closed).not.toHaveBeenCalled()
+    expect(previews()).toHaveLength(1)
+    // The learner tries again later: a new explicit click is a new approval with its own command id.
+    await act(async () => { fireEvent.click(startButton()) })
+    const [first, second] = admissions().map(call => call.body!.command_id)
+    expect(admissions()).toHaveLength(2)
+    expect(second).toMatch(uuid)
+    expect(second).not.toBe(first)
+    expect(admissions()[1].body).toMatchObject({ ...admissions()[0].body, command_id: second })
+    expect(closed).toHaveBeenCalledOnce()
+    expect(previews()).toHaveLength(1)
+  })
+
+  it.each([
+    ['another coded 409', { detail: { code: 'something_new', message: 'x' } }],
+    ['a plain-text 409', { detail: 'The request or review version changed. Refresh and check the current status.' }],
+    ['a 409 with no body detail', {}],
+  ])('%s says there was a conflict and does not claim the request changed', async (_name, body) => {
+    research({ admit: () => Response.json(body, { status: 409 }) })
+    render(<Host />)
+    await review()
+    await act(async () => { fireEvent.click(startButton()) })
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('AVEN couldn’t start this research because of a conflict. Check your research connections, then try again.')
+    expect(alert).not.toHaveTextContent(/Review the request again|conversation or request changed/)
+    expect(screen.queryByText('This reply can’t be used for research.')).toBeNull()
+    expect(sessionStorage.length).toBe(0)
+    expect(disclosure()).toBeVisible()
+    expect(startButton()).toBeEnabled()
+  })
+
   it('a refusal says the reply cannot be used and keeps nothing pending', async () => {
     research({ admit: () => Response.json({ detail: { code: 'source_changed' } }, { status: 422 }) })
     render(<Host />)
@@ -614,7 +675,7 @@ describe('conversation and Inbox projection', () => {
     expect(within(partial).getByText('The abstracts did not support a claim strong enough to show.')).toBeVisible()
     const gone = inbox.querySelector('[data-research-connection-id$="0004"]') as HTMLElement
     expect(within(gone).queryByRole('link')).toBeNull()
-    expect(within(gone).getByText('The original question was removed, so this result is no longer shown.')).toBeVisible()
+    expect(within(gone).getByText('The question or answer this came from was removed or changed, so this result is no longer shown.')).toBeVisible()
     expect(gone.textContent).not.toContain(query)
     const failed = inbox.querySelector('[data-research-connection-id$="0005"]') as HTMLElement
     expect(within(failed).getByText('AVEN couldn’t finish this research. Start a new request if you still need it.')).toBeVisible()
@@ -638,6 +699,58 @@ describe('conversation and Inbox projection', () => {
     render(<ChatResearchConnection scope={scope} sessionId={session} launch={null} close={() => {}} />)
     await act(async () => {})
     expect(screen.queryByRole('region')).toBeNull()
+  })
+})
+
+describe('time limit passed', () => {
+  const T = 1_800_000_000
+  const note = 'The time limit has passed. This should end shortly.'
+  const cards = (items: ReturnType<typeof item>[]) => render(<ResearchConnectionCards items={items.map(parseResearchItem)} workspace={ws} />)
+
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each(['queued', 'working', 'stopping'])('says so once a %s item passes its deadline, and not before', async status => {
+    vi.useFakeTimers({ now: (T + 100) * 1000 })
+    cards([item({ status, deadline_at: T + 300 })])
+    expect(screen.queryByText(note)).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(199_000) })
+    expect(screen.queryByText(note)).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000) })
+    expect(screen.getByText(note)).toBeVisible()
+    // It only reads the clock: no request of any kind was made.
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('shows the line right away for an item that is already past its deadline', async () => {
+    vi.useFakeTimers({ now: (T + 301) * 1000 })
+    cards([item({ status: 'working', deadline_at: T + 300 })])
+    // The clock is read in a timer rather than during render, so the line appears on the next tick.
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    expect(screen.getByText(note)).toBeVisible()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each(['ready', 'partial', 'failed', 'blocked', 'cancelled', 'stop_not_confirmed'])('never shows it for a %s item', status => {
+    vi.useFakeTimers({ now: (T + 900) * 1000 })
+    cards([item({ status, deadline_at: T + 300 }), withdrawn({ id: 'aaaaaaaa-0000-4000-8000-000000000009', status: 'working', deadline_at: T + 300 })])
+    expect(screen.queryByText(note)).toBeNull()
+  })
+
+  it('is shown on the result page of a running item past its deadline without making a new request', async () => {
+    research({ detail: () => item({ status: 'working', phase: 'drafting', deadline_at: 1_700_000_300 }) })
+    window.history.replaceState(null, '', researchConnectionHref(target, ws))
+    render(<ResearchConnectionResult scope={{ principal: scope.principal, workspace: ws }} target={target} workspace={ws} checking={false} canWrite />)
+    expect(await screen.findByText(note)).toBeVisible()
+    expect(calls.filter(call => call.method !== 'GET')).toEqual([])
+    expect(where('GET', `${RESEARCH}/${workId}`)).toHaveLength(1)
+  })
+
+  it('is absent from the result page of an item still inside its time limit', async () => {
+    research({ detail: () => item({ status: 'working', phase: 'drafting', deadline_at: Math.floor(Date.now() / 1000) + 3_600 }) })
+    window.history.replaceState(null, '', researchConnectionHref(target, ws))
+    render(<ResearchConnectionResult scope={{ principal: scope.principal, workspace: ws }} target={target} workspace={ws} checking={false} canWrite />)
+    await screen.findByRole('button', { name: 'Stop research' })
+    expect(screen.queryByText(note)).toBeNull()
   })
 })
 
@@ -674,15 +787,30 @@ describe('result page', () => {
     expect(calls.every(call => call.method === 'GET')).toBe(true)
   })
 
-  it('shows only the reason for a partial result with no claims, and never generated prose', async () => {
+  it('shows the reason and the captured papers as dated abstract evidence for a partial result with no claims, and never generated prose', async () => {
     detail(item({ status: 'partial', phase: 'verified', reason: 'insufficient_support', result: result({ status: 'partial', claims: [], reason: 'insufficient_support' }) }))
-    page()
+    const { container } = page()
     expect(await screen.findByText('The abstracts did not support a claim strong enough to show.')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Connections' })).toBeNull()
-    expect(screen.queryByRole('blockquote')).toBeNull()
-    expect(screen.queryByText(source.title)).toBeNull()
+    expect(container.querySelector('blockquote, [data-research-claim]')).toBeNull()
     expect(screen.queryByText(/Checked by a model/)).toBeNull()
+    // The captured paper stays visible as evidence, with its identity, its dates and the abstract-only label.
+    expect(screen.getByRole('heading', { name: 'Papers' })).toBeVisible()
+    expect(screen.getByText('Papers captured for this request, shown as dated evidence. Abstracts only. No claim is made from them.')).toBeVisible()
+    expect(screen.getByText(source.title, { selector: 'p.font-medium' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'arXiv:2207.00381v2' })).toHaveAttribute('href', 'https://arxiv.org/abs/2207.00381v2')
+    const dates = [...container.querySelectorAll('li time')]
+    expect(dates.map(date => date.getAttribute('datetime'))).toEqual(['2022-07-01T12:40:14.000Z', '2026-12-03T15:32:52.000Z'])
+    expect(dates[1]).toHaveTextContent(/^Fetched /)
     expect(screen.getByText('Partial result available').closest('[role="status"]')).not.toBeNull()
+  })
+
+  it('shows nothing about papers when a partial result captured none', async () => {
+    detail(item({ status: 'partial', phase: 'verified', reason: 'no_evidence', result: result({ status: 'partial', claims: [], sources: [], reason: 'no_evidence' }) }))
+    page()
+    expect(await screen.findByText('No public paper supported this connection.')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Papers' })).toBeNull()
+    expect(screen.queryByText(/dated evidence/)).toBeNull()
   })
 
   it('shows the supported subset of a partial result with its reason', async () => {
@@ -695,7 +823,7 @@ describe('result page', () => {
   it('shows a withdrawn connection without the query, title, claims or return link', async () => {
     detail(withdrawn({ status: 'ready' }))
     page()
-    expect(await screen.findByText('The original question was removed, so this result is no longer shown.')).toBeVisible()
+    expect(await screen.findByText('The question or answer this came from was removed or changed, so this result is no longer shown.')).toBeVisible()
     expect(document.body.textContent).not.toContain(query)
     expect(document.body.textContent).not.toContain('Road networks')
     expect(screen.queryByRole('link', { name: 'Back to your question' })).toBeNull()
@@ -713,7 +841,7 @@ describe('result page', () => {
     expect(where('POST', `${RESEARCH}/${workId}/stop`)[0].body).toEqual({ revision: 1, command_id: expect.stringMatching(uuid) })
     cleanup()
     page({ canWrite: false })
-    await screen.findByText('The original question was removed, so this result is no longer shown.')
+    await screen.findByText('The question or answer this came from was removed or changed, so this result is no longer shown.')
     expect(screen.queryByRole('button', { name: 'Stop research' })).toBeNull()
   })
 

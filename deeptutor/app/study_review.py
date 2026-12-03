@@ -687,7 +687,11 @@ class StudyReviewService:
 
     @staticmethod
     def research_model_identity(selection: dict[str, str]) -> dict[str, str]:
-        """The provider, model and endpoint host that a pinned selection resolves to now."""
+        """The provider, model and normalized endpoint that a pinned selection resolves to now.
+
+        `host` is what the learner is shown; `endpoint` (scheme, host, port and path, never
+        credentials, query or fragment) is what is pinned, digested and rechecked.
+        """
         from urllib.parse import urlsplit
 
         from deeptutor.services.model_selection.runtime import resolve_llm_config_for_selection
@@ -702,6 +706,7 @@ class StudyReviewService:
                 "provider": str(config.provider_name or config.binding or ""),
                 "model": str(config.model or ""),
                 "host": urlsplit(config.base_url or "").hostname or "",
+                "endpoint": research.normalize_endpoint(config.base_url or ""),
             }
         except PilotUnavailable:
             raise
@@ -2006,6 +2011,7 @@ class StudyReviewService:
             left()
             with self._current(record):
                 await self._pinned_source(record)
+            left()  # the read above is the last await: a deadline passed during it ends the attempt
             usage = {
                 "draft": draft or {},
                 "verification": verification or {},

@@ -18,10 +18,23 @@ import { invalidateStudyReviews, isReviewScopeCurrent, useStudyReviewRead } from
 
 /** The reply the learner chose and the saved question shown with it (from this browser's own transcript). */
 export type ResearchLaunch = { answerMessageId: number; question: { id: number; text: string } }
-type Outcome = 'applied' | 'unknown' | 'stale' | 'refused' | 'storage'
-type Recovery = 'sending' | 'unknown' | 'checking' | 'notSent' | 'stale' | 'refused'
+type Refusal = 'stale' | 'capacity' | 'conflict' | 'refused'
+type Outcome = 'applied' | 'unknown' | 'storage' | Refusal
+type Recovery = 'sending' | 'unknown' | 'checking' | 'notSent' | Refusal
 type ResearchScope = ReviewScope & { canPrepare: boolean }
 const refusals = [400, 401, 403, 404, 409, 422]
+const admissionRefusals: readonly Recovery[] = ['stale', 'capacity', 'conflict', 'refused']
+
+/**
+ * A definite refusal of an admission, or null when the outcome is unknown. A 409 is told apart by its code:
+ * only a changed proposal or source means "review again"; a full queue and any other conflict say what they are.
+ */
+function refusalOf(error: unknown): Refusal | null {
+  if (!(error instanceof StudyReviewHttpError) || !refusals.includes(error.status)) return null
+  if (error.status !== 409) return 'refused'
+  if (error.code === 'proposal_changed' || error.code === 'source_changed') return 'stale'
+  return error.code === 'capacity_reached' ? 'capacity' : 'conflict'
+}
 const inputClass = 'min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-base disabled:opacity-60 sm:text-sm'
 
 export default function ChatResearchConnection({ scope, sessionId, launch, close }: {
@@ -68,12 +81,12 @@ export default function ChatResearchConnection({ scope, sessionId, launch, close
       return 'applied'
     } catch (error) {
       if (!isReviewScopeCurrent(scope) || active.current !== request) return 'unknown'
-      if (error instanceof StudyReviewHttpError && refusals.includes(error.status)) {
+      const refusal = refusalOf(error)
+      if (refusal) {
         forgetPendingResearch(scope, command)
         setPending(null)
-        const reason = error.status === 409 ? 'stale' : 'refused'
-        setRecovery(reason)
-        return reason
+        setRecovery(refusal)
+        return refusal
       }
       setRecovery('unknown')
       close()
@@ -110,7 +123,7 @@ export default function ChatResearchConnection({ scope, sessionId, launch, close
   }
 
   const items = view.kind === 'ready' ? view.data : []
-  const admissionError = !launch && (recovery === 'stale' || recovery === 'refused')
+  const admissionError = !launch && recovery !== null && admissionRefusals.includes(recovery)
   const showStatus = items.length > 0 || view.kind === 'error' || view.kind === 'unavailable' || !!pending || admissionError
   return (
     <>
@@ -122,7 +135,7 @@ export default function ChatResearchConnection({ scope, sessionId, launch, close
         </div>
         <ReviewLoadState view={view} refresh={refresh} unavailable={t('researchConnection.unavailable')} />
         {items.length > 0 && <ResearchConnectionCards items={items} workspace={workspace} />}
-        {admissionError && <InlineAlert role="alert" tone="warning">{t(recovery === 'stale' ? 'researchConnection.stale' : 'researchConnection.refused')}</InlineAlert>}
+        {admissionError && <InlineAlert role="alert" tone="warning">{t('researchConnection.' + recovery)}</InlineAlert>}
         {pending && recovery && <InlineAlert tone={recovery === 'unknown' || recovery === 'notSent' ? 'warning' : 'info'} action={
           recovery === 'unknown' ? <Button variant="secondary" onClick={() => void check()}>{t('researchConnection.checkSaved')}</Button>
             : recovery === 'notSent' && canPrepare ? <Button variant="secondary" onClick={() => void send(pending)}>{t('researchConnection.tryAgain')}</Button> : null
@@ -163,7 +176,7 @@ function ResearchReview({ scope, sessionId, launch, close, onAdmit }: {
   const [busy, setBusy] = useState<'review' | 'start' | null>(null)
   const [invalid, setInvalid] = useState<'queryRequired' | 'queryInvalid' | null>(null)
   const [cleared, setCleared] = useState(false)
-  const [error, setError] = useState<'previewError' | 'refused' | 'stale' | 'storageError' | null>(null)
+  const [error, setError] = useState<'previewError' | 'storageError' | Refusal | null>(null)
   const active = useRef<AbortController | null>(null)
   const starting = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -241,7 +254,9 @@ function ResearchReview({ scope, sessionId, launch, close, onAdmit }: {
       if (outcome === 'stale') {
         setPreview(null)
         setError('stale')
-      } else if (outcome === 'refused' || outcome === 'storage') setError(outcome === 'refused' ? 'refused' : 'storageError')
+      } else if (outcome === 'storage') setError('storageError')
+      // A full queue or another conflict keeps the form and the preview, so a later explicit Start can try again.
+      else if (outcome !== 'applied' && outcome !== 'unknown') setError(outcome)
     } finally {
       starting.current = false
       setBusy(null)
@@ -280,7 +295,7 @@ function ResearchReview({ scope, sessionId, launch, close, onAdmit }: {
           </div>
         </fieldset>
         <p role="status" className={cleared && !preview ? 'text-sm text-muted-foreground' : 'sr-only'}>{cleared && !preview ? t('researchConnection.previewCleared') : ''}</p>
-        {error && <InlineAlert role="alert" tone="warning">{t(error === 'previewError' || error === 'storageError' ? 'researchConnection.' + error : error === 'stale' ? 'researchConnection.stale' : 'researchConnection.refused')}</InlineAlert>}
+        {error && <InlineAlert role="alert" tone="warning">{t('researchConnection.' + error)}</InlineAlert>}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" variant={preview ? 'secondary' : 'primary'} className="min-h-11" loading={busy === 'review'} disabled={pause}>{t('researchConnection.review')}</Button>
           <Button variant="ghost" className="min-h-11" disabled={busy === 'start'} onClick={close}>{t('researchConnection.cancel')}</Button>

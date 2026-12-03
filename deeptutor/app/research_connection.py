@@ -15,6 +15,7 @@ import json
 import re
 from typing import Annotated, Any, Literal
 import unicodedata
+from urllib.parse import urlsplit
 import weakref
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -255,6 +256,30 @@ def limits(profile_days: int) -> dict:
         "max_evidence_bytes": MAX_EVIDENCE_BYTES,
         "max_abstract_chars": MAX_ABSTRACT_CHARS,
     }
+
+
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def normalize_endpoint(base_url: str) -> str:
+    """The model endpoint a learner approves: scheme, lowercase host, port and path.
+
+    The port is explicit or the scheme's default and a trailing slash is dropped. User
+    information, query and fragment are never kept, so a credential or token in a configured URL
+    can neither reach the digest or the stored pin nor change what is approved. A provider with
+    no configured address is the empty string; any other value that is not an absolute http or
+    https URL with a host raises `ValueError`, so an endpoint that cannot be compared is never
+    approved.
+    """
+    if not base_url:
+        return ""
+    parts = urlsplit(base_url)
+    scheme, host = parts.scheme.lower(), (parts.hostname or "").lower()
+    if scheme not in _DEFAULT_PORTS or not host:
+        raise ValueError("Unreadable model endpoint")
+    port = parts.port or _DEFAULT_PORTS[scheme]  # an invalid port raises ValueError
+    shown = f"[{host}]" if ":" in host else host
+    return f"{scheme}://{shown}:{port}{parts.path.rstrip('/')}"
 
 
 def destinations(model_identity: dict) -> list[dict]:
