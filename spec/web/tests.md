@@ -400,6 +400,7 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/reasoning-effort.test.ts`.
 - `web/tests/reconnecting-websocket.test.ts`.
 - `web/tests/reply-language-save.test.ts`.
+- `web/tests/research-connection.spec.tsx`.
 - `web/tests/resource-reuse.spec.tsx`.
 - `web/tests/resource-routes.test.ts`.
 - `web/tests/rich-code-block.spec.tsx`.
@@ -602,6 +603,24 @@ The BFS test-layout listing contains 397 files:
 - `tests/chat/ChatWorkspace.smoke.spec.tsx` checks that `onContinueLesson(2)` calls `sendMessage("Continue the lesson.", ..., {lessonContinue: {stretchMessageId: 2}})`.
 - **Node:test:** `tests/start-turn-input.test.ts` checks the `lesson_continue` mapping.
 - `scripts/e2e-fixture-stack.mjs` also sets `DEEPTUTOR_LESSON_GENERATION` (default `1`).
+
+### Research connection tests (Step 3a)
+
+- **Vitest:** `tests/research-connection.spec.tsx` (jsdom, the real English catalog, a URL-routed `fetch` stub that records method, path, query and body; the READY fixture is the real arXiv record `2207.00381v2`).
+  - Pure helpers: `planResearchReturn` focus, one local restore, and unavailable (missing leaf or question, question off the leaf chain, a lesson Continue question, the second pass after a restore, no fallback to the question's own path); `researchReturnHref` and `researchReturnAnchor` (only the approved origin and workspace, never `message`, `study_message` or `branch`); `arxivLink` accepts only a versioned id whose URL is exactly its canonical abstract page; `researchConnectionTarget`; `normalizeDraft`; strict parsing and withdrawn stripping; the availability key (`research_enabled`, absent is false); the pending store's principal, workspace and conversation scoping.
+  - Inline review: empty start and no prefill, an empty query blocked with `aria-invalid` and no request, Review posts the preview only, every edit withdraws the disclosure and announces the change, Cancel sends nothing, a preview for another question, reply, workspace or shape is refused, Start posts exactly once with one UUID `command_id` even on a double click, a 409 clears the stale disclosure and the next approval mints a new id, a refusal keeps nothing pending, a switched workspace remounts without the preview and sends nothing.
+  - Lost reply: the command is stored before the POST; **Check whether it was saved** reads `GET /commands/<same id>`; a saved receipt clears it and refetches the list; only 404 `receipt_missing` offers **Try again**, which posts a body identical to the first (same `command_id`); a failed lookup is never called "not saved"; a reload offers recovery without a form; another principal's pending command is not shown.
+  - Cards and Inbox: the same work id and revision link in the conversation and Inbox Ready, never the study-review route; mode, older-source, progress, partial, withdrawn (no link, words or title) and unknown-reason rendering; no research request without the pilot flag or outside the Ready filter.
+  - Result page: claim and quote rendered as literal text (`<b>`, `<script>` and Markdown links stay text), only the validated arXiv link with `rel="noopener noreferrer"`, a zero-claim partial shows only its reason, withdrawn shows no content (running withdrawn work still offers Stop to a writer), the older-source notice, **Back to your question** only from the origin workspace, a private 404 and a mismatched revision are unavailable, Stop posts `{revision, command_id}`, hides without write access, and a retry reuses the id.
+  - Keyboard and announcements: Tab, Space, arrow keys and Enter run the whole review and reach **Back to your question**; heading focus on open and on the disclosure; status regions.
+  - Quiet, Interactive, Chat and Lesson results and the open review make only GETs (the result and the workspace name), with zero `HTMLMediaElement.play()`, `getUserMedia`, `speechSynthesis.speak`, voice, speech, ask-hint or model requests.
+  - The reply action: present on a settled saved reply and sends its id, hidden on a lesson Continue stretch, a streaming, unsaved or terminal-error reply and without `onFindResearch`.
+- `tests/chat/ChatWorkspace.smoke.spec.tsx` (real `ChatWorkspace`, stubbed leaves; `useSearchParams` reads `fixture.search`, the list stub renders the visible branch path with `data-chat-message-id`, and the adapter has `restoreBranchView` and `selectedSessionKey`):
+  - A research return on a sibling branch calls `restoreBranchView('saved', {1: 2, null: 1})` exactly once, shows the restored branch, focuses question 1 with `data-research-return="question"`, announces the return, and makes no ask-hint, send, playback, microphone or speech call.
+  - A return whose branch is already visible focuses without restoring. A missing question, a missing leaf and a question off the leaf's chain show "Original question or branch unavailable" and **Open the conversation**, never call `restoreBranchView`, and leave the selected branches untouched.
+  - A malformed return link is ignored (the ask hint still runs); the legacy `message` and `branch` anchor still restores and sets no research mark.
+  - Entry placement: in Chat `onFindResearch` is passed and opens the inline review with the saved question text and no prefill; no entry without the pilot flag, without write access or while streaming; in Quiet and in Interactive the reply row has no action and exactly one `data-research-action="audio"` button opens the review, with the audio probes and `sendMessage` unchanged.
+- Step 3b (not part of this change) adds the browser audit, its Playwright project and the harness phase.
 
 ### Lesson journeys and the fixture stack (2026-10-30)
 

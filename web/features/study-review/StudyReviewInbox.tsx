@@ -9,6 +9,7 @@ import { offersInboxHref } from '@/features/learning-offers/model'
 import { listStudyReviews } from './api'
 import DueChecks from './DueChecks'
 import WorkspaceProposal from './WorkspaceProposal'
+import { ResearchConnectionInbox } from './ResearchConnectionCards'
 import { ReviewCards, ReviewLoadState } from './ReviewCards'
 import { reviewInboxHref, type ReviewScope } from './model'
 import { useStudyReviewRead } from './useStudyReview'
@@ -26,6 +27,7 @@ export default function StudyReviewInbox({ scope, filter, showHeading = true }: 
     {showHeading && <h2 className="text-sm font-semibold">{t(filter === 'ready' ? 'studyReview.studyReviews' : 'studyReview.recentlySaved')}</h2>}
     <ReviewLoadState view={view} refresh={refresh} empty={items.length ? undefined : t(filter === 'ready' ? 'studyReview.emptyReady' : 'studyReview.emptySaved')} />
     {items.length > 0 && <ReviewCards items={items} workspace={workspace} />}
+    {filter === 'ready' && scope.researchEnabled && <ResearchConnectionInbox scope={scope} />}
   </section>
 }
 

@@ -1522,3 +1522,10 @@ a[href^="#dt-locator-"]:hover {
     border-left-color: CanvasText;
   }
 }
+/* A research return focuses the learner's original question programmatically. Show the ring for any focus
+   source, so the place the learner returned to is visible. */
+[data-research-return="question"]:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 0.75rem;
+}

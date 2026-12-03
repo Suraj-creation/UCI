@@ -5,7 +5,7 @@ import type { PracticeRating } from '@/lib/practice-api'
 import { normalizeInternalReturnPath } from '@/shared/auth/return-url'
 
 export type ReviewTarget = { id: string; revision: number }
-export type ReviewScope = { principal: string; workspace: string; specialistEnabled?: boolean }
+export type ReviewScope = { principal: string; workspace: string; specialistEnabled?: boolean; researchEnabled?: boolean }
 export type ReviewStatus = 'queued' | 'working' | 'ready' | 'partial' | 'failed' | 'blocked' |
   'stopping' | 'stop_not_confirmed' | 'cancelled' | 'completed' | 'accepted_partial' | 'withdrawn'
 
