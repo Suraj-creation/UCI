@@ -344,6 +344,30 @@ _RECEIPT = """
     FROM study_review_receipts AS e JOIN study_review_items AS i USING(id, owner_id, workspace_id)
     WHERE e.owner_id=? AND e.workspace_id=? AND i.expires_at>? AND i.retired_at IS NULL
 """
+# A research connection is a distinct work kind. Its pinned `source` names it while it is live.
+# Retirement scrubs `source`, so a retired row is still recognised by its admission receipt.
+_RESEARCH_ITEM = (
+    "(json_extract(i.source,'$.work_kind') IS 'research_connection'"
+    " OR (i.retired_at IS NOT NULL AND EXISTS(SELECT 1 FROM study_review_receipts AS k"
+    " WHERE k.id=i.id AND k.owner_id=i.owner_id AND k.workspace_id=i.workspace_id"
+    " AND k.action='research:admit')))"
+)
+_RESEARCH_RECEIPT = "substr({column},1,9)='research:'"
+
+
+def _kind_items(kind: str) -> str:
+    """SQL predicate over `study_review_items AS i` for one kind (`review` or `research`)."""
+    if kind not in {"review", "research"}:
+        raise ValueError("Invalid study review kind")
+    return _RESEARCH_ITEM if kind == "research" else "NOT " + _RESEARCH_ITEM
+
+
+def _kind_receipts(kind: str, column: str = "e.action") -> str:
+    """SQL predicate over a receipt's `action` column for one kind."""
+    if kind not in {"review", "research"}:
+        raise ValueError("Invalid study review kind")
+    predicate = _RESEARCH_RECEIPT.format(column=column)
+    return predicate if kind == "research" else "NOT " + predicate
 
 
 def _check_text(value: str, *, limit: int = 255, empty: bool = False) -> str:
@@ -762,14 +786,17 @@ class StudyReviewLedger:
         return record
 
     @staticmethod
-    def _capacity(connection, owner_id, workspace_id, now):
+    def _capacity(connection, owner_id, workspace_id, now, *, research=False):
+        # Each kind has its own open limit, so one kind cannot fill another's.
         open_count = connection.execute(
             """SELECT count(*) FROM study_review_items AS i
                JOIN study_review_revisions AS r ON r.id=i.id AND r.revision=i.latest_revision
                WHERE i.owner_id=? AND i.workspace_id=? AND i.expires_at>? AND i.retired_at IS NULL
                AND (r.status='queued' OR (r.status='working' AND (r.lease_expires_at>? OR r.attempts<?))
                  OR (r.status='stopping' AND r.lease_expires_at>?)
-                 OR (r.status='blocked' AND r.reason='brief_needs_focus'))""",
+                 OR (r.status='blocked' AND r.reason='brief_needs_focus'))
+               AND """
+            + _kind_items("research" if research else "review"),
             (owner_id, workspace_id, now, now, _MAX_ATTEMPTS, now),
         ).fetchone()[0]
         if open_count >= _MAX_OPEN:
@@ -848,12 +875,18 @@ class StudyReviewLedger:
         model,
         *,
         retention_seconds,
+        action="admit",
     ):
         _check_text(owner_id)
         _check_text(workspace_id, empty=True)
         _check_text(command_id)
         _check_text(title, limit=160)
         source_json = _document(source, limit=32768)
+        research = source.get("work_kind") == "research_connection"
+        if research != (action == "research:admit") or (
+            research and getattr(self, "supports_research_connections", False) is not True
+        ):
+            raise ValueError("Invalid study review kind")
         session_id = ""
         if source.get("kind") not in {"mastery", "practice", "workspace_file"}:
             session_id = _check_text(source.get("session_id"))
@@ -861,7 +894,7 @@ class StudyReviewLedger:
             raise ValueError("Expected one to twenty study review criteria")
         criteria_json = _encode([_check_text(item, limit=1000) for item in criteria])
         model_json = _document(model, limit=8192)
-        fingerprint = _fingerprint(["admit", source, title, criteria, model])
+        fingerprint = _fingerprint([action, source, title, criteria, model])
         now = self._clock()
         prior = self._repeat(connection, owner_id, workspace_id, command_id, fingerprint)
         if prior is not None:
@@ -869,7 +902,7 @@ class StudyReviewLedger:
             if original is None:
                 raise StudyReviewNotFound("The saved study review expired")
             return original
-        self._capacity(connection, owner_id, workspace_id, now)
+        self._capacity(connection, owner_id, workspace_id, now, research=research)
         review_id = str(uuid4())
         connection.execute(
             """INSERT INTO study_review_items
@@ -897,12 +930,12 @@ class StudyReviewLedger:
             fingerprint,
             review_id,
             1,
-            "admit",
+            action,
             now,
         )
         return self._render(self._lookup(connection, review_id, 1), now)
 
-    def get(self, owner_id, workspace_id, review_id, revision):
+    def get(self, owner_id, workspace_id, review_id, revision, *, kind="review"):
         if revision is not None and (
             type(revision) is not int or not 1 <= revision <= _MAX_REVISION
         ):
@@ -916,12 +949,16 @@ class StudyReviewLedger:
                 WHERE i.owner_id=? AND i.workspace_id=? AND i.id=? AND i.expires_at>?
                 AND i.retired_at IS NULL AND r.retired_at IS NULL AND
                 """
-                + match,
+                + match
+                + " AND "
+                + _kind_items(kind),
                 params if revision is None else (*params, revision),
             ).fetchone()
             return self._render(row, self._clock())
 
-    def retention(self, owner_id, workspace_id, review_id, revision) -> ReviewRetention | None:
+    def retention(
+        self, owner_id, workspace_id, review_id, revision, *, kind="review"
+    ) -> ReviewRetention | None:
         """Read the exact revision's deadline and shared cleanup markers in one snapshot."""
         if type(revision) is not int or not 1 <= revision <= _MAX_REVISION:
             return None
@@ -934,7 +971,9 @@ class StudyReviewLedger:
                            WHERE remaining.id=i.id AND remaining.retired_at IS NULL
                        ) AS revisions_pending
                    FROM study_review_items AS i JOIN study_review_revisions AS r USING(id)
-                   WHERE i.owner_id=? AND i.workspace_id=? AND i.id=? AND r.revision=?""",
+                   WHERE i.owner_id=? AND i.workspace_id=? AND i.id=? AND r.revision=?
+                   AND """
+                + _kind_items(kind),
                 (owner_id, workspace_id, review_id, revision),
             ).fetchone()
             if row is None:
@@ -2893,15 +2932,17 @@ class StudyReviewLedger:
             "spend": {"accounts_at_ceiling": at_ceiling},
         }
 
-    def list(self, owner_id, workspace_id, *, session_id=None, ready_only=False):
+    def list(self, owner_id, workspace_id, *, session_id=None, ready_only=False, kind="review"):
         with self._transaction(write=False) as connection:
             now = self._clock()
+            # The kind filter runs in SQL, before the list limit, so one kind never crowds out
+            # another.
             query = (
                 _CARD
                 + """
                 WHERE i.owner_id=? AND i.workspace_id=? AND i.expires_at>? AND i.retired_at IS NULL
-                AND r.revision=i.latest_revision
-            """
+                AND r.revision=i.latest_revision AND """
+                + _kind_items(kind)
             )
             args = [owner_id, workspace_id, now]
             if session_id is not None:
@@ -2916,15 +2957,15 @@ class StudyReviewLedger:
             rows = connection.execute(query, (*args, _MAX_LIST)).fetchall()
             return [self._render(row, now, content=False) for row in rows]
 
-    def command(self, owner_id, workspace_id, command_id):
+    def command(self, owner_id, workspace_id, command_id, *, kind="review"):
         with self._transaction(write=False) as connection:
             row = connection.execute(
-                _RECEIPT + " AND e.command_id=?",
+                _RECEIPT + " AND e.command_id=? AND " + _kind_receipts(kind),
                 (owner_id, workspace_id, self._clock(), command_id),
             ).fetchone()
             return dict(row) if row is not None else None
 
-    def receipt(self, owner_id, workspace_id, command_id):
+    def receipt(self, owner_id, workspace_id, command_id, *, kind="review"):
         """A command's receipt even after its review expired or was retired.
 
         `command` hides the receipts of retired reviews; the lookup route uses this to tell a
@@ -2934,15 +2975,19 @@ class StudyReviewLedger:
             row = connection.execute(
                 """SELECT command_id, id, revision, action, created_at
                    FROM study_review_receipts
-                   WHERE owner_id=? AND workspace_id=? AND command_id=?""",
+                   WHERE owner_id=? AND workspace_id=? AND command_id=? AND """
+                + _kind_receipts(kind, "action"),
                 (owner_id, workspace_id, command_id),
             ).fetchone()
             return None if row is None else dict(row)
 
-    def list_commands(self, owner_id, workspace_id):
+    def list_commands(self, owner_id, workspace_id, *, kind="review"):
         with self._transaction(write=False) as connection:
             rows = connection.execute(
-                _RECEIPT + " ORDER BY e.created_at DESC, e.rowid DESC LIMIT ?",
+                _RECEIPT
+                + " AND "
+                + _kind_receipts(kind)
+                + " ORDER BY e.created_at DESC, e.rowid DESC LIMIT ?",
                 (owner_id, workspace_id, self._clock(), _MAX_LIST),
             ).fetchall()
             return [dict(row) for row in rows]
@@ -3774,6 +3819,9 @@ class StudyReviewLedger:
             ):
                 raise StudyReviewNotFound("Study review not found")
             current = self._render(row, now, content=False)
+            if current["source"].get("work_kind") == "research_connection":
+                # Research work is controlled only through its own routes.
+                raise StudyReviewNotFound("Study review not found")
             if row["revision"] != revision:
                 raise StudyReviewConflict("Study review revision changed")
             if current["source"].get("kind") == "workspace_file" and action == "request_changes":

@@ -123,6 +123,7 @@ from .occurrence_schema import (
 )
 from .occurrence_store import OccurrenceStore
 from .practice_routine import PracticeRoutines
+from .research_connection_ledger import ResearchConnections
 from .review_maintenance import is_indirect_review_path, review_maintenance
 from .study_brief import StudyBriefs
 from .study_review_errors import StudyReviewMaintenanceError
@@ -144,6 +145,10 @@ from .u2_store import U2Store
 _REVIEW_SCHEMA = (*_LEGACY_REVIEW_SCHEMA, _GUIDANCE_SCHEMA_V3, *_REVIEW_V3_STATEMENTS)
 _REVIEW_APPLICATION_ID = 0x41565243
 _REVIEW_SEALED_VERSION = 4
+# Canonical format 1 never held research rows. Format 2 may, and is set by the first research
+# admission. A reader that predates it refuses format 2; this one refuses anything newer.
+_REVIEW_FORMATS = frozenset({1, 2})
+_RESEARCH_FORMAT = 2
 _REVIEW_FILE = "responsibilities.sqlite3"
 _LEGACY_REVIEW_FILE = "study-reviews-v1.sqlite3"
 _REVIEW_ACTIVATION = """CREATE TABLE study_review_activation (
@@ -214,7 +219,9 @@ def fence_review_participants(paths, *, practice=False):
         yield
 
 
-class CanonicalStudyReviewLedger(PracticeRoutines, StudyBriefs, StudyReviewLedger):
+class CanonicalStudyReviewLedger(
+    ResearchConnections, PracticeRoutines, StudyBriefs, StudyReviewLedger
+):
     """Typed review rows in the narrow Responsibilities store."""
 
     strict_native_evidence = True
@@ -252,7 +259,7 @@ class CanonicalStudyReviewLedger(PracticeRoutines, StudyBriefs, StudyReviewLedge
             _REVIEW_APPLICATION_ID
         ):
             return None
-        if connection.execute(f"PRAGMA {schema}.user_version").fetchone()[0] != 1:
+        if connection.execute(f"PRAGMA {schema}.user_version").fetchone()[0] not in _REVIEW_FORMATS:
             raise StudyReviewConflict("Incompatible canonical review schema")
         rows = connection.execute(
             f"SELECT generation, owner_epoch, imported_counts FROM {schema}.study_review_activation"
@@ -261,6 +268,12 @@ class CanonicalStudyReviewLedger(PracticeRoutines, StudyBriefs, StudyReviewLedge
             raise StudyReviewConflict("Invalid study review activation receipt")
         generation, epoch, counts = rows[0]
         return StudyReviewActivation(generation, epoch, tuple(sorted(json.loads(counts).items())))
+
+    @staticmethod
+    def _mark_research_format(connection):
+        """Set format 2 inside the caller's write transaction; a rollback restores format 1."""
+        if connection.execute("PRAGMA main.user_version").fetchone()[0] != _RESEARCH_FORMAT:
+            connection.execute(f"PRAGMA main.user_version={_RESEARCH_FORMAT}")
 
     @staticmethod
     def _check_seal(connection, receipt):

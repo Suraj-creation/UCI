@@ -207,3 +207,90 @@ async def resolve_study_review_source(
         raise
     except Exception:
         raise StudySourceUnavailable() from None
+
+
+async def resolve_research_origin(
+    store: SQLiteSessionStore, workspace_id: str, session_id: str, answer_message_id: int
+) -> dict[str, Any]:
+    """Resolve the settled home Chat reply that a research connection starts from.
+
+    Only the reply's ID comes from the caller. The question, the branch and the learning mode
+    come from storage: the reply must be the completed, linked answer of a native Chat turn
+    whose immediately preceding row is the learner's question. The result carries IDs and the
+    digest of exactly those two messages, never their text.
+    """
+    if (
+        not isinstance(workspace_id, str)
+        or not isinstance(session_id, str)
+        or not session_id
+        or not _positive_id(answer_message_id)
+    ):
+        raise StudySourceUnavailable()
+    try:
+        session = await _authorized_session(store, workspace_id, session_id)
+        # Imported conversations and exploration threads are not native home Chat.
+        if session["preferences"].get("import") or session["preferences"].get("exploration_anchor"):
+            raise StudySourceUnavailable()
+        path = await _branch(store, session_id, answer_message_id)
+        if not path or path[-1]["id"] != answer_message_id:
+            await _reject_selection(store, workspace_id, session_id, {answer_message_id})
+        if len(path) < 2:
+            raise StudySourceUnavailable()
+        question, answer = path[-2], path[-1]
+        if question["role"] != "user" or answer["role"] != "assistant":
+            raise StudySourceUnavailable()
+
+        metadata = question["metadata"]
+        snapshot = metadata.get("request_snapshot") if isinstance(metadata, dict) else None
+        if (
+            not isinstance(snapshot, dict)
+            or not isinstance(metadata.get("turn_id"), str)
+            or not metadata["turn_id"]
+            or snapshot.get("capability") != "chat"
+            or snapshot.get("workspaceMode")
+            or snapshot.get("lessonContinue")  # a continued stretch has another anchor
+        ):
+            raise StudySourceUnavailable()
+
+        trace = await store.get_message_trace(session_id, answer_message_id, limit=1)
+        turn_id = trace.get("turn_id") if trace else None
+        turn = await store.get_turn(turn_id) if isinstance(turn_id, str) and turn_id else None
+        if (
+            turn is None
+            or turn.get("session_id") != session_id
+            or turn.get("capability") != "chat"
+            or turn.get("status") != "completed"
+            or turn.get("assistant_message_id") != answer_message_id
+        ):
+            raise StudySourceUnavailable()
+
+        if snapshot.get("learningMode") in {"quiet", "interactive"}:
+            mode = snapshot["learningMode"]
+        else:
+            mode = "lesson" if snapshot.get("lessonStart") else "chat"
+
+        question_id = question["id"]
+        selection = await resolve_study_review_source(
+            store,
+            workspace_id,
+            session_id,
+            branch_id=answer_message_id,
+            message_ids=[question_id, answer_message_id],
+        )
+        if selection["message_ids"] != [question_id, answer_message_id]:
+            raise StudySourceUnavailable()
+        return {
+            "session_id": session_id,
+            "source_title": selection["source_title"],
+            "question_message_id": question_id,
+            "answer_message_id": answer_message_id,
+            "branch_id": answer_message_id,
+            "message_ids": [question_id, answer_message_id],
+            "mode": mode,
+            "digest": selection["digest"],
+            "older_source": selection["older_source"],
+        }
+    except StudySourceUnavailable:
+        raise
+    except Exception:
+        raise StudySourceUnavailable() from None

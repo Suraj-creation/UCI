@@ -22,6 +22,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from deeptutor.app import managed_brief, workspace_specialist
+from deeptutor.app import research_connection as research
 from deeptutor.app.learning_offers import learning_source_href, recorded_age_refused
 from deeptutor.app.study_review_checks import CheckOp, NativeUnavailable, PracticeCheckPort
 from deeptutor.services.responsibility.access import DEFINITE_DENIALS, AccessError
@@ -231,6 +232,7 @@ class _Pilot(_Strict):
     brief_enabled: bool = False
     brief_worker: _BriefWorker | None = None
     specialist_enabled: bool = False
+    research_enabled: bool = False
     members: Annotated[list[_Member], Field(max_length=100)]
 
     def active(self) -> bool:
@@ -335,6 +337,7 @@ class StudyReviewService:
         native_record: Callable[[str], object] | None = None,
         port: PracticeCheckPort | None = None,
         key_wait_seconds: float = 5.0,
+        research_client=None,
     ) -> None:
         self._profile_path = home / "data" / "system" / "aven" / "study-review-pilot.json"
         self._database_path = self._profile_path.with_name("study-reviews-v1.sqlite3")
@@ -344,6 +347,9 @@ class StudyReviewService:
         self.access = access
         self.store_provider = store_provider
         self.engine = engine
+        # Research needs the profile flag and an injected client. The container injects none
+        # in this slice, so production performs no research search or model call.
+        self.research_client = research_client
         self._clock = clock
         self._age_refused = age_refused
         self._native_record = native_record
@@ -524,6 +530,22 @@ class StudyReviewService:
             profile, enabled=profile.specialist_enabled, capability="supports_workspace_proposals"
         )
 
+    def research_ledger(self, profile: _Pilot):
+        if self.research_client is None:
+            raise PilotUnavailable()
+        return self._feature_ledger(
+            profile,
+            enabled=profile.research_enabled,
+            capability="supports_research_connections",
+        )
+
+    async def research_origin(self, workspace_id: str, session_id: str, answer_message_id: int):
+        from deeptutor.app.study_review_source import resolve_research_origin
+
+        return await resolve_research_origin(
+            self.store_provider.get(), workspace_id, session_id, answer_message_id
+        )
+
     async def specialist_source(self, workspace: str, filename: str) -> dict:
         from deeptutor.app.study_review_source import StudySourceUnavailable
 
@@ -662,6 +684,29 @@ class StudyReviewService:
             raise PilotUnavailable() from exc
         if not resolved or any(resolved.get(key) != value for key, value in selection.items()):
             raise PilotUnavailable()
+
+    @staticmethod
+    def research_model_identity(selection: dict[str, str]) -> dict[str, str]:
+        """The provider, model and endpoint host that a pinned selection resolves to now."""
+        from urllib.parse import urlsplit
+
+        from deeptutor.services.model_selection.runtime import resolve_llm_config_for_selection
+        from deeptutor.services.session.turns.model_selection import resolve_turn_model_selection
+
+        try:
+            resolved = resolve_turn_model_selection(selection)
+            if not resolved or any(resolved.get(key) != value for key, value in selection.items()):
+                raise PilotUnavailable()
+            config = resolve_llm_config_for_selection(resolved)
+            return {
+                "provider": str(config.provider_name or config.binding or ""),
+                "model": str(config.model or ""),
+                "host": urlsplit(config.base_url or "").hostname or "",
+            }
+        except PilotUnavailable:
+            raise
+        except Exception as exc:
+            raise PilotUnavailable() from exc
 
     def notify(self) -> None:
         self._wake.set()
@@ -1594,6 +1639,8 @@ class StudyReviewService:
                     raise PilotUnavailable()
                 if not self.routine_ledger(profile).routine_authorizes(owner, workspace, source):
                     raise PilotUnavailable()
+            if source.get("work_kind") == research.RESEARCH_KIND:
+                self.research_ledger(profile)
             if specialist:
                 self.specialist_ledger(profile)
             elif not placement:
@@ -1746,6 +1793,8 @@ class StudyReviewService:
         trace = {"stage": None, "reserved": 0, "settled": 0, "started": time.monotonic()}
         known_ended = True
         try:
+            if record["source"].get("work_kind") == research.RESEARCH_KIND:
+                return await self._research_body(record, ledger)
             if record["source"].get("work_kind") == workspace_specialist.WORK_KIND:
                 with self._current(record):
                     messages = await self._pinned_source(record)
@@ -1909,6 +1958,18 @@ class StudyReviewService:
                 reason="provider_unavailable",
                 retry=True,
             )
+
+    async def _research_body(self, record: dict, ledger) -> None:
+        """Step 1 stub: recheck access, then end without any search or model call."""
+        lease = (record["id"], record["revision"], record["lease_id"])
+        trace = {"stage": None, "reserved": 0, "settled": 0, "started": time.monotonic()}
+        try:
+            with self._current(record):
+                pass
+        except (AccessError, PermissionError, PilotUnavailable):
+            self._finish(ledger, lease, trace, state="blocked", reason="access_changed")
+            return
+        self._finish(ledger, lease, trace, state="failed", reason="research_unavailable")
 
     @staticmethod
     def _settle(ledger, lease, trace: dict, stage: str, receipt) -> None:
