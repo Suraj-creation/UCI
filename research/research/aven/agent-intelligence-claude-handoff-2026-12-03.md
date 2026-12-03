@@ -1,6 +1,8 @@
 # Claude Code handoff · AVEN adaptive learning intelligence
 
-**Remote starting point** — `Suraj-creation/UCI`, branch `work`. The investigation examined product commit `c868a90480569c7983792dad2afa0230ddb99c46`. This handoff accompanies the complete [ten-part investigation](agent-intelligence-investigation-2026-12-02.md). Its recommendations are proposals. The first remote assignment is a source-checked design for one vertical slice. Product implementation follows the owner's scope decision.
+**Remote starting point** — `Suraj-creation/UCI`, branch `work`, at the commit that publishes the [research connection design and implementation plan](research-connection-design-and-plan-2026-12-03.md). The design traces `adf2296d193003b5b90dda3ebd6453aeca6114d1`. The [ten-part investigation](agent-intelligence-investigation-2026-12-02.md) traces the earlier product commit `c868a90480569c7983792dad2afa0230ddb99c46`.
+
+**Current assignment** — Codex completed the research and design in the original session. The owner asked Claude Code to implement the first bounded slice from that plan. Begin with the fixture-backed journey below and return the candidate for review.
 
 ## The experience the owner wants
 
@@ -30,19 +32,23 @@ Consider a learner studying shortest paths who wonders how a navigation system h
 
 Hundreds of specialties can be useful as searchable, tested definitions. A temporary specialist inherits a narrow objective, selected evidence, the parent's remaining budget, permitted tools, output contract and deadline. Add a child only when the question warrants the work. A successful definition can be reviewed and promoted. Duplication of the learner's private memory, standing permissions or always-running processes would undermine this design.
 
-## First remote assignment
+## Claude Code implementation assignment
 
-Produce a reviewable design for **one learner-requested research connection from any home learning mode, with an exact return after the initiating client closes**. First show where an existing path already meets each part. For each missing link, name the owner, source symbol, smallest proposed change and evidence needed. Present the result as a planning deliverable in the remote session.
+Implement **one learner-requested research connection from any of the four home learning modes, with exact return after the initiating client closes**. Use the [implementation order and acceptance cases](research-connection-design-and-plan-2026-12-03.md#implementation-order). Start a candidate branch or the cloud session's task branch from the handoff commit. Record the base and candidate SHAs so the owner can review the diff against `work`.
 
-- Trace one example from original turn to explicit acceptance, scoped source snapshot, native Deep Research, per-claim evidence, owner validation, receipt and original learning location. Specify what the learner sees if a source disappears, the result is partial or the originating revision changes.
-- Propose the smallest input and result contracts. Map actor, workspace, origin revision, objective, allowed sources, external disclosure, work ID, deadline, cost and idempotency identity onto existing fields first. Each material result claim should carry an inspectable source, locator, supporting evidence and uncertainty.
-- Provide acceptance cases for all four modes, cross-account denial, stale revision, duplicate delivery, browser close/reopen, cancellation, worker loss, inaccessible or conflicting sources, quiet-mode behavior and one successful return. Distinguish quote matching from checking whether a source actually supports a scientific claim.
-- Compare a native-only design with one optional external executor. A user's terminal login can be available to a personal AVEN host. A hosted browser session has a different trust boundary. Preserve the shared-server local CLI gate. Treat in-app Codex model OAuth, delegation to a locally signed-in CLI and remote Hermes as three distinct integrations. Reconfirm vendor terms, registered app eligibility, per-user identity and costs before proposing hosted subscription use.
-- Return a short decision list for the owner: first audience and host, permitted observation/retention, spending and disclosure defaults, and how learners can decline help. Recommend one default for each and state what changes if the owner chooses differently. Identify measurable educational outcomes such as unaided transfer, explanation usefulness and unwanted interruptions.
+- Reuse the scoped conversation source, private responsibility owner, original receipt and exact-revision return. Keep one explicit approval with editable public keywords, optional goal, explanation depth and displayed destinations. A fresh browser must recover the same job and focus the original question on the approved branch.
+- Use the native scientific research primitive for one bounded abstract lookup and the existing tool-free model port for draft and verification. Give each published material claim a versioned paper, a verified excerpt and a limitation. Enforce the origin, permission, time, dispatch and retention contracts at the owner boundary.
+- Use synthetic accounts and fixture providers for implementation and packaged tests. Demonstrate all four modes, denied scope, unchanged legacy behavior, idempotent recovery, worker loss, source withdrawal, cancellation, and valid citations with both weak and conflicting evidence. Record exact passing, failing and unrun cases. Report local or cloud limitations by their actual host, storage, browser and provider.
+- Keep the pilot flag off by default. The approved implementation scope is manual, adult-pilot-capable and fixture-backed. The [owner decisions](research-connection-design-and-plan-2026-12-03.md#pilot-defaults-and-owner-decisions) govern real learner data, provider spend and broader rollout. The personal CLI adapters and remote Hermes belong to a later qualification.
+- Return the candidate commit and evidence for independent review against `work`. Integration follows that review. Update the matched contracts with the implemented behavior and leave broader B5, cross-store governance and device qualifications at their evidenced status.
 
-## Sequence after the first design
+### Paste into Claude Code
 
-1. Qualify native research and exact return using controlled evidence, then a named live source. A wrong source or missing locator must produce a visible incomplete result.
+> Implement the first Research connection slice for AVEN in `Suraj-creation/UCI`. Start your candidate branch from the `work` commit containing this updated handoff. Read `AGENT.md`, this handoff and `research/research/aven/research-connection-design-and-plan-2026-12-03.md`. Follow the implementation order and acceptance matrix. Work with synthetic accounts and fixture providers. Return the candidate SHA, tests run, evidence and remaining gaps for review against `work`.
+
+## Sequence after the first implementation
+
+1. Review the fixture-backed native research candidate and exact return. Then qualify a named live source under the owner's approved account and data scope. A wrong source or missing locator must produce a visible incomplete result.
 2. Add editable concept-note revisions with source lineage, deduplication and learner correction. Resolve cross-store withdrawal and restore for every retained copy.
 3. Add per-concept representation choices grounded in explicit preferences and demonstrated evidence. Evaluate accessibility, mistaken inferences and delayed transfer with consenting learners.
 4. Qualify one authorized external runtime against the same task contract. Include logout, expiry, stop, timeout, late results, lost host and provider-version changes.
@@ -50,4 +56,4 @@ Produce a reviewable design for **one learner-requested research connection from
 
 ## Evidence to carry forward
 
-The investigation records 210 focused local regression checks and 79 adapter checks with overlapping coverage. They establish specific contracts. The configured Azure study review has separate live evidence on synthetic material. Four-worker Chat replay, the single-owner responsibility pilot, a same-host managed worker and physical Windows handback are distinct qualifications. S6.1 handback on the required Windows build was open at the audited revision. Check current receipts before changing any status. Use the [investigation's evidence map, roadmap and owner decisions](agent-intelligence-investigation-2026-12-02.md#roadmap) when preparing the design for review.
+The design checkpoint includes 165 passing responsibility tests with 3 skips and 18 passing native research primitive tests with their normal fixtures. These are baseline checks. The earlier investigation records 210 focused local regression checks and 79 adapter checks with overlapping coverage. The configured Azure study review has separate live evidence on synthetic material. Four-worker Chat replay, the single-owner responsibility pilot, a same-host managed worker and physical Windows handback are distinct qualifications. S6.1 handback on the required Windows build was open at the audited revision. Check current receipts before changing any status. The [longer roadmap](agent-intelligence-investigation-2026-12-02.md#roadmap) remains the reference for the wider vision.
