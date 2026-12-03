@@ -53,6 +53,7 @@ export default defineConfig({
         "**/e2e/figure-journeys.audit.ts",
         "**/e2e/history-search.audit.ts",
         "**/e2e/native-check.audit.ts",
+        "**/e2e/research-connection.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"], ...browserLaunch },
     },
@@ -170,6 +171,16 @@ export default defineConfig({
     {
       name: "study-review-cross-device",
       testMatch: "**/e2e/study-review.audit.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        contextOptions: { reducedMotion: "reduce" },
+        ...browserLaunch,
+      },
+    },
+    {
+      // Run by `verify_responsibility_slice.py --phase research-connection-browser`.
+      name: "research-connection-browser",
+      testMatch: "**/e2e/research-connection.audit.ts",
       use: {
         ...devices["Desktop Chrome"],
         contextOptions: { reducedMotion: "reduce" },
