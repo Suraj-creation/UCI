@@ -641,11 +641,11 @@ describe('a lost admission response', () => {
     expect(admissions()[0].body).toStrictEqual(command)
   })
 
-  it('keeps another principal’s pending request out of this conversation', () => {
+  it('keeps another principal’s pending request out of this conversation', async () => {
     const command = { session_id: session, answer_message_id: 12, ...settings, proposal_digest: digest, command_id: crypto.randomUUID() }
     rememberPendingResearch({ ...scope, principal: 'user:someone-else' }, command)
     research()
-    render(<Host open={false} />)
+    await act(async () => { render(<Host open={false} />) })
     expect(screen.queryByRole('button', { name: 'Check whether it was saved' })).toBeNull()
   })
 })
@@ -662,7 +662,7 @@ describe('conversation and Inbox projection', () => {
   it('shows the same work id and revision link in the conversation and in Inbox Ready', async ({ onTestFinished }) => {
     // Only the initial projections belong to this case. Keep later background polls under test control.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    onTestFinished(() => vi.useRealTimers())
+    onTestFinished(() => { vi.useRealTimers() })
     research({ list: rows })
     await act(async () => { render(<>
       <ChatResearchConnection scope={scope} sessionId={session} launch={null} close={() => {}} />

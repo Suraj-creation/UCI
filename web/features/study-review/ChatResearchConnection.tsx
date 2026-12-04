@@ -87,6 +87,7 @@ export default function ChatResearchConnection({ scope, sessionId, launch, close
         forgetPendingResearch(scope, command)
         setPending(null)
         setRecovery(refusal)
+        if (refusal === 'expired') close()
         return refusal
       }
       setRecovery('unknown')
@@ -119,6 +120,7 @@ export default function ChatResearchConnection({ scope, sessionId, launch, close
           forgetPendingResearch(scope, pending)
           setPending(null)
           setRecovery('expired')
+          close()
           invalidateStudyReviews(workspace)
         } else {
           setRecovery(error instanceof StudyReviewHttpError && error.status === 404 && error.code === 'receipt_missing' ? 'notSent' : 'unknown')
