@@ -21,6 +21,7 @@ from uuid import uuid4
 
 from httpx import ASGITransport, AsyncClient
 import pytest
+import pytest_asyncio
 
 from deeptutor.app import research_connection as research
 from deeptutor.app.study_review import StudyReviewService
@@ -84,13 +85,24 @@ class Clock:
         self.now += seconds
 
 
-@pytest.fixture(autouse=True)
-def no_network(monkeypatch):
+@pytest_asyncio.fixture(autouse=True)
+async def no_network(monkeypatch):
     def refuse(*args, **kwargs):
         raise AssertionError("A research test tried to open a network connection.")
 
-    monkeypatch.setattr(socket.socket, "connect", refuse)
-    monkeypatch.setattr(socket.socket, "connect_ex", refuse)
+    # Windows creates a loopback socketpair while constructing the event loop.
+    # Install both guards inside that loop for the entire lifetime of application work.
+    with monkeypatch.context() as guard:
+        guard.setattr(socket.socket, "connect", refuse)
+        guard.setattr(socket.socket, "connect_ex", refuse)
+        yield
+
+
+async def test_no_network_blocks_both_connect_methods():
+    with socket.socket() as sock:
+        for connect in (sock.connect, sock.connect_ex):
+            with pytest.raises(AssertionError, match="network connection"):
+                connect(None)
 
 
 @asynccontextmanager
@@ -1137,6 +1149,26 @@ async def test_a_change_before_the_attempt_crosses_no_boundary(tmp_path, monkeyp
         assert w.searcher.calls == [] and w.engine.calls == [] and usage_rows(w) == []
 
 
+@pytest.mark.parametrize(
+    ("scenario", "last_read", "calls"), [("ready", 4, 2), ("no_evidence", 2, 0)]
+)
+async def test_changed_pinned_endpoint_during_final_source_read_blocks_publication(
+    tmp_path, monkeypatch, scenario, last_read, calls
+):
+    async with open_world(tmp_path, monkeypatch, scenario) as w:
+
+        async def change_endpoint(number):
+            if number == last_read:
+                w.service.identity["endpoint"] = _OTHER_ENDPOINT
+
+        watch_source(w, monkeypatch, change_endpoint)
+        await attempt(w)
+
+        assert outcome(w) == ("blocked", "access_changed")
+        assert saved(w)["result"] is None and (await detail(w))["result"] is None
+        assert len(w.searcher.calls) == 1 and len(w.engine.calls) == calls
+
+
 @pytest.mark.parametrize("during", ["search", "draft", "verification"])
 async def test_deadline_expiry_during_an_await(tmp_path, monkeypatch, during):
     searcher = FixtureResearchClient("ready", hold=asyncio.Event() if during == "search" else None)
@@ -1274,6 +1306,60 @@ async def test_replay_and_command_recovery_return_the_finished_result(tmp_path, 
         assert recovered.status_code == 200 and "result" not in recovered.json()
         assert (recovered.json()["id"], recovered.json()["status"]) == (w.work_id, "ready")
         assert len(w.searcher.calls) == 1 and len(w.engine.calls) == 2  # no new work
+
+
+@pytest.mark.parametrize("route", ["admit_replay", "stop", "command"])
+async def test_response_expires_during_source_projection(tmp_path, monkeypatch, route):
+    async with open_world(tmp_path, monkeypatch, profile_overrides={"retention_days": 1}) as w:
+        if route != "stop":
+            await attempt(w)
+        original = w.service.projection_source
+
+        async def expire(record):
+            current = await original(record)
+            w.clock.advance(DAY)
+            return current
+
+        monkeypatch.setattr(w.service, "projection_source", expire)
+        if route == "admit_replay":
+            response = await w.http.post(ENDPOINT, json=w.admission)
+        elif route == "stop":
+            response = await w.http.post(
+                f"{ENDPOINT}/{w.work_id}/stop", json={"revision": 1, "command_id": str(uuid4())}
+            )
+        else:
+            response = await w.http.get(f"{ENDPOINT}/commands/{w.admission['command_id']}")
+        assert response.status_code == 410
+        assert response.json()["detail"]["code"] == "receipt_expired"
+        assert response.headers["cache-control"] == "private, no-store"
+        not_in_text(response.json(), QUERY, w.sid, w.work_id, PRIVATE_TITLE, READY_SUPPORTED_QUOTE)
+
+
+@pytest.mark.parametrize("retire", [False, True])
+async def test_only_owner_recovers_expired_command_without_restarting(
+    tmp_path, monkeypatch, retire
+):
+    async with open_world(tmp_path, monkeypatch, profile_overrides={"retention_days": 1}) as w:
+        w.clock.advance(DAY)
+        if retire:
+            assert w.ledger.retire_expired() >= 1
+        lookup = f"{ENDPOINT}/commands/{w.admission['command_id']}"
+        replay = await w.http.post(ENDPOINT, json=w.admission)
+        recovered = await w.http.get(lookup)
+        for response in (replay, recovered):
+            assert response.status_code == 410
+            assert response.json()["detail"]["code"] == "receipt_expired"
+            not_in_text(response.json(), QUERY, w.sid, w.work_id, PRIVATE_TITLE)
+        for other in (
+            await w.http.get(lookup, headers={"x-fixture-user": "second"}),
+            await w.http.get(lookup, params={"dt_workspace": "other"}),
+            await w.http.get(f"{ENDPOINT}/commands/{uuid4()}"),
+        ):
+            assert other.status_code == 404
+            assert other.json()["detail"]["code"] == "receipt_missing"
+        assert stored_rows(w.ledger, "SELECT count(*) FROM study_review_items") == [(1,)]
+        assert stored_rows(w.ledger, "SELECT count(*) FROM study_review_receipts") == [(1,)]
+        assert not w.searcher.calls and not w.engine.calls
 
 
 @pytest.mark.parametrize(("profile_days", "kept_days"), [(30, 7), (3, 3)])

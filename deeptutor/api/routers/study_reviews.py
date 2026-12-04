@@ -1035,6 +1035,44 @@ def _review_unavailable() -> HTTPException:
     )
 
 
+def _require_research_retention(ledger, proof, work_id, revision, *, receipt=False):
+    retention = ledger.retention(
+        proof.principal_id, proof.workspace_id, work_id, revision, kind="research"
+    )
+    if retention is None:
+        if receipt:
+            raise _receipt_missing()
+        raise StudyReviewNotFound()
+    if retention.state != "live":
+        if receipt:
+            raise HTTPException(
+                410,
+                {
+                    "code": "receipt_expired",
+                    "message": "The request was saved, but its research connection has expired.",
+                },
+                headers=_CACHE_HEADERS,
+            )
+        raise StudyReviewNotFound()
+
+
+async def _research_projection(
+    service, ledger, proof, record, *, detail=False, receipt=False, stopped=False
+):
+    try:
+        current = await service.projection_source(record)
+    except StudySourceUnavailable:
+        if not stopped:
+            raise
+        current = None  # A committed stop remains readable when its source is unavailable.
+    with service.actor(proof) as (profile, _):
+        service.research_ledger(profile)
+        _require_research_retention(
+            ledger, proof, record["id"], record["revision"], receipt=receipt
+        )
+        return research.project(record, current, detail=detail)
+
+
 _CHECK_RECEIPTS = ("guided:", "notice:", "check_open:", "check_open_uncounted:")
 
 
@@ -1078,18 +1116,20 @@ async def preview_research(
     request: Request, selection: _ResearchOrigin, payload=Depends(require_auth)
 ):
     """The exact proposal a learner would approve. Nothing is written, searched or inferred."""
-    with _research(request, payload) as (service, proof, profile, member, _):
+    with _research(request, payload) as (service, proof, _, _, _):
         origin = await service.research_origin(
             proof.workspace_id, selection.session_id, selection.answer_message_id
         )
-        return research.proposal(
-            proof.workspace_id,
-            origin,
-            selection.request(),
-            selection=member.selection(),
-            model_identity=service.research_model_identity(member.selection()),
-            profile_days=profile.retention_days,
-        )
+        with service.actor(proof) as (profile, member):
+            service.research_ledger(profile)
+            return research.proposal(
+                proof.workspace_id,
+                origin,
+                selection.request(),
+                selection=member.selection(),
+                model_identity=service.research_model_identity(member.selection()),
+                profile_days=profile.retention_days,
+            )
 
 
 @router.post(
@@ -1105,7 +1145,7 @@ async def admit_research(
         owner, workspace = proof.principal_id, proof.workspace_id
         command_id = str(admission.command_id)
         requested = admission.request()
-        receipt = ledger.command(owner, workspace, command_id, kind="research")
+        receipt = ledger.receipt(owner, workspace, command_id, kind="research")
         if receipt:
             # Recover the original admission before reading any source: a later edit of the
             # conversation cannot break a retry of the command that already committed.
@@ -1113,7 +1153,10 @@ async def admit_research(
                 owner, workspace, receipt["id"], receipt["revision"], kind="research"
             )
             if not record:
-                raise StudyReviewNotFound()
+                _require_research_retention(
+                    ledger, proof, receipt["id"], receipt["revision"], receipt=True
+                )
+                raise _receipt_missing()
             pinned = record["source"]
             if (
                 receipt["action"] != "research:admit"
@@ -1123,7 +1166,9 @@ async def admit_research(
                 or admission.proposal_digest != pinned["proposal_digest"]
             ):
                 raise StudyReviewConflict()
-            return research.project(record, await service.projection_source(record), detail=True)
+            return await _research_projection(
+                service, ledger, proof, record, detail=True, receipt=True
+            )
         try:
             origin = await service.research_origin(
                 workspace, admission.session_id, admission.answer_message_id
@@ -1183,12 +1228,14 @@ async def list_research(
             except StudySourceUnavailable:
                 continue
             items.append(research.project(record, current))
-        live = ledger.live_revisions(
-            proof.principal_id,
-            proof.workspace_id,
-            ((item["id"], item["revision"]) for item in items),
-        )
-        return {"items": [item for item in items if (item["id"], item["revision"]) in live]}
+        with service.actor(proof) as (profile, _):
+            service.research_ledger(profile)
+            live = ledger.live_revisions(
+                proof.principal_id,
+                proof.workspace_id,
+                ((item["id"], item["revision"]) for item in items),
+            )
+            return {"items": [item for item in items if (item["id"], item["revision"]) in live]}
 
 
 @router.get(
@@ -1201,18 +1248,15 @@ async def recover_research_command(
 ):
     with _research(request, payload) as (service, proof, _, _, ledger):
         owner, workspace = proof.principal_id, proof.workspace_id
-        receipt = ledger.command(owner, workspace, str(command_id), kind="research")
+        receipt = ledger.receipt(owner, workspace, str(command_id), kind="research")
         if not receipt:
             raise _receipt_missing()
         target = receipt["id"], receipt["revision"]
         record = ledger.get(owner, workspace, *target, kind="research")
         if not record:
+            _require_research_retention(ledger, proof, *target, receipt=True)
             raise _receipt_missing()
-        item = research.project(record, await service.projection_source(record))
-        with service.actor(proof):
-            if not ledger.live_revisions(owner, workspace, [target]):
-                raise _receipt_missing()
-        return item
+        return await _research_projection(service, ledger, proof, record, receipt=True)
 
 
 @router.get(
@@ -1231,14 +1275,7 @@ async def research_detail(
         record = ledger.get(*target, kind="research")
         if record is None:
             raise StudyReviewNotFound()
-        current = await service.projection_source(record)
-        with service.actor(proof):
-            pass
-        # Source resolution can outlast the stored deadline and even the cleanup sweep.
-        retention = ledger.retention(*target, kind="research")
-        if retention is None or retention.state != "live":
-            raise StudyReviewNotFound()
-        return research.project(record, current, detail=True)
+        return await _research_projection(service, ledger, proof, record, detail=True)
 
 
 @router.post(
@@ -1257,11 +1294,9 @@ async def stop_research(
             body.revision,
             str(body.command_id),
         )
-        try:
-            current = await service.projection_source(record)
-        except StudySourceUnavailable:
-            current = None  # the owner can still stop their work after the source is gone
-        return research.project(record, current)
+        return await _research_projection(
+            service, ledger, proof, record, receipt=True, stopped=True
+        )
 
 
 def _source_busy(service, proof) -> HTTPException:

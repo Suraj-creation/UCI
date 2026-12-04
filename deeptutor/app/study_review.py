@@ -2020,6 +2020,8 @@ class StudyReviewService:
             }
             result = research.build_result(record, evidence, claims, reason, usage)
             with self._current(record):
+                self._research_identity(record)
+                left()
                 self._finish(
                     ledger,
                     lease,

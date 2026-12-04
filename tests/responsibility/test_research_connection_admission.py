@@ -8,12 +8,14 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager, closing
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 import re
 import shutil
 import sqlite3
 from types import SimpleNamespace
 from uuid import uuid4
 
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 import pytest
@@ -36,6 +38,7 @@ from deeptutor.services.responsibility.study_review_ledger import (
     _RETIRED_FINGERPRINT,
     StudyReviewLedger,
 )
+from tests.multi_user.conftest import mu_isolated_root  # noqa: F401
 from tests.responsibility.research_connection_fixture import (
     IDENTITY,
     OWNER,
@@ -583,12 +586,12 @@ async def test_normalizers_reject_control_and_invisible_characters():
         research.normalize_query(7)
 
 
-async def every_route(w, *, work_id, command_id, headers=None, workspace=None):
+async def every_route(w, *, work_id, command_id, headers=None, workspace=None, digest=ZERO):
     """One call to each research route from one request context. Returns the responses by name."""
     scope = {} if workspace is None else {"dt_workspace": workspace}
     calls = {
         "preview": ("POST", ENDPOINT + "/preview", {}, request_body(w)),
-        "admit": ("POST", ENDPOINT, {}, admission_body(w, str(uuid4()), ZERO)),
+        "admit": ("POST", ENDPOINT, {}, admission_body(w, str(uuid4()), digest)),
         "list": ("GET", ENDPOINT, {}, None),
         "command": ("GET", f"{ENDPOINT}/commands/{command_id}", {}, None),
         "detail": ("GET", f"{ENDPOINT}/{work_id}", {"revision": 1}, None),
@@ -605,6 +608,101 @@ async def every_route(w, *, work_id, command_id, headers=None, workspace=None):
         )
         for name, (method, url, params, body) in calls.items()
     }
+
+
+async def test_native_device_and_restricted_account_cannot_use_research_routes(
+    mu_isolated_root, monkeypatch
+):
+    from deeptutor.api.routers import auth as auth_router
+    from deeptutor.app.container import NativeResponsibilityAccess
+    from deeptutor.multi_user import identity
+    from deeptutor.multi_user.device_credentials import issue_device_credential
+    from deeptutor.services import auth
+    from deeptutor.services.workspace.activity import WorkspaceActivityMiddleware
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    monkeypatch.setattr(auth, "POCKETBASE_ENABLED", False)
+    monkeypatch.setattr(auth, "AUTH_SECRET", "isolated-research-test")
+    monkeypatch.setattr(auth_router, "AUTH_ENABLED", True)
+    identity.save_user("research-admin", "fixture", role="admin")
+    username = "research-owner"
+    uid = identity.save_user(username, "fixture")["id"]
+    token = auth.create_token(username, "user", uid)
+
+    members = [{"account_id": uid, "workspace_id": "", "adult_confirmed": True, **SELECTION}]
+    service, ledger, store, _, _ = research_service(
+        mu_isolated_root, monkeypatch, profile_overrides={"members": members}
+    )
+    service.access = NativeResponsibilityAccess()
+    sid = await chat_session(store, workspace="")
+    _, aid = await chat_turn(store, sid, "Synthetic private question", "Synthetic private answer")
+    app = FastAPI()
+    app.state.application_container = SimpleNamespace(
+        study_reviews=service, responsibility_access=service.access
+    )
+    app.add_middleware(WorkspaceActivityMiddleware)
+    app.include_router(study_reviews.router)
+    headers = {"Authorization": "Bearer " + token}
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://synthetic", headers=headers
+    ) as client:
+        w = SimpleNamespace(sid=sid, aid=aid, client=client)
+        created, command, digest = await admit(w)
+        assert created.status_code == 201
+        target = created.json()["id"]
+        assert (await client.get(f"{ENDPOINT}/{target}?revision=1")).json()["id"] == target
+        baseline = stored_state(ledger)
+        assert identity.set_preset(username, "learner", expected_user_id=uid)
+        _, code, pin = issue_device_credential(
+            user_id=uid,
+            device_name="Fixture tablet",
+            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+            daily_limit_minutes=30,
+        )
+        device = auth.authenticate_device(code, pin)
+        assert device is not None
+        device_token = auth.create_token(
+            username,
+            "user",
+            uid,
+            device_credential_id=device.device_credential_id,
+            device_session_nonce=device.device_session_nonce,
+        )
+        assert auth.decode_token(device_token) == device
+        for credential in (device_token, token):
+            responses = await every_route(
+                w,
+                work_id=target,
+                command_id=command,
+                digest=digest,
+                headers={"Authorization": "Bearer " + credential},
+            )
+            for response in responses.values():
+                assert response.status_code == 404
+                assert response.json() == {"detail": UNAVAILABLE}
+                assert response.headers["cache-control"] == "private, no-store"
+            assert stored_state(ledger) == baseline
+            assert ledger.get(uid, "", target, 1, kind="research")["status"] == "queued"
+            assert not service.research_client.calls and not service.engine.calls
+
+
+@pytest.mark.parametrize("route", ["preview", "list"])
+async def test_research_switch_off_during_projected_read_hides_content(world, monkeypatch, route):
+    created, _, _ = await admit(world)
+    assert created.status_code == 201
+    reader = "research_origin" if route == "preview" else "projection_source"
+    original = getattr(world.service, reader)
+
+    async def disable_after_read(*args):
+        source = await original(*args)
+        world.profile.research_enabled = False
+        return source
+
+    monkeypatch.setattr(world.service, reader, disable_after_read)
+    response = await preview(world) if route == "preview" else await world.client.get(ENDPOINT)
+    assert response.status_code == 404
+    assert response.json() == {"detail": UNAVAILABLE}
+    no_outbound_calls(world)
 
 
 async def test_scope_isolation_leaks_nothing(world):
