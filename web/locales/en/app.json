@@ -1,4 +1,9 @@
 {
+  "researchConnection.attemptLimit": "Maximum attempts",
+  "researchConnection.searchesPerAttempt": "arXiv searches per attempt",
+  "researchConnection.modelCallLimit": "Maximum model calls",
+  "researchConnection.outputTokensPerCall": "Maximum output tokens per model call",
+  "researchConnection.expired": "The saved request expired. Start a new review if you still need it.",
   "classroomWorksheet.title": "Classroom worksheet",
   "classroomWorksheet.none": "No worksheet has been shared with this roster.",
   "classroomWorksheet.worksheetTitle": "Worksheet title",

@@ -372,6 +372,9 @@ describe('inline review', () => {
     expect(within(model).getByText('Public paper abstracts')).toBeVisible()
     expect(within(region).getByText('Your conversation text and title')).toBeVisible()
     expect(within(region).getByText('Up to 3 papers. Finishes within 5 minutes. Kept for up to 7 days.')).toBeVisible()
+    for (const [label, value] of [['Maximum attempts', '3'], ['arXiv searches per attempt', '1'], ['Maximum model calls', '2'], ['Maximum output tokens per model call', '3072']]) {
+      expect(within(region).getByText(label).nextElementSibling).toHaveTextContent(value)
+    }
     expect(document.activeElement).toBe(within(region).getByRole('heading', { name: 'What will be shared' }))
 
     for (const edit of [
@@ -606,6 +609,15 @@ describe('a lost admission response', () => {
     await waitFor(() => expect(readPendingResearch(scope, session)).toBeNull())
   })
 
+  it('retires an expired receipt without resending the original approval', async () => {
+    await loseResponse({ command: () => Response.json({ detail: { code: 'receipt_expired' } }, { status: 410 }) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Check whether it was saved' })) })
+    expect(await screen.findByText('The saved request expired. Start a new review if you still need it.')).toBeVisible()
+    expect(readPendingResearch(scope, session)).toBeNull()
+    expect(admissions()).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
   it('does not call a failed lookup "not saved", and a new review waits for the earlier request', async () => {
     const original = await loseResponse({ command: () => Response.json({ detail: 'Not found' }, { status: 404 }) })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Check whether it was saved' })) })
@@ -647,15 +659,18 @@ describe('conversation and Inbox projection', () => {
     item({ id: 'aaaaaaaa-0000-4000-8000-000000000005', status: 'failed', reason: 'a_reason_added_later' }),
   ]
 
-  it('shows the same work id and revision link in the conversation and in Inbox Ready', async () => {
+  it('shows the same work id and revision link in the conversation and in Inbox Ready', async ({ onTestFinished }) => {
+    // Only the initial projections belong to this case. Keep later background polls under test control.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => vi.useRealTimers())
     research({ list: rows })
-    render(<>
+    await act(async () => { render(<>
       <ChatResearchConnection scope={scope} sessionId={session} launch={null} close={() => {}} />
       <StudyReviewInbox scope={scope} filter="ready" />
-    </>)
-    const chat = await screen.findByRole('region', { name: 'Research connections for this conversation' })
-    const inbox = await screen.findByRole('region', { name: 'Research connections' })
-    await waitFor(() => expect(inbox.querySelectorAll('[data-research-connection-id]')).toHaveLength(5))
+    </>) })
+    const chat = screen.getByRole('region', { name: 'Research connections for this conversation' })
+    const inbox = screen.getByRole('region', { name: 'Research connections' })
+    expect(inbox.querySelectorAll('[data-research-connection-id]')).toHaveLength(5)
     expect(chat.querySelectorAll('[data-research-connection-id]')).toHaveLength(5)
     const second = 'aaaaaaaa-0000-4000-8000-000000000002'
     const chatCard = chat.querySelector(`[data-research-connection-id="${second}"]`) as HTMLElement

@@ -1,4 +1,9 @@
 {
+  "researchConnection.attemptLimit": "Максимальна кількість спроб",
+  "researchConnection.searchesPerAttempt": "Пошукові запити до arXiv на спробу",
+  "researchConnection.modelCallLimit": "Максимальна кількість викликів моделі",
+  "researchConnection.outputTokensPerCall": "Максимальна кількість вихідних токенів на виклик",
+  "researchConnection.expired": "Термін збереженого запиту минув. За потреби перегляньте новий запит.",
   "classroomWorksheet.title": "Робочий аркуш класу",
   "classroomWorksheet.none": "Для цього списку учнів ще не опубліковано робочого аркуша.",
   "classroomWorksheet.worksheetTitle": "Назва робочого аркуша",

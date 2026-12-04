@@ -1,4 +1,9 @@
 {
+  "researchConnection.attemptLimit": "Nombre maximal de tentatives",
+  "researchConnection.searchesPerAttempt": "Recherches arXiv par tentative",
+  "researchConnection.modelCallLimit": "Nombre maximal d’appels au modèle",
+  "researchConnection.outputTokensPerCall": "Nombre maximal de jetons de sortie par appel",
+  "researchConnection.expired": "La demande enregistrée a expiré. Examinez une nouvelle demande si nécessaire.",
   "classroomWorksheet.title": "Fiche de travail de la classe",
   "classroomWorksheet.none": "Aucune fiche de travail n’a été partagée avec cette liste.",
   "classroomWorksheet.worksheetTitle": "Titre de la fiche",

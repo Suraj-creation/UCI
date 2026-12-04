@@ -220,7 +220,13 @@ async function noSideScroll(page: Page) {
 async function sendInMode(page: Page, mode: Mode, prompt: string, workspace: string): Promise<Settled> {
   await page.goto(scoped('/chat', workspace))
   const radio = page.getByRole('radio', { name: LABEL[mode], exact: true })
-  await expect(radio).toBeEnabled()
+  try {
+    await expect(radio).toBeEnabled()
+  } catch (failure) {
+    await page.screenshot({ path: test.info().outputPath(`missing-${mode}-mode.png`), scale: 'css' })
+    const controls = await page.locator('main').ariaSnapshot()
+    throw new Error(`${String(failure)}\nChat URL: ${new URL(page.url()).pathname}\nChat controls: ${controls}`)
+  }
   if (mode === 'chat') {
     await expect(radio).toBeChecked()
   } else {
@@ -302,6 +308,7 @@ async function approve(page: Page, mode: Mode, fixture: Fixture['research_connec
   await expect(disclosure.locator('[data-research-destination="model"]')).toBeVisible()
   await expect(disclosure).toContainText('Public paper abstracts')
   await expect(disclosure).toContainText('Your conversation text and title')
+  await expect(disclosure.getByText('Maximum model calls', { exact: true }).locator('..').getByRole('definition')).toContainText(['3', '1', '2', '3072'])
   const start = disclosure.getByRole('button', { name: 'Start research', exact: true })
 
   let sent: { url: string; body: Record<string, unknown> } | undefined

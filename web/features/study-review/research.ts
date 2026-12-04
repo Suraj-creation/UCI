@@ -26,7 +26,10 @@ export type ResearchOrigin = {
   branch_id: number; mode: ResearchMode; source_digest: string; older_source: boolean
 }
 export type ResearchDestination = { kind: 'arxiv' | 'model'; host: string; provider: string; model: string; sends: string[] }
-export type ResearchLimits = { deadline_seconds: number; retention_days: number; max_papers: number }
+export type ResearchLimits = {
+  deadline_seconds: number; retention_days: number; max_papers: number
+  max_attempts: number; arxiv_queries_per_attempt: number; model_dispatches: number; max_output_tokens_per_dispatch: number
+}
 export type ResearchPreview = {
   origin: ResearchOrigin; source_title: string; request: ResearchSettings
   destinations: ResearchDestination[]; limits: ResearchLimits; proposal_digest: string
@@ -198,7 +201,11 @@ export function parseResearchPreview(value: unknown, request: ResearchRequest, w
         provider: text(destination.provider), model: text(destination.model), sends: destination.sends as string[],
       }
     }),
-    limits: { deadline_seconds: pos(limits.deadline_seconds), retention_days: pos(limits.retention_days), max_papers: pos(limits.max_papers) },
+    limits: {
+      deadline_seconds: pos(limits.deadline_seconds), retention_days: pos(limits.retention_days), max_papers: pos(limits.max_papers),
+      max_attempts: pos(limits.max_attempts), arxiv_queries_per_attempt: pos(limits.arxiv_queries_per_attempt),
+      model_dispatches: pos(limits.model_dispatches), max_output_tokens_per_dispatch: pos(limits.max_output_tokens_per_dispatch),
+    },
   }
 }
 

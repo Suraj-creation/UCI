@@ -1,4 +1,9 @@
 {
+  "researchConnection.attemptLimit": "最大尝试次数",
+  "researchConnection.searchesPerAttempt": "每次尝试的 arXiv 搜索次数",
+  "researchConnection.modelCallLimit": "最多模型调用次数",
+  "researchConnection.outputTokensPerCall": "每次模型调用的最大输出词元数",
+  "researchConnection.expired": "已保存的请求已过期。如仍有需要，请重新审核一个新请求。",
   "classroomWorksheet.title": "班级练习单",
   "classroomWorksheet.none": "尚未向此名单中的学生分享练习单。",
   "classroomWorksheet.worksheetTitle": "练习单标题",

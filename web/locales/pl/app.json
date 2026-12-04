@@ -1,4 +1,9 @@
 {
+  "researchConnection.attemptLimit": "Maksymalna liczba prób",
+  "researchConnection.searchesPerAttempt": "Wyszukiwania w arXiv na próbę",
+  "researchConnection.modelCallLimit": "Maksymalna liczba wywołań modelu",
+  "researchConnection.outputTokensPerCall": "Maksymalna liczba tokenów wyjściowych na wywołanie",
+  "researchConnection.expired": "Zapisane żądanie wygasło. Jeśli nadal go potrzebujesz, sprawdź nowe żądanie.",
   "classroomWorksheet.title": "Karta pracy dla klasy",
   "classroomWorksheet.none": "Nie udostępniono karty pracy tej grupie uczniów.",
   "classroomWorksheet.worksheetTitle": "Tytuł karty pracy",

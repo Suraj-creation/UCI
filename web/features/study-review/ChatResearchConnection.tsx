@@ -18,18 +18,19 @@ import { invalidateStudyReviews, isReviewScopeCurrent, useStudyReviewRead } from
 
 /** The reply the learner chose and the saved question shown with it (from this browser's own transcript). */
 export type ResearchLaunch = { answerMessageId: number; question: { id: number; text: string } }
-type Refusal = 'stale' | 'capacity' | 'conflict' | 'refused'
+type Refusal = 'stale' | 'capacity' | 'conflict' | 'refused' | 'expired'
 type Outcome = 'applied' | 'unknown' | 'storage' | Refusal
 type Recovery = 'sending' | 'unknown' | 'checking' | 'notSent' | Refusal
 type ResearchScope = ReviewScope & { canPrepare: boolean }
 const refusals = [400, 401, 403, 404, 409, 422]
-const admissionRefusals: readonly Recovery[] = ['stale', 'capacity', 'conflict', 'refused']
+const admissionRefusals: readonly Recovery[] = ['stale', 'capacity', 'conflict', 'refused', 'expired']
 
 /**
  * A definite refusal of an admission, or null when the outcome is unknown. A 409 is told apart by its code:
  * only a changed proposal or source means "review again"; a full queue and any other conflict say what they are.
  */
 function refusalOf(error: unknown): Refusal | null {
+  if (error instanceof StudyReviewHttpError && error.status === 410 && error.code === 'receipt_expired') return 'expired'
   if (!(error instanceof StudyReviewHttpError) || !refusals.includes(error.status)) return null
   if (error.status !== 409) return 'refused'
   if (error.code === 'proposal_changed' || error.code === 'source_changed') return 'stale'
@@ -114,7 +115,14 @@ export default function ChatResearchConnection({ scope, sessionId, launch, close
       invalidateStudyReviews(workspace)
     } catch (error) {
       if (isReviewScopeCurrent(scope) && active.current === request) {
-        setRecovery(error instanceof StudyReviewHttpError && error.status === 404 && error.code === 'receipt_missing' ? 'notSent' : 'unknown')
+        if (refusalOf(error) === 'expired') {
+          forgetPendingResearch(scope, pending)
+          setPending(null)
+          setRecovery('expired')
+          invalidateStudyReviews(workspace)
+        } else {
+          setRecovery(error instanceof StudyReviewHttpError && error.status === 404 && error.code === 'receipt_missing' ? 'notSent' : 'unknown')
+        }
       }
     } finally {
       clearTimeout(timeout)
@@ -314,6 +322,12 @@ function ResearchReview({ scope, sessionId, launch, close, onAdmit }: {
         <p className="text-sm text-muted-foreground">{t('researchConnection.limits', {
           papers: preview.limits.max_papers, minutes: Math.max(1, Math.round(preview.limits.deadline_seconds / 60)), days: preview.limits.retention_days,
         })}</p>
+        <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm">
+          <dt>{t('researchConnection.attemptLimit')}</dt><dd>{preview.limits.max_attempts}</dd>
+          <dt>{t('researchConnection.searchesPerAttempt')}</dt><dd>{preview.limits.arxiv_queries_per_attempt}</dd>
+          <dt>{t('researchConnection.modelCallLimit')}</dt><dd>{preview.limits.model_dispatches}</dd>
+          <dt>{t('researchConnection.outputTokensPerCall')}</dt><dd>{preview.limits.max_output_tokens_per_dispatch}</dd>
+        </dl>
         <Button className="min-h-11" loading={busy === 'start'} disabled={pause} onClick={() => void start()}>{t('researchConnection.start')}</Button>
       </section>}
     </section>

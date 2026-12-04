@@ -1,4 +1,9 @@
 {
+  "researchConnection.attemptLimit": "Maximale Anzahl an Versuchen",
+  "researchConnection.searchesPerAttempt": "arXiv-Suchen je Versuch",
+  "researchConnection.modelCallLimit": "Maximale Anzahl an Modellaufrufen",
+  "researchConnection.outputTokensPerCall": "Maximale Ausgabetokens je Modellaufruf",
+  "researchConnection.expired": "Die gespeicherte Anfrage ist abgelaufen. Prüfe bei Bedarf eine neue Anfrage.",
   "classroomWorksheet.title": "Arbeitsblatt für die Klasse",
   "classroomWorksheet.none": "Für diese Klassenliste wurde noch kein Arbeitsblatt freigegeben.",
   "classroomWorksheet.worksheetTitle": "Titel des Arbeitsblatts",
