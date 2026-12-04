@@ -17,18 +17,23 @@ in place by :func:`migrate_legacy_multi_user_tree`.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 import logging
 import os
 from pathlib import Path
 import shutil
 import stat
 import threading
-from typing import Iterator, NamedTuple
+from typing import TYPE_CHECKING, Iterator, NamedTuple
 
 from deeptutor.runtime.home import get_runtime_home
 from deeptutor.services.path_service import PathService
 
 from .models import LOCAL_ADMIN_ID, LOCAL_ADMIN_USERNAME, CurrentUser, UserScope
+
+if TYPE_CHECKING:
+    from deeptutor.services.workspace.context import WorkspaceScope
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +45,30 @@ LEGACY_MULTI_USER_ROOT = PROJECT_ROOT / "multi-user"
 USER_SECRETS_DIRNAME = "user-secrets"
 
 _path_services: dict[str, PathService] = {}
+
+
+@dataclass
+class _ReadRequestSetup:
+    prepared: tuple[str, str, WorkspaceScope | None] | None = None
+    active: bool = True
+
+
+_read_request_setup: ContextVar[_ReadRequestSetup | None] = ContextVar(
+    "account_read_request_setup", default=None
+)
+
+
+@contextmanager
+def account_read_request() -> Iterator[None]:
+    """Reuse completed directory setup for the same account and workspace in this read."""
+    setup = _ReadRequestSetup()
+    token = _read_request_setup.set(setup)
+    try:
+        yield
+    finally:
+        # Detached tasks can retain a copy of the context after the request ends.
+        setup.active = False
+        _read_request_setup.reset(token)
 
 _legacy_migration_lock = threading.Lock()
 _legacy_migration_done = False
@@ -162,7 +191,16 @@ def get_account_path_service() -> PathService:
     if user is None:
         return PathService.get_instance()
     if user.scope.kind == "user":
-        ensure_scope_workspace(user.scope)
+        setup = _read_request_setup.get()
+        if setup is None or not setup.active:
+            ensure_scope_workspace(user.scope)
+        else:
+            from deeptutor.services.workspace.context import get_workspace_scope
+
+            key = (user.id, user.scope.cache_key, get_workspace_scope())
+            if setup.prepared != key:
+                ensure_scope_workspace(user.scope)
+                setup.prepared = key
     return get_path_service_for_scope(user.scope)
 
 

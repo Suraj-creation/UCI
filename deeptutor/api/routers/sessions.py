@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from starlette.concurrency import run_in_threadpool
 
 from deeptutor.api.contracts.turn_protocol import PROTOCOL_VERSION, StreamEvent
 from deeptutor.core.turn_request import TurnRequest
@@ -81,6 +82,10 @@ class SessionStoreCapabilities(BaseModel):
 @router.get("/capabilities", response_model=SessionStoreCapabilities)
 async def session_store_capabilities(response: Response = None):
     """Expose operations the configured store can perform atomically."""
+    return await run_in_threadpool(_read_store_capabilities, response)
+
+
+def _read_store_capabilities(response: Response | None):
     from deeptutor.services.config.runtime_settings import lesson_flags
     from deeptutor.services.session.explorations import supports_grounded_anchors
     from deeptutor.services.session.learning_mode import (

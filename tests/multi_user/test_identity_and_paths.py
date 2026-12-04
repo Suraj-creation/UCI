@@ -1,9 +1,72 @@
+from contextvars import copy_context
 from pathlib import Path
+
+import pytest
 
 from deeptutor.multi_user import identity, paths
 from deeptutor.multi_user.context import reset_current_user, set_current_user
 from deeptutor.multi_user.models import CurrentUser, UserScope
 from deeptutor.services.path_service import get_path_service
+from deeptutor.services.workspace.activity import WorkspaceActivityMiddleware
+from deeptutor.services.workspace.context import WorkspaceScope, workspace_context
+
+
+@pytest.mark.asyncio
+async def test_read_request_prepares_each_current_scope_once(tmp_path, monkeypatch):
+    prepared = []
+    inherited = []
+    first = CurrentUser("a", "a", "user", UserScope("user", "a", tmp_path / "a"))
+    moved = CurrentUser("a", "a", "user", UserScope("user", "a", tmp_path / "moved"))
+    other = CurrentUser("b", "b", "user", UserScope("user", "b", tmp_path / "b"))
+    monkeypatch.setattr(paths, "ensure_scope_workspace", lambda scope: prepared.append(scope))
+
+    async def app(scope, receive, send):
+        with paths.user_context(first):
+            paths.get_account_path_service()
+            paths.get_account_path_service()
+            with workspace_context(WorkspaceScope("study", first.scope.root, tmp_path / "study")):
+                paths.get_account_path_service()
+                paths.get_account_path_service()
+            for user in (moved, other, first):
+                with paths.user_context(user):
+                    paths.get_account_path_service()
+            inherited.append(copy_context())
+
+    middleware = WorkspaceActivityMiddleware(app)
+    for _ in range(2):
+        await middleware({"type": "http", "method": "GET"}, None, None)
+    assert prepared == [first.scope, first.scope, moved.scope, other.scope, first.scope] * 2
+    for context in inherited:
+        context.run(paths.get_account_path_service)
+    assert prepared[-2:] == [first.scope, first.scope]
+    assert len(prepared) == 12
+
+
+@pytest.mark.asyncio
+async def test_workspace_setup_retries_failures_and_preserves_writes(tmp_path, monkeypatch):
+    user = CurrentUser("a", "a", "user", UserScope("user", "a", tmp_path))
+    calls = []
+
+    def ensure(scope):
+        calls.append(scope)
+        if len(calls) == 1:
+            raise OSError("workspace unavailable")
+
+    monkeypatch.setattr(paths, "ensure_scope_workspace", ensure)
+
+    async def app(scope, receive, send):
+        with paths.user_context(user):
+            if not calls:
+                with pytest.raises(OSError):
+                    paths.get_account_path_service()
+            paths.get_account_path_service()
+            paths.get_account_path_service()
+
+    middleware = WorkspaceActivityMiddleware(app)
+    await middleware({"type": "http", "method": "GET"}, None, None)
+    assert len(calls) == 2
+    await middleware({"type": "http", "method": "POST"}, None, None)
+    assert len(calls) == 4
 
 
 def test_identity_migrates_legacy_users_with_stable_uid(tmp_path, monkeypatch):

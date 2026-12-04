@@ -1,5 +1,7 @@
 # API: sessions
 
+The session capabilities and private study-review availability endpoints run synchronous filesystem and SQLite reads in the thread pool with the request's account and workspace context. During a GET or HEAD request, repeated path lookups can reuse successful directory initialization for the same account and workspace. Each authorization check still reads current policy.
+
 ## Account-wide conversation search
 
 `GET /api/sessions/search` reads the selected workspace by default.

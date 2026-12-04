@@ -20,6 +20,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from starlette.concurrency import run_in_threadpool
 
 from deeptutor.api.routers.auth import require_admin, require_auth
 from deeptutor.api.routers.responsibilities import _capture, _container
@@ -591,6 +592,10 @@ async def _disposition(service, record: dict, operation: str) -> dict:
 
 @router.get("/availability", dependencies=[Depends(_private)])
 async def availability(request: Request, payload=Depends(require_auth)):
+    return await run_in_threadpool(_read_availability, request, payload)
+
+
+def _read_availability(request: Request, payload):
     service = _container(request).study_reviews
     if service.profile() is None:  # no pilot here: nothing to open and nothing to explain
         return {"enabled": False, "can_prepare": False, "reason": "not_member"}

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from functools import wraps
 import sqlite3
 
+from deeptutor.multi_user.paths import account_read_request
 from deeptutor.services.workspace.models import WorkspaceError
 
 
@@ -72,7 +73,9 @@ class WorkspaceActivityMiddleware:
 
     async def __call__(self, scope, receive, send):
         try:
-            await self.app(scope, receive, send)
+            is_read = scope["type"] == "http" and scope.get("method") in {"GET", "HEAD"}
+            with account_read_request() if is_read else nullcontext():
+                await self.app(scope, receive, send)
         finally:
             handle = scope.get("state", {}).pop("workspace_activity", None)
             if handle is not None:

@@ -13,6 +13,59 @@ from deeptutor.core.turn_request import TurnRequest
 INTENT = {"experience_id": "experience-a", "intent_id": "question-c", "epoch": 3}
 
 
+@pytest.mark.asyncio
+async def test_polled_availability_reads_keep_the_request_scope_off_the_event_loop(
+    tmp_path, monkeypatch
+):
+    from threading import get_ident
+
+    from fastapi import Depends
+    from httpx import ASGITransport, AsyncClient
+
+    from deeptutor.api.routers import auth, study_reviews
+    from deeptutor.multi_user.context import get_current_user
+    from deeptutor.multi_user.models import CurrentUser, UserScope
+    from deeptutor.multi_user.paths import user_context
+    from deeptutor.services.config import runtime_settings
+    from deeptutor.services.workspace.context import (
+        WorkspaceScope,
+        get_workspace_scope,
+        workspace_context,
+    )
+
+    user = CurrentUser("learner", "learner", "user", UserScope("user", "learner", tmp_path))
+    workspace = WorkspaceScope("study", tmp_path, tmp_path / "study")
+    reads = []
+
+    def record_scope():
+        reads.append((get_current_user(), get_workspace_scope(), get_ident()))
+
+    async def scoped_auth():
+        with user_context(user), workspace_context(workspace):
+            yield
+
+    app = FastAPI()
+    app.dependency_overrides[auth.require_auth] = scoped_auth
+    app.include_router(
+        sessions.router, prefix="/api/sessions", dependencies=[Depends(auth.require_auth)]
+    )
+    app.include_router(study_reviews.router)
+    app.state.application_container = SimpleNamespace(
+        study_reviews=SimpleNamespace(profile=record_scope)
+    )
+    monkeypatch.setattr(sessions, "get_session_store", record_scope)
+    monkeypatch.setattr(runtime_settings, "lesson_flags", lambda: {})
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for url in ("/api/sessions/capabilities", "/api/study-reviews/availability"):
+            response = await client.get(url)
+            assert response.status_code == 200
+            assert "no-store" in response.headers["Cache-Control"]
+    assert len(reads) == 2
+    for owner, scope, tid in reads:
+        assert (owner, scope) == (user, workspace)
+        assert tid != get_ident()
+
+
 def test_explanation_intent_is_optional_and_does_not_change_ordinary_payload():
     assert TurnRequest(content="Ordinary").to_payload() == {"content": "Ordinary"}
     payload = TurnRequest.model_validate(
