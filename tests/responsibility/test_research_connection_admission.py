@@ -610,8 +610,9 @@ async def every_route(w, *, work_id, command_id, headers=None, workspace=None, d
     }
 
 
+@pytest.mark.usefixtures("mu_isolated_root")
 async def test_native_device_and_restricted_account_cannot_use_research_routes(
-    mu_isolated_root, monkeypatch
+    tmp_path, monkeypatch
 ):
     from deeptutor.api.routers import auth as auth_router
     from deeptutor.app.container import NativeResponsibilityAccess
@@ -631,7 +632,7 @@ async def test_native_device_and_restricted_account_cannot_use_research_routes(
 
     members = [{"account_id": uid, "workspace_id": "", "adult_confirmed": True, **SELECTION}]
     service, ledger, store, _, _ = research_service(
-        mu_isolated_root, monkeypatch, profile_overrides={"members": members}
+        tmp_path, monkeypatch, profile_overrides={"members": members}
     )
     service.access = NativeResponsibilityAccess()
     sid = await chat_session(store, workspace="")
