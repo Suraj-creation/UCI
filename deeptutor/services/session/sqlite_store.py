@@ -1449,54 +1449,58 @@ class SQLiteSessionStore:
 
     def _get_session_sync(self, session_id: str) -> dict[str, Any] | None:
         with self._connect() as conn:
-            row = conn.execute(
-                """
-                SELECT
-                    s.id,
-                    s.title,
-                    s.created_at,
-                    s.updated_at,
-                    s.deleted_at,
-                    s.compressed_summary,
-                    s.summary_up_to_msg_id,
-                    s.preferences_json,
-                    COALESCE(
-                        (
-                            SELECT t.status
-                            FROM turns t
-                            WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
-                            ORDER BY t.updated_at DESC
-                            LIMIT 1
-                        ),
-                        'idle'
-                    ) AS status,
-                    COALESCE(
-                        (
-                            SELECT t.id
-                            FROM turns t
-                            WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
-                              AND t.status IN ('queued', 'running', 'waiting_input')
-                            ORDER BY t.updated_at DESC
-                            LIMIT 1
-                        ),
-                        ''
-                    ) AS active_turn_id,
-                    COALESCE(
-                        (
-                            SELECT t.capability
-                            FROM turns t
-                            WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
-                            ORDER BY t.updated_at DESC
-                            LIMIT 1
-                        ),
-                        ''
-                    ) AS capability
-                FROM sessions
-                s
-                WHERE s.id = ?
-                """,
-                (session_id,),
-            ).fetchone()
+            return self._read_session(conn, session_id)
+
+    @staticmethod
+    def _read_session(conn: sqlite3.Connection, session_id: str) -> dict[str, Any] | None:
+        row = conn.execute(
+            """
+            SELECT
+                s.id,
+                s.title,
+                s.created_at,
+                s.updated_at,
+                s.deleted_at,
+                s.compressed_summary,
+                s.summary_up_to_msg_id,
+                s.preferences_json,
+                COALESCE(
+                    (
+                        SELECT t.status
+                        FROM turns t
+                        WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
+                        ORDER BY t.updated_at DESC
+                        LIMIT 1
+                    ),
+                    'idle'
+                ) AS status,
+                COALESCE(
+                    (
+                        SELECT t.id
+                        FROM turns t
+                        WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
+                          AND t.status IN ('queued', 'running', 'waiting_input')
+                        ORDER BY t.updated_at DESC
+                        LIMIT 1
+                    ),
+                    ''
+                ) AS active_turn_id,
+                COALESCE(
+                    (
+                        SELECT t.capability
+                        FROM turns t
+                        WHERE t.session_id = s.id AND t.capability != 'explanation_narration'
+                        ORDER BY t.updated_at DESC
+                        LIMIT 1
+                    ),
+                    ''
+                ) AS capability
+            FROM sessions
+            s
+            WHERE s.id = ?
+            """,
+            (session_id,),
+        ).fetchone()
         if not row:
             return None
         payload = dict(row)
@@ -1844,18 +1848,21 @@ class SQLiteSessionStore:
 
     def _list_active_turns_sync(self, session_id: str) -> list[dict[str, Any]]:
         with self._connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT
-                    t.*,
-                    COALESCE((SELECT MAX(seq) FROM turn_events te WHERE te.turn_id = t.id), 0) AS last_seq
-                FROM turns t
-                WHERE t.session_id = ?
-                  AND t.status IN ('queued', 'running', 'waiting_input')
-                ORDER BY t.updated_at DESC
-                """,
-                (session_id,),
-            ).fetchall()
+            return self._read_active_turns(conn, session_id)
+
+    def _read_active_turns(self, conn: sqlite3.Connection, session_id: str) -> list[dict[str, Any]]:
+        rows = conn.execute(
+            """
+            SELECT
+                t.*,
+                COALESCE((SELECT MAX(seq) FROM turn_events te WHERE te.turn_id = t.id), 0) AS last_seq
+            FROM turns t
+            WHERE t.session_id = ?
+              AND t.status IN ('queued', 'running', 'waiting_input')
+            ORDER BY t.updated_at DESC
+            """,
+            (session_id,),
+        ).fetchall()
         return [self._serialize_turn(row) for row in rows]
 
     async def list_active_turns(self, session_id: str) -> list[dict[str, Any]]:
@@ -2936,37 +2943,40 @@ class SQLiteSessionStore:
 
     def _get_messages_sync(self, session_id: str) -> list[dict[str, Any]]:
         with self._connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT m.id, m.session_id, m.role, m.content, m.capability,
-                       m.events_json, m.attachments_json, m.metadata_json,
-                       m.created_at, m.parent_message_id, t.id AS trace_turn_id
-                FROM messages AS m
-                LEFT JOIN turns AS t ON t.assistant_message_id = m.id
-                WHERE m.session_id = ?
-                ORDER BY m.id ASC
-                """,
-                (session_id,),
-            ).fetchall()
-            result: list[dict[str, Any]] = []
-            for row in rows:
-                turn_id = row["trace_turn_id"]
-                if row["role"] == "assistant" and turn_id is not None:
-                    events, trace = self._canonical_trace_preview_sync(conn, turn_id, session_id)
-                    result.append(self._serialize_message(row, events=events, trace=trace))
-                    continue
-                legacy_events = _json_loads(row["events_json"], [])
-                if row["role"] == "assistant" and isinstance(legacy_events, list):
-                    events, trace = self._legacy_trace_preview_sync(legacy_events)
-                    result.append(
-                        self._serialize_message(
-                            row,
-                            events=events,
-                            trace=trace,
-                        )
+            return self._read_messages(conn, session_id)
+
+    def _read_messages(self, conn: sqlite3.Connection, session_id: str) -> list[dict[str, Any]]:
+        rows = conn.execute(
+            """
+            SELECT m.id, m.session_id, m.role, m.content, m.capability,
+                   m.events_json, m.attachments_json, m.metadata_json,
+                   m.created_at, m.parent_message_id, t.id AS trace_turn_id
+            FROM messages AS m
+            LEFT JOIN turns AS t ON t.assistant_message_id = m.id
+            WHERE m.session_id = ?
+            ORDER BY m.id ASC
+            """,
+            (session_id,),
+        ).fetchall()
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            turn_id = row["trace_turn_id"]
+            if row["role"] == "assistant" and turn_id is not None:
+                events, trace = self._canonical_trace_preview_sync(conn, turn_id, session_id)
+                result.append(self._serialize_message(row, events=events, trace=trace))
+                continue
+            legacy_events = _json_loads(row["events_json"], [])
+            if row["role"] == "assistant" and isinstance(legacy_events, list):
+                events, trace = self._legacy_trace_preview_sync(legacy_events)
+                result.append(
+                    self._serialize_message(
+                        row,
+                        events=events,
+                        trace=trace,
                     )
-                    continue
-                result.append(self._serialize_message(row))
+                )
+                continue
+            result.append(self._serialize_message(row))
         return result
 
     def _get_message_path_sync(self, session_id: str, leaf_message_id: int) -> list[dict[str, Any]]:
@@ -3590,18 +3600,24 @@ class SQLiteSessionStore:
     ) -> bool:
         return await self._run(self._update_session_preferences_sync, session_id, preferences)
 
-    async def get_session_with_messages(self, session_id: str) -> dict[str, Any] | None:
-        session = await self.get_session(session_id)
-        if session is None:
-            return None
-        session["messages"] = await self.get_messages(session_id)
+    def _get_session_with_messages_sync(self, session_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            # A turn can finish on another connection while its message traces are loading.
+            conn.execute("BEGIN")
+            session = self._read_session(conn, session_id)
+            if session is None:
+                return None
+            session["messages"] = self._read_messages(conn, session_id)
+            session["active_turns"] = [
+                turn
+                for turn in self._read_active_turns(conn, session_id)
+                if turn.get("capability") != "explanation_narration"
+            ]
         redact_private_message_metadata(session["messages"])
-        session["active_turns"] = [
-            turn
-            for turn in await self.list_active_turns(session_id)
-            if turn.get("capability") != "explanation_narration"
-        ]
         return session
+
+    async def get_session_with_messages(self, session_id: str) -> dict[str, Any] | None:
+        return await self._run(self._get_session_with_messages_sync, session_id)
 
     # ── Notebook entries ──────────────────────────────────────────────
 

@@ -5,12 +5,52 @@ from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
+import threading
 import time
 
 import pytest
 
 from deeptutor.services.path_service import PathService
 from deeptutor.services.session.sqlite_store import SQLiteSessionStore
+
+
+@pytest.mark.asyncio
+async def test_session_detail_is_one_snapshot_while_another_writer_finishes(tmp_path, monkeypatch):
+    reader = SQLiteSessionStore(tmp_path / "turn.db")
+    writer = SQLiteSessionStore(reader.db_path)
+    session_id = (await writer.create_session())["id"]
+    turn_id = (await writer.begin_turn(session_id, "chat"))["id"]
+    question = await writer.add_message(session_id, "user", "Question")
+    reading_messages = threading.Event()
+    writer_finished = threading.Event()
+    serialize = reader._serialize_message
+
+    def pause_during_messages(*args, **kwargs):
+        reading_messages.set()
+        assert writer_finished.wait(10)
+        return serialize(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(reader, "_serialize_message", pause_during_messages)
+        pending = asyncio.create_task(reader.get_session_with_messages(session_id))
+        try:
+            assert await asyncio.to_thread(reading_messages.wait, 10)
+            answer = await writer.add_message(
+                session_id, "assistant", "Answer", parent_message_id=question
+            )
+            assert await writer.link_turn_message(turn_id, answer)
+            assert await writer.transition_turn(turn_id, "completed", expected_status="running")
+        finally:
+            writer_finished.set()
+        before = await pending
+
+    assert before["status"] == "running" and before["active_turn_id"] == turn_id
+    assert [row["id"] for row in before["messages"]] == [question]
+    assert [row["id"] for row in before["active_turns"]] == [turn_id]
+    after = await reader.get_session_with_messages(session_id)
+    assert after["status"] == "completed" and not after["active_turn_id"]
+    assert [row["id"] for row in after["messages"]] == [question, answer]
+    assert after["active_turns"] == []
 
 
 def test_sqlite_store_defaults_to_data_user_chat_history_db(tmp_path: Path) -> None:
