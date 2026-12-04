@@ -149,3 +149,5 @@ temp/
 # ============================================
 LICENSE
 Communication.md
+
+uci-render-configuration.json

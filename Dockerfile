@@ -612,3 +612,14 @@ RUN sed -i 's/\r$//' /etc/supervisor/conf.d/programs.conf
 
 # Development ports
 EXPOSE 8001 3782
+
+FROM production AS render
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bubblewrap ffmpeg \
+    && rm -rf /var/lib/apt/lists/* \
+    && printf '%s\n' '#!/bin/sh' 'exec python -m scripts.render_bootstrap sandbox "$@"' > /usr/local/bin/bwrap \
+    && chmod 0755 /usr/local/bin/bwrap \
+    && sed -i 's|^command=/bin/bash /app/start-backend.sh$|command=python -m scripts.render_bootstrap backend|' /etc/supervisor/conf.d/programs.conf
+
+ENTRYPOINT ["python", "-m", "scripts.render_bootstrap"]
