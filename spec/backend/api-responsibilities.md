@@ -327,9 +327,9 @@ The private /api/study-reviews/research-connections routes let a learner approve
 | Route | Request | Response |
 |---|---|---|
 | POST /research-connections/preview | session_id, answer_message_id, public_query, goal (optional), depth | 200 preview with origin, source_title, request, destinations, limits and proposal_digest; writes nothing |
-| POST /research-connections | the preview body plus command_id (UUID) and proposal_digest | 201 detail, whose result is null until the work finishes; an exact replay also returns 201 with the current detail of the original |
+| POST /research-connections | the preview body plus command_id (UUID) and proposal_digest | 201 detail for a new request or a retained exact replay. An expired original receipt returns 410 `receipt_expired` to its authorized owner. |
 | GET /research-connections[?session_id=] | none | 200 items, newest first, research rows only |
-| GET /research-connections/commands/{command_id} | none | 200 item, or 404 with code receipt_missing when that command never committed |
+| GET /research-connections/commands/{command_id} | none | 200 for a live item, 410 `receipt_expired` for an expired scoped receipt, or 404 `receipt_missing` for an unknown command in the current scope |
 | GET /research-connections/{work_id}?revision=N | none | 200 detail or the private 404 |
 | POST /research-connections/{work_id}/stop | revision and command_id | 200 item |
 

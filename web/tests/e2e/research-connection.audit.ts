@@ -220,13 +220,7 @@ async function noSideScroll(page: Page) {
 async function sendInMode(page: Page, mode: Mode, prompt: string, workspace: string): Promise<Settled> {
   await page.goto(scoped('/chat', workspace))
   const radio = page.getByRole('radio', { name: LABEL[mode], exact: true })
-  try {
-    await expect(radio).toBeEnabled()
-  } catch (failure) {
-    await page.screenshot({ path: test.info().outputPath(`missing-${mode}-mode.png`), scale: 'css' })
-    const controls = await page.locator('main').ariaSnapshot()
-    throw new Error(`${String(failure)}\nChat URL: ${new URL(page.url()).pathname}\nChat controls: ${controls}`)
-  }
+  await expect(radio).toBeEnabled()
   if (mode === 'chat') {
     await expect(radio).toBeChecked()
   } else {
@@ -235,6 +229,9 @@ async function sendInMode(page: Page, mode: Mode, prompt: string, workspace: str
   }
   const box = page.getByRole('textbox').last()
   await box.fill(prompt)
+  // The mode picker can render before the account's model and draft owner have loaded.
+  await expect(page.getByRole('button', { name: 'Select model', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled()
   await box.press('Enter')
   await expect(page).toHaveURL(/\/chat\/[^?]+/, { timeout: 60_000 })
   const sid = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1) ?? '')
@@ -308,7 +305,8 @@ async function approve(page: Page, mode: Mode, fixture: Fixture['research_connec
   await expect(disclosure.locator('[data-research-destination="model"]')).toBeVisible()
   await expect(disclosure).toContainText('Public paper abstracts')
   await expect(disclosure).toContainText('Your conversation text and title')
-  await expect(disclosure.getByText('Maximum model calls', { exact: true }).locator('..').getByRole('definition')).toContainText(['3', '1', '2', '3072'])
+  const usageLimits = disclosure.getByText('Maximum model calls', { exact: true }).locator('..')
+  await expect(usageLimits.getByRole('definition')).toHaveText(['3', '1', '2', '3072'])
   const start = disclosure.getByRole('button', { name: 'Start research', exact: true })
 
   let sent: { url: string; body: Record<string, unknown> } | undefined
@@ -464,15 +462,68 @@ test('Research connection survives a closed browser and returns to the exact que
     const pages: Record<Mode, Page> = {
       chat: home1, lesson: await desktop.newPage(), quiet: home2, interactive: await desktop.newPage(),
     }
+    const admissionDiagnostics = new Map<Mode, { policyReads: string[]; notices: string[] }>()
     for (const mode of MODES) {
       await test.step(`Settle a question in ${LABEL[mode]}`, async () => {
-        settled[mode] = await sendInMode(pages[mode], mode, rc.prompts[mode], workspace)
+        const page = pages[mode]
+        const frames: string[] = []
+        const policyReads: string[] = []
+        const notices: string[] = []
+        const policyStart = new WeakMap<object, number>()
+        admissionDiagnostics.set(mode, { policyReads, notices })
+        page.on('request', request => {
+          if (new URL(request.url()).pathname === '/api/sessions/capabilities') policyStart.set(request, Date.now())
+        })
+        page.on('requestfinished', async request => {
+          if (new URL(request.url()).pathname === '/api/sessions/capabilities')
+            policyReads.push(`${(await request.response())?.status()} ${Math.round(request.timing().responseEnd)}ms`)
+        })
+        page.on('requestfailed', request => {
+          const started = policyStart.get(request)
+          if (started !== undefined) policyReads.push(`${request.failure()?.errorText} ${Date.now() - started}ms`)
+        })
+        await page.exposeFunction('__rcNotice', (message: string) => notices.push(message))
+        await page.addInitScript(() => {
+          const observer = new MutationObserver(mutations => {
+            for (const mutation of mutations) for (const node of mutation.addedNodes) {
+              if (!(node instanceof HTMLElement)) continue
+              const toast = node.closest('[role="status"][aria-atomic="false"]') ?? node.querySelector('[role="status"][aria-atomic="false"]')
+              if (toast?.textContent) void (window as unknown as { __rcNotice(text: string): void }).__rcNotice(toast.textContent)
+            }
+          })
+          observer.observe(document, { childList: true, subtree: true })
+        })
+        page.on('websocket', socket => {
+          const record = (direction: string, payload: string | Buffer) => {
+            try {
+              const event = JSON.parse(String(payload))
+              frames.push([direction, event.type, event.error_code ?? event.metadata?.error_code].filter(Boolean).join('/'))
+            } catch { /* Only v2 events are diagnostic. */ }
+          }
+          socket.on('framesent', frame => record('send', frame.payload))
+          socket.on('framereceived', frame => record('receive', frame.payload))
+        })
+        try {
+          settled[mode] = await sendInMode(page, mode, rc.prompts[mode], workspace)
+        } catch (failure) {
+          await capture(page, `unsettled-${mode}`)
+          const controls = await page.locator('main').ariaSnapshot()
+          const visibility = await page.evaluate(() => document.visibilityState)
+          throw new Error(`${String(failure)}\nChat URL: ${new URL(page.url()).pathname} (${visibility})\nNative frames: ${frames.join(', ')}\nCapability reads: ${policyReads.join(', ')}\nNotices: ${notices.join(' | ')}\nChat controls: ${controls}`)
+        }
       })
     }
     await test.step('Quiet and Interactive narration really played in the original browsers', async () => {
-      await expect.poll(() => browserCounts(seenPhone, 0).play).toBeGreaterThan(0)
-      await expect.poll(() => browserCounts(seenDesktop, 0).play).toBeGreaterThan(0)
-      await expect.poll(async () => (await observe()).tts_requests).toBeGreaterThan(1)
+      try {
+        await expect.poll(() => browserCounts(seenPhone, 0).play).toBeGreaterThan(0)
+        await expect.poll(() => browserCounts(seenDesktop, 0).play).toBeGreaterThan(0)
+        await expect.poll(async () => (await observe()).tts_requests).toBeGreaterThan(1)
+      } catch (failure) {
+        const facts = await observe()
+        const quiet = await pages.quiet.locator('main').ariaSnapshot()
+        const interactive = await pages.interactive.locator('main').ariaSnapshot()
+        throw new Error(`${String(failure)}\nNarration ${facts.narration_calls}, TTS ${facts.tts_requests}\nPolicy and feedback: ${JSON.stringify(Object.fromEntries(admissionDiagnostics))}\nQuiet: ${quiet}\nInteractive: ${interactive}`)
+      }
       expect(browserCounts(seenDesktop, 0).mic + browserCounts(seenPhone, 0).mic).toBe(0)
     })
     await test.step('Chat: a lost reply is recovered with the same command', async () => {
