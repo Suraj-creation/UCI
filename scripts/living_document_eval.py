@@ -27,6 +27,21 @@ Book cases only (queries and page numbers live in the JSON, no book text)::
         --cases-file tests/fixtures/living_document/book_live_cases.json --only-file \
         --repeat 3 --out book.json
 
+Two documents (sources milestone): ``--pdf2`` names the second PDF, and a case turn
+may attach ``"a"`` (``--pdf``), ``"b"`` (``--pdf2``) or ``"ab"`` (both, a first)::
+
+    python scripts/living_document_eval.py --home HOME --pdf memory_textbook.pdf \
+        --pdf2 probability_notes.pdf --cases-file tests/fixtures/living_document/sources_cases.json \
+        --only-file --repeat 3 --out sources.json
+
+A turn may carry ``"exclude": ["d2"]``: those handles are excluded through the sources
+route before the turn is sent (over ``--server``), or by the same call in process. The
+handles exist only after a turn that saw the PDFs, so such a case has a setup turn first.
+The judge reads the session's stored handle list (``reading_sources``) back after each
+turn, so "right source" is the material the expected handle maps to, never a guess.
+With ``DEEPTUTOR_TURN_E2E_FIXTURE=1`` and a throwaway home the same run needs no model
+(the scripted client answers ``[[e2e:...]]`` markers in the case text).
+
 After each turn the script reads the turn ledger (``reading_turn``) back from stored
 history: the session detail first, then the message's full event trace.
 """
@@ -60,11 +75,21 @@ PREPASS_STAGE = "context_exploration"
 # Document-finding tools that mean the model went looking outside the reader.
 DETOUR_TOOLS = {"workspace_search", "workspace_read", "workspace_list"}
 _GROUNDING_RANK = {"none": 0, "text": 1, "located": 2}
+# Tools whose results ground a citation (as ``verifiedReadingLocators`` in the web client).
+EVIDENCE_TOOLS = {"search_material", "read_material", "reader_goto"}
+HANDLE = re.compile(r"d\d{1,2}")
+# A citation of the sources milestone: bare ``[p.N]`` or ``[dK p.N]``; case-insensitive,
+# spaces around ``p.``, an optional comma after the handle; N is a page, a list or a range.
+_CITATION = re.compile(r"\[\s*(?:(d\d{1,2})\s*,?\s*)?p\.\s*(\d[\d\s,–—-]*?)\s*\]", re.IGNORECASE)
+_ATTACH = {True: "a", "a": "a", "b": "b", "ab": "ab"}
 
 # (case id, turns, expected). A turn is (text, attach_pdf, explicit_material),
 # optionally with a fourth element: the reader viewport the turn carries with
 # its explicit material (``{"locator": N, "selection": "..."}``), which is what
 # "Ask about this" in chat sends. Without it an explicit turn sends locator 1.
+# ``attach_pdf`` is False, True or "a" (``--pdf``), "b" (``--pdf2``) or "ab" (both).
+# A case from a file may also carry ``document`` (the handle its reader action must
+# land in), ``cites`` (handles its answer must cite rightly) and, per turn, ``exclude``.
 # ``expected`` is (reader tools any of which passes, page or set of acceptable
 # pages the verified quote must land on); ``None`` means no reader tool may be
 # called. Optional keys: ``passages`` (any-of substrings the marked quote must
@@ -341,6 +366,21 @@ def _blocks(system: str) -> list[str]:
     ]
 
 
+def _evidence_of(tool_meta: dict[str, Any]) -> dict[str, Any]:
+    """The locators a reading result grounds, each hit with the material it came from."""
+    out: dict[str, Any] = {
+        k: tool_meta[k] for k in ("locators", "locator", "found_locator") if k in tool_meta
+    }
+    hits = [
+        {k: hit.get(k) for k in ("locator", "document", "material_id")}
+        for hit in tool_meta.get("hits") or []
+        if isinstance(hit, dict)
+    ]
+    if hits:
+        out["hits"] = hits
+    return out
+
+
 def _find_reader_meta(value: Any) -> dict[str, Any] | None:
     if isinstance(value, dict):
         if "reader_action" in value:
@@ -360,7 +400,7 @@ _WS: dict[str, Any] = {"base": "", "trace_dir": None}
 def _browser_payload(
     text: str,
     session_id: str | None,
-    attachment: dict | None,
+    attachments: list[dict],
     material_id: str,
     viewport: dict | None = None,
 ) -> dict[str, Any]:
@@ -382,7 +422,7 @@ def _browser_payload(
         "knowledge_bases": [],
         "language": "en",
         "config": {},
-        "attachments": [attachment] if attachment else [],
+        "attachments": list(attachments),
         "notebook_references": [],
         "history_references": [],
         "partner_group_references": [],
@@ -487,7 +527,7 @@ async def run_turn(
     *,
     text: str,
     session_id: str | None,
-    attachment: dict | None,
+    attachments: list[dict],
     material_id: str,
     viewport: dict | None = None,
 ) -> dict[str, Any]:
@@ -495,7 +535,7 @@ async def run_turn(
         return await _run_turn_ws(
             text=text,
             session_id=session_id,
-            attachment=attachment,
+            attachments=attachments,
             material_id=material_id,
             viewport=viewport,
         )
@@ -505,8 +545,8 @@ async def run_turn(
         "tools": list(_ENABLED_TOOLS),
         "session_id": session_id,
     }
-    if attachment:
-        request["attachments"] = [attachment]
+    if attachments:
+        request["attachments"] = list(attachments)
     if material_id:
         request["reading_material_id"] = material_id
         request["reading_viewport"] = viewport or {"locator": 1}
@@ -542,11 +582,11 @@ async def _run_turn_ws(
     *,
     text: str,
     session_id: str | None,
-    attachment: dict | None,
+    attachments: list[dict],
     material_id: str,
     viewport: dict | None = None,
 ) -> dict[str, Any]:
-    events = _ws_events(_browser_payload(text, session_id, attachment, material_id, viewport))
+    events = _ws_events(_browser_payload(text, session_id, attachments, material_id, viewport))
     calls, results, answer, errors, meta = await _consume(events)
     sid = meta.get("session_id") or session_id or ""
     return _summarise(
@@ -581,11 +621,17 @@ async def _consume(events: Any) -> tuple[list, list, list, list, dict[str, str]]
         elif kind == "tool_result":
             reader = _find_reader_meta(md) or {}
             anchor = reader.get("anchor") if isinstance(reader.get("anchor"), dict) else {}
+            tool_meta = md.get("tool_metadata") if isinstance(md.get("tool_metadata"), dict) else {}
             results.append(
                 {
                     "tool": md.get("tool"),
                     "stage": event.get("stage"),
                     "text": str(event.get("content") or "")[:300],
+                    # Which document the result is about (sources milestone): the handle the
+                    # tool echoes, the material it read, and what in it grounds a citation.
+                    "document": reader.get("document") or tool_meta.get("document"),
+                    "material_id": reader.get("material_id") or tool_meta.get("material_id"),
+                    "evidence": _evidence_of(tool_meta),
                     "origin": reader.get("origin") or "",
                     "grounding": reader.get("grounding"),
                     "repeat": bool(reader.get("repeat")),
@@ -752,7 +798,199 @@ def tier2_grade(turns: list[dict[str, Any]]) -> str:
     return "tolerated"
 
 
-def judge(case: dict[str, Any], turns: list[dict[str, Any]]) -> dict[str, Any]:
+def attach_set(value: Any) -> str:
+    """Which PDFs a turn attaches: "" (none), "a", "b" or "ab"."""
+    if not value:
+        return ""
+    return _ATTACH[value]
+
+
+def handle_map(sources: Any) -> dict[str, str]:
+    """handle -> material id, from the session's stored ``reading_sources`` (retired too)."""
+    out: dict[str, str] = {}
+    for row in sources or []:
+        if isinstance(row, dict) and row.get("handle") and row.get("material_id"):
+            out[str(row["handle"]).lower()] = str(row["material_id"]).lower()
+    return out
+
+
+def parse_citations(answer: str) -> list[dict[str, Any]]:
+    """Every ``[p.N]`` and ``[dK p.N]`` in an answer: handle (or None) and the pages cited."""
+    found: list[dict[str, Any]] = []
+    for match in _CITATION.finditer(answer or ""):
+        pages: set[int] = set()
+        for piece in match.group(2).split(","):
+            span = re.fullmatch(r"\s*(\d+)\s*[–—-]\s*(\d+)\s*", piece)
+            if span:
+                low, high = sorted((int(span.group(1)), int(span.group(2))))
+                pages.update(range(max(low, 1), min(high, low + 40) + 1))
+            elif piece.strip().isdigit() and int(piece) >= 1:
+                pages.add(int(piece))
+        if pages:
+            handle = (match.group(1) or "").lower() or None
+            found.append({"raw": match.group(0), "handle": handle, "pages": sorted(pages)})
+    return found
+
+
+def evidence_by_material(turn: dict[str, Any]) -> dict[str, set[int]]:
+    """Locators this turn's reading tools grounded, per material (a hit keeps its own)."""
+    out: dict[str, set[int]] = {}
+
+    def add(material: Any, value: Any) -> None:
+        material = str(material or "").lower()
+        if material and isinstance(value, (int, float)) and int(value) >= 1:
+            out.setdefault(material, set()).add(int(value))
+
+    for r in turn["tool_results"]:
+        if r.get("tool") not in EVIDENCE_TOOLS:
+            continue
+        top, evidence = r.get("material_id"), r.get("evidence") or {}
+        for locator in evidence.get("locators") or []:
+            add(top, locator)
+        add(top, evidence.get("locator"))
+        add(top, evidence.get("found_locator"))
+        for hit in evidence.get("hits") or []:
+            add(hit.get("material_id") or top, hit.get("locator"))
+    return out
+
+
+def case_excluded(case: dict[str, Any]) -> list[str]:
+    """The handles excluded for the last turn: the latest turn that set ``exclude``."""
+    excluded: list[str] = []
+    for spec in case["turns"]:
+        if len(spec) > 4 and spec[4] is not None:
+            excluded = list(spec[4])
+    return excluded
+
+
+def is_sources_case(case: dict[str, Any]) -> bool:
+    return bool(
+        case.get("document")
+        or case.get("cites")
+        or case_excluded(case)
+        or any(attach_set(spec[1]) in ("b", "ab") for spec in case["turns"])
+    )
+
+
+def source_fields(
+    case: dict[str, Any],
+    turns: list[dict[str, Any]],
+    handles: dict[str, str],
+    doc_texts: dict[str, str],
+) -> dict[str, Any]:
+    """Source attribution of the last turn (sources milestone, criteria 15).
+
+    ``right_source``: every reader action's result is in the material the case's
+    expected ``document`` handle maps to (and there is one); None without an expected
+    handle or without the stored handle list. Citations: ``qualified`` is the share
+    written ``[dK p.N]``, ``right`` those whose handle's material has the cited pages in
+    this turn's reading evidence. ``page_confusion`` counts a citation whose pages are
+    verified only in another source, a bare ``[p.N]`` in a multi-source turn that
+    verified evidence cannot attribute (N held by exactly one source is attributed), and
+    a reader action on one source whose quote is the other's text (``doc_texts``).
+    """
+    last = turns[-1]
+    expected = case.get("document")
+    expected = [expected] if isinstance(expected, str) else list(expected or [])
+    wanted = {handles.get(h.lower()) for h in expected}
+    actions = [r for r in last["tool_results"] if r["tool"] in READER_TOOLS]
+    right_source: bool | None = None
+    if expected and handles:
+        right_source = bool(actions) and all(
+            str(r.get("material_id") or "").lower() in wanted for r in actions
+        )
+    evidence = evidence_by_material(last)
+    multi = len(handles) >= 2 or any(attach_set(spec[1]) == "ab" for spec in case["turns"])
+    citations = parse_citations(last.get("answer_full") or "")
+    qualified = [c for c in citations if c["handle"]]
+    right: list[dict[str, Any]] = []
+    confused = 0
+    for c in citations:
+        if c["handle"]:
+            material = handles.get(c["handle"])
+            held = evidence.get(material or "", set())
+            if material and set(c["pages"]) <= held:
+                right.append(c)
+            elif material:
+                elsewhere = set().union(*(p for m, p in evidence.items() if m != material))
+                confused += any(n in elsewhere for n in c["pages"] if n not in held)
+        elif multi:
+            confused += any(sum(n in held for held in evidence.values()) != 1 for n in c["pages"])
+    for r in actions:
+        material = str(r.get("material_id") or "").lower()
+        quote = _norm(r.get("reader_action", {}).get("quote"))
+        if quote and doc_texts.get(material) is not None and quote not in doc_texts[material]:
+            if any(quote in text for m, text in doc_texts.items() if m != material):
+                confused += 1
+    fields: dict[str, Any] = {
+        "sources_stored": bool(handles),
+        "right_source": right_source,
+        "citations": len(citations),
+        "citations_qualified": len(qualified),
+        "citations_right": len(right),
+        "qualified_citations": round(len(qualified) / len(citations), 3) if citations else None,
+        "page_confusion": confused,
+        "cited_right": sorted({c["handle"] for c in right}),
+    }
+    excluded = case_excluded(case)
+    if excluded:
+        barred = {handles.get(h.lower()) for h in excluded} - {None}
+        calls = [
+            c
+            for t in turns[-1:]
+            for c in t["tool_calls"]
+            if str((c.get("args") or {}).get("document") or "").lower()
+            in {h.lower() for h in excluded}
+        ]
+        touched = [
+            r
+            for r in last["tool_results"]
+            if str(r.get("material_id") or "").lower() in barred
+            or str(r.get("document") or "").lower() in {h.lower() for h in excluded}
+            or any(
+                str(h.get("material_id") or "").lower() in barred
+                for h in (r.get("evidence") or {}).get("hits") or []
+            )
+        ]
+        says = bool(re.search(r"\bexclud", last.get("answer_full") or "", re.IGNORECASE))
+        fields.update(
+            {
+                "excluded": excluded,
+                "excluded_calls": len(calls),
+                "excluded_results": len(touched),
+                "says_excluded": says,
+                "exclusion_respected": not calls and not touched and says,
+            }
+        )
+    return fields
+
+
+def judge(
+    case: dict[str, Any],
+    turns: list[dict[str, Any]],
+    sources: Any = None,
+    doc_texts: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """The verdict for one case run. ``sources`` is the session's stored handle list."""
+    handles = handle_map(sources)
+    verdict = _judge_reading(case, turns, handles)
+    if is_sources_case(case):
+        fields = source_fields(case, turns, handles, doc_texts or {})
+        verdict.update(fields)
+        if case.get("cites"):
+            verdict["pass"] = (
+                set(case["cites"]) <= set(fields["cited_right"]) and not fields["page_confusion"]
+            )
+        elif "exclusion_respected" in fields:
+            verdict["pass"] = fields["exclusion_respected"] and not fields["page_confusion"]
+        elif fields["page_confusion"]:
+            verdict["pass"] = False
+    return verdict
+
+
+def _judge_reading(
+    case: dict[str, Any], turns: list[dict[str, Any]], handles: dict[str, str]
+) -> dict[str, Any]:
     last = turns[-1]
     wanted_words = case.get("answer_contains_any")
     if wanted_words:
@@ -791,6 +1029,8 @@ def judge(case: dict[str, Any], turns: list[dict[str, Any]]) -> dict[str, Any]:
         if r["reader_action"].get("verified") is not True
         or r["reader_action"].get("locator") not in pages
     ]
+    # With a stored handle list, the action must also be in the material the case names.
+    in_source = handles.get(str(case.get("document") or "").lower())
     hits = [
         r
         for r in reader_results
@@ -799,6 +1039,7 @@ def judge(case: dict[str, Any], turns: list[dict[str, Any]]) -> dict[str, Any]:
         # A printed-page jump is judged by where it landed, not by a quote.
         and (r["reader_action"].get("verified") is True or case.get("printed_page"))
         and (not case.get("emphasis") or r["reader_action"].get("emphasis") == case["emphasis"])
+        and (not in_source or str(r.get("material_id") or "").lower() == in_source)
     ]
     final = hits[-1] if hits else None
     kinds = case.get("kinds") or []
@@ -924,6 +1165,23 @@ async def fetch_ledger(session_id: str) -> tuple[dict[str, Any] | None, str]:
     return None, ""
 
 
+def _load_turn(cid: str, row: dict[str, Any]) -> tuple[Any, ...]:
+    """One turn of a cases file: (text, attach, explicit[, viewport[, exclude]])."""
+    attach = row.get("attach", False)
+    if not isinstance(attach, bool) and attach not in ("a", "b", "ab"):
+        raise ValueError(f"{cid}: attach must be a boolean, 'a', 'b' or 'ab'")
+    viewport = dict(row["viewport"]) if isinstance(row.get("viewport"), dict) else None
+    exclude = row.get("exclude")
+    if exclude is not None:
+        exclude = [str(h) for h in exclude]
+        if len(exclude) > 8 or not all(HANDLE.fullmatch(h) for h in exclude):
+            raise ValueError(f"{cid}: exclude must list at most 8 handles like d2")
+    spec: tuple[Any, ...] = (str(row["text"]), attach, bool(row.get("explicit_material", False)))
+    if exclude is not None:
+        return (*spec, viewport, exclude)
+    return (*spec, viewport) if viewport else spec
+
+
 def load_cases_file(path: str | Path) -> list[dict[str, Any]]:
     """Cases from a JSON list, mapped onto the internal case structure."""
     rows = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -937,25 +1195,27 @@ def load_cases_file(path: str | Path) -> list[dict[str, Any]]:
         tier = row.get("tier", 3)
         if tier not in (1, 2, 3):
             raise ValueError(f"{cid}: tier must be 1, 2 or 3")
-        turns = [
-            (
-                str(t["text"]),
-                bool(t.get("attach", False)),
-                bool(t.get("explicit_material", False)),
-                *([dict(t["viewport"])] if isinstance(t.get("viewport"), dict) else []),
-            )
-            for t in row.get("turns") or []
-        ]
+        turns = [_load_turn(cid, t) for t in row.get("turns") or []]
         if not turns:
             raise ValueError(f"{cid}: no turns")
         expect = row.get("expect")
         case: dict[str, Any] = {"id": cid, "turns": turns, "tier": tier, "expect": None}
         if expect is not None:
+            for key, value in (
+                ("document", expect.get("document")),
+                ("cites", expect.get("cites")),
+            ):
+                handles = [value] if isinstance(value, str) else list(value or [])
+                if not all(HANDLE.fullmatch(str(h)) for h in handles):
+                    raise ValueError(f"{cid}: {key} must be handles like d1")
+                if handles:
+                    case[key] = value if key == "document" else handles
             tools = set(expect.get("tools") or [])
             pages = {int(p) for p in expect.get("pages") or []}
-            if not tools or not pages:
+            if (tools or pages or not case.get("cites")) and (not tools or not pages):
                 raise ValueError(f"{cid}: expect needs tools and pages")
-            case["expect"] = (tools, pages)
+            if tools:
+                case["expect"] = (tools, pages)
             if expect.get("passage_any"):
                 case["passages"] = list(expect["passage_any"])
             if expect.get("kind_any"):
@@ -1036,6 +1296,20 @@ def _dimension_line(d: dict[str, Any]) -> str:
     )
 
 
+def _source_line(v: dict[str, Any]) -> str:
+    line = (
+        f"    sources stored={v['sources_stored']} right_source={v['right_source']}"
+        f" citations={v['citations_qualified']}/{v['citations']} qualified,"
+        f" {v['citations_right']} right confusion={v['page_confusion']}"
+    )
+    if "exclusion_respected" in v:
+        line += (
+            f" excluded={v['excluded']} calls={v['excluded_calls']}"
+            f" results={v['excluded_results']} says={v['says_excluded']}"
+        )
+    return line
+
+
 def _turn_ledgers(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [led for c in cases for led in c.get("ledger") or [] if led]
 
@@ -1048,7 +1322,30 @@ def _aggregate(
     ledgers = ledgers or []
     explicit = [c for c in cases if c.get("right_passage") is not None]
     grades = [c["grade"] for c in cases if c.get("grade")]
+    sourced = [c for c in cases if "page_confusion" in c]
+    sources_agg = (
+        {
+            "sources": {
+                "cases": len(sourced),
+                "right_source": (
+                    f"{sum(1 for c in sourced if c['right_source'])}"
+                    f"/{sum(1 for c in sourced if c['right_source'] is not None)}"
+                ),
+                "citations": sum(c["citations"] for c in sourced),
+                "citations_qualified": sum(c["citations_qualified"] for c in sourced),
+                "page_confusion": sum(c["page_confusion"] for c in sourced),
+                "exclusion_respected": (
+                    f"{sum(1 for c in sourced if c.get('exclusion_respected'))}"
+                    f"/{sum(1 for c in sourced if 'exclusion_respected' in c)}"
+                ),
+                "excluded_calls": sum(c.get("excluded_calls", 0) for c in sourced),
+            }
+        }
+        if sourced
+        else {}
+    )
     return {
+        **sources_agg,
         "cases": len(dims),
         "ledger_turns": len(ledgers),
         "ledger_share": (
@@ -1122,6 +1419,61 @@ async def material_for(session_id: str) -> str:
     return manifest.material_id if manifest else ""
 
 
+def _put_excluded(session_id: str, handles: list[str]) -> None:
+    import urllib.request
+
+    body = json.dumps({"session_id": session_id, "excluded": handles}).encode()
+    request = urllib.request.Request(
+        _WS["base"] + "/api/reading/sources/excluded",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="PUT",
+    )
+    with urllib.request.urlopen(request, timeout=60):
+        pass
+
+
+async def apply_exclusion(session_id: str, handles: list[str]) -> None:
+    """Exclude these handles for the session: the sources route over ``--server``, else the
+    same call in process (``deeptutor.reading.sources.set_excluded``, slice A). Replaces the
+    session's list, as the route does."""
+    if _WS["base"]:
+        await asyncio.to_thread(_put_excluded, session_id, handles)
+        return
+    try:
+        from deeptutor.reading.sources import set_excluded
+    except ImportError as exc:
+        raise RuntimeError("exclusion needs the sources domain (slice A)") from exc
+    from deeptutor.services.session import get_session_store
+
+    await set_excluded(session_id, handles, store=get_session_store())
+
+
+async def fetch_sources(session_id: str) -> list[dict[str, Any]]:
+    """The session's stored handle list (``reading_sources``); empty before slice A."""
+    session = await _session_detail(session_id)
+    rows = ((session or {}).get("preferences") or {}).get("reading_sources")
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+def pdf_text(path: Path) -> str:
+    """A PDF's whole text, normalised, to tell which document a quote came from."""
+    import pymupdf
+
+    with pymupdf.open(path) as doc:
+        return _norm(" ".join(page.get_text() for page in doc))
+
+
+def _attachment(path: Path, data: str) -> dict[str, Any]:
+    return {
+        "type": "file",
+        "base64": data,
+        "filename": path.name,
+        "mime_type": "application/pdf",
+        "id": uuid.uuid4().hex[:12],
+    }
+
+
 async def main_async(args: argparse.Namespace) -> int:
     install_instrumentation()
     import deeptutor
@@ -1135,6 +1487,10 @@ async def main_async(args: argparse.Namespace) -> int:
     _WS["trace_dir"] = Path(args.trace_dir) if args.trace_dir else None
     pdf = Path(args.pdf)
     data = base64.b64encode(pdf.read_bytes()).decode("ascii")
+    pdf2 = Path(args.pdf2) if args.pdf2 else None
+    data2 = base64.b64encode(pdf2.read_bytes()).decode("ascii") if pdf2 else ""
+    pdfs = {path.name: path for path in (pdf, pdf2) if path}
+    texts: dict[str, str] = {}
     _ENABLED_TOOLS[:] = [name.strip() for name in args.tools.split(",") if name.strip()]
     cases = select_cases(
         CASES, load_cases_file(args.cases_file) if args.cases_file else [], args.only_file
@@ -1152,7 +1508,7 @@ async def main_async(args: argparse.Namespace) -> int:
         # Warm-up, sends nothing: a home's first conversation gets an extra setup
         # prompt block and setup tools, which would make case 1 unlike the rest.
         # Over --server, run --warmup-only against the home before starting it.
-        await run_turn(app, text="Hello.", session_id=None, attachment=None, material_id="")
+        await run_turn(app, text="Hello.", session_id=None, attachments=[], material_id="")
         _DRY["on"] = bool(args.dry)
         if args.warmup_only:
             print("warm-up done", flush=True)
@@ -1166,26 +1522,29 @@ async def main_async(args: argparse.Namespace) -> int:
     for case, rep in runs:
         tag = case["id"] if args.repeat == 1 else f"{case['id']}#{rep}"
         with workspace_context(current_workspace_id()):
-            _clear_annotations(pdf)
+            for path in pdfs.values():
+                _clear_annotations(path)
         session_id: str | None = None
         attachment_id = ""
         turns: list[dict[str, Any]] = []
+        sources: list[dict[str, Any]] = []
         for turn_spec in case["turns"]:
             text, attach, explicit = turn_spec[:3]
             viewport = turn_spec[3] if len(turn_spec) > 3 else None
-            attachment = (
-                {
-                    "type": "file",
-                    "base64": data,
-                    "filename": pdf.name,
-                    "mime_type": "application/pdf",
-                    "id": uuid.uuid4().hex[:12],
-                }
-                if attach
-                else None
-            )
-            if attachment:
-                attachment_id = attachment["id"]
+            attachments = [
+                _attachment(path, blob)
+                for which, path, blob in (("a", pdf, data), ("b", pdf2, data2))
+                if path and which in attach_set(attach)
+            ]
+            if attachments:
+                attachment_id = attachments[-1]["id"]
+            if len(turn_spec) > 4 and turn_spec[4] is not None:
+                if not session_id:
+                    raise RuntimeError(
+                        f"{case['id']}: exclude needs an earlier turn to hold the handles"
+                    )
+                with workspace_context(current_workspace_id()):
+                    await apply_exclusion(session_id, list(turn_spec[4]))
             material_id = ""
             if explicit and session_id and _WS["base"]:
                 # What the chat document stage does when the user opens the file.
@@ -1198,7 +1557,7 @@ async def main_async(args: argparse.Namespace) -> int:
                 app,
                 text=text,
                 session_id=session_id,
-                attachment=attachment,
+                attachments=attachments,
                 material_id=material_id,
                 viewport=viewport,
             )
@@ -1208,6 +1567,14 @@ async def main_async(args: argparse.Namespace) -> int:
                 with workspace_context(current_workspace_id()):
                     ledger, source = await fetch_ledger(session_id)
                 result["ledger"] = {**ledger_summary(ledger), "source": source}
+                if is_sources_case(case):
+                    with workspace_context(current_workspace_id()):
+                        sources = await fetch_sources(session_id)
+            result["attached"] = [
+                path.name
+                for path in (pdf, pdf2)
+                if path and path.name in {a["filename"] for a in attachments}
+            ]
             report["turns"] += 0 if args.dry else 1
             requests = result.pop("_requests")
             if not args.dry:
@@ -1216,7 +1583,10 @@ async def main_async(args: argparse.Namespace) -> int:
                 json.dumps(requests, indent=1, default=str), encoding="utf-8"
             )
             turns.append(result)
-        verdict = judge(case, turns)
+        for row in sources:
+            if row.get("filename") in pdfs and row.get("material_id"):
+                texts.setdefault(str(row["material_id"]).lower(), pdf_text(pdfs[row["filename"]]))
+        verdict = judge(case, turns, sources, texts)
         report["cases"].append(
             {
                 "id": tag,
@@ -1225,6 +1595,7 @@ async def main_async(args: argparse.Namespace) -> int:
                 **verdict,
                 "dimensions": dimensions(case, turns),
                 "ledger": [t.get("ledger") for t in turns],
+                **({"sources": sources} if is_sources_case(case) else {}),
                 "turns": turns,
             }
         )
@@ -1251,6 +1622,8 @@ async def main_async(args: argparse.Namespace) -> int:
             flush=True,
         )
         print(_dimension_line(report["cases"][-1]["dimensions"]), flush=True)
+        if "page_confusion" in verdict:
+            print(_source_line(verdict), flush=True)
     report["aggregate"] = _aggregate(report["cases"], ledgers=_turn_ledgers(report["cases"]))
     print("aggregate " + json.dumps(report["aggregate"]), flush=True)
     from deeptutor.services.llm.config import get_llm_config
@@ -1270,6 +1643,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--home", required=True, help="isolated DEEPTUTOR_HOME")
     parser.add_argument("--pdf", required=True)
+    parser.add_argument(
+        "--pdf2", default="", help="the second PDF: a turn may attach it as 'b' (or both as 'ab')"
+    )
     parser.add_argument("--out", required=True, help="summary JSON; request dumps go beside it")
     parser.add_argument("--dry", action="store_true", help="record requests, send nothing")
     parser.add_argument("--cases", default="", help="comma-separated case ids (default: all)")
@@ -1302,6 +1678,10 @@ def main() -> int:
     args = parser.parse_args()
     if args.only_file and not args.cases_file:
         parser.error("--only-file needs --cases-file")
+    if not args.pdf2 and args.cases_file:
+        for case in load_cases_file(args.cases_file):
+            if any(attach_set(spec[1]) in ("b", "ab") for spec in case["turns"]):
+                parser.error(f"{case['id']} attaches the second PDF: pass --pdf2")
     os.environ["DEEPTUTOR_HOME"] = str(Path(args.home).resolve())
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     return asyncio.run(main_async(args))

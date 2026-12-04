@@ -29,6 +29,7 @@ export default defineConfig({
         "**/e2e/explainer-journeys.audit.ts",
         "**/e2e/figure-journeys.audit.ts",
         "**/e2e/living-document-receipts.audit.ts",
+        "**/e2e/living-document-sources.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -57,7 +58,7 @@ export default defineConfig({
       // node scripts/e2e-fixture-stack.mjs --living-document. Runs on the
       // installed Google Chrome (Playwright's own Chromium build is not cached).
       name: "living-document",
-      testMatch: "**/e2e/living-document-receipts.audit.ts",
+      testMatch: ["**/e2e/living-document-receipts.audit.ts", "**/e2e/living-document-sources.audit.ts"],
       retries: 0,
       use: { ...devices["Desktop Chrome"], channel: "chrome", viewport: { width: 1600, height: 1000 }, actionTimeout: 15_000 },
     },

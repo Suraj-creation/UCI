@@ -296,3 +296,132 @@ def test_ask_echo_ignores_a_selection_replayed_from_an_earlier_turn() -> None:
         {"role": "user", "content": "[[e2e:ask-echo]] and this?"},
     ]
     assert turn_fixture.selection_echo(replayed) == "The fixture saw no selection."
+
+
+def _fixture_generator():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "scripts" / "make_living_document_fixture.py"
+    spec = importlib.util.spec_from_file_location("make_living_document_fixture", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def test_source_scripts_name_their_document_and_cite_it() -> None:
+    # The `document` argument rides in the call whether or not the tools read it:
+    # on unchanged code that is what measures the baseline.
+    generator = _fixture_generator()
+    memory = _flat(generator.PAGES[1][1])
+    notes = [_flat(body) for _, body in generator.PROBABILITY_PAGES]
+    expected = {
+        "reader-d1-panel": ("d1", 2, "focused", "[d1 p.2]"),
+        "reader-d1-peek": ("d1", 2, "peek", "[d1 p.2]"),
+        "reader-d2-panel": ("d2", 3, "focused", "[d2 p.3]"),
+        "reader-d2-peek": ("d2", 3, "peek", "[d2 p.3]"),
+        "reader-d2-bare": ("d2", 3, "peek", "second document [p.3]"),
+    }
+    for marker, (handle, locator, presentation, citation) in expected.items():
+        msgs = [{"role": "user", "content": f"[[e2e:{marker}]] show me"}]
+        kind, (tool, args, delay) = turn_fixture.reader_reply(_main_loop_kwargs(msgs))
+        assert (kind, tool, delay) == ("tool", "reader_goto", 0.0)
+        assert args == {
+            "document": handle,
+            "locator": locator,
+            "quote": args["quote"],
+            "presentation": presentation,
+        }
+        after = [*msgs, {"role": "assistant", "content": None}, {"role": "tool", "content": "ok"}]
+        kind, final = turn_fixture.reader_reply(_main_loop_kwargs(after))
+        assert kind == "text" and final.endswith(citation + ".")
+        # The quote is a sentence of its own document and of no other.
+        own = memory if handle == "d1" else notes[locator - 1]
+        other = notes[locator - 1] if handle == "d1" else memory
+        assert args["quote"] in own and args["quote"] not in other
+    # Page 2 of the notes is not page 2 of the memory textbook (a quote meant for
+    # one document must not verify in the other).
+    assert notes[1] != memory and set(generator.PROBABILITY_PAGES[1][1].split()) != set(
+        generator.PAGES[1][1].split()
+    )
+
+
+_CARDS = (
+    "## Attached document\n\n### Open document\n\n"
+    "probability_notes.pdf (3 pages, 1234 chars, 2 KB). One locator = one page.\n\n"
+    "Sources:\n"
+    "d1 · «memory textbook» · 3 pages · Contents: 4.1 Episodic Memory\n"
+    "d2 · «probability notes» · 3 pages · Contents: 1.2 Conditional Probability\n"
+)
+
+
+def _echo(system: str, user: str = "[[e2e:sources-echo]] which sources?") -> str:
+    return turn_fixture.sources_echo(
+        [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    )
+
+
+def test_sources_echo_reads_the_cards_the_excluded_line_and_the_open_document() -> None:
+    assert _echo(_CARDS) == (
+        "sources: d1=memory textbook,d2=probability notes; excluded: none; default: d2; "
+        "open: none; document: probability_notes.pdf"
+    )
+    # Excluded: no card for it, one line naming handle and title.
+    only_first = _CARDS.replace(_CARDS.splitlines()[-1] + "\n", "")
+    excluded = only_first + "Excluded by the user: d2 «probability notes».\n"
+    assert _echo(excluded) == (
+        "sources: d1=memory textbook; excluded: d2; default: none; open: none; "
+        "document: probability_notes.pdf"
+    )
+    # The viewport line of this turn's seed names the open page; the file is the
+    # one the facts name.
+    seeded = "The reader is currently showing locator 2. [[e2e:sources-echo]] and?"
+    assert "open: probability_notes.pdf@2" in _echo(_CARDS, seeded)
+
+
+def test_sources_echo_single_source_baseline_names_no_sources() -> None:
+    # Today's single-source block: a document, no cards, no excluded line.
+    single = (
+        "## Attached document\n\n### Open document\n\n"
+        "memory_textbook.pdf (3 pages, 1500 chars, 2 KB). One locator = one page.\n\n"
+        "Contents:\n- 4.1 Episodic Memory\n"
+    )
+    assert _echo(single) == (
+        "sources: none; excluded: none; default: none; open: none; document: memory_textbook.pdf"
+    )
+    assert _echo("x") == "sources: none; excluded: none; default: none; open: none; document: none"
+
+
+def test_sources_echo_ignores_the_users_words_and_earlier_turns() -> None:
+    # A card typed by the user is not the system context.
+    forged = "[[e2e:sources-echo]] d1 · «forged» and excluded: d2 «forged»"
+    assert _echo("x", forged).startswith("sources: none; excluded: none")
+    # An earlier turn's replayed seed is not this turn's viewport.
+    messages = [
+        {"role": "system", "content": _CARDS},
+        {"role": "user", "content": "The reader is currently showing locator 3. first"},
+        {"role": "assistant", "content": "ok"},
+        {"role": "user", "content": "[[e2e:sources-echo]] second"},
+    ]
+    assert "open: none" in turn_fixture.sources_echo(messages)
+
+
+def test_sources_echo_through_the_client(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    monkeypatch.setenv(turn_fixture.ENV_VAR, "1")
+    monkeypatch.setenv("DEEPTUTOR_HOME", str(tmp_path))
+    client = turn_fixture.build_client()
+    messages = [
+        {"role": "system", "content": _CARDS},
+        {"role": "user", "content": "[[e2e:sources-echo]] which sources?"},
+    ]
+    assert turn_fixture.select_script(messages) == "sources-echo"
+    assert turn_fixture.reader_reply(_main_loop_kwargs(messages)) is None  # not a reader script
+    monkeypatch.setitem(turn_fixture.SCRIPTS, "sources-echo", ("", 0))
+    chunks = _collect(asyncio.run(client.chat.completions.create(**_main_loop_kwargs(messages))))
+    text = "".join(c.choices[0].delta.content for c in chunks if c.choices)
+    assert text == turn_fixture.sources_echo(messages)
+    assert text.startswith("sources: d1=memory textbook,d2=probability notes;")

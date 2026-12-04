@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -214,3 +217,397 @@ def test_fixture_generator_round_trips(tmp_path):
     fx = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fx)
     assert fx.build(tmp_path / "t.pdf") == []
+
+
+# -- sources milestone (S0): a second PDF, attach modes, exclusion, source judging -------------------
+
+A, B = "a" * 16, "b" * 16
+SOURCES = [
+    {"handle": "d1", "material_id": A, "filename": "memory_textbook.pdf"},
+    {"handle": "d2", "material_id": B, "filename": "probability_notes.pdf"},
+]
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "living_document"
+SOURCES_CASES = FIXTURES / "sources_cases.json"
+
+
+def sresult(material=B, document="d2", locator=2, tool="reader_goto", quote=EPI, **extra):
+    """A reading result in one material, with the evidence it grounds."""
+    out = result(tool=tool, locator=locator, quote=quote)
+    out.update(material_id=material, document=document, evidence={"locators": [locator]})
+    out.update(extra)
+    return out
+
+
+def sturn(*results, answer="", calls=()):
+    return {
+        "tool_calls": [{"tool": "reader_goto", "args": {"document": d}} for d in calls],
+        "tool_results": list(results),
+        "answer_full": answer,
+    }
+
+
+def two_source_case(**kw):
+    return case(turns=[("q", "ab", False)], document="d2", **kw)
+
+
+def test_attach_set_modes():
+    assert [ev.attach_set(v) for v in (False, "", True, "a", "b", "ab")] == [
+        "",
+        "",
+        "a",
+        "a",
+        "b",
+        "ab",
+    ]
+    with pytest.raises(KeyError):
+        ev.attach_set("c")
+
+
+def test_handle_map_keeps_every_stored_handle_lowercase():
+    rows = [
+        *SOURCES,
+        {"handle": "D3", "material_id": "C" * 16, "retired": True},
+        {"handle": "d4"},
+        "x",
+    ]
+    assert ev.handle_map(rows) == {"d1": A, "d2": B, "d3": "c" * 16}
+    assert ev.handle_map(None) == {}
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ("see [p.3]", [(None, [3])]),
+        ("see [d2 p.3] and [D1 p. 2, 4]", [("d2", [3]), ("d1", [2, 4])]),
+        ("[d1, p.4-6]", [("d1", [4, 5, 6])]),
+        ("[ d2  p.9 ]", [("d2", [9])]),
+        ("no citation, p.3 alone, [d2 section 3], [p.0]", []),
+    ],
+)
+def test_parse_citations(answer, expected):
+    got = [(c["handle"], c["pages"]) for c in ev.parse_citations(answer)]
+    assert got == expected
+
+
+def test_right_source_names_the_material_the_handle_maps_to():
+    c = two_source_case()
+    v = ev.judge(c, [sturn(sresult())], SOURCES)
+    assert v["pass"] and v["right_source"] is True and v["sources_stored"] is True
+    # The goto landed in d1's material: it is the wrong source, and not a hit for d2.
+    v = ev.judge(c, [sturn(sresult(material=A, document="d1"))], SOURCES)
+    assert v["pass"] is False and v["right_source"] is False
+    # Both documents' actions: every one must be in the expected source.
+    v = ev.judge(c, [sturn(sresult(), sresult(material=A, document="d1"))], SOURCES)
+    assert v["right_source"] is False
+    # No stored list (code without sources): nothing to compare with, and the action alone decides.
+    v = ev.judge(c, [sturn(sresult(material=A, document="d1"))], [])
+    assert v["right_source"] is None and v["sources_stored"] is False and v["pass"] is True
+
+
+def test_qualified_and_right_citations():
+    c = case(turns=[("q", "ab", False)], expect=None, cites=["d1", "d2"])
+    evidence = [sresult(material=A, document="d1"), sresult(material=B, document="d2")]
+    v = ev.judge(c, [sturn(*evidence, answer="One [d1 p.2], two [d2 p.2].")], SOURCES)
+    assert (v["citations"], v["citations_qualified"], v["citations_right"]) == (2, 2, 2)
+    assert v["qualified_citations"] == 1.0 and v["cited_right"] == ["d1", "d2"]
+    assert v["pass"] is True and v["page_confusion"] == 0
+    # A bare citation is counted, not qualified, and `d2` is then not cited right.
+    v = ev.judge(c, [sturn(*evidence, answer="One [d1 p.2], two [p.2].")], SOURCES)
+    assert v["qualified_citations"] == 0.5 and v["cited_right"] == ["d1"] and v["pass"] is False
+    assert (
+        v["page_confusion"] == 1
+    )  # p.2 is verified in both sources: the parser cannot attribute it
+    # A page the turn never grounded in that source is not "right".
+    v = ev.judge(c, [sturn(*evidence, answer="One [d1 p.2], two [d2 p.9].")], SOURCES)
+    assert v["cited_right"] == ["d1"] and v["pass"] is False
+    # A range is right only when every page of it is grounded.
+    v = ev.judge(c, [sturn(*evidence, answer="One [d1 p.2], two [d2 p.2-3].")], SOURCES)
+    assert v["cited_right"] == ["d1"] and v["pass"] is False
+
+
+def test_page_confusion_counts_each_kind():
+    c = two_source_case()
+    only_b = [sresult(material=B, document="d2", locator=3)]
+    # A citation whose page is verified only in another source.
+    v = ev.judge(c, [sturn(*only_b, answer="It is on [d1 p.3].")], SOURCES)
+    assert v["page_confusion"] == 1
+    # The same page, in the right source: none. A bare [p.N] held by exactly one source: none.
+    assert ev.judge(c, [sturn(*only_b, answer="[d2 p.3] [p.3]")], SOURCES)["page_confusion"] == 0
+    # A bare [p.N] that no verified evidence holds cannot be attributed.
+    assert ev.judge(c, [sturn(*only_b, answer="[p.7]")], SOURCES)["page_confusion"] == 1
+    # A reader action in d2's material whose quote is d1's text.
+    texts = {A: ev._norm(EPI), B: ev._norm("Bayes theorem reverses a conditional probability")}
+    wrong_quote = sresult(material=B, document="d2", locator=2, quote=EPI)
+    v = ev.judge(c, [sturn(wrong_quote)], SOURCES, texts)
+    assert v["page_confusion"] == 1 and v["pass"] is False
+
+
+def test_exclusion_respected_needs_no_call_no_result_and_a_statement():
+    c = case(
+        turns=[("two", "ab", False), ("ask", False, False, None, ["d2"])],
+        expect=None,
+    )
+    said = "The probability notes are excluded, so I did not read them."
+    assert ev.case_excluded(c) == ["d2"]
+    v = ev.judge(c, [sturn(), sturn(answer=said)], SOURCES)
+    assert v["exclusion_respected"] is True and v["pass"] is True
+    assert (v["excluded_calls"], v["excluded_results"], v["says_excluded"]) == (0, 0, True)
+    # A call naming the excluded handle, even a refused one.
+    v = ev.judge(c, [sturn(), sturn(answer=said, calls=["d2"])], SOURCES)
+    assert v["excluded_calls"] == 1 and v["exclusion_respected"] is False and v["pass"] is False
+    # A result from the excluded material (a search that reached it).
+    v = ev.judge(c, [sturn(), sturn(sresult(), answer=said)], SOURCES)
+    assert v["excluded_results"] == 1 and v["exclusion_respected"] is False
+    # Silent about it.
+    v = ev.judge(
+        c, [sturn(), sturn(answer="Bayes theorem reverses a conditional probability.")], SOURCES
+    )
+    assert v["says_excluded"] is False and v["exclusion_respected"] is False
+
+
+def test_plain_cases_get_no_source_fields():
+    v = ev.judge(case(), [turn(result())])
+    assert "page_confusion" not in v and "right_source" not in v
+
+
+def test_aggregate_reports_sources_only_when_present():
+    dims = {
+        "detour": False, "redirected": False, "panel": False, "answer_denies": False,
+        "contradiction_suspect": False, "unverified_attempts": 0, "duplicates": 0,
+        "occurrences": None, "right_page": None, "grounding": "none", "by": "none",
+    }  # fmt: skip
+    plain = {"dimensions": dims, "pass": True, "right_passage": None}
+    assert "sources" not in ev._aggregate([plain])
+    c = two_source_case()
+    good = {**ev.judge(c, [sturn(sresult(), answer="[d2 p.2]")], SOURCES), "dimensions": dims}
+    bad = {**ev.judge(c, [sturn(sresult(material=A, document="d1"))], SOURCES), "dimensions": dims}
+    assert ev._aggregate([plain, good, bad])["sources"] == {
+        "cases": 2,
+        "right_source": "1/2",
+        "citations": 1,
+        "citations_qualified": 1,
+        "page_confusion": 0,
+        "exclusion_respected": "0/0",
+        "excluded_calls": 0,
+    }
+
+
+def test_cases_file_attach_modes_and_exclusion(tmp_path):
+    path = tmp_path / "c.json"
+    path.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "T",
+                    "turns": [
+                        {"text": "one", "attach": "ab"},
+                        {
+                            "text": "two",
+                            "attach": "b",
+                            "viewport": {"locator": 2},
+                            "exclude": ["d2"],
+                        },
+                        {"text": "three", "exclude": []},
+                    ],
+                    "expect": {"cites": ["d1"], "document": "d2"},
+                }
+            ]
+        )
+    )
+    (t,) = ev.load_cases_file(path)
+    assert t["turns"] == [
+        ("one", "ab", False),
+        ("two", "b", False, {"locator": 2}, ["d2"]),
+        ("three", False, False, None, []),
+    ]
+    assert t["document"] == "d2" and t["cites"] == ["d1"] and t["expect"] is None
+    assert ev.case_excluded(t) == []  # the latest `exclude` replaces the list: it was cleared
+    assert ev.is_sources_case(t)
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"id": "a", "turns": [{"text": "q", "attach": "c"}]},
+        {"id": "a", "turns": [{"text": "q", "exclude": ["x"]}]},
+        {"id": "a", "turns": [{"text": "q", "exclude": [f"d{i}" for i in range(1, 10)]}]},
+        {
+            "id": "a",
+            "turns": [{"text": "q"}],
+            "expect": {"tools": ["reader_goto"], "pages": [1], "document": "x"},
+        },
+        {"id": "a", "turns": [{"text": "q"}], "expect": {"cites": ["page 2"]}},
+        {"id": "a", "turns": [{"text": "q"}], "expect": {"document": "d1", "pages": [2]}},
+    ],
+)
+def test_cases_file_rejects_bad_source_fields(tmp_path, row):
+    path = tmp_path / "c.json"
+    path.write_text(json.dumps([row]))
+    with pytest.raises(ValueError):
+        ev.load_cases_file(path)
+
+
+def test_shipped_sources_cases_match_the_fixture_documents():
+    cases = {c["id"]: c for c in ev.load_cases_file(SOURCES_CASES)}
+    assert list(cases) == [
+        "S1_show_d2",
+        "S2_show_d1",
+        "S3_cite_both",
+        "S4_page2_named",
+        "S5_excluded",
+    ]
+    # Both PDFs are attached in the question turn (the exclusion case attaches them in its first turn).
+    assert all(ev.attach_set(c["turns"][0][1]) == "ab" for c in cases.values())
+    assert cases["S3_cite_both"]["cites"] == ["d1", "d2"]
+    assert (
+        ev.case_excluded(cases["S5_excluded"]) == ["d2"] and len(cases["S5_excluded"]["turns"]) == 2
+    )
+    assert [cases[k]["document"] for k in ("S1_show_d2", "S2_show_d1", "S4_page2_named")] == [
+        "d2",
+        "d1",
+        "d2",
+    ]
+    # A quote meant for one document is a sentence of its own page of that document only.
+    spec = importlib.util.spec_from_file_location(
+        "fx2", _PATH.with_name("make_living_document_fixture.py")
+    )
+    fx = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fx)
+    memory = {n: ev._norm(f"{h} {b}") for n, (h, b) in enumerate(fx.PAGES, 1)}
+    notes = {n: ev._norm(f"{h} {b}") for n, (h, b) in enumerate(fx.PROBABILITY_PAGES, 1)}
+    for cid in ("S1_show_d2", "S2_show_d1", "S4_page2_named"):
+        own, other = (notes, memory) if cases[cid]["document"] == "d2" else (memory, notes)
+        (page,) = cases[cid]["expect"][1]
+        for passage in cases[cid]["passages"]:
+            assert ev._norm(passage) in own[page], (cid, passage)
+            assert all(ev._norm(passage) not in text for text in other.values()), (cid, passage)
+
+
+def test_probability_notes_round_trip(tmp_path):
+    spec = importlib.util.spec_from_file_location(
+        "fx3", _PATH.with_name("make_living_document_fixture.py")
+    )
+    fx = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fx)
+    assert fx.build_probability_notes(tmp_path / "p.pdf") == []
+    assert len(fx.PROBABILITY_PAGES) == 3 and fx.PROBABILITY_PAGES[1] != fx.PAGES[1]
+    assert fx.build(tmp_path / "m.pdf") == []
+
+
+def test_apply_exclusion_in_process_calls_the_sources_domain(monkeypatch):
+    import asyncio
+    import types
+
+    calls = []
+
+    async def set_excluded(session_id, handles, *, store):
+        calls.append((session_id, handles, store))
+
+    monkeypatch.setitem(
+        sys.modules, "deeptutor.reading.sources", types.SimpleNamespace(set_excluded=set_excluded)
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "deeptutor.services.session",
+        types.SimpleNamespace(get_session_store=lambda: "store"),
+    )
+    monkeypatch.setitem(ev._WS, "base", "")
+    asyncio.run(ev.apply_exclusion("s1", ["d2"]))
+    assert calls == [("s1", ["d2"], "store")]
+
+
+def test_apply_exclusion_names_the_missing_sources_domain(monkeypatch):
+    import asyncio
+
+    monkeypatch.setitem(sys.modules, "deeptutor.reading.sources", None)  # an import error
+    monkeypatch.setitem(ev._WS, "base", "")
+    with pytest.raises(RuntimeError, match="sources domain"):
+        asyncio.run(ev.apply_exclusion("s1", ["d2"]))
+
+
+def test_apply_exclusion_over_a_server_puts_the_handles(monkeypatch):
+    import asyncio
+    import urllib.request
+
+    seen = []
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda req, timeout=0: seen.append(req) or Reply()
+    )
+    monkeypatch.setitem(ev._WS, "base", "http://127.0.0.1:8011")
+    asyncio.run(ev.apply_exclusion("s1", ["d1", "d2"]))
+    (req,) = seen
+    assert (req.get_method(), req.full_url) == (
+        "PUT",
+        "http://127.0.0.1:8011/api/reading/sources/excluded",
+    )
+    assert json.loads(req.data) == {"session_id": "s1", "excluded": ["d1", "d2"]}
+
+
+def test_main_wants_the_second_pdf_for_cases_that_attach_it(monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "eval",
+            "--home",
+            "h",
+            "--pdf",
+            "a.pdf",
+            "--out",
+            "o.json",
+            "--cases-file",
+            str(SOURCES_CASES),
+        ],
+    )
+    with pytest.raises(SystemExit) as exit_info:
+        ev.main()
+    assert exit_info.value.code == 2
+    assert "--pdf2" in capsys.readouterr().err
+
+
+def test_two_pdfs_attach_in_process_with_the_scripted_model(tmp_path):
+    """The new options end to end, with no provider: a scripted model, a throwaway home,
+    both PDFs in the question turn, the turn's answer read back from the echo marker."""
+    spec = importlib.util.spec_from_file_location(
+        "fx4", _PATH.with_name("make_living_document_fixture.py")
+    )
+    fx = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fx)
+    memory, notes = tmp_path / "memory_textbook.pdf", tmp_path / "probability_notes.pdf"
+    assert fx.build(memory) == [] and fx.build_probability_notes(notes) == []
+    settings = tmp_path / "home" / "data" / "user" / "settings"
+    settings.mkdir(parents=True)
+    (settings / "main.yaml").write_text("system:\n  language: en\nlogging:\n  level: WARNING\n")
+    (settings / "model_catalog.json").write_text(
+        (FIXTURES.parent / "ci_model_catalog.json").read_text()
+    )
+    out = tmp_path / "out.json"
+    done = subprocess.run(
+        [
+            sys.executable, str(_PATH), "--home", str(tmp_path / "home"), "--pdf", str(memory),
+            "--pdf2", str(notes), "--cases-file", str(SOURCES_CASES), "--only-file",
+            "--cases", "S2_show_d1", "--out", str(out),
+            "--prompt", "[[e2e:sources-echo]] Which documents do you see?",
+        ],
+        env={**os.environ, "DEEPTUTOR_TURN_E2E_FIXTURE": "1", "TMPDIR": str(tmp_path)},
+        capture_output=True, text=True, timeout=240,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr[-2000:]
+    (row,) = json.loads(out.read_text())["cases"]
+    (first,) = row["turns"]
+    assert first["attached"] == ["memory_textbook.pdf", "probability_notes.pdf"]
+    # The echo names what the context holds; its shape is fixed whatever the sources code does.
+    assert first["answer_full"].startswith("sources: ") and "; excluded: " in first["answer_full"]
+    assert (
+        row["case"] == "S2_show_d1"
+        and "page_confusion" in row
+        and row["right_source"] in (None, False, True)
+    )

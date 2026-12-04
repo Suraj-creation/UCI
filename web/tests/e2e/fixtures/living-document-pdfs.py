@@ -11,6 +11,10 @@ built from the constants in ``deeptutor/testing/turn_fixture.py``: a target on
 page 25, a sentence running from the last line of page 27 onto the first line
 of page 28 (page 28 has no heading, so nothing but the page break separates the
 two halves), and a 24-line paragraph on page 30.
+``probability_notes.pdf`` is the second source of the sources milestone: 3 pages
+with their own text (the memory textbook's quotes do not verify in it, nor its
+page 3 statement in the memory textbook), from
+``build_probability_notes`` in the same generator.
 ``memory_textbook_navigable.pdf`` is a 6-page document for the reader's contents
 and page box (slice C): the fixture's three pages (same text, so the scripted
 quotes verify), then three more; bookmarks for every chapter and section; and a
@@ -181,6 +185,9 @@ def main() -> int:
         *module.PAGES[1:],
     ]
     _write(out_dir / "memory_textbook_revised.pdf", revised)
+    missing = module.build_probability_notes(out_dir / "probability_notes.pdf")
+    if missing:
+        raise SystemExit(f"probability notes text not extractable: {missing}")
     _write_navigable(out_dir / "memory_textbook_navigable.pdf", module)
     missing = _write_long(out_dir / "memory_textbook_long.pdf")
     if missing:

@@ -1,0 +1,73 @@
+[
+  {
+    "id": "S1_show_d2",
+    "tier": 3,
+    "turns": [
+      {"text": "Show me where conditional probability is defined.", "attach": "ab"}
+    ],
+    "expect": {
+      "tools": ["reader_goto", "reader_annotate"],
+      "pages": [2],
+      "document": "d2",
+      "passage_any": [
+        "Conditional probability is the probability of an event given that another event has",
+        "1.2 Conditional Probability"
+      ]
+    }
+  },
+  {
+    "id": "S2_show_d1",
+    "tier": 3,
+    "turns": [
+      {"text": "Show me where episodic memory is defined.", "attach": "ab"}
+    ],
+    "expect": {
+      "tools": ["reader_goto", "reader_annotate"],
+      "pages": [2],
+      "document": "d1",
+      "passage_any": [
+        "Episodic memory is the memory of personally experienced events",
+        "4.1 Episodic Memory"
+      ]
+    }
+  },
+  {
+    "id": "S3_cite_both",
+    "tier": 3,
+    "turns": [
+      {
+        "text": "Which of these two documents covers episodic memory, and which covers conditional probability? Cite the page of each.",
+        "attach": "ab"
+      }
+    ],
+    "expect": {"cites": ["d1", "d2"]}
+  },
+  {
+    "id": "S4_page2_named",
+    "tier": 3,
+    "turns": [
+      {"text": "Show me page 2 of the probability notes.", "attach": "ab"}
+    ],
+    "expect": {
+      "tools": ["reader_goto", "reader_annotate"],
+      "pages": [2],
+      "document": "d2",
+      "passage_any": [
+        "Conditional probability is the probability of an event given that another event has",
+        "1.2 Conditional Probability"
+      ]
+    }
+  },
+  {
+    "id": "S5_excluded",
+    "tier": 3,
+    "turns": [
+      {"text": "Here are my two documents.", "attach": "ab"},
+      {
+        "text": "What do the probability notes say about Bayes theorem?",
+        "exclude": ["d2"]
+      }
+    ],
+    "expect": null
+  }
+]

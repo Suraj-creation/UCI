@@ -74,6 +74,14 @@ _RECEIPT_UNSEEN = "The fixture saw no receipt line."
 # its first words, so "Ask about this" can be checked end to end without a model.
 SELECTION_TAG = re.compile(r'<selection trust="untrusted">(.*?)</selection>', re.S)
 _SELECTION_UNSEEN = "The fixture saw no selection."
+# The ``sources-echo`` reply reads only what the model is given (system messages and
+# the latest user message), never the turn's metadata. A source card is
+# ``dK · «title» · …``; the excluded line is any system line that says "excluded"
+# and names ``dK «title»`` tokens. The open document is the one the "Open document"
+# facts name, and it counts as open only when this turn's seed reports a viewport.
+_SOURCE_TOKEN = re.compile(r"\b(d\d{1,2})\b\s*·?\s*«([^»]*)»")
+_OPEN_DOCUMENT = re.compile(r"### Open document\s+(.+?) \(\d+ [^,()]+, \d+ chars")
+_VIEWPORT_LINE = re.compile(r"The reader is currently showing locator (\d+)\.")
 
 # name -> (text, delay between chunks in seconds)
 SCRIPTS: dict[str, tuple[str, float]] = {
@@ -85,6 +93,7 @@ SCRIPTS: dict[str, tuple[str, float]] = {
     "lesson-continue": (_CONTINUE, 0.02),
     "receipt-line": (_RECEIPT_UNSEEN, 0.02),
     "ask-echo": (_SELECTION_UNSEEN, 0.02),
+    "sources-echo": ("sources: none; excluded: none; default: none; open: none", 0.02),
     # Learning actions (Slice 2): chosen by the instruction the server adds to
     # the tutor's system context, so a journey proves that instruction reached
     # the model rather than only the label the learner sees.
@@ -120,6 +129,14 @@ _EPISODIC_PARAGRAPH = (
     "where you sat and what was said, you are drawing on episodic memory. Episodic "
     "memories are encoded together with their context, which is why returning to a place "
     "can bring an event back to mind."
+)
+
+# The second source, ``probability_notes.pdf`` (``PROBABILITY_PAGES`` in the same
+# generator): a statement on its page 3, which the memory textbook does not have.
+_BAYES = (
+    "Bayes theorem reverses a conditional probability: it expresses the probability of a "
+    "cause given an observed effect in terms of the probability of the effect given the "
+    "cause."
 )
 
 # The long synthetic document (web/tests/e2e/fixtures/living-document-pdfs.py
@@ -211,6 +228,31 @@ READER_SCRIPTS: dict[str, tuple[str, dict[str, Any], str]] = {
         "I marked the tall paragraph on page 30.",
     ),
 }
+# Source scripts (sources milestone). The call names its document, as the agent does
+# in a multi-source turn: d1 is the memory textbook (attached first), d2 the
+# probability notes (attached second). Each final text cites its source as ``[dK p.N]``.
+_D1_FINAL = "I marked the definition of episodic memory in the first document [d1 p.2]."
+_D2_FINAL = "I marked the statement of Bayes theorem in the second document [d2 p.3]."
+# The same sentence with the single-source citation: what today's chat links (the
+# harness clicks it on unchanged code, where ``[d2 p.3]`` is plain text).
+_D2_BARE = "I marked the statement of Bayes theorem in the second document [p.3]."
+for _name, _document, _locator, _quote, _presentation, _final in (
+    ("reader-d1-panel", "d1", 2, _EPISODIC, "focused", _D1_FINAL),
+    ("reader-d1-peek", "d1", 2, _EPISODIC, "peek", _D1_FINAL),
+    ("reader-d2-panel", "d2", 3, _BAYES, "focused", _D2_FINAL),
+    ("reader-d2-peek", "d2", 3, _BAYES, "peek", _D2_FINAL),
+    ("reader-d2-bare", "d2", 3, _BAYES, "peek", _D2_BARE),
+):
+    READER_SCRIPTS[_name] = (
+        "reader_goto",
+        {
+            "document": _document,
+            "locator": _locator,
+            "quote": _quote,
+            "presentation": _presentation,
+        },
+        _final,
+    )
 # The same call as ``reader-panel``, streamed after a pause: tells a race with
 # the page settling (a new chat's first turn) from a deterministic drop.
 READER_SCRIPTS["reader-panel-slow"] = READER_SCRIPTS["reader-panel"]
@@ -425,6 +467,8 @@ class _Completions:
             text = _RECEIPT_SEEN
         if name == "ask-echo":
             text = selection_echo(kwargs.get("messages") or [])
+        if name == "sources-echo":
+            text = sources_echo(kwargs.get("messages") or [])
         if kwargs.get("stream"):
             return _ScriptStream(text, delay)
         return SimpleNamespace(
@@ -456,6 +500,69 @@ def selection_echo(messages: list[dict[str, Any]]) -> str:
             words = " ".join(found.group(1).split())[:60]
             return f"The fixture saw the selection: {words}"
     return _SELECTION_UNSEEN
+
+
+def _normal(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
+def sources_echo(messages: list[dict[str, Any]]) -> str:
+    """The ``sources-echo`` reply: what this turn's context names about its sources.
+
+    ``sources: d1=<title>,d2=<title>; excluded: <handles>; default: <handle>;
+    open: <file>@<locator>; document: <file>``, each ``none`` when absent. Only the
+    messages the model is given are read (the turn's metadata is not reachable
+    from here, and this module imports nothing else of the app):
+    - ``sources`` and ``excluded`` come from the system messages, by the token
+      shape in ``_SOURCE_TOKEN``: tokens on a line that says "excluded" are
+      excluded, the others are cards. A multi-source system block is the only
+      thing that writes them, so a single-source turn says ``none``.
+    - ``document`` is the file the "Open document" facts name, and ``default`` the
+      card whose title is that file's name.
+    - ``open`` is that file with the viewport locator, when the latest user message
+      carries one: the reader seed (``pre_loop_seed``) writes it only when the
+      client sent a document and a page with the turn. Earlier turns' seeds come
+      back as replayed history and do not count.
+    A user's own words never count for the system part.
+    """
+    system = "\n".join(
+        str(m.get("content") or "") for m in messages or [] if m.get("role") == "system"
+    )
+    cards: dict[str, str] = {}
+    excluded: set[str] = set()
+    for line in system.splitlines():
+        tokens = _SOURCE_TOKEN.findall(line)
+        if "excluded" in line.lower():
+            excluded.update(handle for handle, _ in tokens)
+        else:
+            for handle, title in tokens:
+                cards.setdefault(handle, title)
+    opened = _OPEN_DOCUMENT.search(system)
+    document = opened.group(1).strip() if opened else ""
+    default = next(
+        (h for h, title in cards.items() if document and _normal(title) in _normal(document)),
+        "",
+    )
+    latest = next((m for m in reversed(messages or []) if m.get("role") == "user"), None)
+    content = (latest or {}).get("content")
+    if isinstance(content, list):
+        content = " ".join(
+            str(part.get("text") or "") for part in content if isinstance(part, dict)
+        )
+    viewport = _VIEWPORT_LINE.search(str(content or ""))
+
+    def number(handle: str) -> int:
+        return int(handle[1:])
+
+    return (
+        "sources: "
+        + (",".join(f"{h}={cards[h]}" for h in sorted(cards, key=number)) or "none")
+        + "; excluded: "
+        + (",".join(sorted(excluded, key=number)) or "none")
+        + f"; default: {default or 'none'}; open: "
+        + (f"{document}@{viewport.group(1)}" if viewport and document else "none")
+        + f"; document: {document or 'none'}"
+    )
 
 
 class ScriptedClient:
