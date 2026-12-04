@@ -1,6 +1,6 @@
 # Research connection candidate · fixture-backed slice
 
-**Status: candidate awaiting independent review against `work`.** Nothing here is integrated. B5 stays Pending in the [status register](../../../../research/research/aven/implementation-status.md).
+**Historical evidence for the original candidate.** The results below apply to the December 3 implementation. Independent review on December 4 found that admission replay could return an expired result and that the final publication path needed to recheck the approved model endpoint. Windows asyncio setup and the grouped React tests also required repairs. Follow [PR #5 and its checks](https://github.com/Suraj-creation/UCI/pull/5) for the integration candidate and [PR #4](https://github.com/Suraj-creation/UCI/pull/4) for the complete release into `main`. The broader B5 capability stays Pending in the [status register](../../../../research/research/aven/implementation-status.md).
 
 - Design: [research connection design and plan](../../../../research/research/aven/research-connection-design-and-plan-2026-12-03.md). Assignment: [Claude Code handoff](../../../../research/research/aven/agent-intelligence-claude-handoff-2026-12-03.md).
 - Base: `work` at `8aa17acfca779d74eff8f35ec0c1c502833398dc`. Candidate branch: `claude/research-connection-slice`. The candidate head is the commit that adds this record.

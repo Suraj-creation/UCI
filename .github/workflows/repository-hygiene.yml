@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - dev
+      - work
 
 permissions:
   contents: read

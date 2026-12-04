@@ -101,6 +101,8 @@ Wire-model construction itself has no explicit I/O. The exporter imports the API
 
 ## Verification
 
+Install the canonical schema generators with `python -m pip install -c requirements/contract-constraints.txt -r requirements/server.txt` in the development environment. From the repository root, run `python scripts/export_frontend_contracts.py --check`. This compares both complete backend-generated schemas with the committed files. For an intentional wire change, run the exporter without `--check`, run `npm run contracts:generate` in `web`, and review the schema and TypeScript diffs. The frontend lockfile fixes the JavaScript generator versions. Update the Python generator constraints explicitly alongside any new baseline.
+
 All enums, model fields, validators and unions above were compared to the complete source AST and read implementation. The saved OpenAPI route identities were statically reconciled with API registrations after normalizing path converters. Neither Python exporter nor application tests were executed. Suggested test configuration: `python -m pytest tests/api` from repository root and `npm run contracts:check` from web (the latter checks local frontend schema outputs).
 
 
