@@ -11,7 +11,7 @@ Package contracts group the actual imported/rendered frontend boundaries. [Appli
 - [components-agents](components-agents.md) — owns 3 eligible files.
 - [components-auth](components-auth.md) — owns 3 eligible files.
 - [components-chat](components-chat.md) — owns 8 eligible files.
-- [components-chat-home](components-chat-home.md) — owns 40 eligible files.
+- [components-chat-home](components-chat-home.md) — owns 47 eligible files.
 - [components-chat-preview](components-chat-preview.md) — owns 15 eligible files.
 - [components-cli-apps](components-cli-apps.md) — owns 1 eligible files.
 - [components-common](components-common.md) — owns 24 eligible files.

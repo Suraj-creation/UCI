@@ -478,3 +478,31 @@ Outcome K2.6: on reopening yesterday's conversation, the document chip offers th
   - the evidence list shows the turn's targets with the receipt state the harness itself measured, and opening a row lands on the passage, visible.
 - `/chat` eager stays within budget, measured.
 - The backend route has tests for ownership, validation and clearing.
+
+## Slice C results (2026-12-04)
+
+Built by three implementers with disjoint ownership (C1 reader header, C2 continuity chip, C3 evidence list), then one harness agent. Uncommitted work checked as a whole on `document_renderer` from 33c2991.
+
+**C1. Contents and page box.** `web/components/reading/ReaderNavigation.tsx`, `web/lib/reading-page-box.ts`; current-section and listed-outline helpers moved into `web/lib/reading-outline.ts` (the workspace `SourceNavigator` now uses them, unchanged behaviour). Guided chat reader only; the page box only for paged materials. A contents pick or a page entry is user navigation: follow stops and Back returns. Escape is heard in the capture phase, because `SessionViewerPanel` minimises on any Escape that reaches `document` (the existing ⋯ and History popovers likely share that flaw; not changed). EPUB contents go to the chapter, not the anchor.
+
+**C2. Continue reading.** `features/chat/model/document-continuity.ts`, `ContinueReadingChip.tsx`, `useDocumentContinuity.ts`. Only the user's page and size are written (debounced 1.2 s); an agent jump never is; a user close sends `null`. The chip is per visit dismissible, never auto-opens, is suppressed for unopenable or image-only material and while a document is open, shows the printed label, and reopens a stored minimise as focused. Known limits: Previous/Next in the text view while still following is not recorded until the user scrolls or stops follow; each write refreshes the conversation's `updated_at` (as branch selection does), so reading moves the conversation up the history list; the scroll offset within the page is not restored.
+
+**C3. Evidence in this conversation.** `web/components/chat/home/session-evidence.ts` (lazy, panel only); the eager `lib/session-activity.ts` only collects `tool_result` events with a `target_id`. Seen = any receipt `visible`/`ever_visible` (sticky); Not seen = receipts, none visible (a `drawn` receipt counts here); Unconfirmed = no receipt or the receipts read failed. The follow-through mark follows the newest showing. Rows open through the anchor resolver (`current` opens at the range as a user `open`; `stale` offers the PDF page; 404 says the passage is gone). Known limits: rows read Unconfirmed until receipts load on each mount (a neutral loading state would be better); a very long turn's earliest targets can fall outside the stored trace preview; `stale` does not use `current_id` to re-resolve.
+
+**Acceptance (C): met.**
+
+| Criterion | Result |
+| --- | --- |
+| Unit: page box, stored-session lifecycle, evidence read model | 31 (C1) + 52 (C2) + 30 (C3) new tests; 48 mutations, each killed. Full `test:unit` 245 files / 1,455 passed; `test:node` 1,641 passed |
+| Harness, all prior cases | 23/23 still pass; agreement 193/193 (0 disagreements); peek 32/32, panel 24/24; size changes 8/8 each; control violations S1–S4 all 0 |
+| C1 contents → page | 6 bookmarks with printed pages; current entry marked; pick lands on PDF 5 ("p. 13 · 5 / 6", share 1.0); follow off; the agent's next target held behind the chip |
+| C1b page box | printed 14 → PDF 6, 11 → PDF 1, `#4` → PDF 4, unprinted 3 → PDF 3; duplicates 12 and 13 each offer two pages and move nothing until chosen; 99, `#7`, "page two" refused with the view unchanged |
+| C2 reload → chip → reopen | nothing stored after the agent's jump (2.5 s wait); after a user pick and Wide, stored `{locator 6, workspace}`; after reload the chip reads "… · p. 14"; one click reopens "p. 14 · 6 / 6" wide; a close clears it |
+| C2b duplicate printed label | stored locator 5 reopens PDF 5, not PDF 3 that shares printed 13 |
+| C3 evidence list | four rows newest first with Seen / Not seen / Unconfirmed matching the harness's own measurement and the server; opening each passage row lands on it, judged `visible` |
+| `/chat` eager budget | 1,006.88 KB of 1,020 KB (B0: 1,005.47; +1.41 KB across B1, B2 and C) |
+| Backend route | `tests/api/test_session_document_state.py` (32bdc61); `tests/reading` 822 passed |
+
+Harness run: `LD_HARNESS_ASSERT=1`, installed Chrome, scripted model, fresh temp home, 28/28 in about 14 minutes. The fixture script now also writes `memory_textbook_navigable.pdf` (synthetic, 6 pages, a bookmark per chapter and section, printed 11–13 then 12–14, so 12 and 13 repeat). Not covered in the browser: the `stale` and `not_found` row outcomes, the follow-through mark, Back after a contents pick (unit only). No live turns were needed for slice C.
+
+Milestone 2 is complete with slice C. Next: milestone 3, [sources](living_document_sources_milestone.md).

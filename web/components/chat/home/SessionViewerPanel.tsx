@@ -116,6 +116,7 @@ import {
   type DocumentSessionAction,
 } from "@/features/chat/model/document-session";
 import { usePanelDrawReceipts } from "@/lib/reading-draw-receipts";
+import { useDocumentContinuity } from "@/components/chat/home/useDocumentContinuity";
 import type { DrawReport } from "@/components/reading/PdfDocumentView";
 
 const PdfPreview = dynamic(
@@ -439,6 +440,8 @@ function SessionViewerPanelInner(
     documentSessionReducer,
     INITIAL_DOCUMENT_SESSION,
   );
+  // Where the user left the document goes with the conversation (continuity).
+  useDocumentContinuity(sessionId, documentSession);
   const identityScope = JSON.stringify([recoveryPrincipal(), activeWorkspaceId()]);
   const [trackedIdentity, setTrackedIdentity] = useState(identityScope);
   if (trackedIdentity !== identityScope) {
@@ -1648,6 +1651,7 @@ ${question}` : key;
             open={visible}
             configSection={configSection}
             onOpenAttachment={openFileTab}
+            onOpenDocument={openDocumentPeek}
             onOpenWebTab={openWebTab}
             onOpenLocalFile={openLocalFile}
             onClose={closePanel}
@@ -1821,6 +1825,7 @@ function ActivityHome({
   open,
   configSection,
   onOpenAttachment,
+  onOpenDocument,
   onOpenWebTab,
   onOpenLocalFile,
   onClose,
@@ -1832,6 +1837,10 @@ function ActivityHome({
   open: boolean;
   configSection?: ReactNode;
   onOpenAttachment: (a: MessageAttachment) => void;
+  onOpenDocument: (
+    peek: ReaderGotoPayload,
+    presentation: "focused" | "workspace",
+  ) => void;
   onOpenWebTab: (url: string) => void;
   onOpenLocalFile: (file: File) => void;
   onClose: () => void;
@@ -1858,7 +1867,9 @@ function ActivityHome({
       <ActivityBody
         activity={activity}
         open={open}
+        sessionId={sessionId}
         onOpenAttachment={onOpenAttachment}
+        onOpenDocument={onOpenDocument}
         configSection={configSection}
       />
       <ActivityOpener

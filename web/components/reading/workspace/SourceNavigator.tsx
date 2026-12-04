@@ -24,8 +24,10 @@ import {
   type OutlineNode,
   type ReaderHeading,
   buildOutlineTree,
+  currentOutlineRow,
   filterOutlineNodes,
   filterReaderHeadings,
+  listedOutline,
 } from "@/lib/reading-outline";
 import {
   type ReadingLibraryMaterial,
@@ -116,9 +118,7 @@ export function SourceNavigator({
   );
   const mediaSource = mediaSourceOf(material);
   const isPdf = material?.render_mode === "pdf";
-  const reliableOutline = isPdf
-    ? outline.filter((row) => !row.synthesised)
-    : outline;
+  const reliableOutline = listedOutline(outline, material?.render_mode);
   const pageFallback = isPdf && reliableOutline.length === 0 && unitCount > 0;
   const documentOutline: OutlineRow[] = pageFallback
     ? Array.from({ length: unitCount }, (_, index) => ({
@@ -132,10 +132,7 @@ export function SourceNavigator({
     () => filterOutlineNodes(buildOutlineTree(documentOutline), search),
     [documentOutline, search],
   );
-  const activeDocumentRow = documentOutline.reduce<OutlineRow | null>(
-    (active, row) => (row.locator <= activeLocator ? row : active),
-    null,
-  );
+  const activeDocumentRow = currentOutlineRow(documentOutline, activeLocator);
   const outlineRows = outline.length
     ? outline.map((row) => ({
         locator: row.locator,

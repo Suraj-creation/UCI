@@ -11,6 +11,12 @@ built from the constants in ``deeptutor/testing/turn_fixture.py``: a target on
 page 25, a sentence running from the last line of page 27 onto the first line
 of page 28 (page 28 has no heading, so nothing but the page break separates the
 two halves), and a 24-line paragraph on page 30.
+``memory_textbook_navigable.pdf`` is a 6-page document for the reader's contents
+and page box (slice C): the fixture's three pages (same text, so the scripted
+quotes verify), then three more; bookmarks for every chapter and section; and a
+printed page number in the foot of each page, which the backend reads as printed
+labels. Pages 1-3 are printed 11-13 and pages 4-6 are printed 12-14, so 11 and
+14 name one PDF page each and 12 and 13 are printed twice (a merged file).
 """
 
 from __future__ import annotations
@@ -91,6 +97,56 @@ def _write_long(out: Path) -> list[str]:
     return missing
 
 
+# The navigable fixture: (heading, body) of pages 4-6, and the printed number of each page.
+NAVIGABLE_EXTRA: list[tuple[str, str]] = [
+    (
+        "Chapter 5: Retrieval",
+        "Remembering is not only storing: a memory has to be found again. This chapter\n"
+        "looks at how stored information is brought back to mind, and how the cues\n"
+        "that were present at encoding help or hinder that search.\n",
+    ),
+    (
+        "5.1 Recall",
+        "Recall asks a person to produce information with few cues, such as writing\n"
+        "down every item of a list that was studied an hour ago. It is usually harder\n"
+        "than recognition because the person has to generate the answer unaided.\n",
+    ),
+    (
+        "5.2 Recognition",
+        "Recognition asks a person to pick out what was studied from among new items,\n"
+        "as in a multiple-choice question. The studied item itself acts as the cue,\n"
+        "which is why recognition is usually more accurate than free recall.\n",
+    ),
+]
+NAVIGABLE_PRINTED = [11, 12, 13, 12, 13, 14]
+NAVIGABLE_TOC = [
+    [1, "Chapter 4: Memory Systems", 1],
+    [2, "4.1 Episodic Memory", 2],
+    [2, "4.2 Semantic Memory", 3],
+    [1, "Chapter 5: Retrieval", 4],
+    [2, "5.1 Recall", 5],
+    [2, "5.2 Recognition", 6],
+]
+
+
+def _write_navigable(out: Path, module) -> None:
+    """Six pages with bookmarks and a printed number in each foot (see the module docstring)."""
+    import pymupdf
+
+    doc = pymupdf.open()
+    for (heading, body), printed in zip([*module.PAGES, *NAVIGABLE_EXTRA], NAVIGABLE_PRINTED):
+        page = doc.new_page(width=595, height=842)
+        page.insert_text((72, 90), heading, fontname="hebo", fontsize=20)
+        y = 130.0
+        for line in body.splitlines():
+            page.insert_text((72, y), line, fontname="helv", fontsize=11)
+            y += 16
+        page.insert_text((290, 800), str(printed), fontname="helv", fontsize=11)
+    doc.set_toc(NAVIGABLE_TOC)
+    doc.save(str(out))
+    doc.close()
+
+
 def _write(out: Path, pages: list[tuple[str, str]]) -> None:
     import pymupdf
 
@@ -125,6 +181,7 @@ def main() -> int:
         *module.PAGES[1:],
     ]
     _write(out_dir / "memory_textbook_revised.pdf", revised)
+    _write_navigable(out_dir / "memory_textbook_navigable.pdf", module)
     missing = _write_long(out_dir / "memory_textbook_long.pdf")
     if missing:
         raise SystemExit(f"long fixture text not extractable: {missing}")

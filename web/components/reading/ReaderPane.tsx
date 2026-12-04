@@ -13,6 +13,8 @@ import {
   Crosshair,
   Download,
   FileText,
+  Hash,
+  ListTree,
   MoreHorizontal,
   Loader2,
   History,
@@ -60,7 +62,12 @@ import {
   type WorkspaceMenuItem,
 } from "./workspace-menu-context";
 import { TextUnitView, unitLabel } from "./TextUnitView";
-import type { ReaderHeading } from "@/lib/reading-outline";
+import { listedOutline, type ReaderHeading } from "@/lib/reading-outline";
+import {
+  ReaderContentsList,
+  ReaderPageBox,
+  useHeaderPopoverDismiss,
+} from "./ReaderNavigation";
 import {
   EMPTY_READING_HISTORY,
   loadReadingHistory,
@@ -295,6 +302,28 @@ export function ReaderPane({
   const [showMoreTools, setShowMoreTools] = useState(false);
   const moreToolsButtonRef = useRef<HTMLButtonElement>(null);
   const moreToolsMenuRef = useRef<HTMLDivElement>(null);
+  // Guided header: the contents list and the page box, one open at a time.
+  const [headerPopover, setHeaderPopover] = useState<"contents" | "page" | null>(
+    null,
+  );
+  const contentsButtonRef = useRef<HTMLButtonElement>(null);
+  const pageBoxButtonRef = useRef<HTMLButtonElement>(null);
+  const headerPopoverRef = useRef<HTMLDivElement>(null);
+  useHeaderPopoverDismiss(
+    headerPopover !== null,
+    (via) => {
+      if (via === "escape") {
+        (headerPopover === "page" ? pageBoxButtonRef : contentsButtonRef).current?.focus();
+      }
+      setHeaderPopover(null);
+    },
+    [headerPopoverRef, contentsButtonRef, pageBoxButtonRef],
+  );
+  // A panel belongs to the document it was opened on.
+  const openMaterialId = material?.material_id;
+  useEffect(() => {
+    setHeaderPopover(null);
+  }, [openMaterialId]);
   const [unavailableMaterials, setUnavailableMaterials] = useState<Set<string>>(
     new Set(),
   );
@@ -604,6 +633,22 @@ export function ReaderPane({
       void openHistoryEntry(entry, "replay");
     },
     [guidedUserNavigate, locationHistory, markUserMove, openHistoryEntry],
+  );
+
+  /**
+   * A place the user chose from the header's contents or page box: their own
+   * navigation, so in chat it stops following the agent, as Back does, and the
+   * place is kept in the history so Back returns from it.
+   */
+  const goToChosenLocator = useCallback(
+    (locator: number) => {
+      setHeaderPopover(null);
+      markUserMove();
+      guidedUserNavigate?.();
+      rememberExplicitLocation(locator);
+      requestJump(locator);
+    },
+    [guidedUserNavigate, markUserMove, rememberExplicitLocation, requestJump],
   );
 
   useEffect(() => {
@@ -1049,6 +1094,10 @@ export function ReaderPane({
   const pageLabelRuns = useMemo(() => runsOfMaterial(material), [material]);
   const printedLabel =
     material?.unit === "page" ? labelFor(pageLabelRuns, currentLocator) : "";
+  const contentsRows = useMemo(
+    () => listedOutline(material?.outline ?? [], material?.render_mode),
+    [material?.outline, material?.render_mode],
+  );
   const isEpub = material?.render_mode === "epub";
   const currentUnitTitle = isEpub
     ? material?.unit_refs.find((row) => row.locator === currentLocator)?.title
@@ -1224,6 +1273,30 @@ export function ReaderPane({
                 })
               )}
             </span>
+            {guided && contentsRows.length > 0 && (
+              <HeaderButton
+                icon={ListTree}
+                label={t("Contents")}
+                active={headerPopover === "contents"}
+                menu="dialog"
+                buttonRef={contentsButtonRef}
+                onClick={() =>
+                  setHeaderPopover((open) => (open === "contents" ? null : "contents"))
+                }
+              />
+            )}
+            {guided && material.unit === "page" && material.unit_count > 0 && (
+              <HeaderButton
+                icon={Hash}
+                label={t("Go to page")}
+                active={headerPopover === "page"}
+                menu="dialog"
+                buttonRef={pageBoxButtonRef}
+                onClick={() =>
+                  setHeaderPopover((open) => (open === "page" ? null : "page"))
+                }
+              />
+            )}
             {onToggleBookmark && (
               <HeaderButton
                 icon={bookmarkedHere ? BookmarkCheck : Bookmark}
@@ -1321,6 +1394,35 @@ export function ReaderPane({
               setShowMoreTools(false);
             }}
           />
+        </div>
+      )}
+
+      {headerPopover && guided && material && (
+        <div
+          ref={headerPopoverRef}
+          role="dialog"
+          aria-label={headerPopover === "contents" ? t("Contents") : t("Go to page")}
+          data-reader-contents={headerPopover === "contents" ? "" : undefined}
+          data-reader-page-box={headerPopover === "page" ? "" : undefined}
+          className="absolute top-11 right-2 z-40 w-72 max-w-[calc(100%-1rem)] rounded-xl border border-[var(--border)] bg-[var(--background)] p-1.5 shadow-xl"
+        >
+          {headerPopover === "contents" ? (
+            <ReaderContentsList
+              rows={contentsRows}
+              runs={pageLabelRuns}
+              paged={material.unit === "page"}
+              currentLocator={currentLocator}
+              onSelect={(row) => goToChosenLocator(row.locator)}
+            />
+          ) : (
+            <ReaderPageBox
+              runs={pageLabelRuns}
+              total={material.unit_count}
+              currentLocator={currentLocator}
+              rows={contentsRows}
+              onGo={goToChosenLocator}
+            />
+          )}
         </div>
       )}
 
@@ -1576,7 +1678,8 @@ function HeaderButton({
   active?: boolean;
   spinning?: boolean;
   disabled?: boolean;
-  menu?: boolean;
+  /** Opens a popup: a menu, or (`"dialog"`) a panel with its own controls. */
+  menu?: boolean | "dialog";
   buttonRef?: RefObject<HTMLButtonElement | null>;
   className?: string;
 }) {
@@ -1587,7 +1690,7 @@ function HeaderButton({
         type="button"
         aria-label={label}
         aria-pressed={menu ? undefined : active}
-        aria-haspopup={menu ? "menu" : undefined}
+        aria-haspopup={menu ? (menu === "dialog" ? "dialog" : "menu") : undefined}
         aria-expanded={menu ? active : undefined}
         disabled={spinning || disabled}
         onClick={onClick}

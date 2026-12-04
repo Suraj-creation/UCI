@@ -183,6 +183,14 @@ export interface SessionExploration {
   anchor_state: ExplorationAnchorState;
 }
 
+/** `PUT /sessions/{id}/document-session`: the user's own page and size, never an agent jump. */
+export interface StoredDocumentSession {
+  material_id: string;
+  revision: number;
+  locator: number;
+  presentation: "focused" | "workspace" | "minimized";
+}
+
 export interface SessionPreferences {
   /** Opaque restoration data; validate its version before use. Writes require checkpoint CAS. */
   learning_experience?: unknown;
@@ -214,6 +222,8 @@ export interface SessionPreferences {
    *  shown at that branch point. Missing keys default to the latest
    *  sibling (most recently created child). */
   selected_branches?: Record<string, number>;
+  /** Where the user left the chat's document (user-owned; null once they closed it). */
+  document_session?: StoredDocumentSession | null;
   /** Study-course organization. Empty/absent means Unclassified. */
   course_id?: string;
   /** Source conversation for nested selected-text tutor threads. */
@@ -624,6 +634,24 @@ export async function updateBranchSelection(
     },
   );
   await expectJson<{ selected_branches: Record<string, number> }>(response);
+}
+
+/** Stores where the user left the chat's document; `null` clears it (they closed it). */
+export async function updateDocumentSession(
+  sessionId: string,
+  document: StoredDocumentSession | null,
+  options?: { keepalive?: boolean },
+): Promise<void> {
+  const response = await apiFetch(
+    apiUrl(`/api/sessions/${encodeURIComponent(sessionId)}/document-session`),
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ document }),
+      ...(options?.keepalive ? { keepalive: true } : {}),
+    },
+  );
+  await expectJson<{ document_session: StoredDocumentSession | null }>(response);
 }
 
 export function sessionWorkspaceId(session?: SessionSummary): string {

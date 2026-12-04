@@ -8,19 +8,31 @@ import { BOOKS_HOME } from "@/lib/learning-routes";
  * omitted, so the panel remains a short index as a conversation grows.
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import {
   AtSign,
   BookOpen,
   Brain,
   ChevronRight,
+  CircleHelp,
   ClipboardList,
   Database,
+  Eye,
+  EyeOff,
   ExternalLink,
   History,
+  LoaderCircle,
   NotebookPen,
   Paperclip,
+  Quote,
   Sparkles,
   UserRound,
   Wrench,
@@ -34,6 +46,17 @@ import { listNotebooks, type NotebookSummary } from "@/lib/notebook-api";
 import { bookApi } from "@/lib/book-api";
 import type { Book } from "@/lib/book-types";
 import Tooltip from "@/shared/ui/Tooltip";
+import type { ReaderGotoPayload } from "@/lib/reading-reader-action";
+import {
+  buildEvidenceRows,
+  fetchReceipts,
+  resolveEvidence,
+  withReceipts,
+  type EvidenceEntry,
+  type EvidenceRow,
+  type EvidenceSeen,
+  type ReceiptRow,
+} from "@/components/chat/home/session-evidence";
 
 import {
   artifactDiskPath,
@@ -196,17 +219,29 @@ export const ACTIVITY_ROW_HOVER =
 export function ActivityBody({
   activity,
   open,
+  sessionId,
   onOpenAttachment,
+  onOpenDocument,
   configSection,
 }: {
   activity: SessionActivity;
   open: boolean;
+  sessionId: string | null;
   onOpenAttachment: (a: MessageAttachment) => void;
+  /** Opens the conversation's document, as the "Open document" card action does. */
+  onOpenDocument: (
+    peek: ReaderGotoPayload,
+    presentation: "focused" | "workspace",
+  ) => void;
   configSection?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { tools, knowledgeBases, space, attachments, artifacts } = activity;
   const { sessions, notebooks, books } = useResolvedTitles(activity, open);
+  const evidence = useMemo(
+    () => buildEvidenceRows(activity.readerResults),
+    [activity.readerResults],
+  );
 
   const spaceSubsections: ReactNode[] = [];
   if (space.historySessionIds.length > 0) {
@@ -299,7 +334,7 @@ export function ActivityBody({
     );
   }
 
-  if (activity.isEmpty && !configSection) {
+  if (activity.isEmpty && evidence.length === 0 && !configSection) {
     return (
       <section>
         <h2 className={ACTIVITY_LABEL}>{t("Session activity")}</h2>
@@ -322,7 +357,7 @@ export function ActivityBody({
 
   return (
     <div className="space-y-5">
-      {!activity.isEmpty ? (
+      {!activity.isEmpty || evidence.length > 0 ? (
         <section>
         <h2 className={ACTIVITY_LABEL}>{t("Session activity")}</h2>
         <div className={`${ACTIVITY_TILE} divide-y divide-[color-mix(in_srgb,var(--border)_55%,transparent)] overflow-hidden`}>
@@ -342,6 +377,15 @@ export function ActivityBody({
               ))}
             </ul>
           </SectionCard>
+        ) : null}
+
+        {evidence.length > 0 ? (
+          <EvidenceSection
+            rows={evidence}
+            sessionId={sessionId}
+            open={open}
+            onOpenDocument={onOpenDocument}
+          />
         ) : null}
 
         {knowledgeBases.length > 0 ? (
@@ -566,6 +610,259 @@ function AttachmentRow({
         />
         </button>
       </Tooltip>
+    </li>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Evidence in this conversation                                      */
+/*                                                                     */
+/*  The passages the agent showed, newest first, one row per evidence  */
+/*  id. The rows and their lookups live in ./session-evidence; this is */
+/*  only how they are drawn and what clicking one does.                */
+/* ------------------------------------------------------------------ */
+
+/** What a row's last click came to, shown under the row. */
+type EvidenceNote =
+  | { id: string; phase: "loading" }
+  | { id: string; phase: "stale"; open: ReaderGotoPayload }
+  | { id: string; phase: "not_found" | "error" };
+
+function EvidenceSection({
+  rows,
+  sessionId,
+  open,
+  onOpenDocument,
+}: {
+  rows: EvidenceRow[];
+  sessionId: string | null;
+  open: boolean;
+  onOpenDocument: (
+    peek: ReaderGotoPayload,
+    presentation: "focused" | "workspace",
+  ) => void;
+}) {
+  const { t } = useTranslation();
+  // Receipts arrive after the turn, so they are read each time the panel is
+  // shown and again when a new passage joins the list.
+  const [loaded, setLoaded] = useState<{
+    sessionId: string;
+    receipts: ReceiptRow[];
+  } | null>(null);
+  const idsKey = rows.map((row) => row.id).join("\n");
+  useEffect(() => {
+    if (!open || !sessionId || !idsKey) return;
+    let cancelled = false;
+    void fetchReceipts(sessionId).then((receipts) => {
+      if (!cancelled) setLoaded({ sessionId, receipts });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, sessionId, idsKey]);
+  const entries = useMemo(
+    () =>
+      withReceipts(
+        rows,
+        loaded && loaded.sessionId === sessionId ? loaded.receipts : [],
+      ),
+    [rows, loaded, sessionId],
+  );
+
+  const [note, setNote] = useState<EvidenceNote | null>(null);
+  const latest = useRef("");
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const openRow = useCallback(
+    async (row: EvidenceRow) => {
+      latest.current = row.id;
+      setNote({ id: row.id, phase: "loading" });
+      const result = await resolveEvidence(row);
+      // The user moved on (another row, or away from the Activity view).
+      if (!alive.current || latest.current !== row.id) return;
+      if (result.status === "current") {
+        setNote(null);
+        onOpenDocument(result.open, "focused");
+      } else if (result.status === "stale") {
+        setNote({ id: row.id, phase: "stale", open: result.open });
+      } else {
+        setNote({ id: row.id, phase: result.status });
+      }
+    },
+    [onOpenDocument],
+  );
+
+  return (
+    <SectionCard
+      icon={Quote}
+      title={t("Evidence in this conversation")}
+      count={entries.length}
+    >
+      <ul className="px-2 pb-2">
+        {entries.map((entry) => {
+          const own = note?.id === entry.id ? note : null;
+          return (
+            <EvidenceItem
+              key={entry.id}
+              entry={entry}
+              note={own}
+              onOpen={() => void openRow(entry)}
+              onOpenPage={(peek) => onOpenDocument(peek, "focused")}
+            />
+          );
+        })}
+      </ul>
+    </SectionCard>
+  );
+}
+
+function evidenceKindLabel(
+  kind: string,
+  t: (key: string) => string,
+): string {
+  switch (kind) {
+    case "statement":
+      return t("Statement");
+    case "definition":
+      return t("Definition");
+    case "heading":
+      return t("Heading");
+    case "example":
+      return t("Worked example");
+    case "contents":
+      return t("Contents entry");
+    default:
+      // "body" is plain prose, and an unknown kind says nothing useful.
+      return "";
+  }
+}
+
+const SEEN_ICON: Record<EvidenceSeen, LucideIcon> = {
+  seen: Eye,
+  not_seen: EyeOff,
+  unconfirmed: CircleHelp,
+};
+
+function EvidenceItem({
+  entry,
+  note,
+  onOpen,
+  onOpenPage,
+}: {
+  entry: EvidenceEntry;
+  note: EvidenceNote | null;
+  onOpen: () => void;
+  onOpenPage: (peek: ReaderGotoPayload) => void;
+}) {
+  const { t } = useTranslation();
+  const printed = entry.pageLabel;
+  const page =
+    printed && printed !== String(entry.locator)
+      ? t("p. {{label}} (PDF {{page}})", { label: printed, page: entry.locator })
+      : t("p. {{page}}", { page: entry.locator });
+  const detail = [page, evidenceKindLabel(entry.kind, t), entry.section]
+    .filter(Boolean)
+    .join(" · ");
+  const seenLabel =
+    entry.seen === "seen"
+      ? t("Seen")
+      : entry.seen === "not_seen"
+        ? t("Not seen")
+        : t("Unconfirmed");
+  const seenHint =
+    entry.seen === "seen"
+      ? t("The mark was on screen where you could see it.")
+      : entry.seen === "not_seen"
+        ? t("The mark was held back, hidden or out of view when it was shown.")
+        : t("The browser has not reported whether this was shown.");
+  const SeenIcon = SEEN_ICON[entry.seen];
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-busy={note?.phase === "loading" || undefined}
+        className={`group flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${ACTIVITY_ROW_HOVER} focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ring)]`}
+      >
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--card)]">
+          <Quote
+            size={13}
+            strokeWidth={1.6}
+            aria-hidden="true"
+            className="text-[var(--muted-foreground)]"
+          />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[12px] font-medium text-[var(--foreground)]">
+            {entry.title || t("Document")}
+          </span>
+          <span className="block truncate text-[10.5px] text-[var(--muted-foreground)]">
+            {detail}
+          </span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] text-[var(--muted-foreground)]">
+            <span
+              data-evidence-seen={entry.seen}
+              title={seenHint}
+              className={`inline-flex items-center gap-1 ${
+                entry.seen === "seen" ? "text-[var(--foreground)]" : ""
+              }`}
+            >
+              <SeenIcon size={11} strokeWidth={1.8} aria-hidden="true" />
+              {seenLabel}
+            </span>
+            {entry.followThrough ? (
+              <span title={t("Shown because you asked to see it.")}>
+                {t("On request")}
+              </span>
+            ) : null}
+          </span>
+        </span>
+        <ChevronRight
+          size={14}
+          strokeWidth={1.7}
+          aria-hidden="true"
+          className="mt-2 shrink-0 text-[var(--muted-foreground)]/65 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+        />
+      </button>
+      {note ? (
+        <div
+          role="status"
+          className="mx-2.5 mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 pl-[42px] text-[11px] text-[var(--muted-foreground)]"
+        >
+          {note.phase === "loading" ? (
+            <span className="inline-flex items-center gap-1.5">
+              <LoaderCircle
+                size={11}
+                strokeWidth={1.8}
+                aria-hidden="true"
+                className="animate-spin"
+              />
+              {t("Opening this passage…")}
+            </span>
+          ) : note.phase === "stale" ? (
+            <>
+              <span>{t("The document has changed since this was shown.")}</span>
+              <button
+                type="button"
+                onClick={() => onOpenPage(note.open)}
+                className="font-medium text-[var(--primary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              >
+                {t("Open page {{page}}", { page: entry.locator })}
+              </button>
+            </>
+          ) : note.phase === "not_found" ? (
+            <span>{t("This passage is no longer in the document.")}</span>
+          ) : (
+            <span>{t("Could not open this passage. Try again.")}</span>
+          )}
+        </div>
+      ) : null}
     </li>
   );
 }

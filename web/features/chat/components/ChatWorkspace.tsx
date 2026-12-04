@@ -180,6 +180,8 @@ const QuietLessonPlayer = dynamic(
 );
 // "Ask about this" from the document panel: loaded once a passage is asked about.
 const ReadingAskChip = dynamic(() => import("@/components/chat/home/ReadingAskChip"), { ssr: false });
+// "Continue reading <title> · p. N": loaded once the conversation has a stored document.
+const ContinueReadingChip = dynamic(() => import("@/components/chat/home/ContinueReadingChip"), { ssr: false });
 const NotebookRecordPicker = dynamic(
   () => import("@/components/notebook/NotebookRecordPicker"),
   {
@@ -602,6 +604,13 @@ export default function ChatWorkspace() {
    */
   const viewerPanelRef = useRef<SessionViewerPanelHandle | null>(null);
   const readingAsk = useSyncExternalStore(subscribeReadingAsk, getReadingAsk, () => null);
+  // The "Continue reading" chip opens the document through the panel as a user
+  // open, at the page and size the user left.
+  const openChatDocument = useCallback(
+    (peek: ReaderGotoPayload, presentation: "focused" | "workspace") =>
+      viewerPanelRef.current?.openDocumentPeek(peek, presentation),
+    [],
+  );
   const ensureActivityPanelOpen = useCallback(() => {
     setViewerOpen(true);
     viewerPanelRef.current?.focusActivityHome();
@@ -3168,7 +3177,11 @@ export default function ChatWorkspace() {
                 inputPlaceholder={askHint || undefined}
                 inputPlaceholderCompletion={askHint}
                 inputHeader={readingAsk?.sessionId === state.sessionId && !state.workspaceMode
-                  ? <ReadingAskChip ask={readingAsk} /> : null}
+                  ? <ReadingAskChip ask={readingAsk} />
+                  : state.sessionId && state.documentSession && !state.workspaceMode
+                    ? <ContinueReadingChip key={state.sessionId} sessionId={state.sessionId}
+                        stored={state.documentSession} onOpen={openChatDocument} />
+                    : null}
               />
               {/* Starter chips sit between the composer and the spacer, so they
                 ride up with the composer on the empty screen and disappear the

@@ -225,6 +225,9 @@ export interface ChatState {
   /** Per-conversation lesson opt-in (`preferences.lesson_mode`). */
   lessonMode?: boolean;
   learningExperience?: unknown;
+  /** Where the user left the chat's document (`preferences.document_session`),
+   *  validated only by the lazy "Continue reading" chip. */
+  documentSession?: unknown;
   /** Edit-branching: keyed by stringified parent_message_id (or "null"
    *  for the root). Empty means "default to latest sibling everywhere". */
   selectedBranches: Record<string, number>;
@@ -426,6 +429,7 @@ interface SessionSnapshot {
   replyLanguageOverride?: string | null;
   lessonMode?: boolean;
   learningExperience?: unknown;
+  documentSession?: unknown;
   selectedBranches?: Record<string, number>;
 }
 
@@ -1330,6 +1334,10 @@ function reducer(state: ProviderState, action: Action): ProviderState {
                 ? action.lessonMode
                 : existing.lessonMode,
             learningExperience: action.learningExperience ?? existing.learningExperience,
+            documentSession:
+              action.documentSession !== undefined
+                ? action.documentSession
+                : existing.documentSession,
             selectedBranches:
               action.selectedBranches ?? existing.selectedBranches,
             updatedAt: Date.now(),
@@ -2821,6 +2829,7 @@ export function ChatStateAdapterProvider({
         replyLanguageOverride,
         lessonMode: session.preferences?.lesson_mode === true,
         learningExperience: session.preferences?.learning_experience,
+        documentSession: session.preferences?.document_session ?? null,
         selectedBranches: normalizeSelectedBranches(
           session.preferences?.selected_branches,
         ),
@@ -3748,6 +3757,7 @@ export function ChatStateAdapterProvider({
       replyLanguageOverride: current.replyLanguageOverride,
       lessonMode: current.lessonMode,
       learningExperience: current.learningExperience,
+      documentSession: current.documentSession,
       selectedBranches: current.selectedBranches,
       lastTurnFailed: isFailedTurnVisible(
         current.messages,

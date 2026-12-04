@@ -141,6 +141,19 @@ function Stage({ session, dispatch, onDraw, sessionId }: ChatDocumentStageProps)
     };
   }, [pending, heldElsewhere, heldCount, material, materialId]);
 
+  // The page the reader shows, for the conversation's record of where the
+  // user left off: the session decides whether it is the user's own (an agent
+  // jump while following never is).
+  const revision = material ? normalizeReadingMaterialRevision(material.revision) : null;
+  const loadedId = material?.material_id;
+  const onLocatorChange = useCallback(
+    (locator: number) => {
+      if (!materialId || loadedId !== materialId) return;
+      dispatch({ type: "viewed", materialId, locator, revision });
+    },
+    [materialId, loadedId, revision, dispatch],
+  );
+
   const guided = useMemo(
     () =>
       materialId
@@ -176,6 +189,7 @@ function Stage({ session, dispatch, onDraw, sessionId }: ChatDocumentStageProps)
         externalJump={externalJump}
         ownAnnotationList={false}
         guided={guided}
+        onLocatorChange={onLocatorChange}
         onDraw={onDraw}
         onAsk={onAsk}
       />

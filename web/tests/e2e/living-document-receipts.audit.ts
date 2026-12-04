@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import {
   classify,
@@ -1003,6 +1003,119 @@ async function toolbarCheck(page: Page, unit: number) {
     on_top: onTop,
     ok: selected.ok && shown && inside && onTop,
   };
+}
+
+// -- slice C: continuity -----------------------------------------------------------
+
+/**
+ * The navigable fixture (living-document-pdfs.py): 6 pages, a bookmark for
+ * every chapter and section, and a printed number in each page's foot read as
+ * printed labels. PDF pages 1-3 are printed 11-13 and PDF pages 4-6 are
+ * printed 12-14, so 11 and 14 name one page each and 12 and 13 name two.
+ */
+const PDF_NAV = path.join(PDF_DIR, "memory_textbook_navigable.pdf");
+const NAV_CONTENTS = [
+  { title: "Chapter 4: Memory Systems", page: 1, printed: "11" },
+  { title: "4.1 Episodic Memory", page: 2, printed: "12" },
+  { title: "4.2 Semantic Memory", page: 3, printed: "13" },
+  { title: "Chapter 5: Retrieval", page: 4, printed: "12" },
+  { title: "5.1 Recall", page: 5, printed: "13" },
+  { title: "5.2 Recognition", page: 6, printed: "14" },
+];
+
+type ReaderHeader = { printed: string; pdf: number | null; total: number | null; text: string };
+
+/** The reader header's position ("p. 13 · 5 / 6" with printed labels, "Page 2 / 3" without). */
+async function readerHeader(page: Page): Promise<ReaderHeader> {
+  return page.evaluate(() => {
+    const el = document.querySelector(".dt-viewer-panel header span.tabular-nums");
+    // With printed labels the visible text is the aria-hidden span (the other is screen-reader text).
+    const text = (el?.querySelector("[aria-hidden]")?.textContent ?? el?.textContent ?? "").trim();
+    const printed = /p\. (\d+) · (\d+) \/ (\d+)/.exec(text);
+    if (printed) return { printed: printed[1], pdf: Number(printed[2]), total: Number(printed[3]), text };
+    const plain = /(\d+) \/ (\d+)/.exec(text);
+    return { printed: "", pdf: plain ? Number(plain[1]) : null, total: plain ? Number(plain[2]) : null, text };
+  });
+}
+
+/**
+ * The harness's own reading of where the reader is, apart from the header's
+ * claim: the share (0..1) of each page's height inside the reader's scroll box.
+ */
+async function unitShares(page: Page): Promise<Record<string, number>> {
+  return page.evaluate(() => {
+    const panel = document.querySelector(".dt-viewer-panel");
+    const scroller = panel?.querySelector<HTMLElement>("[data-reader-unit]")?.closest<HTMLElement>(".dt-reader-scroll");
+    const out: Record<string, number> = {};
+    if (!scroller) return out;
+    const box = scroller.getBoundingClientRect();
+    for (const el of Array.from(scroller.querySelectorAll<HTMLElement>("[data-reader-unit]"))) {
+      const r = el.getBoundingClientRect();
+      if (!r.height) continue;
+      const inside = Math.max(0, Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top));
+      out[el.dataset.readerUnit ?? "?"] = Math.round((inside / r.height) * 100) / 100;
+    }
+    return out;
+  });
+}
+
+/** Wait until the reader is on `pdfPage` by its header and by the harness's geometry (at least half the page in the box). */
+async function readerOn(page: Page, pdfPage: number, timeout = 8_000) {
+  let header: ReaderHeader = { printed: "", pdf: null, total: null, text: "" };
+  let shares: Record<string, number> = {};
+  const ok = await expect
+    .poll(
+      async () => {
+        header = await readerHeader(page);
+        shares = await unitShares(page);
+        return header.pdf === pdfPage && (shares[String(pdfPage)] ?? 0) >= 0.5;
+      },
+      { timeout, intervals: [100, 200, 400] },
+    )
+    .toBe(true)
+    .then(() => true)
+    .catch(() => false);
+  return { ok, header, shares };
+}
+
+/** The contents dialog's entries: title, the page shown beside it, and whether it is the current one. */
+async function contentsEntries(page: Page) {
+  return page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"][data-reader-contents]');
+    if (!dialog) return null;
+    return Array.from(dialog.querySelectorAll("button")).map((b) => {
+      const spans = b.querySelectorAll("span");
+      return {
+        title: (spans[0]?.textContent ?? "").trim(),
+        page: (spans[1]?.textContent ?? "").trim(),
+        current: b.getAttribute("aria-current") === "location",
+      };
+    });
+  });
+}
+
+/** Poll `GET /api/sessions/{id}` until `preferences.document_session` satisfies `want` (a stored value or null). */
+async function storedDocumentSession(
+  page: Page,
+  sid: string,
+  want: (value: Record<string, unknown> | null) => boolean,
+  timeout = 15_000,
+) {
+  let value: Record<string, unknown> | null = null;
+  let reached = false;
+  const read = async () => {
+    const res = await page.request.get(`${API}/api/sessions/${encodeURIComponent(sid)}`);
+    if (!res.ok()) return false;
+    const body = (await res.json()) as { preferences?: { document_session?: Record<string, unknown> | null } };
+    value = body.preferences?.document_session ?? null;
+    return want(value);
+  };
+  reached = await expect
+    .poll(read, { timeout, intervals: [250, 500, 1_000] })
+    .toBe(true)
+    .then(() => true)
+    .catch(() => false);
+  return { reached, value: value as Record<string, unknown> | null };
 }
 
 // -- the cases ------------------------------------------------------------------------
@@ -2276,6 +2389,584 @@ test.describe("living document receipts harness (fixture)", () => {
     });
   });
 
+  // -- slice C: continuity (spec "Slice C design: continuity", Acceptance (C)) ------------
+
+  test("C1. contents entry: the reader goes to its page and follow stops (slice C)", async ({ page }) => {
+    test.setTimeout(300_000);
+    await newChat(page);
+    const turn = await runTurn(page, "reader-panel", { attach: PDF_NAV, turn: 1 });
+    await settledMeasure(page, "panel", 2);
+    const panel = page.locator(".dt-viewer-panel");
+    const dialog = page.locator('[role="dialog"][data-reader-contents]');
+    const contentsButton = panel.getByRole("button", { name: "Contents", exact: true });
+    const goneFor = (what: Locator) =>
+      expect(what).toHaveCount(0, { timeout: 5_000 }).then(() => true).catch(() => false);
+
+    const start = await readerOn(page, 2);
+    const stateStart = await panelState(page);
+    const buttons = {
+      contents: await contentsButton.count(),
+      go_to_page: await panel.getByRole("button", { name: "Go to page", exact: true }).count(),
+    };
+
+    await contentsButton.click({ timeout: 5_000 });
+    const opened = await expect(dialog).toBeVisible({ timeout: 5_000 }).then(() => true).catch(() => false);
+    const listed = (await contentsEntries(page)) ?? [];
+    await dialog.locator("button", { hasText: "5.1 Recall" }).click({ timeout: 5_000 });
+    const closed = await goneFor(dialog);
+    const arrived = await readerOn(page, 5);
+    const stateAfter = await panelState(page);
+
+    // Reopened, the current entry is the section the reader is in now.
+    await contentsButton.click({ timeout: 5_000 });
+    await expect(dialog).toBeVisible({ timeout: 5_000 }).catch(() => undefined);
+    const relisted = (await contentsEntries(page)) ?? [];
+    await page.keyboard.press("Escape");
+    const escaped = await goneFor(dialog);
+    const focusReturned = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Contents");
+
+    // Follow stopped: the agent's next target (page 3) is held, and the view stays on page 5.
+    const next = await runTurn(page, "reader-page3", { turn: 2 });
+    await page.waitForTimeout(2_000);
+    const held = await readerOn(page, 5, 3_000);
+    const stateHeld = await panelState(page);
+
+    const entriesOk =
+      listed.length === NAV_CONTENTS.length &&
+      NAV_CONTENTS.every((c, i) => listed[i]?.title === c.title && listed[i]?.page === c.printed);
+    const preconditions = {
+      panel_open_on_page_2: start.ok && stateStart.open,
+      guided_buttons: buttons.contents === 1 && buttons.go_to_page === 1,
+      next_target_emitted: next.actions.some((a) => a.is_target && a.locator === 3),
+    };
+    const result = {
+      preconditions,
+      valid: Object.values(preconditions).every(Boolean),
+      buttons,
+      dialog_opened: opened,
+      entries: listed,
+      entries_ok: entriesOk,
+      current_before: listed.find((e) => e.current)?.title ?? null,
+      dialog_closed_on_pick: closed,
+      header_after: arrived.header.text,
+      shares_after: arrived.shares,
+      on_page_5: arrived.ok,
+      page_2_left: (arrived.shares["2"] ?? 1) < 0.5,
+      follow_off_after: stateAfter.followOff,
+      current_after: relisted.find((e) => e.current)?.title ?? null,
+      escape_closes: escaped,
+      focus_returned_to_button: focusReturned,
+      agent_target_held: { on_page_5: held.ok, header: held.header.text, chip: stateHeld.chip },
+      session_id: turn.session_id,
+    };
+    mergeReport("contents", {
+      ...result,
+      ok:
+        result.valid &&
+        result.dialog_opened &&
+        result.entries_ok &&
+        result.current_before === "4.1 Episodic Memory" &&
+        result.dialog_closed_on_pick &&
+        result.on_page_5 &&
+        result.header_after === "p. 13 · 5 / 6" &&
+        result.page_2_left &&
+        result.follow_off_after &&
+        result.current_after === "5.1 Recall" &&
+        result.escape_closes &&
+        result.focus_returned_to_button &&
+        result.agent_target_held.on_page_5 &&
+        result.agent_target_held.chip?.count === 1,
+    });
+  });
+
+  test("C1b. page box: a printed number, a #PDF page, a repeated number, out of range (slice C)", async ({ page }) => {
+    test.setTimeout(300_000);
+    await newChat(page);
+    const turn = await runTurn(page, "reader-panel", { attach: PDF_NAV, turn: 1 });
+    await settledMeasure(page, "panel", 2);
+    const panel = page.locator(".dt-viewer-panel");
+    const box = page.locator('[role="dialog"][data-reader-page-box]');
+    const steps: Array<Record<string, unknown>> = [];
+    const start = await readerOn(page, 2);
+
+    const typeInBox = async (typed: string) => {
+      if (!(await box.count())) await panel.getByRole("button", { name: "Go to page", exact: true }).click({ timeout: 5_000 });
+      await expect(box).toBeVisible({ timeout: 5_000 });
+      await box.getByRole("textbox", { name: "Page", exact: true }).fill(typed);
+      await box.getByRole("button", { name: "Go", exact: true }).click({ timeout: 5_000 });
+    };
+    const hint = async () => {
+      if (!(await box.count())) await panel.getByRole("button", { name: "Go to page", exact: true }).click({ timeout: 5_000 });
+      await expect(box).toBeVisible({ timeout: 5_000 });
+      return ((await box.locator("p").first().textContent()) ?? "").trim();
+    };
+    /** A number that moves the reader: the page it lands on, by the header and the harness's geometry. */
+    const goes = async (typed: string, want: number, printed: string) => {
+      await typeInBox(typed);
+      const arrived = await readerOn(page, want);
+      const closed = await expect(box).toHaveCount(0, { timeout: 5_000 }).then(() => true).catch(() => false);
+      steps.push({
+        typed,
+        want_pdf_page: want,
+        header: arrived.header.text,
+        on_page: arrived.ok,
+        closed_after_go: closed,
+        ok: arrived.ok && closed && arrived.header.printed === printed,
+      });
+    };
+    /** A repeated printed number: both pages are offered, nothing moves until one is chosen. */
+    const chooses = async (typed: string, offered: number[], pick: number, printed: string) => {
+      const before = await readerHeader(page);
+      await typeInBox(typed);
+      const prompt = box.getByText(`Page ${typed} is printed more than once. Which one?`);
+      const promptShown = await expect(prompt).toBeVisible({ timeout: 5_000 }).then(() => true).catch(() => false);
+      const choices = await box.getByRole("button", { name: /^PDF page \d+/ }).evaluateAll((els) =>
+        els.map((el) => ({
+          label: (el.querySelectorAll("span")[0]?.textContent ?? "").trim(),
+          section: (el.querySelectorAll("span")[1]?.textContent ?? "").trim(),
+        })),
+      );
+      await page.waitForTimeout(500);
+      const unmoved = (await readerHeader(page)).pdf === before.pdf;
+      await box.getByRole("button", { name: new RegExp(`^PDF page ${pick}\\b`) }).click({ timeout: 5_000 });
+      const arrived = await readerOn(page, pick);
+      steps.push({
+        typed,
+        offered_pdf_pages: offered,
+        picked: pick,
+        choices,
+        prompt_shown: promptShown,
+        unmoved_until_picked: unmoved,
+        header: arrived.header.text,
+        on_page: arrived.ok,
+        ok:
+          promptShown &&
+          unmoved &&
+          JSON.stringify(choices.map((c) => c.label)) === JSON.stringify(offered.map((n) => `PDF page ${n}`)) &&
+          choices.every((c) => c.section.length > 0) &&
+          arrived.ok &&
+          arrived.header.printed === printed,
+      });
+    };
+    /** A number that names no page: it says so and moves nothing. */
+    const refuses = async (typed: string, message: RegExp) => {
+      const before = await readerHeader(page);
+      const scrollBefore = (await panelState(page)).scrollTop;
+      await typeInBox(typed);
+      const alert = box.getByRole("alert");
+      const shown = await expect(alert).toBeVisible({ timeout: 5_000 }).then(() => true).catch(() => false);
+      const text = shown ? ((await alert.textContent()) ?? "").trim() : "";
+      await page.waitForTimeout(600);
+      const after = await readerHeader(page);
+      const scrollAfter = (await panelState(page)).scrollTop;
+      const stillOpen = (await box.count()) === 1;
+      steps.push({
+        typed,
+        alert: text,
+        header_before: before.text,
+        header_after: after.text,
+        scroll_before: scrollBefore,
+        scroll_after: scrollAfter,
+        ok: shown && message.test(text) && after.pdf === before.pdf && Math.abs((scrollAfter ?? 0) - (scrollBefore ?? 0)) <= 8 && stillOpen,
+      });
+    };
+
+    const hintText = await hint();
+    await goes("14", 6, "14");
+    const followOffAfterFirst = (await panelState(page)).followOff;
+    await chooses("12", [2, 4], 2, "12");
+    await chooses("13", [3, 5], 5, "13");
+    await goes("#4", 4, "12");
+    await goes("11", 1, "11");
+    await goes("3", 3, "13");
+    await refuses("99", /There is no page 99 in this document\. PDF pages run from 1 to 6\./);
+    await refuses("#7", /There is no page 7 in this document\. PDF pages run from 1 to 6\./);
+    await refuses("page two", /Type a page number, or # and a PDF page number\./);
+    // A page box left open while the agent keeps working is not asserted here; Escape closes it.
+    await page.keyboard.press("Escape");
+    const escaped = await expect(box).toHaveCount(0, { timeout: 5_000 }).then(() => true).catch(() => false);
+
+    const preconditions = { panel_open_on_page_2: start.ok, session: Boolean(turn.session_id) };
+    mergeReport("page_box", {
+      preconditions,
+      valid: Object.values(preconditions).every(Boolean),
+      hint: hintText,
+      steps,
+      follow_off_after_first_move: followOffAfterFirst,
+      escape_closes: escaped,
+      ok:
+        Object.values(preconditions).every(Boolean) &&
+        /printed page number/i.test(hintText) &&
+        followOffAfterFirst &&
+        steps.length === 9 &&
+        steps.every((s) => s.ok === true) &&
+        escaped,
+    });
+  });
+
+  test("C2. continue reading: reload, the chip offers the page the user left, one click reopens it (slice C)", async ({ page }) => {
+    test.setTimeout(300_000);
+    await newChat(page);
+    const turn = await runTurn(page, "reader-panel", { attach: PDF_NAV, turn: 1 });
+    await settledMeasure(page, "panel", 2);
+    const sid = turn.session_id;
+    const panel = page.locator(".dt-viewer-panel");
+    const target = turn.actions.find((a) => a.is_target);
+
+    // An agent jump is never stored (F2 rule 4): wait past the 1.2 s write delay.
+    await page.waitForTimeout(2_500);
+    const agentOnly = await storedDocumentSession(page, sid, (v) => v === null, 3_000);
+
+    // The user reads on: a contents entry (page 6), then the wide view.
+    await panel.getByRole("button", { name: "Contents", exact: true }).click({ timeout: 5_000 });
+    await page.locator('[role="dialog"][data-reader-contents]').locator("button", { hasText: "5.2 Recognition" }).click({ timeout: 5_000 });
+    const onSix = await readerOn(page, 6);
+    const afterPage = await storedDocumentSession(
+      page,
+      sid,
+      (v) => v?.locator === 6 && v?.presentation === "focused",
+    );
+    await panel.getByRole("button", { name: "Wide view", exact: true }).click({ timeout: 5_000 });
+    const stored = await storedDocumentSession(
+      page,
+      sid,
+      (v) => v?.locator === 6 && v?.presentation === "workspace",
+    );
+    const wideBefore = await panel.getByRole("button", { name: "Back to side panel", exact: true }).count();
+
+    // Reload the conversation: the document is not open, the chip is offered, never auto-opened.
+    await page.reload();
+    await expect(composerOf(page)).toBeVisible({ timeout: 120_000 });
+    const chip = page.locator("[data-continue-reading-chip]");
+    const chipShown = await expect(chip).toBeVisible({ timeout: 20_000 }).then(() => true).catch(() => false);
+    const chipInfo = chipShown
+      ? await chip.evaluate((el) => ({
+          material_id: el.getAttribute("data-material-id"),
+          page: el.getAttribute("data-page"),
+          text: (el.querySelector("button")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+          bottom: Math.round(el.getBoundingClientRect().bottom),
+        }))
+      : null;
+    const composerTop = await composerOf(page).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    await page.waitForTimeout(1_500);
+    const beforeClick = await panelState(page);
+
+    // One click: the document reopens at that page and size.
+    let clickedAt = 0;
+    if (chipShown) {
+      clickedAt = Date.now();
+      await chip.getByRole("button", { name: /^Continue reading/ }).click({ timeout: 5_000 });
+    }
+    const reopened = await expect(panel).toHaveAttribute("data-open", "true", { timeout: 15_000 }).then(() => true).catch(() => false);
+    const onSixAgain = await readerOn(page, 6, 15_000);
+    const reopenedMs = clickedAt ? Date.now() - clickedAt : null;
+    const wideAfter = await panel.getByRole("button", { name: "Back to side panel", exact: true }).count();
+    const chipGone = await expect(chip).toHaveCount(0, { timeout: 5_000 }).then(() => true).catch(() => false);
+
+    // A user close clears the record: the next reload offers nothing.
+    await panel.getByRole("button", { name: "Close tab", exact: true }).first().click({ timeout: 5_000 }).catch(() => undefined);
+    const cleared = await storedDocumentSession(page, sid, (v) => v === null);
+    await page.reload();
+    await expect(composerOf(page)).toBeVisible({ timeout: 120_000 });
+    await page.waitForTimeout(3_000);
+    const chipAfterClose = await chip.count();
+
+    const preconditions = {
+      agent_target_emitted: Boolean(target),
+      agent_jump_not_stored: agentOnly.reached,
+      user_moved_to_page_6: onSix.ok,
+    };
+    const result = {
+      preconditions,
+      valid: Object.values(preconditions).every(Boolean),
+      stored_after_page: afterPage.value,
+      stored: stored.value,
+      wide_before_reload: wideBefore === 1,
+      chip: chipInfo,
+      chip_above_composer: chipInfo ? chipInfo.bottom <= composerTop : false,
+      // The panel itself may be open (on Activity, as the browser remembered it); no document stage is.
+      not_auto_opened: !beforeClick.hasDocument,
+      panel_open_before_click: beforeClick.open,
+      reopened,
+      reader_header_after: onSixAgain.header.text,
+      reader_on_page_6: onSixAgain.ok,
+      wide_after_click: wideAfter === 1,
+      chip_gone_after_click: chipGone,
+      click_to_reader_on_page_ms: reopenedMs,
+      cleared_by_close: cleared.reached,
+      chip_after_close_and_reload: chipAfterClose,
+      session_id: sid,
+    };
+    mergeReport("continue_reading", {
+      ...result,
+      ok:
+        result.valid &&
+        afterPage.reached &&
+        stored.reached &&
+        stored.value?.material_id === target?.material_id &&
+        result.wide_before_reload &&
+        chipShown &&
+        chipInfo?.material_id === target?.material_id &&
+        chipInfo?.page === "14" &&
+        /Continue reading .* · p\. 14$/.test(chipInfo?.text ?? "") &&
+        result.chip_above_composer &&
+        result.not_auto_opened &&
+        reopened &&
+        result.reader_on_page_6 &&
+        onSixAgain.header.text === "p. 14 · 6 / 6" &&
+        result.wide_after_click &&
+        chipGone &&
+        result.cleared_by_close &&
+        chipAfterClose === 0,
+    });
+  });
+
+  test("C2b. continue reading after the user scrolled: the page they stopped on, never the agent's (slice C)", async ({ page }) => {
+    test.setTimeout(300_000);
+    await newChat(page);
+    const turn = await runTurn(page, "reader-panel", { attach: PDF_NAV, turn: 1 });
+    await settledMeasure(page, "panel", 2);
+    const sid = turn.session_id;
+    const panel = page.locator(".dt-viewer-panel");
+    const target = turn.actions.find((a) => a.is_target);
+
+    // The user takes over with the wheel and reads on, past the agent's page 2.
+    const tookOver = await userScrollPanel(page, 2, 700);
+    const box = (await measureSurface(page, "panel", 2)).scroller?.rect;
+    if (box) {
+      await page.mouse.move(box.x + box.w / 2, box.y + box.h / 2);
+      for (let i = 0; i < 2; i += 1) {
+        await page.mouse.wheel(0, 700);
+        await page.waitForTimeout(250);
+      }
+    }
+    await page.waitForTimeout(1_500);
+    const header = await readerHeader(page);
+    const shares = await unitShares(page);
+    const left = header.pdf ?? 0;
+    const stored = await storedDocumentSession(page, sid, (v) => v?.locator === left && left > 0);
+    const printed = NAV_CONTENTS[left - 1]?.printed ?? "";
+
+    await page.reload();
+    await expect(composerOf(page)).toBeVisible({ timeout: 120_000 });
+    const chip = page.locator("[data-continue-reading-chip]");
+    const chipShown = await expect(chip).toBeVisible({ timeout: 20_000 }).then(() => true).catch(() => false);
+    const chipInfo = chipShown
+      ? await chip.evaluate((el) => ({
+          material_id: el.getAttribute("data-material-id"),
+          page: el.getAttribute("data-page"),
+          text: (el.querySelector("button")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+        }))
+      : null;
+    if (chipShown) await chip.getByRole("button", { name: /^Continue reading/ }).click({ timeout: 5_000 });
+    const reopened = await expect(panel).toHaveAttribute("data-open", "true", { timeout: 15_000 }).then(() => true).catch(() => false);
+    const back = await readerOn(page, left, 15_000);
+
+    const preconditions = {
+      agent_target_emitted: Boolean(target),
+      user_took_over: tookOver,
+      moved_past_the_agent_page: left > 2,
+    };
+    mergeReport("continue_reading_scrolled", {
+      preconditions,
+      valid: Object.values(preconditions).every(Boolean),
+      header_when_left: header.text,
+      shares_when_left: shares,
+      stored: stored.value,
+      chip: chipInfo,
+      reopened,
+      reader_header_after: back.header.text,
+      reader_on_left_page: back.ok,
+      session_id: sid,
+      ok:
+        Object.values(preconditions).every(Boolean) &&
+        stored.reached &&
+        stored.value?.material_id === target?.material_id &&
+        stored.value?.presentation === "focused" &&
+        (shares[String(left)] ?? 0) >= 0.3 &&
+        chipShown &&
+        chipInfo?.page === printed &&
+        chipInfo?.text === `Continue reading memory_textbook_navigable · p. ${printed}` &&
+        reopened &&
+        back.ok &&
+        back.header.printed === printed,
+    });
+  });
+
+  test("C3. evidence in this conversation: the turn's targets with the measured receipt state, and a row opens on its passage (slice C)", async ({ page }) => {
+    test.setTimeout(600_000);
+    const tracker = new Tracker("evidence");
+    const anchorRequests: string[] = [];
+    page.on("request", (req) => {
+      if (/\/api\/reading\/anchors\//.test(req.url())) anchorRequests.push(req.url().replace(/^https?:\/\/[^/]+/, ""));
+    });
+    await newChat(page);
+    // Three turns while the document loads: two passages seen on cards, then a bare jump (no passage, no receipt).
+    const measured = new Map<string, DomState[]>();
+    const note = (id: string, state: DomState | null) => {
+      if (state) measured.set(id, [...(measured.get(id) ?? []), state]);
+    };
+    const first = await tracker.run(page, "reader-peek", { attach: PDF_NAV, turn: 1 }, { counts: false });
+    const second = await tracker.run(page, "reader-page3-peek", { turn: 2 }, { counts: false });
+    const third = await tracker.run(page, "reader-bare", { turn: 3 }, { counts: false });
+    const t1 = first.turn.actions.find((a) => a.is_target);
+    const t2 = second.turn.actions.find((a) => a.is_target);
+    const bare = third.turn.actions.find((a) => a.reader_action === "goto" && !a.is_target);
+    for (const rec of [...first.records, ...second.records]) {
+      note(rec.target_id, rec.peek?.state ?? null);
+      note(rec.target_id, rec.panel?.state ?? null);
+    }
+
+    // From here the PDF bytes fail (as in 12c); the page reloads, so the old cards fail too,
+    // and a heading is marked on a card that cannot draw.
+    const aborted: string[] = [];
+    await page.route(BYTES_RE, async (route) => {
+      aborted.push(route.request().url().replace(/^https?:\/\/[^/]+/, ""));
+      await route.abort("failed");
+    });
+    await page.reload();
+    await expect(composerOf(page)).toBeVisible({ timeout: 120_000 });
+    const reloadedAt = Date.now();
+    if (t1 && t2) {
+      const after = await tracker.reloaded(
+        page,
+        [{ index: 0, target: t1 }, { index: 1, target: t2 }],
+        reloadedAt,
+      );
+      note(t1.target_id, after[0]?.state ?? null);
+      note(t2.target_id, after[1]?.state ?? null);
+    }
+    const fourth = await tracker.run(page, "reader-heading", { turn: 4 }, { counts: false });
+    const t4 = fourth.turn.actions.find((a) => a.is_target);
+    for (const rec of fourth.records) note(rec.target_id, rec.peek?.state ?? null);
+    await page.unroute(BYTES_RE);
+    const sid = fourth.turn.session_id;
+
+    // What the harness measured, and what the server stored, for each passage.
+    const server = (await fetchReceipts(page, API, sid)).rows ?? [];
+    const serverSeen = (id: string) => {
+      const rows = server.filter((r) => r.target_id === id);
+      return rows.length === 0 ? "unconfirmed" : rows.some((r) => r.ever_visible || r.state === "visible") ? "seen" : "not_seen";
+    };
+    const harnessSeen = (id: string) => {
+      const states = measured.get(id) ?? [];
+      return states.length === 0 ? "unconfirmed" : states.includes("visible") ? "seen" : "not_seen";
+    };
+    // Newest first: the heading (turn 4), the bare page (turn 3), the page-3 passage, the page-2 passage.
+    const expected = [
+      { what: "heading", id: t4?.target_id ?? "", page: 2 },
+      { what: "bare page", id: bare?.target_id ?? "", page: 2 },
+      { what: "page 3 passage", id: t2?.target_id ?? "", page: 3 },
+      { what: "page 2 passage", id: t1?.target_id ?? "", page: 2 },
+    ];
+
+    // The Activity panel, opened from the chat header.
+    const panel = page.locator(".dt-viewer-panel");
+    await page.getByRole("button", { name: "Activity", exact: true }).first().click({ timeout: 5_000 });
+    await expect(panel).toHaveAttribute("data-open", "true", { timeout: 10_000 }).catch(() => undefined);
+    const readRows = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll(".dt-viewer-panel [data-evidence-seen]")).map((el) => ({
+          seen: el.getAttribute("data-evidence-seen") ?? "",
+          text: (el.closest("li")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+        })),
+      );
+    let rows = await readRows();
+    await expect
+      .poll(async () => {
+        rows = await readRows();
+        return rows.length === expected.length && rows.every((r, i) => r.seen === harnessSeen(expected[i].id));
+      }, { timeout: 20_000, intervals: [250, 500, 1_000] })
+      .toBe(true)
+      .catch(() => undefined);
+    const listShown = rows.map((r) => ({ ...r }));
+
+    // Open rows: each lands on its page, the passage drawn and visible (the harness's own judgment).
+    const rowButton = (i: number) =>
+      panel.locator("li", { has: page.locator("[data-evidence-seen]") }).nth(i).getByRole("button").first();
+    const toActivity = async () => {
+      await panel.getByRole("button", { name: "Activity", exact: true }).first().click({ timeout: 5_000 });
+      await expect(panel.locator("[data-evidence-seen]").first()).toBeVisible({ timeout: 10_000 });
+    };
+    const opens: Array<Record<string, unknown>> = [];
+    for (const index of [2, 3, 0, 1]) {
+      const want = expected[index];
+      const requestsBefore = anchorRequests.length;
+      const clickedAt = Date.now();
+      await rowButton(index).click({ timeout: 5_000 });
+      const reader = await readerOn(page, want.page, 15_000);
+      const anchored = want.what !== "bare page";
+      const judged = anchored
+        ? await judgeTarget(page, "panel", want.page, -1, want.id, { arrivedAt: clickedAt })
+        : null;
+      opens.push({
+        row: index,
+        what: want.what,
+        page: want.page,
+        header: reader.header.text,
+        on_page: reader.ok,
+        resolver_requests: anchorRequests.slice(requestsBefore),
+        state: judged?.state ?? null,
+        visible: judged?.result.visible ?? null,
+        spans: judged?.result.measure.spans.length ?? null,
+        evidence: judged?.result.evidence ?? null,
+        ok:
+          reader.ok &&
+          anchorRequests.length > requestsBefore &&
+          anchorRequests.slice(requestsBefore).every((u) => u.includes("%23")) &&
+          (anchored ? judged?.state === "visible" && judged.result.visible && judged.result.measure.spans.length > 0 : true),
+      });
+      await toActivity();
+    }
+    // Observed, not asserted: the list as the Activity view mounts again (receipts are read again
+    // on each mount), then once it settles, after the user has looked at the failed heading.
+    const remount = await readRows();
+    let afterOpen = remount;
+    await expect
+      .poll(async () => {
+        afterOpen = await readRows();
+        return afterOpen.some((r) => r.seen !== "unconfirmed");
+      }, { timeout: 10_000, intervals: [100, 250, 500] })
+      .toBe(true)
+      .catch(() => undefined);
+
+    const preconditions = {
+      targets_emitted: Boolean(t1 && t2 && t4 && bare),
+      bytes_aborted: aborted.length > 0,
+      heading_card_failed: fourth.records[0]?.peek?.state === "failed",
+      four_rows_expected: expected.every((e) => e.id !== ""),
+    };
+    const states = expected.map((e) => ({ what: e.what, harness: harnessSeen(e.id), server: serverSeen(e.id), measured: measured.get(e.id) ?? [] }));
+    // Each row names its page (printed, with the PDF page) and kind, newest first.
+    const textOk = [
+      /p\. 12 \(PDF 2\) · Heading · 4\.1 Episodic Memory/,
+      /p\. 12 \(PDF 2\)Unconfirmed$/,
+      /p\. 13 \(PDF 3\) · Definition · 4\.2 Semantic Memory/,
+      /p\. 12 \(PDF 2\) · Definition · 4\.1 Episodic Memory/,
+    ].map((re, i) => re.test(listShown[i]?.text ?? ""));
+    mergeReport("evidence", {
+      preconditions,
+      valid: Object.values(preconditions).every(Boolean),
+      session_id: sid,
+      rows: listShown,
+      states,
+      row_text_ok: textOk,
+      opens,
+      list_on_remount: remount,
+      after_open: afterOpen,
+      anchor_requests: anchorRequests,
+      ok:
+        Object.values(preconditions).every(Boolean) &&
+        listShown.length === 4 &&
+        textOk.every(Boolean) &&
+        states.every((s, i) => s.harness === s.server && listShown[i]?.seen === s.harness) &&
+        // All three states are on screen, so each label is exercised.
+        new Set(listShown.map((r) => r.seen)).size === 3 &&
+        opens.length === 4 &&
+        opens.every((o) => o.ok === true),
+    });
+  });
+
   test("13. aggregate (and LD_HARNESS_ASSERT)", async () => {
     const report = readReport();
     const explicit = (report.explicit ?? {}) as { records?: TargetRecord[] };
@@ -2416,6 +3107,13 @@ test.describe("living document receipts harness (fixture)", () => {
       },
       paragraph_peek: tallParagraph.peek ?? null,
       same_passage: { valid: samePassage.valid ?? "not_run", ok: samePassage.ok ?? "not_run" },
+      // Slice C (continuity): cases C1, C1b, C2, C3.
+      slice_c: Object.fromEntries(
+        (["contents", "page_box", "continue_reading", "continue_reading_scrolled", "evidence"] as const).map((k) => {
+          const v = (report[k] ?? {}) as { valid?: boolean; ok?: boolean };
+          return [k, { valid: v.valid ?? "not_run", ok: v.ok ?? "not_run" }];
+        }),
+      ),
       page_errors: errors.slice(0, 20),
     };
     report.aggregate = aggregate;
@@ -2478,6 +3176,18 @@ test.describe("living document receipts harness (fixture)", () => {
     };
     for (const [key, what] of Object.entries(askCases)) {
       expect.soft(aggregate.ask_about_this[key], `criterion 10 (${key}): ${what}`).toBe(true);
+    }
+    // Slice C, acceptance (C): the four browser cases.
+    const sliceC: Record<string, string> = {
+      contents: "C1: a contents entry takes the reader to its page, the current entry is marked, follow stops (the agent's next target is held)",
+      page_box: "C1b: a printed number and a #PDF page each land on the right page; a repeated printed number offers both; out of range and junk move nothing",
+      continue_reading: "C2: after a reload the chip shows the page the user left, one click reopens the document at that page and size, a close clears it",
+      continue_reading_scrolled: "C2b: after the user scrolled on past the agent's page, the chip offers the page they stopped on and a click reopens it there",
+      evidence: "C3: the evidence list shows the turn's targets with the receipt state the harness measured, and opening a row lands on the passage, visible",
+    };
+    for (const [key, what] of Object.entries(sliceC)) {
+      expect.soft(aggregate.slice_c[key as keyof typeof aggregate.slice_c].valid, `slice C (${key}) reached its preconditions`).toBe(true);
+      expect.soft(aggregate.slice_c[key as keyof typeof aggregate.slice_c].ok, `slice C (${key}): ${what}`).toBe(true);
     }
   });
 });

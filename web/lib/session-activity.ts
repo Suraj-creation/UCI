@@ -14,6 +14,7 @@ import type {
   MessageRequestSnapshot,
 } from "@/features/chat/ChatStateAdapter";
 import type { StreamEvent } from "@/features/chat/model/protocol";
+import { toolResultPayload } from "@/lib/tool-event";
 
 /** Artifact URLs are `/files/outputs/<path under the data root>`. */
 const OUTPUTS_URL_PREFIX = "/files/outputs/";
@@ -67,6 +68,10 @@ export interface SessionActivity {
    *  Split out from uploads so a session's output is one collected list
    *  instead of something you scroll the transcript to find again. */
   artifacts: AttachmentWithOrigin[];
+  /** The conversation's `tool_result` events that name a reader target
+   *  (`target_id`), oldest first and unparsed: the lazy Activity panel folds
+   *  them into its evidence list, so that derivation stays out of this chunk. */
+  readerResults: StreamEvent[];
   isEmpty: boolean;
 }
 
@@ -88,9 +93,16 @@ export function buildSessionActivity(
   const memoryKinds = new Set<"summary" | "profile">();
   const attachments: AttachmentWithOrigin[] = [];
   const artifacts: AttachmentWithOrigin[] = [];
+  const readerResults: StreamEvent[] = [];
 
   messages.forEach((msg, idx) => {
     msg.events?.forEach((event: StreamEvent) => {
+      if (event.type === "tool_result") {
+        if (typeof toolResultPayload(event.metadata, "target_id") === "string") {
+          readerResults.push(event);
+        }
+        return;
+      }
       if (event.type !== "tool_call") return;
       const name =
         String((event.metadata as { tool?: string } | undefined)?.tool || "") ||
@@ -164,6 +176,7 @@ export function buildSessionActivity(
     space,
     attachments,
     artifacts,
+    readerResults,
     isEmpty,
   };
 }

@@ -97,6 +97,16 @@ export interface DocumentSessionState {
    * user made before minimising.
    */
   followBeforeHide: boolean;
+  /**
+   * The page the user put the open document on themselves (scrolling, a page
+   * jump, an open at a page): where the conversation is resumed to. Set only
+   * by user acts, never by an agent action, so an agent jump never reaches
+   * what is stored. `revision` is the material's, null until the reader
+   * reports it. It belongs to `materialId`; another document ignores it.
+   */
+  userPage: { materialId: string; locator: number; revision: number | null } | null;
+  /** The size the user chose (their own size choice or open), for the same purpose. */
+  userPresentation: "focused" | "workspace" | "minimized" | null;
 }
 
 export type DocumentSessionAction =
@@ -116,6 +126,12 @@ export type DocumentSessionAction =
   | { type: "present"; presentation: DocumentPresentation }
   /** The user scrolled or zoomed the open document themselves. */
   | { type: "user_navigated" }
+  /**
+   * The reader shows this page of the material (any move, the agent's
+   * included): only while the user is in control (follow off) is it their
+   * page. The material's revision is recorded either way.
+   */
+  | { type: "viewed"; materialId: string; locator: number; revision: number | null }
   /** The user asked to follow the agent again. */
   | { type: "resume_follow" }
   /** The session carried across the first-session remount (`carryDocumentSession`). */
@@ -136,6 +152,8 @@ export const INITIAL_DOCUMENT_SESSION: DocumentSessionState = {
   userHidden: false,
   heldCount: 0,
   followBeforeHide: false,
+  userPage: null,
+  userPresentation: null,
 };
 
 /** Presentations that show the document in the side panel. */
@@ -342,6 +360,18 @@ export function documentSessionReducer(
           pendingPresentation: null,
           userHidden: false,
           heldCount: 0,
+          // Opening is the user's own act: the page they opened at is theirs.
+          userPage: action.target
+            ? {
+                materialId: action.materialId,
+                locator: action.target.locator,
+                revision:
+                  state.userPage?.materialId === action.materialId
+                    ? state.userPage.revision
+                    : null,
+              }
+            : state.userPage,
+          userPresentation: action.presentation,
         },
         action.presentation,
       );
@@ -364,6 +394,7 @@ export function documentSessionReducer(
           {
             ...state,
             pendingPresentation: null,
+            userPresentation: "minimized",
             follow: false,
             userHidden: true,
             // A second minimise (already hidden) keeps what the first saw.
@@ -385,6 +416,9 @@ export function documentSessionReducer(
           ...(state.userHidden && !state.pending
             ? { follow: state.followBeforeHide }
             : {}),
+          ...(isPanelPresentation(action.presentation)
+            ? { userPresentation: action.presentation }
+            : {}),
         },
         action.presentation,
       );
@@ -392,6 +426,30 @@ export function documentSessionReducer(
       return state.follow && state.materialId
         ? { ...state, follow: false }
         : state;
+    case "viewed": {
+      if (action.materialId !== state.materialId || action.locator < 1) return state;
+      const known =
+        state.userPage?.materialId === action.materialId ? state.userPage : null;
+      // Following, the page on screen is the agent's: only the revision of a
+      // page the user already owns is learned from it.
+      if (state.follow) {
+        return known && known.revision !== action.revision
+          ? { ...state, userPage: { ...known, revision: action.revision } }
+          : state;
+      }
+      return known &&
+        known.locator === action.locator &&
+        known.revision === action.revision
+        ? state
+        : {
+            ...state,
+            userPage: {
+              materialId: action.materialId,
+              locator: action.locator,
+              revision: action.revision,
+            },
+          };
+    }
     case "resume_follow": {
       if (!state.materialId) return state;
       const seq = state.seq + 1;
