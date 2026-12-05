@@ -4,6 +4,10 @@
 
 Coordinator protocols, memory/Redis implementations, settings, recovery and TurnEventJournal separate live cross-worker coordination from durable session storage. Leases establish execution ownership; commands route cancellation/user replies to that owner.
 
+The optional session reload checkpoint reads the start of one live turn through
+`read_event_prefix`. Memory slices the event list and Redis limits `XRANGE` with
+`COUNT`. This read leaves coordinator and durable journal state untouched.
+
 ## Key files
 
 Every eligible source/resource file in this boundary is listed below; nested prompt and skill assets are intentionally retained.
@@ -67,6 +71,7 @@ Observed direct importing consumers in the analyzed platform/domain scope: [deep
 
 - Journal publication is live-first with buffered durable writes; it is incorrect to promise every live frame is synchronously persisted. Terminal flushing makes pending events durable before terminal transition. [deeptutor/runtime/coordination/journal.py:TurnEventJournal]
 - Recovery reconciles durable active turns against missing/expired ownership. Memory and Redis backends satisfy the same coordinator protocol but have different deployment lifetimes.
+- Owner-loss recovery timestamps the retryable error and terminal `done` before publishing them. A browser following the shared stream can stop the running indicator and offer Retry, and durable replay uses the same event timestamps.
 
 ## Side Effects
 

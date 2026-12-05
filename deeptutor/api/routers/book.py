@@ -9,6 +9,7 @@ create / confirm / compile / read / delete + a per-book event stream.
 from __future__ import annotations
 
 import asyncio
+from contextlib import ExitStack
 import hashlib
 import logging
 import time
@@ -41,6 +42,7 @@ from deeptutor.multi_user.book_access import (
 from deeptutor.multi_user.context import get_current_user
 from deeptutor.multi_user.identity import remove_book_permission_overrides
 from deeptutor.runtime.stream_bus import StreamBus
+from deeptutor.services.responsibility.arbitration import CONTROL, ControlBusy
 
 router = APIRouter()
 ws_router = APIRouter()
@@ -794,12 +796,21 @@ async def get_page(book_id: str, page_id: str) -> dict[str, Any]:
 @router.delete("/books/{book_id}")
 async def delete_book(book_id: str) -> dict[str, Any]:
     resolved = _resolve_book_or_404(book_id, delete=True)
-    engine = resolved.engine
-    ok = engine.delete_book(book_id)
-    if not ok:
-        raise HTTPException(status_code=404, detail="Book not found")
-    if get_current_user().is_admin:
-        affected = remove_book_permission_overrides(book_id)
+    # Auth already holds workspace activity. Refuse contention before the
+    # first deletion effect, and keep the native ACL update inside the cut.
+    admin = get_current_user().is_admin
+    affected = []
+    with ExitStack() as stack:
+        if admin:
+            try:
+                stack.enter_context(CONTROL.source_update(blocking=False))
+            except ControlBusy:
+                raise HTTPException(status_code=503, detail="Book permissions are busy.") from None
+        if not resolved.engine.delete_book(book_id):
+            raise HTTPException(status_code=404, detail="Book not found")
+        if admin:
+            affected = remove_book_permission_overrides(book_id)
+    if admin:
         log_admin_action(
             "book_delete",
             summary={"book_id": book_id, "acl_users_cleaned": len(affected)},

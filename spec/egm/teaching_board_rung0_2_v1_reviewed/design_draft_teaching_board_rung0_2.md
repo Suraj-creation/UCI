@@ -4,7 +4,7 @@
 * **Status:** Draft. Not approved. No implementation, dependency, provider, model or runtime change is authorized by this document. Section-by-section owner approval gates were not run (the owner asked for one end-to-end pass); the owner's approval gate before any implementation remains open.
 * **Date:** 2026-11-05
 * **Branch and baseline:** `teaching-environment`, HEAD `d29ff1789` (identical to `explainer` and `main`; only untracked files differ)
-* **Predecessors:** [concepts_brief_teaching_environment.md](concepts_brief_teaching_environment.md) (revised brainstorm), [pre-review draft](concepts_brief_teaching_environment_v0_pre_review.md), [six-reviewer synthesis](goldfish_raw/teaching_environment_brainstorm_synthesis.md) (S01 to S26), [Conversational Explainer brief](concepts_brief.md) (unchanged). `spec/egm/design_draft.md` belongs to the earlier lesson work and is not touched.
+* **Predecessors:** [concepts_brief_teaching_environment.md](concepts_brief_teaching_environment.md) (revised brainstorm), [pre-review draft](concepts_brief_teaching_environment_v0_pre_review.md), [six-reviewer synthesis](goldfish_raw/teaching_environment_brainstorm_synthesis.md) (S01 to S26), [Conversational Explainer brief](concepts_brief.md) (unchanged). `spec/egm/design_draft_slice1.md` belongs to the earlier lesson work and is not touched.
 * **Supporting files** (all under `spec/egm/teaching_board_rung0_2/`): [adr_lesson_figures.md](teaching_board_rung0_2/adr_lesson_figures.md), [experiment_protocol.md](teaching_board_rung0_2/experiment_protocol.md), [acceptance_spec.md](teaching_board_rung0_2/acceptance_spec.md), [interruption_walkthrough.md](teaching_board_rung0_2/interruption_walkthrough.md), [traceability.md](teaching_board_rung0_2/traceability.md), [owner_decisions.md](teaching_board_rung0_2/owner_decisions.md), [review_brief.md](teaching_board_rung0_2/review_brief.md). Recon evidence: `spec/egm/research/rung0-2-design/recon_backend.md`, `recon_frontend.md`, `recon_eval_and_specs.md`.
 
 **Labels.** **[V]** re-read by the author at this HEAD. **[V\*]** reported by a recon agent that read the code at this HEAD; not re-read by the author. **[X]** external evidence. **[P]** proposed design. **[U]** unverified assumption. **[H]** product hypothesis. Recon reports found several stale file names and docs in the earlier research; where source and documents disagree, source wins and the conflict is stated.
@@ -264,7 +264,7 @@ Enforceable specifications, with test or measurement for each, are in [acceptanc
 ## Additional Resources
 
 * Evidence: `spec/egm/research/rung0-2-design/`, `spec/egm/research/teaching-environment/`.
-* Existing evaluation instruments: the 0/1/2 content rubric and blind pairwise protocol with Cohen's kappa (`spec/egm/design_draft.md:660-670` **[V\*]**), the routing dataset including a backpropagation prompt, the usage ledger **[V\*]** (`recon_eval_and_specs.md`).
+* Existing evaluation instruments: the 0/1/2 content rubric and blind pairwise protocol with Cohen's kappa (`spec/egm/design_draft_slice1.md:660-670` **[V\*]**), the routing dataset including a backpropagation prompt, the usage ledger **[V\*]** (`recon_eval_and_specs.md`).
 * No-cost scripted turn fixtures: `deeptutor/testing/turn_fixture.py`, `web/scripts/e2e-fixture-stack.mjs --explainer`, `web/tests/e2e/fixtures/explainer-server.py` **[V\*]**.
 
 ## Future Improvements

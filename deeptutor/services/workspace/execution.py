@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path, PurePosixPath
+import re
 
 
 def logicalize_workspace_text(value: str, workspace_root: str | Path | None) -> str:
@@ -12,6 +13,18 @@ def logicalize_workspace_text(value: str, workspace_root: str | Path | None) -> 
     if not workspace_root:
         return text
     root = Path(workspace_root).expanduser().resolve()
+    if os.name == "nt":
+        root_pattern = re.escape(root.as_posix()).replace("/", r"[\\/]")
+        # Tracebacks quote paths with spaces. Unquoted output ends at whitespace.
+        pattern = rf"""(["']){root_pattern}[\\/]([^\r\n]*?)\1|{root_pattern}[\\/]([^\s"'<>|]*)"""
+
+        def relative(match: re.Match[str]) -> str:
+            quote, quoted, bare = match.groups()
+            if quote:
+                return quote + quoted.replace("\\", "/") + quote
+            return bare.replace("\\", "/")
+
+        text = re.sub(pattern, relative, text, flags=re.IGNORECASE)
     prefixes = {str(root), root.as_posix()}
     # A Windows subprocess can report either slash spelling regardless of the
     # spelling Python used to construct the path.

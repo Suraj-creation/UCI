@@ -13,7 +13,6 @@ import {
   type CoWriterDocumentSummary,
 } from "@/lib/co-writer-api";
 import { notifyCoWriterChanged } from "@/lib/co-writer-events";
-import { CO_WRITER_SAMPLE_TEMPLATE } from "./sampleTemplate";
 import Tooltip from "@/shared/ui/Tooltip";
 
 function relativeTime(seconds: number): string {
@@ -67,9 +66,10 @@ export default function CoWriterHomePage() {
       setCreating(true);
       setError("");
       try {
-        const document = await createCoWriterDocument({
-          content: withTemplate ? CO_WRITER_SAMPLE_TEMPLATE : "",
-        });
+        const content = withTemplate
+          ? (await import("./sampleTemplate")).CO_WRITER_SAMPLE_TEMPLATE
+          : "";
+        const document = await createCoWriterDocument({ content });
         notifyCoWriterChanged();
         router.push(`/co-writer/${document.id}`);
       } catch (err) {
@@ -117,19 +117,19 @@ export default function CoWriterHomePage() {
   );
 
   const renderEmpty = () => (
-    <div className="flex min-h-[360px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] px-8 text-center">
+    <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-border bg-card px-5 py-8 text-center sm:min-h-[360px]">
       <PenLine
         size={30}
         strokeWidth={1.5}
         className="mb-3 text-[var(--muted-foreground)]"
       />
-      <p className="text-[14px] font-medium text-[var(--foreground)]">
+      <p className="font-serif text-xl font-semibold tracking-tight text-foreground">
         {t("No drafts yet")}
       </p>
       <p className="mt-1.5 max-w-sm text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
         {t("Start a new markdown draft to begin writing.")}
       </p>
-      <div className="mt-4 flex items-center gap-2">
+      <div className="mt-5 flex w-full flex-wrap items-center justify-center gap-2 [&>button]:min-h-11">
         <button
           type="button"
           onClick={() => handleCreate(false)}
@@ -185,8 +185,8 @@ export default function CoWriterHomePage() {
         <PageHeader
           title={t("Co-Writer")}
           description={t("Manage your markdown drafts and projects.")}
-          action={
-          <div className="flex shrink-0 items-center gap-2">
+          action={documents.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => importInputRef.current?.click()}
@@ -223,7 +223,7 @@ export default function CoWriterHomePage() {
               {t("New draft")}
             </button>
           </div>
-          }
+          )}
         />
 
         {error ? (

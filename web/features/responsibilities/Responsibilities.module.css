@@ -1,0 +1,38 @@
+.list {
+  container-type: inline-size;
+}
+
+.columns {
+  display: none;
+}
+
+.row {
+  display: grid;
+  grid-template: "title arrow" auto "facts arrow" auto / minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .375rem .75rem;
+}
+
+.title { grid-area: title; }
+.facts {
+  grid-area: facts;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .375rem .75rem;
+}
+.arrow { grid-area: arrow; }
+.date { font-variant-numeric: tabular-nums; }
+
+@container (min-width: 42rem) {
+  .row, .columns {
+    display: grid;
+    grid-template: "title state date arrow" auto / minmax(0, 1fr) minmax(11rem, .6fr) minmax(6.5rem, .3fr) 1rem;
+    align-items: center;
+    column-gap: 1rem;
+  }
+  .facts { display: contents; }
+  .state { grid-area: state; justify-self: start; }
+  .date { grid-area: date; }
+  .dateLabel { display: none; }
+}

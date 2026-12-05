@@ -1,12 +1,12 @@
 "use client";
 
-import { PageHeader, PAGE_SECTION_TITLE_CLASS, pageGridClass } from '@/components/layout/FeaturePage'
+import { PageHeader } from '@/components/layout/FeaturePage'
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useCapabilityFilter } from "@/features/capabilities/useCapabilityCatalog";
 import {
-  ArrowUpRight,
+  ChevronRight,
   BookOpen,
   Brain,
   ClipboardList,
@@ -65,8 +65,6 @@ interface DashboardItem {
    * together with ``load`` for a tile that has nothing to count.
    */
   unit?: Lang;
-  /** Icon-tile accent — full class strings so Tailwind keeps them. */
-  tile: string;
   /**
    * Live count for the tile. Optional: a surface with no countable rows (an
    * ephemeral room, say) renders as title + blurb instead of showing a
@@ -103,7 +101,6 @@ const GROUPS: DashboardGroup[] = [
           en: "Review and reopen previous conversations.",
         },
         unit: { zh: "段对话", en: "conversations" },
-        tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
         load: async () => (await listSessions(200, 0, { force: true })).length,
       },
       {
@@ -116,7 +113,6 @@ const GROUPS: DashboardGroup[] = [
           en: "Organize saved outputs from chat, research, Co-Writer, and more.",
         },
         unit: { zh: "个笔记本", en: "notebooks" },
-        tile: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
         load: async () => (await listNotebooks()).length,
       },
       {
@@ -125,7 +121,6 @@ const GROUPS: DashboardGroup[] = [
         icon: NotebookPen,
         title: { zh: "学习日志", en: "Learning journal" },
         blurb: { zh: "查看当前目标、上次会话交接和已确认的学习记录。", en: "Inspect your mission, session handoff and confirmed records." },
-        tile: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
       },
       {
         key: "question_bank",
@@ -137,7 +132,6 @@ const GROUPS: DashboardGroup[] = [
           en: "Review and organize quiz questions across sessions.",
         },
         unit: { zh: "道题", en: "questions" },
-        tile: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
         load: async () => (await listNotebookEntries({ limit: 1 })).total,
       },
       {
@@ -150,7 +144,6 @@ const GROUPS: DashboardGroup[] = [
           en: "Manage knowledge bases and retrieval engines.",
         },
         unit: { zh: "个知识库", en: "knowledge bases" },
-        tile: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
         load: async () => (await listKnowledgeBases({ library: true })).length,
       },
     ],
@@ -168,7 +161,6 @@ const GROUPS: DashboardGroup[] = [
           en: "Behavior presets you can apply per chat turn.",
         },
         unit: { zh: "个预设", en: "personas" },
-        tile: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
         load: async () => (await listPersonas()).length,
       },
       {
@@ -181,7 +173,6 @@ const GROUPS: DashboardGroup[] = [
           en: "Capability playbooks the model reads on demand.",
         },
         unit: { zh: "个技能", en: "skills" },
-        tile: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
         load: async () => (await listSkills()).length,
       },
       {
@@ -194,7 +185,6 @@ const GROUPS: DashboardGroup[] = [
           en: "Connect hosted MCP services and bring their tools into chat.",
         },
         unit: { zh: "个服务", en: "services" },
-        tile: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
         // The account's own servers only: the deployment's are shown on the page
         // but are not this reader's to count.
         load: async () =>
@@ -210,7 +200,6 @@ const GROUPS: DashboardGroup[] = [
           en: "Command-line tools from the CLI-Anything catalog, callable from chat.",
         },
         unit: { zh: "个应用", en: "apps" },
-        tile: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
         // What this reader can actually use, not what the deployment installed:
         // an app they were not granted is visible on the page but is not theirs.
         load: async () =>
@@ -226,7 +215,6 @@ const GROUPS: DashboardGroup[] = [
           zh: "查看与整理导师记住的偏好和学习经历。",
           en: "Review what your tutor remembers about you.",
         },
-        tile: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
       },
     ],
   },
@@ -242,7 +230,6 @@ const GROUPS: DashboardGroup[] = [
           zh: "双席位咨询练习房间：督导只对受训者耳语。",
           en: "Dual-seat practice room — the supervisor whispers to the trainee only.",
         },
-        tile: "bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400",
         credit: "alanguan73",
         // Served by the out-of-tree psych-academy plugin, not by this repo.
         requiresCapability: "whisper_visitor",
@@ -281,9 +268,9 @@ export function visibleGroups(
 export { GROUPS as DASHBOARD_GROUPS };
 
 export default function SpaceDashboard() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const zh = i18n.language?.toLowerCase().startsWith("zh");
-  const tr = useCallback((l: Lang) => (zh ? l.zh : l.en), [zh]);
+  const tr = useCallback((l: Lang) => (zh ? l.zh : t(l.en, { defaultValue: l.en })), [t, zh]);
 
   const [counts, setCounts] = useState<Partial<Record<DashKey, number>>>({});
 
@@ -317,21 +304,17 @@ export default function SpaceDashboard() {
     <div>
       <PageHeader
         title={tr({ zh: "学习空间", en: "Learning Space" })}
-        description={tr({
-            zh: "你的对话、智能体、笔记与题目，集中在一处 —— 从这里进入。",
-            en: "Your conversations, agents, notebooks, and questions in one place — enter from here.",
-          })}
       />
 
-      <div className="space-y-9">
+      <div className="dt-resource-directory grid items-start gap-x-10 gap-y-8">
         {groups.map(group => (
           <section key={group.label.en}>
-            <h2 className={`mb-3 ${PAGE_SECTION_TITLE_CLASS}`}>
+            <h2 className="mb-2 border-b border-border pb-3 font-serif text-xl font-semibold tracking-tight text-foreground">
               {tr(group.label)}
             </h2>
-            <div className={pageGridClass(2)}>
+            <div className="divide-y divide-border/70">
               {group.items.map(item => (
-                <DashboardCard
+                <DashboardRow
                   key={item.key}
                   item={item}
                   count={counts[item.key]}
@@ -346,69 +329,29 @@ export default function SpaceDashboard() {
   );
 }
 
-function DashboardCard({
-  item,
-  count,
-  tr,
-}: {
+function DashboardRow({ item, count, tr }: {
   item: DashboardItem;
   count: number | undefined;
-  tr: (l: Lang) => string;
+  tr: (label: Lang) => string;
 }) {
   const Icon = item.icon;
-  const loaded = count !== undefined;
-  const formatted = useMemo(
-    () => (loaded ? count.toLocaleString() : ""),
-    [loaded, count]
-  );
-
   return (
     <Link
       href={item.key === "journal" ? scopedUrl(item.href) : item.href}
-      className="group relative flex flex-col rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--foreground)]/20 hover:shadow-[0_6px_20px_-12px_rgba(0,0,0,0.25)]"
+      className="group flex min-h-16 items-center gap-3 px-2 py-3 text-foreground transition-colors hover:bg-muted/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring md:px-3"
     >
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${item.tile}`}
-        >
-          <Icon size={18} strokeWidth={1.7} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[14.5px] font-medium leading-tight tracking-tight text-[var(--foreground)]">
-            {tr(item.title)}
-          </h3>
-          {item.unit ? (
-            <div className="mt-1 flex items-baseline gap-1.5">
-              {loaded ? (
-                <>
-                  <span className="text-[20px] font-semibold leading-none tabular-nums text-[var(--foreground)]">
-                    {formatted}
-                  </span>
-                  <span className="text-[12px] text-[var(--muted-foreground)]">
-                    {tr(item.unit)}
-                  </span>
-                </>
-              ) : (
-                <span className="my-[3px] h-3.5 w-12 animate-pulse rounded bg-[var(--muted)]" />
-              )}
-            </div>
-          ) : null}
-        </div>
-        <ArrowUpRight
-          size={16}
-          className="shrink-0 text-[var(--muted-foreground)]/40 transition-colors group-hover:text-[var(--foreground)]"
-        />
+      <Icon size={19} strokeWidth={1.6} aria-hidden className="shrink-0 text-muted-foreground group-hover:text-foreground" />
+      <div className="min-w-0 flex-1">
+        <h3 className="text-[15px] font-medium leading-snug">{tr(item.title)}</h3>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{tr(item.blurb)}</p>
+        {item.credit && <span className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground"><Github size={12} aria-hidden />{item.credit}</span>}
       </div>
-      <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
-        {tr(item.blurb)}
-      </p>
-      {item.credit ? (
-        <span className="mt-2.5 inline-flex items-center gap-1 self-start text-[11px] leading-none text-[var(--muted-foreground)] opacity-60">
-          <Github size={11} strokeWidth={1.8} aria-hidden />
-          {item.credit}
+      {item.unit && count !== undefined && (
+        <span className="shrink-0 text-sm font-medium tabular-nums text-muted-foreground" aria-label={`${tr(item.title)}, ${count}`}>
+          {count.toLocaleString()}
         </span>
-      ) : null}
+      )}
+      <ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
     </Link>
   );
 }

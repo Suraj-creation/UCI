@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ClipboardCopy, KeyRound, Link2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { fetchAuthStatus } from "@/lib/auth";
 import { copyText } from "@/lib/clipboard";
 import { createSessionHandoff, type SessionHandoff } from "@/lib/session-handoff-api";
+import { normalizeInternalReturnPath } from "@/shared/auth/return-url";
 
-export default function SessionHandoffPage() {
+function SessionHandoffForm() {
   const router = useRouter();
+  const next = normalizeInternalReturnPath(useSearchParams().get("next"), "");
   const { t } = useTranslation();
   const [publicOrigin, setPublicOrigin] = useState("https://");
   const [handoff, setHandoff] = useState<SessionHandoff | null>(null);
@@ -34,14 +36,14 @@ export default function SessionHandoffPage() {
     setError("");
     setCopied(false);
     try {
-      setHandoff(await createSessionHandoff(publicOrigin.trim()));
+      setHandoff(await createSessionHandoff(publicOrigin.trim(), next || undefined));
     } catch (err) {
       setHandoff(null);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
-  }, [publicOrigin]);
+  }, [publicOrigin, next]);
 
   const copy = useCallback(async () => {
     if (!handoff) return;
@@ -102,6 +104,7 @@ export default function SessionHandoffPage() {
                 {loading ? t("Creating…") : t("Create link")}
               </button>
             </div>
+            {next && <p className="text-sm text-[var(--muted-foreground)]">{t("continue.handoffDestination")}</p>}
           </form>
           {error && (
             <p className="mt-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
@@ -135,4 +138,8 @@ export default function SessionHandoffPage() {
       </div>
     </div>
   );
+}
+
+export default function SessionHandoffPage() {
+  return <Suspense fallback={null}><SessionHandoffForm /></Suspense>;
 }

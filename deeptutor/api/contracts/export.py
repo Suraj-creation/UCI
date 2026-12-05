@@ -8,10 +8,16 @@ import json
 from pathlib import Path
 from typing import Any
 
+from fastapi import FastAPI
 from pydantic import BaseModel
 
 from deeptutor.app.contracts import TurnRequest
+from deeptutor.services.responsibility.computer_models import ComputerEnvelope
+from deeptutor.services.responsibility.memory_models import MemoryEnvelope, RecallQuery
+from deeptutor.services.responsibility.occurrence_models import OccurrenceEnvelope
 
+from .effects_protocol import EffectsProtocolDocument
+from .responsibility_protocol import ResponsibilityProtocolDocument
 from .turn_protocol import (
     ErrorEnvelope,
     RuntimeStatus,
@@ -34,6 +40,23 @@ def _merge_model_schema(components: dict[str, Any], model: type[BaseModel]) -> N
     definitions = schema.pop("$defs", {})
     components.update(definitions)
     components[model.__name__] = schema
+
+
+class DeepTutorAPI(FastAPI):
+    """Publish manually read request bodies and SSE-only models in live OpenAPI too."""
+
+    def openapi(self) -> dict[str, Any]:
+        if self.openapi_schema is None:
+            schema = super().openapi()
+            _merge_model_schema(
+                schema.setdefault("components", {}).setdefault("schemas", {}),
+                ResponsibilityProtocolDocument,
+            )
+            _merge_model_schema(schema["components"]["schemas"], EffectsProtocolDocument)
+            _merge_model_schema(schema["components"]["schemas"], OccurrenceEnvelope)
+            for model in (MemoryEnvelope, RecallQuery, ComputerEnvelope):
+                _merge_model_schema(schema["components"]["schemas"], model)
+        return self.openapi_schema
 
 
 def _assert_unique_operation_ids(openapi: dict[str, Any]) -> None:

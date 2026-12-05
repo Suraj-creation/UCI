@@ -23,6 +23,8 @@ Depends on: `@/lib/subagents-api` (`detectSubagents`, `listSubagentConnections`,
 Used by: `app/(utility)/agents/page.tsx` (AgentsHub); `agentGlyph` also by `components/chat/home/{AgentSelector,ComposerInput}.tsx`, `components/space/MyAgentsSection.tsx`, `components/settings/SubagentSettingsEditor.tsx`, `features/chat/messages/ChatMessageList.tsx`, `features/settings/navigation/settings-nav.ts`.
 
 ## Invariants
+
+- Shared-server detection identifies unavailable local runners. The connection picker uses available backends, and existing connection cards remain visible for disconnect even when every backend is unavailable.
 - Backend kind strings (`claude_code`, `codex`, `grok`, `antigravity`, `kimi`, `opencode`, `mimo`, `hermes`, `hermes_remote`, `openclaw`, `deepseek_harness`, `partner`) must stay in sync across `backendLabel`, `agentGlyph`, and backend `deeptutor/services/subagent/registry.py`.
 - `agentGlyph` returns `null` for unknown kinds; callers must fall back (ConnectedAgents falls back to `Cpu` icon).
 - Remote Hermes (`hermes_remote`) connections are submitted without `cwd`.

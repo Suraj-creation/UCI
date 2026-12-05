@@ -11,7 +11,11 @@ from __future__ import annotations
 
 import pytest
 
-from deeptutor.agents._shared.tool_composition import ToolMountFlags, compose_enabled_tools
+from deeptutor.agents._shared.tool_composition import (
+    OwnerToolPolicy,
+    ToolMountFlags,
+    compose_enabled_tools,
+)
 from deeptutor.capabilities import any_exclusive_capability_active
 from deeptutor.capabilities.subagent import (
     SUBAGENT_TOOL_NAMES,
@@ -118,6 +122,7 @@ def test_exclusive_compose_drops_builtins_but_keeps_coexisting_rag() -> None:
     # real KB the capability does not own is searchable and enumerable);
     # other built-ins/toggles stay dropped.
     composed = compose_enabled_tools(
+        owner_policy=OwnerToolPolicy.standard(),
         registry=get_tool_registry(),
         requested_tools=["web_search", "rag"],
         optional_whitelist=["web_search", "rag"],
@@ -140,6 +145,7 @@ def test_exclusive_compose_drops_builtins_but_keeps_coexisting_rag() -> None:
 
 def test_exclusive_compose_pure_subagent_mounts_no_rag() -> None:
     composed = compose_enabled_tools(
+        owner_policy=OwnerToolPolicy.standard(),
         registry=get_tool_registry(),
         requested_tools=["web_search"],
         optional_whitelist=["web_search"],
@@ -259,6 +265,29 @@ async def test_consult_budget_is_authoritative(monkeypatch) -> None:
 async def test_consult_without_spec_is_graceful() -> None:
     res = await ConsultSubagentTool().execute(question="hi")
     assert res.success is False and "no subagent" in res.content.lower()
+
+
+@pytest.mark.asyncio
+async def test_chat_consult_cannot_start_a_local_cli_on_a_shared_server(monkeypatch) -> None:
+    from deeptutor.services import auth
+    from deeptutor.services.subagent import claude_code
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    launches = []
+
+    async def stream_process(cmd, **kwargs):
+        launches.append(cmd)
+        yield "exit", "0"
+
+    monkeypatch.setattr(claude_code, "stream_process_lines", stream_process)
+    result = await ConsultSubagentTool().execute(
+        question="Summarize this note.",
+        _subagent=_spec({"count": 0, "session_id": "saved-session"}),
+    )
+
+    assert result.success is False
+    assert "Not available on a shared server." in result.content
+    assert launches == []
 
 
 @pytest.mark.asyncio

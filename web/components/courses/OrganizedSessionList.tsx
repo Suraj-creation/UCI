@@ -37,6 +37,7 @@ import type { MasteryTopicLabel } from "@/lib/learning-api";
 import type { ReadingCollectionLabel } from "@/lib/reading-workspace-api";
 import type {
   SessionOrganizationPatch,
+  SessionSearchResult,
   SessionSummary,
 } from "@/lib/session-api";
 import { sessionWorkspaceId } from "@/lib/session-api";
@@ -81,13 +82,16 @@ interface OrganizedSessionListProps {
    */
   liveSessionIds?: ReadonlySet<string>;
   emptyLabel?: string;
+  /** History results remain in search order and include their source evidence. */
+  searchQuery?: string;
   nested?: boolean;
-  onSelect: (sessionId: string) => void | Promise<void>;
-  onRename: (sessionId: string, title: string) => void | Promise<void>;
-  onDelete: (sessionId: string) => void | Promise<void>;
+  onSelect: (sessionId: string, session?: SessionSummary) => void | Promise<void>;
+  onRename: (sessionId: string, title: string, session?: SessionSummary) => void | Promise<void>;
+  onDelete: (sessionId: string, session?: SessionSummary) => void | Promise<void>;
   onOrganize: (
     sessionId: string,
     patch: SessionOrganizationPatch,
+    session?: SessionSummary,
   ) => void | Promise<void>;
   /**
    * Hand-arranged order of the top-level entries — conversation ids and group
@@ -106,6 +110,17 @@ interface OrganizedSessionListProps {
 
 const MENU_WIDTH = 240;
 
+function highlightMatch(text: string, query: string) {
+  const escaped = query.replace(/[$.*+?^{}()|[\]\\]/g, "\\$&");
+  return text.split(new RegExp("(" + escaped + ")", "iu")).map((part, index) =>
+    index % 2 === 0 ? part : (
+      <mark key={index} className="rounded-sm bg-[var(--muted)] text-[var(--foreground)]">
+        {part}
+      </mark>
+    ),
+  );
+}
+
 export default function OrganizedSessionList({
   sessions,
   courses,
@@ -117,6 +132,7 @@ export default function OrganizedSessionList({
   activeSessionId,
   liveSessionIds,
   emptyLabel,
+  searchQuery,
   nested = true,
   onSelect,
   onRename,
@@ -134,15 +150,17 @@ export default function OrganizedSessionList({
   // Backend writes the English sentinel "New conversation" until the LLM
   // title lands; mirror SessionList by showing a localized, breathing label.
   const placeholderLabel = t("New chat");
+  const searchSource = (session: SessionSummary): [SessionSummary?] =>
+    searchQuery ? [session] : [];
   const [workspaceMoveError, setWorkspaceMoveError] = useState("");
   const [movingWorkspace, setMovingWorkspace] = useState(false);
   const [groupLimits, setGroupLimits] = useState<Record<string, number>>({});
-  const moveToWorkspace = async (sessionId: string, workspaceId: string | null) => {
+  const moveToWorkspace = async (session: SessionSummary, workspaceId: string | null) => {
     if (movingWorkspace) return;
     setMovingWorkspace(true);
     setWorkspaceMoveError("");
     try {
-      await onOrganize(sessionId, { workspace_id: workspaceId });
+      await onOrganize(session.session_id, { workspace_id: workspaceId }, ...searchSource(session));
     } catch (err) {
       setWorkspaceMoveError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -151,19 +169,26 @@ export default function OrganizedSessionList({
   };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [menuPosition, setMenuPosition] = useState<FloatingMenuPosition | null>(
-    null,
-  );
+  const [openMenu, setOpenMenu] = useState<{
+    rowKey: string;
+    anchor: HTMLButtonElement;
+    position: FloatingMenuPosition;
+    modal: HTMLElement | null;
+    viaKeyboard: boolean;
+  } | null>(null);
   const [collapsedParents, setCollapsedParents] = useState<Set<string>>(
     new Set(),
   );
   const menuRootRef = useRef<HTMLDivElement>(null);
-  const menuAnchorRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeMenuAfterAction = () => {
+    if (openMenu?.modal) openMenu.anchor.focus({ preventScroll: true });
+    setOpenMenu(null);
+  };
 
   const { roots, childrenByParent } = useMemo(
-    () => organizeSessionTree(sessions, nested, liveSessionIds),
-    [liveSessionIds, nested, sessions],
+    () => organizeSessionTree(sessions, nested && !searchQuery, liveSessionIds),
+    [liveSessionIds, nested, searchQuery, sessions],
   );
 
   // Whether to reserve the disclosure column at all.
@@ -236,22 +261,33 @@ export default function OrganizedSessionList({
   };
 
   useEffect(() => {
-    if (!openMenuId) return;
-    const closeMenu = () => {
-      setOpenMenuId(null);
-      setMenuPosition(null);
-    };
+    if (!openMenu) return;
+    if (openMenu.modal && openMenu.viaKeyboard) {
+      menuRootRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
+        ?.focus({ preventScroll: true });
+    }
+    const closeMenu = () => setOpenMenu(null);
     const close = (event: MouseEvent) => {
       const target = event.target as Node;
       if (
         !menuRootRef.current?.contains(target) &&
-        !menuAnchorRef.current?.contains(target)
+        !openMenu.anchor.contains(target)
       ) {
         closeMenu();
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
+      if (event.key !== "Escape") return;
+      const target = event.target;
+      if (
+        !event.defaultPrevented && openMenu.modal && target instanceof Node &&
+        (menuRootRef.current?.contains(target) || openMenu.anchor.contains(target))
+      ) {
+        event.preventDefault();
+        openMenu.anchor.focus({ preventScroll: true });
+      }
+      closeMenu();
     };
     const closeOnViewportChange = (event: Event) => {
       const target = event.target;
@@ -269,12 +305,12 @@ export default function OrganizedSessionList({
       window.removeEventListener("resize", closeMenu);
       window.removeEventListener("scroll", closeOnViewportChange, true);
     };
-  }, [openMenuId]);
+  }, [openMenu]);
 
-  const commitEdit = async () => {
+  const commitEdit = async (session: SessionSummary) => {
     if (!editingId) return;
     const next = draftTitle.trim();
-    if (next) await onRename(editingId, next);
+    if (next) await onRename(session.session_id, next, ...searchSource(session));
     setEditingId(null);
     setDraftTitle("");
   };
@@ -288,7 +324,7 @@ export default function OrganizedSessionList({
     });
   };
 
-  if (entries.length === 0) {
+  if ((searchQuery ? sessions : entries).length === 0) {
     return (
       <div className="px-3 py-2 text-[11px] text-[var(--muted-foreground)]/65">
         {emptyLabel ?? t("No conversations yet")}
@@ -298,11 +334,16 @@ export default function OrganizedSessionList({
 
   const renderRow = (session: SessionSummary, child = false) => {
     const active = activeSessionId === session.session_id;
-    const editing = editingId === session.session_id;
+    const rowKey = searchQuery
+      ? JSON.stringify([sessionWorkspaceId(session), session.session_id])
+      : session.session_id;
+    const result = session as SessionSearchResult;
+    const evidence = searchQuery && typeof result.match_excerpt === "string" ? result : null;
+    const editing = editingId === rowKey;
     const children = childrenByParent.get(session.session_id) ?? [];
     const expanded =
       children.length > 0 && !collapsedParents.has(session.session_id);
-    const menuOpen = openMenuId === session.session_id;
+    const menu = openMenu?.rowKey === rowKey ? openMenu : null;
     const archived = Boolean(session.preferences?.archived);
     const pinned = Boolean(session.preferences?.pinned);
     const taskLinks = sessionTaskLinks(
@@ -310,18 +351,19 @@ export default function OrganizedSessionList({
     );
 
     return (
-      <div key={session.session_id} className="relative">
+      <div key={rowKey} className="relative">
         <div
-          role="button"
-          tabIndex={0}
-          onClick={() => void onSelect(session.session_id)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
+          role={evidence ? undefined : "button"}
+          tabIndex={evidence ? undefined : 0}
+          onClick={evidence ? undefined : () => void onSelect(session.session_id, ...searchSource(session))}
+          onKeyDown={evidence ? undefined : (event) => {
+            if (event.currentTarget === event.target && (event.key === "Enter" || event.key === " ")) {
               event.preventDefault();
-              void onSelect(session.session_id);
+              void onSelect(session.session_id, ...searchSource(session));
             }
           }}
           className={`group/session flex min-w-0 items-center gap-1.5 rounded-lg py-1.5 pr-1 transition-colors ${
+            evidence ? "gap-2 border-b border-[var(--border)]/60 px-2" :
             child ? "ml-4 border-l border-[var(--border)]/60 pl-2" : "pl-1.5"
           } ${
             active
@@ -371,15 +413,38 @@ export default function OrganizedSessionList({
               autoFocus
               data-no-drag
               onChange={(event) => setDraftTitle(event.target.value)}
-              onBlur={() => void commitEdit()}
+              onBlur={() => void commitEdit(session)}
               onClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => {
                 event.stopPropagation();
-                if (event.key === "Enter") void commitEdit();
+                if (event.key === "Enter") void commitEdit(session);
                 if (event.key === "Escape") setEditingId(null);
               }}
               className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-0.5 text-[12px] outline-none focus:border-[var(--ring)]"
             />
+          ) : evidence && searchQuery ? (
+            <button
+              type="button"
+              onClick={() => void onSelect(session.session_id, ...searchSource(session))}
+              className="flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-md px-1.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-[15px] font-medium leading-5">
+                  {highlightMatch(displaySessionTitle(session.title, placeholderLabel), searchQuery)}
+                </span>
+                {evidence.match_role && evidence.match_excerpt && (
+                  <span className="mt-1 block break-words text-sm leading-5 text-[var(--foreground)]">
+                    {highlightMatch(evidence.match_excerpt, searchQuery)}
+                  </span>
+                )}
+                <span className="mt-1.5 block break-words text-xs text-[var(--muted-foreground)]">
+                  <span>{evidence.content_workspace_name || (sessionWorkspaceId(session) ? t("Workspace") : t("General"))}</span>
+                  <span aria-hidden="true" className="mx-1.5">·</span>
+                  {evidence.match_role === "user" ? t("You") : evidence.match_role === "assistant" ? t("Assistant") : t("Title")}
+                </span>
+              </span>
+              <ChevronRight aria-hidden="true" size={15} className="mt-0.5 shrink-0 text-[var(--muted-foreground)]" />
+            </button>
           ) : (
             <Tooltip
               label={`${t("Conversation")}: ${isPlaceholderSessionTitle(session.title) ? placeholderLabel : session.title}`}
@@ -406,46 +471,48 @@ export default function OrganizedSessionList({
             data-no-drag
             onClick={(event) => {
               event.stopPropagation();
-              if (menuOpen) {
-                setOpenMenuId(null);
-                setMenuPosition(null);
+              if (menu) {
+                setOpenMenu(null);
                 return;
               }
-              menuAnchorRef.current = event.currentTarget;
-              setMenuPosition(
-                placeMenu(
-                  event.currentTarget.getBoundingClientRect(),
-                  MENU_WIDTH,
-                ),
-              );
-              setOpenMenuId(session.session_id);
+              const anchor = event.currentTarget;
+              setOpenMenu({
+                rowKey,
+                anchor,
+                position: placeMenu(anchor.getBoundingClientRect(), MENU_WIDTH),
+                modal: anchor.closest<HTMLElement>('[role="dialog"][aria-modal="true"]'),
+                viaKeyboard: event.detail === 0,
+              });
             }}
             className={`rounded p-1 hover:bg-[var(--muted)] ${
-              menuOpen
+              menu
                 ? "opacity-100"
                 : "opacity-0 group-hover/session:opacity-100 focus:opacity-100"
             }`}
             aria-label={t("Conversation actions")}
             aria-haspopup="menu"
-            aria-expanded={menuOpen}
+            aria-expanded={Boolean(menu)}
           >
             <MoreHorizontal size={13} />
           </button>
         </div>
 
-        {menuOpen && menuPosition && typeof document !== "undefined"
+        {menu && typeof document !== "undefined"
           ? createPortal(
               <div
                 ref={menuRootRef}
                 role="menu"
+                onBlur={menu.modal ? (event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setOpenMenu(null);
+                } : undefined}
                 style={{
-                  left: menuPosition.left,
-                  top: menuPosition.top,
-                  maxHeight: menuPosition.maxHeight,
-                  transform: menuPosition.openUpward
+                  left: menu.position.left,
+                  top: menu.position.top,
+                  maxHeight: menu.position.maxHeight,
+                  transform: menu.position.openUpward
                     ? "translateY(-100%)"
                     : undefined,
-                  transformOrigin: menuPosition.openUpward ? "bottom" : "top",
+                  transformOrigin: menu.position.openUpward ? "bottom" : "top",
                 }}
                 className="fixed z-[100] w-60 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--popover)] p-2 text-[12px] shadow-xl"
               >
@@ -454,18 +521,16 @@ export default function OrganizedSessionList({
                   label={t("Rename chat")}
                   onClick={() => {
                     setDraftTitle(session.title);
-                    setEditingId(session.session_id);
-                    setOpenMenuId(null);
-                    setMenuPosition(null);
+                    setEditingId(rowKey);
+                    setOpenMenu(null);
                   }}
                 />
                 <MenuButton
                   icon={pinned ? PinOff : Pin}
                   label={pinned ? t("Unpin") : t("Pin")}
                   onClick={() => {
-                    void onOrganize(session.session_id, { pinned: !pinned });
-                    setOpenMenuId(null);
-                    setMenuPosition(null);
+                    void onOrganize(session.session_id, { pinned: !pinned }, ...searchSource(session));
+                    closeMenuAfterAction();
                   }}
                 />
                 <MenuButton
@@ -474,9 +539,8 @@ export default function OrganizedSessionList({
                   onClick={() => {
                     void onOrganize(session.session_id, {
                       archived: !archived,
-                    });
-                    setOpenMenuId(null);
-                    setMenuPosition(null);
+                    }, ...searchSource(session));
+                    closeMenuAfterAction();
                   }}
                 />
                 {taskLinks?.task_ids.length ? (
@@ -489,8 +553,7 @@ export default function OrganizedSessionList({
                         sessionWorkspaceId(session),
                         !taskLinks.status_link_enabled,
                       ).catch(() => notify(t("tasks.saveError"), { tone: "error" }));
-                      setOpenMenuId(null);
-                      setMenuPosition(null);
+                      closeMenuAfterAction();
                     }}
                   />
                 ) : null}
@@ -505,9 +568,8 @@ export default function OrganizedSessionList({
                       label={t("Unclassified")}
                       checked={!session.preferences?.course_id}
                       onClick={() => {
-                        void onOrganize(session.session_id, { course_id: "" });
-                        setOpenMenuId(null);
-                        setMenuPosition(null);
+                        void onOrganize(session.session_id, { course_id: "" }, ...searchSource(session));
+                        closeMenuAfterAction();
                       }}
                     />
                     <div>
@@ -520,9 +582,8 @@ export default function OrganizedSessionList({
                           onClick={() => {
                             void onOrganize(session.session_id, {
                               course_id: course.id,
-                            });
-                            setOpenMenuId(null);
-                            setMenuPosition(null);
+                            }, ...searchSource(session));
+                            closeMenuAfterAction();
                           }}
                         />
                       ))}
@@ -544,9 +605,8 @@ export default function OrganizedSessionList({
                       disabled={movingWorkspace || session.status === "running" || liveSessionIds?.has(session.session_id)}
                       checked={!sessionWorkspaceId(session)}
                       onClick={() => {
-                        void moveToWorkspace(session.session_id, null);
-                        setOpenMenuId(null);
-                        setMenuPosition(null);
+                        void moveToWorkspace(session, null);
+                        closeMenuAfterAction();
                       }}
                     />
                     <div>
@@ -568,9 +628,8 @@ export default function OrganizedSessionList({
                               workspace.workspace_id
                             }
                             onClick={() => {
-                              void moveToWorkspace(session.session_id, workspace.workspace_id);
-                              setOpenMenuId(null);
-                              setMenuPosition(null);
+                              void moveToWorkspace(session, workspace.workspace_id);
+                              closeMenuAfterAction();
                             }}
                           />
                         ))}
@@ -584,8 +643,7 @@ export default function OrganizedSessionList({
                       icon={RotateCcw}
                       label={t("Reset chat order")}
                       onClick={() => {
-                        setOpenMenuId(null);
-                        setMenuPosition(null);
+                        closeMenuAfterAction();
                         onResetOrder();
                       }}
                     />
@@ -597,13 +655,12 @@ export default function OrganizedSessionList({
                   label={t("Delete chat")}
                   danger
                   onClick={() => {
-                    setOpenMenuId(null);
-                    setMenuPosition(null);
-                    void onDelete(session.session_id);
+                    closeMenuAfterAction();
+                    void onDelete(session.session_id, ...searchSource(session));
                   }}
                 />
               </div>,
-              document.body,
+              menu.modal ?? document.body,
             )
           : null}
 
@@ -736,7 +793,7 @@ export default function OrganizedSessionList({
   return (
     <div className="py-0.5">
       {workspaceMoveError && <p role="alert" className="px-2 py-1 text-xs text-[var(--destructive)]">{workspaceMoveError}</p>}
-      {entries.map((entry) =>
+      {searchQuery ? sessions.map((session) => renderRow(session)) : entries.map((entry) =>
         entry.kind === "group"
           ? renderGroup(entry)
           : renderSortableRow(entry.session),

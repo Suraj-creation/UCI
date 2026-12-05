@@ -1,4 +1,5 @@
 import { apiFetch, apiUrl } from "@/lib/api";
+import { scopedUrl } from "@/lib/workspace-scope";
 
 export type InstallMode = "pypi" | "source" | "docker" | "unknown";
 export type UpdateJobStatus =
@@ -40,6 +41,7 @@ export interface AppUpdateStatus {
   release: UpdateRelease | null;
   installation: {
     mode: InstallMode;
+    release_repository?: string;
     automatic_update: boolean;
     command: string;
     reason: string;
@@ -104,7 +106,7 @@ export async function fetchAppUpdateStatus(
   signal?: AbortSignal,
 ): Promise<AppUpdateStatus> {
   return readStatus(
-    await apiFetch(apiUrl("/api/system/update"), {
+    await apiFetch(scopedUrl("/api/system/update", ""), {
       cache: "no-store",
       signal,
     }),

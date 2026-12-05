@@ -30,6 +30,8 @@ export default function SimpleMarkdownRenderer({
   content,
   className = "",
   variant = "default",
+  enableImages = true,
+  enableLinks = true,
 }: MarkdownRendererProps) {
   const normalizedContent = useMemo(
     () => normalizeMarkdownForDisplay(content),
@@ -300,6 +302,7 @@ export default function SimpleMarkdownRenderer({
       );
     },
     a: ({ node, href, children, title, ...props }: any) => {
+      if (!enableLinks) return <span>{children}</span>;
       const attachmentName = parseAttachmentHref(href);
       if (attachmentName) {
         return <InlineFileCard name={attachmentName} fallback={children} />;
@@ -378,6 +381,7 @@ export default function SimpleMarkdownRenderer({
       );
     },
     img: ({ node, src, alt, ...props }: any) => {
+      if (!enableImages) return alt ? <span>{alt}</span> : null;
       const attachmentName = parseAttachmentHref(src);
       const className = `${gap} inline-block max-w-full rounded-lg border border-[var(--border)]`;
       if (attachmentName) {
@@ -446,8 +450,8 @@ export default function SimpleMarkdownRenderer({
 
   const components = useMemo(
     () => (isTrace ? traceComponents : normalComponents),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- components only change with variant
-    [isTrace, variant],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- components only change with variant/feature flags
+    [isTrace, variant, enableImages, enableLinks],
   );
 
   // Linkify exact generated-filename mentions in the assistant's prose into

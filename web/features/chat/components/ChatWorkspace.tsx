@@ -11,21 +11,40 @@ import { watchingRoute } from "@/lib/learning-routes";
 import { useChatWorkspaces } from "@/hooks/useChatWorkspaces";
 import { useComposerResources } from "@/hooks/useComposerResources";
 import { useWorkspaceBinding } from "@/hooks/useWorkspaceBinding";
+import { useStudyReviewAvailability } from "@/features/study-review/useStudyReview";
+import type { ReviewLaunch } from "@/features/study-review/ChatStudyReview";
+import {
+  focusResearchQuestion,
+  planResearchReturn,
+  researchPair,
+  researchReturnAnchor,
+  lastResearchReply,
+} from "@/features/study-review/research";
+import { branchAtMessage, messageAtReadingPosition, savedMessageId } from "@/features/continue/model";
+import KeepPlaceButton from "@/features/continue/KeepPlaceButton";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
   type KeyboardEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import {
+  RECOVERY_PRINCIPAL_CHANGED,
+  recoveryAccountRevision,
+  recoveryPrincipal,
+} from "@/lib/recovery-principal";
 import { useChatRouteSession } from "@/features/chat/controllers/useChatRouteSession";
 import { waitForReplyLanguageSave } from "@/features/chat/controllers/reply-language-save";
 
 import {
   AlertCircle,
+  ClipboardCheck,
   GraduationCap,
   NotebookPen,
   PenLine,
@@ -35,8 +54,11 @@ import { useTranslation } from "react-i18next";
 import type { SelectedRecord } from "@/lib/notebook-selection-types";
 import type { SelectedHistorySession } from "@/components/chat/HistorySessionPicker";
 import type { SelectedQuestionEntry } from "@/components/chat/QuestionBankPicker";
-import ChatComposer from "@/components/chat/home/ChatComposer";
-import { ChatMessageList } from "@/features/chat/messages";
+import ChatComposer, { type ComposerClaim } from "@/components/chat/home/ChatComposer";
+import {
+  LazyChatMessageList,
+  preloadChatMessageList,
+} from "@/features/chat/messages/LazyChatMessageList";
 import { TurnNavigator } from "@/components/chat/home/TurnNavigator";
 import SessionLoadingView from "@/components/chat/home/SessionLoadingView";
 import {
@@ -67,11 +89,12 @@ import {
   GeogebraTabProvider,
   useGeogebraTabOpener,
 } from "@/context/GeogebraTabContext";
-import { BookmarkPlus, ChevronRight, Download, FolderOpen, PanelRight } from "lucide-react";
+import { BookmarkPlus, BookOpenCheck, ChevronRight, Download, FolderOpen, PanelRight } from "lucide-react";
 import Link from "next/link";
 import {
   useChatStateAdapter,
   type MessageAttachment,
+  type MessageItem,
   type MessageRequestSnapshot,
 } from "@/features/chat/ChatStateAdapter";
 import { useAppShell } from "@/context/AppShellContext";
@@ -95,6 +118,7 @@ import { useAttachmentLimits } from "@/lib/attachment-limits";
 import {
   hasPendingAskUser,
   hasPendingUserCard,
+  pendingAskUserKeyInMessages,
   REPLY_SENT_AS_NEW_MESSAGE,
 } from "@/lib/ask-user-state";
 import { notify } from "@/lib/notifications";
@@ -275,7 +299,22 @@ const InteractiveLessonControls = dynamic(
   { ssr: false },
 );
 
+function subscribeRecoveryPrincipal(listener: () => void) {
+  window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, listener);
+  return () => window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, listener);
+}
+
+const ChatStudyReview = dynamic(() => import("@/features/study-review/ChatStudyReview"), { ssr: false });
+const ChatResearchConnection = dynamic(() => import("@/features/study-review/ChatResearchConnection"), { ssr: false });
+const ContinueCard = dynamic(() => import("@/features/continue/ContinueCard"), { ssr: false });
+const LearningOfferPreview = dynamic(() => import("@/features/learning-offers/LearningOfferPreview"), { ssr: false });
+
 export default function ChatWorkspace() {
+  const account = useSyncExternalStore(subscribeRecoveryPrincipal, recoveryAccountRevision, () => 0);
+  return <AccountChatWorkspace key={account} />;
+}
+
+function AccountChatWorkspace() {
   const [explanationCoordinator] = useState(() => createExplanationCoordinator());
   const [quietAllowed, setQuietAllowed] = useState(false);
   const [interactiveAllowed, setInteractiveAllowed] = useState(false);
@@ -290,6 +329,12 @@ export default function ChatWorkspace() {
   const { router, sessionId: sessionIdParam } = useChatRouteSession();
   const searchParams = useSearchParams();
   const requestedWorkspaceId = searchParams.get("dt_workspace") ?? searchParams.get("workspace") ?? null;
+  const reviewWorkspace = requestedWorkspaceId ?? "";
+  const principal = useSyncExternalStore(subscribeRecoveryPrincipal, recoveryPrincipal, () => null);
+  const continueEnabled = principal?.startsWith("user:") === true;
+  const reviewScope = useStudyReviewAvailability(reviewWorkspace);
+  const [reviewLaunch, setReviewLaunch] = useState<(ReviewLaunch & { sessionId: string; workspace: string }) | null>(null);
+  const closeReview = useCallback(() => setReviewLaunch(null), []);
   const { t } = useTranslation();
   const {
     capabilities,
@@ -319,9 +364,12 @@ export default function ChatWorkspace() {
     retryFailedSubmission,
     editMessage,
     switchBranch,
+    restoreBranchView,
     newSession,
     loadSession,
     showCachedSession,
+    selectedSessionKey,
+    registerCompanionRouteReady,
     loadMessageTrace,
     releaseMessageTrace,
     renameSessionTitle,
@@ -470,7 +518,7 @@ export default function ChatWorkspace() {
   // Which workspace's files this conversation shares. The list is shared with
   // the sidebar groups and the settings page through one hook, so a workspace
   // created or renamed elsewhere shows up here without a reload.
-  const { workspaces, error: workspaceListError } = useChatWorkspaces();
+  const { workspaces, error: workspaceListError, status: workspaceListStatus } = useChatWorkspaces();
   const { selectWorkspace: handleSelectWorkspace, error: workspaceError, pending: workspacePending } = useWorkspaceBinding(state, configureSession);
   // What the composer's skill / MCP pickers may offer, clipped to what this
   // conversation's workspace already allows.
@@ -620,9 +668,23 @@ export default function ChatWorkspace() {
   // otherwise wipe a confirmed-and-already-sent setup back to defaults.
   // Storing the form by sessionId in localStorage keeps the selections —
   // and the Confirmed badge — stable for the rest of the session.
+  // The entry can hold free text (a quiz topic, a paper path), so it is kept
+  // per account: another account on the same browser never reads it.
+  const storagePrincipal = useSyncExternalStore(
+    subscribeRecoveryPrincipal,
+    recoveryPrincipal,
+    () => null,
+  );
   const capabilityConfigStorageKey = useMemo(() => {
     const sid = state.sessionId || sessionIdParam || "";
-    return sid ? `dt:chat:capability-config:${sid}` : null;
+    return sid && storagePrincipal
+      ? `dt:chat:capability-config:${encodeURIComponent(storagePrincipal)}:${sid}`
+      : null;
+  }, [state.sessionId, sessionIdParam, storagePrincipal]);
+  useEffect(() => {
+    // Entries written before they were scoped have no known owner: drop them.
+    const sid = state.sessionId || sessionIdParam || "";
+    if (sid) browserStorage.removeRaw("local", `dt:chat:capability-config:${sid}`);
   }, [state.sessionId, sessionIdParam]);
   const lastHydratedConfigKeyRef = useRef<string | null>(null);
   // Hydrate the form configs on first encounter of each session id, so
@@ -725,6 +787,8 @@ export default function ChatWorkspace() {
   // arriving" apart from "never arrived".
   const [sessionLoadFailed, setSessionLoadFailed] = useState(false);
   const loadAbortRef = useRef<AbortController | null>(null);
+  /** The session this page selected for its current route (null route = /chat). */
+  const [routeSelection, setRouteSelection] = useState<{ route: string | null; key: string } | null>(null);
   // Bridge ref: ``ChatComposer`` writes a prefill function into this on
   // mount; ``ChatMessageList`` reads it via ``handlePrefillComposer`` so an
   // ``AskUserOptions`` chip click can drop text into the composer textarea.
@@ -877,6 +941,7 @@ export default function ChatWorkspace() {
   // "done" while nothing visibly changes.
   useSetupSync(state.messages);
   const hasMessages = state.messages.length > 0;
+  const [transcriptReady, setTranscriptReady] = useState(false);
   const attachmentProcessing = useMemo(
     () => selectAttachmentProcessing(state.messages, state.isStreaming),
     [state.isStreaming, state.messages],
@@ -891,8 +956,11 @@ export default function ChatWorkspace() {
   useEffect(() => {
     setAskHint("");
   }, [state.sessionId]);
+  // Following a research return link starts no model call: the hint stays off for that page visit only.
+  const researchReturn = useMemo(() => researchReturnAnchor(searchParams), [searchParams]);
+  const researchReturning = researchReturn !== null;
   useEffect(() => {
-    if (state.isStreaming || !hasMessages || !state.sessionId) return;
+    if (state.isStreaming || !hasMessages || !state.sessionId || researchReturning) return;
     let cancelled = false;
     void fetchSessionAskHint(state.sessionId).then((hint) => {
       if (!cancelled) setAskHint(hint);
@@ -900,7 +968,7 @@ export default function ChatWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [state.isStreaming, hasMessages, state.sessionId, state.messages.length]);
+  }, [state.isStreaming, hasMessages, state.sessionId, state.messages.length, researchReturning]);
   // Time-of-day greeting: seeded once on mount from the user's local clock so
   // the heading stays stable while they're on the page. State (not useMemo)
   // because the random pick would otherwise mismatch SSR ↔ client hydration.
@@ -1121,7 +1189,7 @@ export default function ChatWorkspace() {
     scrollToBottom,
     handleScroll: handleMessagesScroll,
   } = useChatAutoScroll({
-    hasMessages,
+    hasMessages: hasMessages && transcriptReady,
     isStreaming: state.isStreaming,
     composerHeight,
     messageCount: state.messages.length,
@@ -1229,10 +1297,17 @@ export default function ChatWorkspace() {
    */
   const startSessionLoad = useCallback(
     (sid: string) => {
+      preloadChatMessageList();
       loadAbortRef.current?.abort();
       const ctrl = new AbortController();
       loadAbortRef.current = ctrl;
       const cached = showCachedSession(sid);
+      // A cold selection follows the newly committed transcript. Background
+      // revalidation must preserve a reader who has already scrolled away.
+      if (!cached) shouldAutoScrollRef.current = true;
+      // A cached selection is this route's session already; a cold load owns
+      // nothing until its own fetch settles as the current load.
+      setRouteSelection(cached ? { route: sid, key: sid } : null);
       setSessionLoading(!cached);
       setSessionLoadFailed(false);
 
@@ -1251,26 +1326,7 @@ export default function ChatWorkspace() {
           if (!ctrl.signal.aborted) {
             loadAbortRef.current = null;
             setSessionLoading(false);
-            // Settle at the bottom once the transcript is really laid out.
-            // The layout-effect pin runs as the messages first render, when
-            // lazily-loaded images (ChatMessages `loading="lazy"`) and the
-            // `next/dynamic` capability viewers have not contributed their
-            // heights yet, so its `scrollHeight` is short and the viewport
-            // stops above the true bottom. One frame later those are in.
-            //
-            // Only on a cold open. A cached session is already painted at
-            // the bottom and this resolves after a background revalidate —
-            // re-arming there would yank a reader who had scrolled up.
-            if (!cached) {
-              shouldAutoScrollRef.current = true;
-              requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                  // A newer session may have superseded this one while the
-                  // two frames elapsed; that load owns the viewport now.
-                  if (!ctrl.signal.aborted) scrollToBottom("instant");
-                });
-              });
-            }
+            setRouteSelection({ route: sid, key: sid });
           }
         })
         .catch(() => {
@@ -1288,7 +1344,7 @@ export default function ChatWorkspace() {
           setSessionLoadFailed(true);
         });
     },
-    [loadSession, showCachedSession, scrollToBottom, shouldAutoScrollRef],
+    [loadSession, showCachedSession, shouldAutoScrollRef],
   );
 
   const retrySessionLoad = useCallback(() => {
@@ -1307,7 +1363,7 @@ export default function ChatWorkspace() {
     if (sessionIdParam) {
       startSessionLoad(sessionIdParam);
     } else {
-      newSession({ workspaceId: requestedWorkspaceId });
+      setRouteSelection({ route: null, key: newSession({ workspaceId: requestedWorkspaceId }) });
     }
     return () => {
       initialLoadRef.current = false;
@@ -1320,7 +1376,7 @@ export default function ChatWorkspace() {
     if (prevWorkspaceParam.current === requestedWorkspaceId) return;
     prevWorkspaceParam.current = requestedWorkspaceId;
     if (!sessionIdParam && state.workspaceId !== requestedWorkspaceId) {
-      newSession({ workspaceId: requestedWorkspaceId });
+      setRouteSelection({ route: null, key: newSession({ workspaceId: requestedWorkspaceId }) });
     }
   }, [requestedWorkspaceId, sessionIdParam, newSession, state.workspaceId]);
 
@@ -1333,17 +1389,169 @@ export default function ChatWorkspace() {
     loadAbortRef.current = null;
     if (sessionIdParam) {
       if (sessionIdParam === state.sessionId) {
+        setRouteSelection({ route: sessionIdParam, key: sessionIdParam });
         setSessionLoading(false);
         setSessionLoadFailed(false);
         return;
       }
       startSessionLoad(sessionIdParam);
     } else {
-      newSession({ workspaceId: requestedWorkspaceId });
+      setRouteSelection({ route: null, key: newSession({ workspaceId: requestedWorkspaceId }) });
       setSessionLoading(false);
       setSessionLoadFailed(false);
     }
   }, [sessionIdParam, startSessionLoad, newSession, state.sessionId, requestedWorkspaceId]);
+
+  // Companion route readiness (C5). Published only for the session this page
+  // itself selected: the exact local key native newSession returned on /chat,
+  // or the cached/loaded session of the current /chat/<id> load. The adapter's
+  // synthesized unselected draft never qualifies, and only this publication's
+  // own disposer may withdraw it.
+  const routeReadyKey =
+    routeSelection &&
+    routeSelection.route === sessionIdParam &&
+    routeSelection.key === selectedSessionKey &&
+    (sessionIdParam === null
+      ? state.sessionId === null
+      : state.sessionId === sessionIdParam && !sessionLoadFailed && !state.sessionUnavailable)
+      ? routeSelection.key
+      : null;
+  const reviewSession = routeReadyKey && sessionIdParam && (state.workspaceId ?? "") === reviewWorkspace && reviewScope
+    ? sessionIdParam : null;
+  const reviewBranchId = visibleMessageIds.filter(id => Number.isSafeInteger(id) && id > 0).at(-1);
+  const canStartReview = !!reviewScope?.canPrepare && !!reviewSession && !state.isStreaming && !quiet.active;
+  const lastReviewReply = useMemo(() => {
+    if (!canStartReview) return undefined;
+    const visible = new Set(visibleMessageIds);
+    return state.messages.filter(message => message.role === "assistant" && message.content.trim() &&
+      typeof message.id === "number" && Number.isSafeInteger(message.id) && message.id > 0 && visible.has(message.id) &&
+      !["failed", "cancelled", "rejected"].includes(message.turnStatus ?? "") &&
+      !message.events?.some(event => event.type === "error" && event.stage === "turn_terminal")).at(-1)?.id;
+  }, [canStartReview, state.messages, visibleMessageIds]);
+  if (reviewLaunch && (reviewLaunch.sessionId !== sessionIdParam || reviewLaunch.workspace !== reviewWorkspace ||
+    (reviewBranchId !== undefined && reviewLaunch.branchId !== reviewBranchId))) setReviewLaunch(null);
+  const openStudyReview = useCallback((messageId: number) => {
+    if (reviewSession && reviewScope?.canPrepare) {
+      setReviewLaunch({ sessionId: reviewSession, workspace: reviewWorkspace, branchId: reviewBranchId, messageId });
+    }
+  }, [reviewBranchId, reviewScope, reviewSession, reviewWorkspace]);
+  const researchScope = reviewScope?.researchEnabled ? reviewScope : null;
+  const [researchLaunch, setResearchLaunch] = useState<
+    { sessionId: string; workspace: string; answerMessageId: number; question: { id: number; text: string } } | null
+  >(null);
+  const closeResearch = useCallback(() => setResearchLaunch(null), []);
+  // Not gated on quiet.active: Quiet and Interactive have their own entry beside the player.
+  const canStartResearch = !!researchScope?.canPrepare && !!reviewSession && !state.isStreaming;
+  const settledResearchReply = useCallback((message: MessageItem) =>
+    !!message.content.trim() && !["failed", "cancelled", "rejected"].includes(message.turnStatus ?? "") &&
+    !message.events?.some(event => event.type === "error" && event.stage === "turn_terminal"), []);
+  const researchReply = useMemo(
+    () => canStartResearch ? lastResearchReply(state.messages, visibleMessageIds, settledResearchReply) : undefined,
+    [canStartResearch, settledResearchReply, state.messages, visibleMessageIds],
+  );
+  if (researchLaunch && (researchLaunch.sessionId !== sessionIdParam || researchLaunch.workspace !== reviewWorkspace)) setResearchLaunch(null);
+  const openResearch = useCallback((answerMessageId: number) => {
+    const pair = reviewSession && researchScope?.canPrepare
+      ? researchPair(state.messages, visibleMessageIds, answerMessageId, settledResearchReply) : undefined;
+    if (reviewSession && pair?.question.id !== undefined) {
+      setResearchLaunch({ sessionId: reviewSession, workspace: reviewWorkspace, answerMessageId,
+        question: { id: pair.question.id, text: pair.question.content } });
+    }
+  }, [researchScope, reviewSession, reviewWorkspace, settledResearchReply, state.messages, visibleMessageIds]);
+  const continueAnchor = savedMessageId(searchParams.get("message"));
+  const messageAnchor = continueAnchor ?? savedMessageId(searchParams.get("study_message"));
+  const anchorBranch = savedMessageId(searchParams.get("branch"));
+  const restored = useRef<{ key: string; branch: boolean; focused: boolean } | null>(null);
+  const [unavailablePlace, setUnavailablePlace] = useState<string | null>(null);
+  const anchorKey = routeReadyKey && messageAnchor ? `${routeReadyKey}:${messageAnchor}:${anchorBranch ?? ""}` : null;
+  useEffect(() => {
+    if (!anchorKey || !sessionIdParam || !messageAnchor) { restored.current = null; return; }
+    if (!transcriptReady || sessionLoading) return;
+    if (restored.current?.key !== anchorKey) restored.current = { key: anchorKey, branch: false, focused: false };
+    const attempt = restored.current;
+    if (attempt.focused) return;
+    if (!attempt.branch && (!visibleMessageIds.includes(messageAnchor) ||
+      (anchorBranch && !visibleMessageIds.includes(anchorBranch)))) {
+      attempt.branch = true;
+      const choices = branchAtMessage(state.messages, anchorBranch ?? messageAnchor, messageAnchor) ??
+        branchAtMessage(state.messages, messageAnchor, messageAnchor);
+      if (choices && restoreBranchView) {
+        restoreBranchView(sessionIdParam, choices);
+        return;
+      }
+    }
+    const node = messagesContainerRef.current?.querySelector<HTMLElement>(`[data-chat-message-id="${messageAnchor}"]`);
+    if (!node) { setUnavailablePlace(anchorKey); return; }
+    attempt.focused = true;
+    setUnavailablePlace(null);
+    shouldAutoScrollRef.current = false;
+    node.tabIndex = -1;
+    node.focus({ preventScroll: true });
+    node.scrollIntoView?.({ block: "start" });
+  }, [anchorKey, anchorBranch, messageAnchor, messagesContainerRef, restoreBranchView, sessionIdParam, sessionLoading,
+    shouldAutoScrollRef, state.messages, transcriptReady, visibleMessageIds]);
+
+  // Strict research return: the approved answer leaf must restore (at most once, locally) and show the original
+  // question, or the return is unavailable. It never falls back to the question's own path, and it sends no
+  // request and touches no audio, microphone or Quiet state.
+  const researchQuestion = researchReturn?.question ?? null;
+  const researchBranch = researchReturn?.branch ?? null;
+  const researchKey = routeReadyKey && researchQuestion && researchBranch
+    ? `${routeReadyKey}:research:${researchQuestion}:${researchBranch}` : null;
+  const researchAttempt = useRef<{ key: string; restored: boolean; done: boolean } | null>(null);
+  const [researchPlace, setResearchPlace] = useState<{ key: string; state: "focused" | "unavailable" } | null>(null);
+  const [researchRestores, setResearchRestores] = useState(0);
+  useEffect(() => {
+    if (!researchKey || !sessionIdParam || !researchQuestion || !researchBranch) { researchAttempt.current = null; return; }
+    if (!transcriptReady || sessionLoading) return;
+    if (researchAttempt.current?.key !== researchKey) researchAttempt.current = { key: researchKey, restored: false, done: false };
+    const attempt = researchAttempt.current;
+    if (attempt.done) return;
+    const anchor = { question: researchQuestion, branch: researchBranch };
+    const plan = planResearchReturn(state.messages, visibleMessageIds, anchor, attempt.restored);
+    if (plan.kind === "restore" && restoreBranchView) {
+      attempt.restored = true;
+      restoreBranchView(sessionIdParam, plan.branches);
+      // Judge the restored view on the next render, even if the restore changed nothing.
+      setResearchRestores(count => count + 1);
+      return;
+    }
+    attempt.done = true;
+    if (plan.kind === "focus") {
+      shouldAutoScrollRef.current = false;
+      if (focusResearchQuestion(messagesContainerRef.current, researchQuestion)) {
+        setResearchPlace({ key: researchKey, state: "focused" });
+        return;
+      }
+    }
+    setResearchPlace({ key: researchKey, state: "unavailable" });
+  }, [researchKey, researchQuestion, researchBranch, sessionIdParam, transcriptReady, sessionLoading, state.messages,
+    visibleMessageIds, restoreBranchView, messagesContainerRef, shouldAutoScrollRef, researchRestores]);
+
+  const keepConversationPlace = () => {
+    const messageId = messageAtReadingPosition(messagesContainerRef.current);
+    return sessionIdParam && messageId ? {
+      kind: "conversation" as const, id: sessionIdParam, message_id: messageId, branch_id: reviewBranchId,
+    } : undefined;
+  };
+  useLayoutEffect(() => {
+    if (!routeReadyKey) return;
+    const pathname = window.location.pathname;
+    const routed = /^\/chat(?:\/([^/]+))?\/?$/.exec(pathname);
+    if (!routed) return;
+    let routedId: string | null = null;
+    try {
+      routedId = routed[1] === undefined ? null : decodeURIComponent(routed[1]);
+    } catch {
+      return;
+    }
+    if (routedId !== sessionIdParam) return;
+    return registerCompanionRouteReady({
+      pathname,
+      rawWorkspace: requestedWorkspaceId ?? "",
+      sessionKey: routeReadyKey,
+    });
+  }, [routeReadyKey, sessionIdParam, requestedWorkspaceId, registerCompanionRouteReady]);
 
   // When a new session_id is assigned by the server, update the URL
   useEffect(() => {
@@ -2012,11 +2220,14 @@ export default function ChatWorkspace() {
   );
 
   const handleAddFiles = useCallback(
-    async (files: File[]) => {
+    async (files: File[], current?: () => boolean) => {
+      if (current && !current()) return [];
       const accepted = filterAndReportFiles(files);
-      if (!accepted.length) return;
+      if (!accepted.length) return [];
       const next = await Promise.all(accepted.map(fileToAttachment));
+      if (current && !current()) return [];
       setAttachments((prev) => [...prev, ...next]);
+      return accepted;
     },
     [fileToAttachment, filterAndReportFiles],
   );
@@ -2049,17 +2260,46 @@ export default function ChatWorkspace() {
       .catch(() => undefined);
   }, []);
 
+  const questionIdentity = awaitingUserReply
+    ? pendingAskUserKeyInMessages(state.messages) + (lastMessage?.events?.at(-1)?.turn_id ?? "") : "";
+  const editorContext = useMemo(() => ({
+    key: state.sessionKey, sessionId: state.sessionId, route: sessionIdParam, questionIdentity,
+    attachments, selectedBookReferences, selectedReadingReferences, selectedHistorySessions,
+    selectedAgentSessions, selectedNotebookRecords, selectedQuestionEntries, selectedMemoryFiles,
+    selectedPartner, selectedPartnerGroup, selectedAgent, subagentBudget, resourceReuse, draftTaskIds,
+    tools: state.enabledTools, kbs: state.knowledgeBases, resources: state.resourceSelection,
+    capability: state.activeCapability, mode: state.workspaceMode, model: state.llmSelection,
+    persona: state.personaSelection, language: state.replyLanguageOverride,
+    branches: state.selectedBranches, courseId, quizConfig, quizPdf, visualizeConfig, researchConfig,
+  }), [state.sessionKey, state.sessionId, sessionIdParam, questionIdentity, attachments,
+    selectedBookReferences, selectedReadingReferences, selectedHistorySessions, selectedAgentSessions,
+    selectedNotebookRecords, selectedQuestionEntries, selectedMemoryFiles, selectedPartner,
+    selectedPartnerGroup, selectedAgent, subagentBudget, resourceReuse, draftTaskIds, state.enabledTools,
+    state.knowledgeBases, state.resourceSelection, state.activeCapability, state.workspaceMode,
+    state.llmSelection, state.personaSelection, state.replyLanguageOverride, state.selectedBranches,
+    courseId, quizConfig, quizPdf, visualizeConfig, researchConfig]);
+  const liveEditor = useRef<typeof editorContext | null>(null);
+  useLayoutEffect(() => {
+    liveEditor.current = editorContext;
+    return () => { liveEditor.current = null; };
+  }, [editorContext]);
+
   const handleSend = useCallback(
-    async (content: string, lessonStart = false, audioStart?: "quiet" | "interactive") => {
+    async (content: string, claim?: ComposerClaim, lessonStart = false, audioStart?: "quiet" | "interactive") => {
+      const current = () => !claim || (claim.current() && liveEditor.current === editorContext &&
+        (!sessionIdParam || sessionIdParam === state.sessionId));
+      if (!current()) return false;
+      preloadChatMessageList();
       let explanationIntent: Awaited<ReturnType<typeof prepareQuietStart>> | undefined;
       let inputCurrent: () => boolean;
       const fence = () => {
-        const current = captureQuietInputFence();
-        return () => current() && inputSessionKey.current === state.sessionKey;
+        const quietCurrent = captureQuietInputFence();
+        return () => current() && quietCurrent() && inputSessionKey.current === state.sessionKey;
       };
       if (audioStart) {
         const starting = prepareQuietStart(audioStart); inputCurrent = fence();
         explanationIntent = await starting;
+        if (!inputCurrent()) return false;
         if (!explanationIntent) { notify(t("Voice input failed. Enable listening again or type your question.")); return false; }
       } else {
         const retiring = retireQuietInput(); inputCurrent = fence();
@@ -2073,7 +2313,7 @@ export default function ChatWorkspace() {
           ? replyLanguageSaveRef.current.pending
           : null,
         content,
-        (draft) => { if (inputCurrent()) prefillInputRef.current?.(draft); },
+        (draft) => { if (!claim && inputCurrent()) prefillInputRef.current?.(draft); },
       ))) return false;
       if (!inputCurrent()) return false;
       // A turn paused on a question: what the user typed is their answer, not
@@ -2081,23 +2321,19 @@ export default function ChatWorkspace() {
       // not the only one — and a card that never rendered no longer strands
       // the learner with a turn they can only cancel.
       if (awaitingUserReplyRef.current) {
-        if (!content.trim()) return;
+        if (!content.trim()) return false;
         try {
           const accepted = await submitUserReply({ text: content });
           if (!inputCurrent()) return false;
-          if (accepted) return true;
+          if (accepted) return claim ? claim.consume() : true;
         } catch {
           if (inputCurrent()) {
             notify(t(COMMAND_CONFIRMATION_FAILED), { tone: "error" });
-            prefillInputRef.current?.(content);
+            if (!claim) prefillInputRef.current?.(content);
           }
           return false;
         }
-        // Refused: the turn that asked is gone. Do NOT stop here. The
-        // composer has already cleared the box, so returning discarded what
-        // they typed — while the error told them to "send a new message",
-        // which is exactly what this branch was preventing them from doing.
-        // Fall through and send it as one.
+        // Try this text as a fresh turn if the original question is gone.
         notify(t(REPLY_SENT_AS_NEW_MESSAGE));
       }
       if (
@@ -2111,7 +2347,7 @@ export default function ChatWorkspace() {
           !selectedMemoryFiles.length) ||
         state.isStreaming
       )
-        return;
+        return false;
 
       const quizPrompt = content.trim().toLowerCase();
       const isPlaceholderQuizPrompt = new Set([
@@ -2140,7 +2376,7 @@ export default function ChatWorkspace() {
           ),
         ]);
         ensureActivityPanelOpen();
-        return;
+        return false;
       }
 
       let extraAttachments = attachments.map((a) => ({
@@ -2170,7 +2406,7 @@ export default function ChatWorkspace() {
       }
       if (isVisualizeMode) config = buildVisualizeWSConfig(visualizeConfig);
       if (isResearchMode) {
-        if (!researchValidation.valid) return;
+        if (!researchValidation.valid) return false;
         config = buildResearchWSConfig(researchConfig);
       }
       // When a connected agent is selected, carry the per-turn consult budget
@@ -2211,7 +2447,23 @@ export default function ChatWorkspace() {
       // preference (state.personaSelection) that sendMessage resolves and
       // sends with every turn.
       if (!inputCurrent()) return false;
-      sendMessage(
+      const releaseSelections = () => {
+        setKBs(retainedKnowledgeBases(state.knowledgeBases, agentNameSet, resourceReuse.policy));
+        if (!resourceReuse.policy.persona) setPersonaSelection("");
+        setResourceSelection({skills: resourceReuse.policy.skills ? state.resourceSelection.skills : [], mcp: resourceReuse.policy.mcp ? state.resourceSelection.mcp : []});
+        shouldAutoScrollRef.current = true;
+        if (!resourceReuse.policy.partner) setSelectedPartner(null);
+        if (!resourceReuse.policy.partner_group) setSelectedPartnerGroup(null);
+        if (!resourceReuse.policy.attachments) setAttachments([]);
+        if (!resourceReuse.policy.books) setSelectedBookReferences([]);
+        if (!resourceReuse.policy.reading) setSelectedReadingReferences([]);
+        if (!resourceReuse.policy.notebooks) setSelectedNotebookRecords([]);
+        if (!resourceReuse.policy.chat_history) setSelectedHistorySessions([]);
+        if (!resourceReuse.policy.my_agents) setSelectedAgentSessions([]);
+        if (!resourceReuse.policy.question_bank) setSelectedQuestionEntries([]);
+        if (!resourceReuse.policy.memory) setSelectedMemoryFiles([]);
+      };
+      const accepted = await sendMessage(
         messageContent,
         extraAttachments,
         config,
@@ -2222,28 +2474,21 @@ export default function ChatWorkspace() {
           readingReferences: readingReferencesPayload,
           ...(lessonStart ? { lessonStart: true } : {}),
           ...(explanationIntent && audioStart ? { learningMode: audioStart, explanationIntent } : {}),
+          ...(claim ? { onAdmission: (submissionId: string) => {
+            if (!inputCurrent() || !claim.consume(submissionId)) return false;
+            releaseSelections();
+            return true;
+          } } : {}),
         },
         questionNotebookReferencesPayload,
         undefined,
         memoryPayload,
       );
-      setKBs(retainedKnowledgeBases(state.knowledgeBases, agentNameSet, resourceReuse.policy));
-      if (!resourceReuse.policy.persona) setPersonaSelection("");
-      setResourceSelection({skills: resourceReuse.policy.skills ? state.resourceSelection.skills : [], mcp: resourceReuse.policy.mcp ? state.resourceSelection.mcp : []});
-      shouldAutoScrollRef.current = true;
-      if (!resourceReuse.policy.partner) setSelectedPartner(null);
-      if (!resourceReuse.policy.partner_group) setSelectedPartnerGroup(null);
-      if (!resourceReuse.policy.attachments) setAttachments([]);
-      if (!resourceReuse.policy.books) setSelectedBookReferences([]);
-      if (!resourceReuse.policy.reading) setSelectedReadingReferences([]);
-      if (!resourceReuse.policy.notebooks) setSelectedNotebookRecords([]);
-      if (!resourceReuse.policy.chat_history) setSelectedHistorySessions([]);
-      if (!resourceReuse.policy.my_agents) setSelectedAgentSessions([]);
-      if (!resourceReuse.policy.question_bank) setSelectedQuestionEntries([]);
-      if (!resourceReuse.policy.memory) setSelectedMemoryFiles([]);
+      if (accepted && !claim && inputCurrent()) releaseSelections();
+      return accepted;
     },
     [
-      draftTaskIds, state.sessionId, resourceReuse, state.knowledgeBases, state.resourceSelection, agentNameSet, setKBs, setPersonaSelection, setResourceSelection,
+      editorContext, sessionIdParam, draftTaskIds, state.sessionId, resourceReuse, state.knowledgeBases, state.resourceSelection, agentNameSet, setKBs, setPersonaSelection, setResourceSelection,
       attachments,
       bookReferencesPayload,
       courseId,
@@ -2657,25 +2902,25 @@ export default function ChatWorkspace() {
             className="chat-preview-shell flex h-full flex-col overflow-hidden bg-[var(--background)]"
           >
             <div className="mx-auto flex w-full max-w-[960px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-6 pt-3 pb-0">
-              <div className="group/title min-w-0 flex flex-1 items-center gap-2">
+              <div className="group/title flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:flex-1 sm:gap-2">
                 {/* Where this conversation lives, ahead of its title — the same
                     breadcrumb the composer pill writes, so an opened
                     conversation says which workspace's files it can see without
                     the learner opening a menu to find out. */}
                 {activeWorkspace ? (
-                  <Tooltip label={activeWorkspace.path} side="bottom">
+                  <Tooltip label={activeWorkspace.path} side="bottom" className="min-w-0 max-w-[40%] shrink-0">
                     <Link
                       href="/settings/workspace"
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[12.5px] text-[var(--muted-foreground)] transition hover:bg-[var(--muted)]/55 hover:text-[var(--foreground)]"
+                      className="inline-flex min-w-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[12.5px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)]/55 hover:text-[var(--foreground)]"
                     >
-                      <FolderOpen size={13} strokeWidth={1.7} />
-                      <span className="max-w-[140px] truncate">
+                      <FolderOpen size={13} strokeWidth={1.7} className="shrink-0" />
+                      <span className="min-w-0 max-w-[140px] truncate">
                         {activeWorkspace.display_name}
                       </span>
                       <ChevronRight
                         size={12}
                         strokeWidth={2}
-                        className="-mr-1 opacity-60"
+                        className="-mr-1 shrink-0 opacity-60"
                       />
                     </Link>
                   </Tooltip>
@@ -2700,6 +2945,7 @@ export default function ChatWorkspace() {
                       ? t("Click to rename session")
                       : t("Start a conversation to rename")}
                     side="bottom"
+                    className="min-w-0"
                   >
                     <button
                       type="button"
@@ -2707,7 +2953,7 @@ export default function ChatWorkspace() {
                       disabled={!canRenameSession}
                       className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-xl px-2 py-1 text-left font-serif text-[17px] font-semibold tracking-[-0.01em] text-[var(--foreground)] transition hover:bg-[var(--muted)]/55 disabled:cursor-default disabled:hover:bg-transparent"
                     >
-                      <span className="truncate">{displaySessionTitle}</span>
+                      <span className="min-w-0 truncate">{displaySessionTitle}</span>
                       {canRenameSession ? (
                         <PenLine className="h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)] opacity-0 transition-opacity group-hover/title:opacity-100" />
                       ) : null}
@@ -2764,7 +3010,31 @@ export default function ChatWorkspace() {
                 />
               </div>
             </div>
-            <div className="flex w-full flex-1 min-h-0 flex-col">
+            <div className={`flex w-full flex-1 min-h-0 flex-col ${!sessionIdParam && !hasMessages ? "overflow-y-auto" : ""}`}>
+              {((continueEnabled && routeReadyKey && sessionIdParam && hasMessages && !quiet.active) || lastReviewReply !== undefined) && (
+                <div className="mx-auto flex w-full max-w-[960px] shrink-0 flex-wrap items-center justify-end gap-x-3 px-6">
+                  {continueEnabled && routeReadyKey && sessionIdParam && hasMessages && !quiet.active && (
+                    <KeepPlaceButton key={routeReadyKey} workspace={reviewWorkspace} place={keepConversationPlace} />
+                  )}
+                  {lastReviewReply !== undefined && <button type="button" onClick={() => openStudyReview(lastReviewReply)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <ClipboardCheck size={17} aria-hidden />{t("studyReview.openPicker")}
+                  </button>}
+                </div>
+              )}
+              {anchorKey && unavailablePlace === anchorKey && (
+                <p role="status" className="mx-auto w-full max-w-[960px] px-6 py-2 text-sm text-muted-foreground">{t("continue.placeChanged")}</p>
+              )}
+              {researchKey && researchPlace?.key === researchKey && researchPlace.state === "focused" && (
+                <p role="status" className="sr-only">{t("researchConnection.returned")}</p>
+              )}
+              {researchKey && researchPlace?.key === researchKey && researchPlace.state === "unavailable" && (
+                <div className="mx-auto flex w-full max-w-[960px] flex-wrap items-center gap-x-3 px-6 py-2 text-sm text-muted-foreground">
+                  <p role="status">{t("researchConnection.placeUnavailable")}</p>
+                  {sessionIdParam && <Link href={scopedUrl("/chat/" + encodeURIComponent(sessionIdParam), reviewWorkspace || undefined)}
+                    className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">{t("researchConnection.openConversation")}</Link>}
+                </div>
+              )}
               {quiet.active ? (
                 <QuietLessonPlayer
                   snapshot={quiet.snapshot}
@@ -2782,7 +3052,20 @@ export default function ChatWorkspace() {
                     tools: state.enabledTools, attachments: [], knowledge_bases: state.knowledgeBases,
                     persona: state.personaSelection, llm_selection: state.llmSelection, language: state.language }} />
               ) : null}
-              {sessionLoading || sessionLoadFailed ? (
+              {quiet.active && researchReply !== undefined && (
+                <div className="mx-auto flex w-full max-w-[960px] shrink-0 justify-end px-6">
+                  <button type="button" data-research-action="audio" onClick={() => openResearch(researchReply.answer)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <BookOpenCheck size={17} aria-hidden />{t("researchConnection.replyAction")}
+                  </button>
+                </div>
+              )}
+              {state.sessionUnavailable ? (
+                <div className="mx-auto w-full max-w-[960px] flex-1 px-6 py-10">
+                  <p role="status" className="text-sm text-muted-foreground">{t("continue.chatUnavailable")}</p>
+                  <Link href={scopedUrl("/chat", reviewWorkspace)} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{t("continue.backToChat")}</Link>
+                </div>
+              ) : sessionLoading || sessionLoadFailed ? (
                 <div className="flex w-full flex-1 min-h-0 justify-center px-6">
                   <div className="h-full w-full max-w-[960px]">
                     <SessionLoadingView
@@ -2793,7 +3076,7 @@ export default function ChatWorkspace() {
                   </div>
                 </div>
               ) : !hasMessages ? (
-                <div className="flex w-full flex-1 min-h-0 items-end justify-center pb-14 animate-fade-in px-6">
+                <div className="flex w-full flex-1 min-h-[104px] items-end justify-center px-6 pb-5 pt-6 animate-fade-in sm:pb-14">
                   <div className="w-full max-w-[960px] flex items-center justify-center gap-4">
                     <img
                       src="/logo_black.png"
@@ -2803,7 +3086,7 @@ export default function ChatWorkspace() {
                       className="h-10 w-10 select-none"
                       draggable={false}
                     />
-                    <h1 className="font-serif text-[40px] font-medium leading-[1.1] tracking-[-0.015em] text-[var(--foreground)]">
+                    <h1 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.015em] text-[var(--foreground)] sm:text-[40px]">
                       {t(welcomeGreeting)}
                     </h1>
                   </div>
@@ -2857,13 +3140,16 @@ export default function ChatWorkspace() {
                       data-chat-column="true"
                       className="mx-auto w-full max-w-[960px] space-y-9 px-6"
                     >
-                      <ChatMessageList
+                      <LazyChatMessageList
+                        onReady={setTranscriptReady}
                         messages={state.messages}
                         isStreaming={state.isStreaming}
                         sessionId={state.sessionId}
                         language={state.language}
                         onCopyAssistantMessage={copyAssistantMessage}
                         onRegenerateMessage={handleRegenerateMessage}
+                        onPrepareReview={canStartReview ? openStudyReview : undefined}
+                        onFindResearch={canStartResearch && !quiet.active ? openResearch : undefined}
                         allowSourceChanges={!quiet.active}
                         canResendLastTurn={state.lastTurnFailed && !quiet.active}
                         onResendLastTurn={quiet.active ? undefined : handleResendMessage}
@@ -2910,6 +3196,15 @@ export default function ChatWorkspace() {
                           knowledgeBasesLoaded ? kbDisplayNames : undefined
                         }
                       />
+                      {reviewScope && reviewSession && <ChatStudyReview key={reviewScope.principal + ':' + reviewWorkspace + ':' + reviewSession}
+                        scope={reviewScope} sessionId={reviewSession} canPrepare={reviewScope.canPrepare}
+                        launch={reviewLaunch?.sessionId === reviewSession && reviewLaunch.workspace === reviewWorkspace ? reviewLaunch : null}
+                        close={closeReview} />}
+                      {researchScope && reviewSession && <ChatResearchConnection key={'research:' + researchScope.principal + ':' + reviewWorkspace + ':' + reviewSession}
+                        scope={researchScope} sessionId={reviewSession}
+                        launch={researchLaunch?.sessionId === reviewSession && researchLaunch.workspace === reviewWorkspace
+                          ? { answerMessageId: researchLaunch.answerMessageId, question: researchLaunch.question } : null}
+                        close={closeResearch} />}
                       <div
                         ref={messagesEndRef}
                         className="h-px w-full shrink-0"
@@ -2944,7 +3239,7 @@ export default function ChatWorkspace() {
                     </button>
                   ) : null}
                   <TurnNavigator
-                    entries={chatOutline}
+                    entries={transcriptReady ? chatOutline : []}
                     scrollRootRef={messagesContainerRef}
                     onJump={jumpToTurn}
                     onJumpToBottom={resumeFollowingLatest}
@@ -2986,6 +3281,13 @@ export default function ChatWorkspace() {
                   </div>
                 </div>
               ) : null}
+              {!sessionIdParam && !hasMessages && continueEnabled && principal && (
+                <div key={principal + "\0" + reviewWorkspace}>
+                  <ContinueCard workspace={reviewWorkspace} principal={principal} />
+                  <LearningOfferPreview workspace={reviewWorkspace} principal={principal}
+                    canPrepareReview={reviewScope?.canPrepare === true} />
+                </div>
+              )}
               <ChatComposer
                 composerRef={composerRef}
                 capMenuRef={capMenuRef}
@@ -3003,6 +3305,7 @@ export default function ChatWorkspace() {
                 workspaces={workspaces}
                 workspaceId={state.workspaceId || ""}
                 workspaceError={workspaceError || workspaceListError}
+                workspaceListStatus={workspaceListStatus}
                 workspacePending={workspacePending}
                 // Immersive modes own their own material; a workspace binding
                 // there would compete with it, so they get no pill.
@@ -3085,17 +3388,20 @@ export default function ChatWorkspace() {
                 onResourceSelectionChange={setResourceSelection}
                 onToggleMemoryFile={handleToggleMemoryFile}
                 onSend={handleSend}
+                onSendWithAdmission={handleSend}
+                managedSessionKey={state.sessionKey}
+                promotedDraft={state.promotedDraft}
                 onSendLessonStart={
                   lessonGenerationFlag &&
                   !state.workspaceMode &&
                   (activeCap.value === "" || activeCap.value === "chat")
-                    ? (content) => handleSend(content, true)
+                    ? (content, claim) => handleSend(content, claim, true)
                     : undefined
                 }
                 onSendQuietLesson={quietAllowed && !state.workspaceMode && (activeCap.value === "" || activeCap.value === "chat")
-                  ? content => handleSend(content, true, "quiet") : undefined}
+                  ? (content, claim) => handleSend(content, claim, true, "quiet") : undefined}
                 onSendInteractiveLesson={interactiveAllowed && !state.workspaceMode && (activeCap.value === "" || activeCap.value === "chat")
-                  ? content => handleSend(content, true, "interactive") : undefined}
+                  ? (content, claim) => handleSend(content, claim, true, "interactive") : undefined}
                 showLearningModes={!state.workspaceMode && (activeCap.value === "" || activeCap.value === "chat")}
                 audioMode={quiet.active ? quiet.mode : undefined}
                 onLearningModeChange={quiet.exit}
@@ -3127,7 +3433,7 @@ export default function ChatWorkspace() {
                 it through the normal send path: this page is already a draft
                 session when it has no messages, so that both creates the
                 session and starts it on the topic. */}
-              {!hasMessages ? (
+              {!hasMessages && !state.sessionUnavailable ? (
                 <StarterSuggestions
                   workspaceId={state.workspaceId || ""}
                   onPick={(prompt) => void handleSend(prompt)}

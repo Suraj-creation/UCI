@@ -17,7 +17,6 @@ import { useAppShell } from "@/context/AppShellContext";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useChatWorkspaces } from "@/hooks/useChatWorkspaces";
-import SessionList from "@/components/SessionList";
 import { useSidebarDrawer } from "@/components/layout/AppShell";
 import { useDevice } from "@/hooks/useDevice";
 import { VersionBadge } from "@/components/sidebar/VersionBadge";
@@ -38,24 +37,22 @@ import {
   writeSessionOrder,
 } from "@/lib/sidebar-layout";
 
-// Session data arrives after mount; defer its organization UI with it so
-// every workspace route does not download it as part of the initial shell.
-const OrganizedSessionList = dynamic(
-  () => import("@/components/courses/OrganizedSessionList"),
-  {
-    ssr: false,
-    loading: () => (
-      <div aria-busy="true" className="space-y-1.5 px-2 py-1">
-        {[1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className="h-4 w-3/4 animate-pulse rounded bg-muted/40"
-          />
-        ))}
-      </div>
-    ),
-  },
-);
+function HistoryLoading() {
+  return (
+    <div aria-busy="true" className="space-y-1.5 px-2 py-1">
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="h-4 w-3/4 animate-pulse rounded bg-muted/40" />
+      ))}
+    </div>
+  );
+}
+
+const SessionList = dynamic(() => import("@/components/SessionList"), {
+  ssr: false, loading: HistoryLoading,
+});
+const OrganizedSessionList = dynamic(() => import("@/components/courses/OrganizedSessionList"), {
+  ssr: false, loading: HistoryLoading,
+});
 
 interface SidebarShellProps {
   sessions?: SessionSummary[];
@@ -301,15 +298,7 @@ export function SidebarShell({
           <section className="mt-3 px-2 pt-0.5">
             {!onOrganizeSession && <div className="mb-2 px-2 text-xs text-[var(--muted-foreground)]">{t("Recent")}</div>}
             {loadingSessions ? (
-              <SessionList
-                sessions={[]}
-                activeSessionId={activeSessionId}
-                loading
-                onSelect={onSelectSession}
-                onRename={onRenameSession}
-                onDelete={onDeleteSession}
-                compact
-              />
+              <HistoryLoading />
             ) : onOrganizeSession ? (
               <OrganizedSessionList
                 sessions={visibleSessions}

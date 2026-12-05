@@ -43,3 +43,48 @@ def test_console_formatter_appends_traceback() -> None:
     assert "Traceback" in out
     assert "ValueError" in out
     assert "kaboom" in out
+
+
+def test_event_fields_are_allow_listed_per_event_and_never_all_extras() -> None:
+    import json
+
+    from deeptutor.logging.formatters import JsonlFormatter
+
+    record = _make_record("study_review.write_after_revocation")
+    record.__dict__.update(
+        event="study_review.write_after_revocation",
+        owner_hash="0123456789abcdef",
+        table="study_review_check_outcomes",
+        answer="the learner's answer",  # not a §9.1 field: must never be written
+    )
+    entry = json.loads(JsonlFormatter().format(record))
+    assert entry["event"] == "study_review.write_after_revocation"
+    assert entry["fields"] == {
+        "owner_hash": "0123456789abcdef",
+        "table": "study_review_check_outcomes",
+    }
+    assert "learner" not in ConsoleFormatter().format(record)
+
+    unlisted = _make_record("other.event")
+    unlisted.__dict__.update(event="other.event", answer="x")
+    assert "fields" not in json.loads(JsonlFormatter().format(unlisted))
+    assert ConsoleFormatter().format(unlisted).endswith("other.event")
+
+
+def test_every_s1_event_the_code_emits_has_an_allow_list() -> None:
+    from pathlib import Path
+    import re
+
+    from deeptutor.logging.events import EVENT_FIELDS
+
+    root = Path(__file__).resolve().parents[2]
+    emitted = {
+        name
+        for package in ("deeptutor", "deeptutor_cli")
+        for path in (root / package).rglob("*.py")
+        for name in re.findall(
+            r'"event":\s*"((?:study_review\.|entitlements\.)[a-z_.]+)"',
+            path.read_text(encoding="utf-8"),
+        )
+    }
+    assert emitted and emitted <= set(EVENT_FIELDS)

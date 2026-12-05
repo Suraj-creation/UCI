@@ -385,6 +385,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
 
   const features = KIND_FEATURES[kind] ?? FALLBACK_FEATURES;
   const isRemote = kind === "hermes_remote";
+  const sharedServerBlocked = options?.blocked_reason === "shared_server";
   const isGrok = kind === "grok";
   const permissionModes = isGrok ? GROK_PERMISSION_MODES : PERMISSION_MODES;
   const knownSlugs = useMemo(
@@ -491,11 +492,13 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
               description={
                 options.available
                   ? options.version
-                  : options.detail ||
-                    tr({
-                      zh: "未在 PATH 上找到该 CLI。",
-                      en: "CLI not found on PATH.",
-                    })
+                  : sharedServerBlocked
+                    ? tr({ zh: "共享服务器上无法使用本机智能体。", en: "Not available on a shared server." })
+                    : options.detail ||
+                      tr({
+                        zh: "未在 PATH 上找到该 CLI。",
+                        en: "CLI not found on PATH.",
+                      })
               }
               control={
                 <span
@@ -515,7 +518,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                     ? isRemote
                       ? tr({ zh: "可连接", en: "Reachable" })
                       : tr({ zh: "已安装", en: "Installed" })
-                    : isRemote
+                    : isRemote || sharedServerBlocked
                       ? tr({ zh: "不可用", en: "Unavailable" })
                       : tr({ zh: "未检测到", en: "Not detected" })}
                 </span>
@@ -524,7 +527,9 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
             <SettingRow
               title={tr({ zh: "模型列表", en: "Model list" })}
               description={
-                isGrok
+                sharedServerBlocked
+                  ? tr({ zh: "此服务器无法同步本机模型。", en: "Local model sync is unavailable on this server." })
+                  : isGrok
                   ? tr({
                       zh: "不预设模型列表；请填写当前 Grok CLI 支持的模型名。同步仅重新检测 CLI。",
                       en: "No model catalog is assumed. Enter a model supported by your Grok CLI; sync only detects the CLI again.",
@@ -552,7 +557,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 ) : (
                   <button
                     type="button"
-                    disabled={syncing}
+                    disabled={syncing || sharedServerBlocked}
                     onClick={() => void sync()}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--foreground)] transition-colors hover:border-[var(--foreground)]/40 disabled:opacity-60"
                   >

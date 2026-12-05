@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Runs the deterministic e2e fixture stack (spec/egm/design_draft.md TP14):
+ * Runs the deterministic e2e fixture stack (spec/egm/design_draft_slice1.md TP14):
  * a throwaway DEEPTUTOR_HOME, the backend on loopback with the scripted model
  * (DEEPTUTOR_TURN_E2E_FIXTURE=1), the Next dev server, then Playwright's
  * `lesson-journeys` project. Everything is torn down and the home deleted.
@@ -39,10 +39,8 @@ const apiBase = `http://127.0.0.1:${backendPort}`;
 const webBase = `http://127.0.0.1:${webPort}`;
 const logDir = path.join(webDir, "test-results", "fixture-logs");
 // Refuse an existing runtime before touching generated inputs or build state.
-if (explainer) {
-  await requireUnusedPort(backendPort);
-  await requireUnusedPort(webPort);
-}
+await requireUnusedPort(backendPort);
+await requireUnusedPort(webPort);
 // A throwaway Next build dir per run, like the throwaway home: the dev server
 // cannot be stopped gracefully on Windows, and a cache it was killed while
 // writing served /chat as 404 on the next start. The developer's .next is
@@ -200,8 +198,8 @@ try {
   }
   start(
     "web",
-    "npx",
-    ["next", "dev", "-H", "127.0.0.1", "-p", webPort],
+    process.execPath,
+    [path.join(webDir, "node_modules", "next", "dist", "bin", "next"), "dev", "-H", "127.0.0.1", "-p", webPort],
     { ...process.env, NEXT_PUBLIC_API_BASE: apiBase, NEXT_TELEMETRY_DISABLED: "1", DEEPTUTOR_NEXT_DIST_DIR: distDir, DEEPTUTOR_NEXT_TSCONFIG: path.basename(e2eTsconfig) },
     webDir,
   );

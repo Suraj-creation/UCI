@@ -1,0 +1,4034 @@
+{
+  "date": "2026-11-03",
+  "timezone": "Asia/Calcutta",
+  "branch": "work",
+  "starting_head": "002965f2077617d82f096bf74f84b05ed81d78b1",
+  "scope": "Documentation handoff and authorized commit/push; no EGM concept/design/implementation stage completed.",
+  "current_upstream_readmes": [
+    {
+      "repo": "CopilotKit/OpenDots",
+      "commit": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
+      "readme_blob_sha": "aa8a3048ff08ff98d7a2498804def91816be7908",
+      "url": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/README.md",
+      "scope": "README read; statements are upstream documentation claims, not a source audit or live qualification."
+    },
+    {
+      "repo": "CopilotKit/openmuse",
+      "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+      "readme_blob_sha": "c1c6982caaf25dbff5a3920286489bde494e7752",
+      "url": "https://github.com/CopilotKit/openmuse/blob/a4944f4c471d3dc93b8bfc060b5da309b5216ab2/README.md",
+      "scope": "README read; statements are upstream documentation claims, not a source audit or live qualification."
+    },
+    {
+      "repo": "CopilotKit/OpenDuet",
+      "commit": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "readme_blob_sha": "f0f2b04d4fce21fc0d4a6eab497d346df2175a61",
+      "url": "https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/README.md",
+      "scope": "README read; statements are upstream documentation claims, not a source audit or live qualification."
+    }
+  ],
+  "historical_snapshot_limit": "The 464-file baseline and original durable-agent investigation are absent. This inventory covers 228 available tracked foundation docs.",
+  "foundation_document_inventory": [
+    {
+      "path": "spec/CODEX_HANDOFF.md",
+      "sha256": "53e75fa20982da3d3340c3e634834ed93c46cbccaabff35320d10a5887cacf64",
+      "headings": [
+        "# Codex handoff: finish the DeepTutor EGM spec",
+        "## Prompt",
+        "### Step 0: Verify the files already written",
+        "### Step 1: Write the missing contracts",
+        "### Step 2: Root blueprint",
+        "### Step 3: Verify"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/DRIFT_REPORT.md",
+      "sha256": "2600c11c224ef8651dd7e2e4830d78b4222934a3102f04fb2d85784582bd9137",
+      "headings": [
+        "# EGM source/document drift report",
+        "## Historical handoff and repository prose",
+        "## Corrected contract discrepancies found during execution",
+        "## Scope differences that are not documentation defects",
+        "## Remaining verification limits"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/EGM_EXISTING_AUDIT.md",
+      "sha256": "bbcc8197155451e844942af378d8a5c308912b4259bd25cb1de276376dcb8779",
+      "headings": [
+        "# DeepTutor existing EGM contract audit",
+        "## Scope and method",
+        "## Completeness and repair queue",
+        "## Source-symbol evidence",
+        "### backend/domain-book.md",
+        "### backend/domain-co_writer.md",
+        "### backend/services/cli_apps.md",
+        "### backend/services/memory.md",
+        "### backend/services/model_selection.md",
+        "### backend/services/research.md",
+        "### backend/services/sandbox.md",
+        "### backend/services/search.md",
+        "### web/components-access.md",
+        "### web/components-activity.md",
+        "### web/components-agents.md",
+        "### web/components-auth.md",
+        "### web/components-cli-apps.md",
+        "### web/components-layout.md",
+        "### web/components-math-animator.md",
+        "### web/components-mcp.md",
+        "### web/components-memory.md",
+        "## Boundary findings for later contracts",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/EGM_PACKAGE_SCOPE.md",
+      "sha256": "4c09e4e58fcf00ab3cbf6b7f82087bae3e522398b0ff0a5f8718b017fddfd4e9",
+      "headings": [
+        "# DeepTutor EGM package scope",
+        "## Inventory method and limits",
+        "## Observed area sizes",
+        "## Planned contracts",
+        "### Core platform",
+        "### Agents, tools, capabilities, and domain",
+        "### API and multi-user",
+        "### Services",
+        "### Web components",
+        "### Web application and libraries",
+        "### CLI, infrastructure, tests, and root",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/EGM_PREPARATION.md",
+      "sha256": "004fca9017427140a95b37b10bf2838066db5718908c05cd7ea74df5ee5edc73",
+      "headings": [
+        "# DeepTutor EGM preparation plan",
+        "## Status and approved depth",
+        "## EGM setup used",
+        "## Package-level contract depth",
+        "## Global constraints",
+        "## Preparation completed",
+        "## Execution tasks",
+        "### 1. Repair and normalize the baseline",
+        "### 2. Extract platform, agents, registries, and capabilities",
+        "### 3. Extract durable turns, LLM, services, and domain",
+        "### 4. Extract API routes, auth, and lifespan",
+        "### 5. Extract web contracts and mobile evidence",
+        "### 6. Extract CLI, packaging, infrastructure, and test layout",
+        "### 7. Compile the root blueprint and verify all documentation",
+        "## Verification commands discovered",
+        "## Execution outcome"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/FILE_MANIFEST.md",
+      "sha256": "145b9791ae8270bb32c767605edd394c9d38a2a731c722431596eedeb21429de",
+      "headings": [
+        "# EGM specification file manifest"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/README.md",
+      "sha256": "dcf1a90dfab7e800b219b320626a196150ab4e741f3b6c881b710cab74d12c92",
+      "headings": [
+        "# DeepTutor package architecture blueprint",
+        "## System Overview",
+        "## Subdirectories & System Boundaries",
+        "### Product and delivery surfaces",
+        "## End-to-end flows",
+        "### Interactive browser chat and durable replay",
+        "### Knowledge indexing and retrieval",
+        "### Partners, IM channels and scheduled work",
+        "## Global Invariants",
+        "## Global Side Effects",
+        "## System Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/VERIFICATION_REPORT.md",
+      "sha256": "16b4bbbeb1ddf06c968ef141667c1d3b469b853b18af0c02a8e64e97d1e2170a",
+      "headings": [
+        "# EGM specification verification",
+        "## Result and scope",
+        "## Exhaustive inventories reconciled",
+        "## Verification method",
+        "## Source preservation",
+        "## Behavioral verification limits",
+        "## Final documentation check"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-_shared.md",
+      "sha256": "a158ee21a382e0c00aecf62ce77bb51ea71618bfab8b358f7729bd2638f67dc7",
+      "headings": [
+        "# Shared agent policies",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Exact mount policy",
+        "### Result helper",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-chat.md",
+      "sha256": "ed98791f53944722592cf163a9e1fc59641a16749b21b8acda6db978e6219ae4",
+      "headings": [
+        "# Chat capability",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "### Shared implementation anchors",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-loop.md",
+      "sha256": "d11bbb6e1c138bf3b784292297c99f26d988f452af583db05144489d2457931c",
+      "headings": [
+        "# Generic agent-loop host",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-math_animator.md",
+      "sha256": "712c063df50492170487e695ef7233295159321a30368293d27dc4c2144daa4a",
+      "headings": [
+        "# Manim animation pipeline",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-notebook.md",
+      "sha256": "efaaa690d0aeaaa82af04cdc9d5202e5f94d946be4b02dc0309eaebbf5161421",
+      "headings": [
+        "# Notebook synthesis agents",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Supporting local interfaces",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-question.md",
+      "sha256": "115895315c96464a15ecc416d8ab51ecdd80bf595fbef2c95d262c71f91e8d73",
+      "headings": [
+        "# Question generation pipeline",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-research.md",
+      "sha256": "380787f5fcdc5edc17f4f4458be33f3afdcf9a86750de1f945941450f4c248fa",
+      "headings": [
+        "# Deep research pipeline",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-tools-index.md",
+      "sha256": "4b3b3cfd4576dff952d2f06cce6765adbefd52ad60141ebbd08d16a7ade3bb41",
+      "headings": [
+        "# Agents and tools",
+        "## Overview",
+        "## Subdirectories & Boundaries",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-tools-shared.md",
+      "sha256": "343a055b1d3c78a9ad79b9563723623540ba5a5654f66d51d7e2885b1cbbe972",
+      "headings": [
+        "# Loose agent and tool implementations",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-vision_solver.md",
+      "sha256": "175ae1f6dd76c1fb8f502fdd34a7d268f91bd1f5aa1f2dcbf50a5b182e89a330",
+      "headings": [
+        "# Image-to-GeoGebra agent",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Supporting local interfaces",
+        "### Concrete output/repair boundary",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/agents-visualize.md",
+      "sha256": "fc13b9948442c4aae9abfd654eb1966f71dd740017b4628a14c0eab644d9093f",
+      "headings": [
+        "# Visualization turn capability",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-agent_config.md",
+      "sha256": "81ca4630b44368ff26214df1644e43883b7621d59fe767a6e757418cae62bd6e",
+      "headings": [
+        "# API: agent_config",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-attachments.md",
+      "sha256": "c68013933a6136b5e639e202927865b0b8c6eff303dac8b187289d8e1a5042a7",
+      "headings": [
+        "# API: attachments",
+        "## Overview",
+        "### Attachment delivery scope",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-auth.md",
+      "sha256": "d10c20022e0af2465f53647187678f63d837f2b5988c1f6ce32ef2c621699a25",
+      "headings": [
+        "# API: auth",
+        "## Overview",
+        "### Authentication, workspace and account boundaries",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "### Schema validation and normalization",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-book.md",
+      "sha256": "b228b92850c63e036e926b333e234a5a7fada5da994d7cb765cdf6805cd1cd98",
+      "headings": [
+        "# API: book",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-capabilities.md",
+      "sha256": "7c3d63829740571b0bc7bcd3c7acf894a7ff996c619129210f3261cd2dba93ce",
+      "headings": [
+        "# API: capabilities",
+        "## Overview",
+        "### Registry response projection",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-capabilities_settings.md",
+      "sha256": "318273f8ca2ff84e8f77b958ddebf38b0f23d5057da6c35250fce99272577fb1",
+      "headings": [
+        "# API: capabilities_settings",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-co_writer.md",
+      "sha256": "9789bc2b293aaf872303d3cd3c5e81f4fe1d995dc1c1afcb36f53efbb537b81e",
+      "headings": [
+        "# API: co_writer",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-contracts.md",
+      "sha256": "30186d5c0be69c264681a5a807cf0d8acca71a63bda375c9382ffb704bbe7e22",
+      "headings": [
+        "# Backend-owned browser wire contracts",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-courses.md",
+      "sha256": "5fdf06695e64208b874e09a10f0014a2d66f54c588df41ed15a2b2dd96aac2ae",
+      "headings": [
+        "# API: courses",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-dashboard.md",
+      "sha256": "bbdb6ad8769ef6f24c1747a4b69dbd3eb59e137fed3b478fdd8c3adb115faa1b",
+      "headings": [
+        "# API: dashboard",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-file_library.md",
+      "sha256": "a4769cda0678038ffb502e856430164e76f2c5acacc71ce98f9d3ba1ed6d62cf",
+      "headings": [
+        "# API: file_library",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-file_preview.md",
+      "sha256": "4981b4c52eca3c1f8febed0425e263d19a328e729300b69c9033cd0f76b1edac",
+      "headings": [
+        "# API: file_preview",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-imports.md",
+      "sha256": "45ab34fdc1ee1466bf3fbeff0e7a7585a83c8e240fa5b53534b93b6c2626fbef",
+      "headings": [
+        "# API: imports",
+        "## Overview",
+        "### Intake and persistence behavior",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "### Schema validation and normalization",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-index.md",
+      "sha256": "d88486f8d1218cbcafb39221302bb2356b61fb85ff8c0bcec08c51aca80089fe",
+      "headings": [
+        "# API and multi-user boundaries",
+        "## Overview",
+        "## Subdirectories & Boundaries",
+        "## Shared auth interpretation",
+        "## Complete HTTP and WebSocket route table",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-knowledge.md",
+      "sha256": "295bb5d61030c8d97d71d29de797b3f488c2a0fbb6c4b32e27529bac95ea83b7",
+      "headings": [
+        "# API: knowledge",
+        "## Overview",
+        "### Indexing, bindings and progress",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-learning_journal.md",
+      "sha256": "6a972513bd5ddd911bfa71f432fa6b102378e1d43fc7ea7767cd229955fe8944",
+      "headings": [
+        "# API: learning_journal",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-main.md",
+      "sha256": "9f2516a0dfd82c7e16c8e21a6b20264dade0c67aa1a530447c3a0fc7aba869a6",
+      "headings": [
+        "# API application, lifecycle and server",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Startup and shutdown sequence",
+        "### Middleware and screening",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-marginnote4.md",
+      "sha256": "edb095db0e65f8540282d08805404396853f8c37291470dca3fd7a1e2ceefb93",
+      "headings": [
+        "# API: marginnote4",
+        "## Overview",
+        "### Device/session split",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-mastery_path.md",
+      "sha256": "6191a748c890bb9d61158b62d867814b66f7490079336ccc5b74d46933834a55",
+      "headings": [
+        "# API: mastery_path",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-mcp_settings.md",
+      "sha256": "7f4672aadfb4137e0be87d36ab5893fc13f0480970061179b16d282da602f550",
+      "headings": [
+        "# API: mcp_settings",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-memory.md",
+      "sha256": "a0affa4e6816677e95941b5f954efc6e25409aa8334e0659da4d25daa862812f",
+      "headings": [
+        "# API: memory",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-multi_user.md",
+      "sha256": "f533c271b79ab7f4d707c8232d88ac028a382b0f2c4418eab6e811ce6469c399",
+      "headings": [
+        "# API: multi_user",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "### Schema validation and normalization",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-notebook.md",
+      "sha256": "6fc35f7e97e81828da8e3d9ba9bb22bbc56dd809753dc7e41f3c96cf48088f96",
+      "headings": [
+        "# API: notebook",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-outputs.md",
+      "sha256": "756e25bdfcb2eeaeac8624171561143c18fd4d7bacabbbf6a6c84a73b9894389",
+      "headings": [
+        "# API: outputs",
+        "## Overview",
+        "### File delivery scope",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-partner_groups.md",
+      "sha256": "35349cbdf4bb624adc5ef6051e947a0216b17231afd7295b1c472e1066bdc654",
+      "headings": [
+        "# API: partner_groups",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-partners.md",
+      "sha256": "6fbb9f229b7cdd200ec11acf829b166403c0d8ea2f1e057310eca0ac14d7df86",
+      "headings": [
+        "# API: partners",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-personas.md",
+      "sha256": "ecdadc767dbebf0c37d4ccd74af2f85565ca04f85a6604428f719e132e74eb79",
+      "headings": [
+        "# API: personas",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-plugins.md",
+      "sha256": "a0c9aa540009b80e0844772d9500d9d66769e6c99e260be3aa56fb85aba083f3",
+      "headings": [
+        "# API: plugins",
+        "## Overview",
+        "### Dynamic routing and policy",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-practice.md",
+      "sha256": "52121e2be47cfa124304ca93c1930570f5f1f4cce0ae5764c10a39fdcc15354a",
+      "headings": [
+        "# API: practice",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-question.md",
+      "sha256": "714b193aab035ecb852631e14894c1003dd9c981aacf6b7d0c3dd06d2723c5c5",
+      "headings": [
+        "# API: question",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-question_notebook.md",
+      "sha256": "f722cc2eecf682b3dfbc9ae604dadbc5b17431477e6f9c88e21c99c7dfa5c27b",
+      "headings": [
+        "# API: question_notebook",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "### Schema validation and normalization",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-quiz_judge.md",
+      "sha256": "e87643f53b4e295dc1858a3b7afeaec17920769d6f7d599fe929cb71d858fe69",
+      "headings": [
+        "# API: quiz_judge",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-reading.md",
+      "sha256": "3fa95d52359d676c03bdc67a7f88464bacc218b11c93a7d8642e9dad1432af8f",
+      "headings": [
+        "# API: reading",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "### Schema validation and normalization",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-reading_extensions.md",
+      "sha256": "a122e66ad9661da45da8ff236b0e7c30dd53900f6b577fa0306b0b7a08726ac5",
+      "headings": [
+        "# API: reading_extensions",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-sessions.md",
+      "sha256": "df331e47956f497427ab15f986b0271fc910e81178d67f8a067c7f73bcb87ef9",
+      "headings": [
+        "# API: sessions",
+        "## Overview",
+        "### Durable conversation adapters",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "### Schema validation and normalization",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-settings.md",
+      "sha256": "b39a670d394f7b81327a6613dee2ec9d072a436769400ee4c8c64045cfe733b1",
+      "headings": [
+        "# API: settings",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-skills.md",
+      "sha256": "2ecab0db638d9587aa3cbb898549bc6ab510fa0ea68fd426d7e9a3265c8afe13",
+      "headings": [
+        "# API: skills",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-space_cli_apps.md",
+      "sha256": "d6af972d6f6543480088e3537312967463b18c3674138373f10f8e04a513c45f",
+      "headings": [
+        "# API: space_cli_apps",
+        "## Overview",
+        "### Installation versus per-user use",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-space_mcp.md",
+      "sha256": "06e98677ba1ba5e6f5647cd56ad936cc828509988ed70f32ed84af24fe42d5ac",
+      "headings": [
+        "# API: space_mcp",
+        "## Overview",
+        "### Owner-scoped server transport",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-subagents.md",
+      "sha256": "3d25eb76b6af1328744fb09449f086e95a1ee755bf89fc0661828d7fd6630768",
+      "headings": [
+        "# API: subagents",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-system.md",
+      "sha256": "ae90b7ace3a48d97c126dc6fc75cc464fd1f0bb33f322049ff8dfb711a43a065",
+      "headings": [
+        "# API: system",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-task_board.md",
+      "sha256": "dbeaf37437878f2e1022ce613d85bfcdf80cb0691a9e93efb8b04adfdae684c0",
+      "headings": [
+        "# API: task_board",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-tools.md",
+      "sha256": "ac6a9db4ef3a7d0c0a7398b7975721341704dbcd4b26193dd07672bc6c5d3fb4",
+      "headings": [
+        "# API: tools",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-unified_ws.md",
+      "sha256": "52d8e5962f8bb747f7f06a81eb5fb0451e3249154ad19dffcc7434b43eb3a9a7",
+      "headings": [
+        "# API: unified_ws",
+        "## Overview",
+        "### Durable v2 command execution and streaming",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-utils.md",
+      "sha256": "5b57cbb13f8402c0722b855fbb84849e097b2eb66249522efdf7a1b74bbaa7d4",
+      "headings": [
+        "# API progress, task streaming and shared utility adapters",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-video_learning.md",
+      "sha256": "79d1c377de7cf848a6d8eeb17f6498af2ba7021f2b759feef6441495985a4162",
+      "headings": [
+        "# API: video_learning",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-visualizers.md",
+      "sha256": "4a80c7f809268e45107663542e429015a82e7446cfc4452f5f8044ab9b59d572",
+      "headings": [
+        "# API: visualizers",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-voice.md",
+      "sha256": "b84d699f5a49a50ce73b8b19abbbfe62ecb60a79c01c3810cf9d6aa4945ef2f6",
+      "headings": [
+        "# API: voice",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/api-workspace.md",
+      "sha256": "b4bf76a770920f50a2b0abe7f2acdda3f84f0051fcf33c7b58334a2cf40cf5fe",
+      "headings": [
+        "# API: workspace",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Handler contracts",
+        "### Local schema / class surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-ask_questions.md",
+      "sha256": "be7c6dc85511c495a1e40a37aca425a7d3b823b2c83088b7ed3129b0939c14a0",
+      "headings": [
+        "# Ask Questions",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-audio_overview.md",
+      "sha256": "9bbf9e40d7b643bcbe9ec5c4f64fa946a5dde0141e8f459eba49a8d7282a270b",
+      "headings": [
+        "# Audio Overview",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-course_study.md",
+      "sha256": "5b02efeea77981fc5eaf18beb677bcc7363685d0d260e925419e278d675c8c9a",
+      "headings": [
+        "# Course Study",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-explore_context.md",
+      "sha256": "f679acaa9c9befa9b2261cb2254baaaea40d7c9fe924ccc724d24ef4e82de0f5",
+      "headings": [
+        "# Attached-source exploration",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Loop-extension binding",
+        "### Supporting local interfaces",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-ima.md",
+      "sha256": "ebf2be2d7bb4104e5ee7fdafb65f3dcc5e050a4be5cfe2090a0f3d4d2a68258e",
+      "headings": [
+        "# Tencent IMA library extension",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-index.md",
+      "sha256": "f4153a3e6cf8146f8b156e884f5fc11de59ceee4f7924ec1063395b630226dd7",
+      "headings": [
+        "# Capabilities",
+        "## Overview",
+        "## Subdirectories & Boundaries",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-marginnote4.md",
+      "sha256": "53746104711e825d2f6af758c82292780351b279abf5fb75465b0d6225e950bd",
+      "headings": [
+        "# MarginNote 4 extension",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-mastery.md",
+      "sha256": "ff2531aa58d514af1ea288849aa4086ac062d0fde3338d6bea47335d740d46ac",
+      "headings": [
+        "# Mastery tutoring capability",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "### Loop-extension binding",
+        "### Session mode enforcement",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-obsidian.md",
+      "sha256": "8c99595b428be3dd2ededdb7294cd67c1b7b468d5a51938a57cc9e4df1b2fc76",
+      "headings": [
+        "# Obsidian vault extension",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-partner_authoring.md",
+      "sha256": "89549d740a7713cab6268097e6e55ec359e7e52a1aabd5276dc0c838e3ddb00e",
+      "headings": [
+        "# Partner authoring extension",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-partner_group.md",
+      "sha256": "a0a2669de62bef851cd210652c536524ef35b3585285fb6f9ab1fd00df553e0b",
+      "headings": [
+        "# Partner Group extension",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-prompts.md",
+      "sha256": "b267982e3bbdd8f04b23ffe73831a02c129c67ac89a44c4159533f913b4e1129",
+      "headings": [
+        "# Shared capability prompt assets",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Exact consuming interfaces",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-reading.md",
+      "sha256": "570f38791877e862e4b9cb9b63099c4dd7a961145d586bd90491fc0c3b9f7fe9",
+      "headings": [
+        "# Immersive Reading capability",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-setup.md",
+      "sha256": "3a0b02d14f1e064e79f9fe2fb2e4df31421ef596978cfd3a3fff5dbec473fa67",
+      "headings": [
+        "# Setup assistant extension",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-shared.md",
+      "sha256": "03a00502ebcf9eaaa6eb5a932cf38bf60a24308a73490bbc6f47fa67e12a6c31",
+      "headings": [
+        "# Capability protocols and registration",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Builtin turn registration",
+        "### Builtin loop registration",
+        "### Result and terminal envelope",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-solve.md",
+      "sha256": "47bd86b8029c8936974eba26e8e10185de7fb4c8a352f6f110af36136ea1f8a6",
+      "headings": [
+        "# Deep Solve capability",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Registered turn contract",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/capabilities-subagent.md",
+      "sha256": "5d0ede61e123cf8020f701bb3625dbd317df2b4f30f626b3d3f8bd99b8126954",
+      "headings": [
+        "# Connected subagent extension",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-app.md",
+      "sha256": "51d4e37746a9b26081cfafab6bd7cf7974149dcaa75090c1df1b53a9a60f9faa",
+      "headings": [
+        "# Application service and Python SDK",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Complete public application surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-config.md",
+      "sha256": "645153b59fdebf7b1df22bd4f64df14f1e6b2e028d11beecf9981967552fb3d4",
+      "headings": [
+        "# LLM retry settings",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Supporting local interfaces",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-core.md",
+      "sha256": "5e9d0301219a8e1e1da7f8c2a8917c0866b0a8b78c7544a93d5ffa578b068094",
+      "headings": [
+        "# Adapter-neutral core contracts",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Request and stream value shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-entrypoints.md",
+      "sha256": "5532d6f7af33c084bd77f7e8121c906e0b8e0a20690e487e42a4e570122d5261",
+      "headings": [
+        "# Package entry points",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Concrete entry exports",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-events.md",
+      "sha256": "8c46b78d14c00a7bed6599e4d778205600d8918c1173388ff89455280bd00b42",
+      "headings": [
+        "# Completion event bus",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-i18n.md",
+      "sha256": "05d2b99c7fd517c14b88cd8fe9b10437fafdb8168e3e69fb735fbc8b8321f8b3",
+      "headings": [
+        "# Status and metadata localization",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Supporting local interfaces",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-logging.md",
+      "sha256": "ea6ca03d12e02da7ef8e726083b90813a5467167867b623c4c34318581308401",
+      "headings": [
+        "# Logging adapters and usage statistics",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-platform-index.md",
+      "sha256": "0284b230b17e5c8f819b8c51ef956cfabee62fb1ccf12dfb65a85645ac653c8c",
+      "headings": [
+        "# Core platform and runtime",
+        "## Overview",
+        "## Subdirectories & Boundaries",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-plugins.md",
+      "sha256": "47f80fecba9637c11a34eba8f610e82d384c678b85dcd5fa29ed9143c9a1578d",
+      "headings": [
+        "# Plugin manifests, lifecycle and worker boundary",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-skills.md",
+      "sha256": "1e7bbb8feea9eda1d88c59e94434ecb85fbf99dc69242c741135c4ac68b4c7d9",
+      "headings": [
+        "# Bundled skills",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Loader and callable boundary (implementation owned by services/tools)",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-textbook_struct.md",
+      "sha256": "43248fe297cf11cd5e4d3df0e33e1839e84fedfa1ebf757a928f94c694e424e8",
+      "headings": [
+        "# Textbook structure generation",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/core-utils.md",
+      "sha256": "70454919bd5707e7dda8151e4a9104304ce4da282e044c2602eaa4af413796d5",
+      "headings": [
+        "# Shared document, JSON and network helpers",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Concrete safety and state boundaries",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/domain-book.md",
+      "sha256": "18f8d4d83aca352fbd84e484a328a48bcef385352b45ef1064cbb497deb344bb",
+      "headings": [
+        "# Book Engine (`deeptutor/book`)",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### BookEngine [deeptutor/book/engine.py:BookEngine]",
+        "### Data model [deeptutor/book/models.py](../../deeptutor/book/models.py)",
+        "### Storage [deeptutor/book/storage.py:BookStorage]",
+        "### Compiler [deeptutor/book/compiler.py](../../deeptutor/book/compiler.py)",
+        "### Agents",
+        "### Block generators `deeptutor/book/blocks/`",
+        "### Other modules",
+        "### Exact source anchors",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/domain-co_writer.md",
+      "sha256": "8dbd6c95087ea73bfb6e7b384cd92343a47b90f0d37fa71a4c1456586ff4f828",
+      "headings": [
+        "# Co-Writer (`deeptutor/co_writer`)",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Storage [deeptutor/co_writer/storage.py](../../deeptutor/co_writer/storage.py)",
+        "### EditAgent [deeptutor/co_writer/edit_agent.py](../../deeptutor/co_writer/edit_agent.py)",
+        "### DOCX [deeptutor/co_writer/docx_converter.py](../../deeptutor/co_writer/docx_converter.py)",
+        "### HTTP surface (consumer, for orientation) [deeptutor/api/routers/co_writer.py](../../deeptutor/api/routers/co_writer.py)",
+        "### Exact source anchors",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/domain-index.md",
+      "sha256": "38e6da63ddf31eb6377f74d094ba727238d7504ae5b5c1efaca53261f84e6f73",
+      "headings": [
+        "# Domain engines",
+        "## Overview",
+        "## Subdirectories & Boundaries",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/domain-knowledge.md",
+      "sha256": "d546b93a7344acd50d9fd2aed4fba0b6ea6d0317eaae8184fbab5b79370a6126",
+      "headings": [
+        "# Knowledge-base lifecycle",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/domain-learning.md",
+      "sha256": "16e0f4f8a1b637ebd819a87d3d8214f5ee5e495f52e4c0c0310ca34280b3eadb",
+      "headings": [
+        "# Mastery learning domain",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Mastery gates, revisions and interaction ownership",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/domain-partners.md",
+      "sha256": "d4a0e224befd3e024c7063ae0068e7479be87369011fb4382f6bf2de53a27547",
+      "headings": [
+        "# Partners IM channel domain",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Complete concrete channel inventory",
+        "### Common lifecycle, delivery and identity",
+        "### Path ownership",
+        "### IM execution versus durable application admission",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/domain-reading.md",
+      "sha256": "8cbd469e4670d8a3c13afa0af8ecb914efc973b971e939b73f7b21f77414e291",
+      "headings": [
+        "# Locator-based reading domain",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Extension execution and output protocol",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/domain-video_learning.md",
+      "sha256": "22d4ff9e5a5e497e23c3d0e90079d2aa8394d995d632233de45e064c1538fc07",
+      "headings": [
+        "# Timed-media compatibility and provider boundary",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/domain-visualizers.md",
+      "sha256": "a700a02cc6e5b71be43da1b20970bb5867f531558bd03c8af6bb4c04d7c9d73f",
+      "headings": [
+        "# Declarative visualization domain",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Loop-extension binding",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/multi-user.md",
+      "sha256": "6e1913c058762020b1f2548017baec4c84f7cdfdafa8fb76df6c69b9355facb8",
+      "headings": [
+        "# Multi-user identity, scope, grants and resource policy",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Explicit identity and permission values",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/runtime-agentic.md",
+      "sha256": "4d41fb185f876266c54945df0d5606c423cd11067a096713a60873fede52e045",
+      "headings": [
+        "# Agentic execution primitives",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/runtime-bootstrap.md",
+      "sha256": "56a1928d3423d5d9def27a488a9aa3ab741f9e2b391b07a0bcb02ec58eaa47d5",
+      "headings": [
+        "# Import-free capability bootstrap",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Catalog boundary anchors",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/runtime-coordination.md",
+      "sha256": "03fc56657735befbd8dceb9be31ee58a445eff103c3f47b799b30fb4a4bbbcef",
+      "headings": [
+        "# Distributed runtime coordination",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Protocol identities and operational constraints",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/runtime-providers.md",
+      "sha256": "98c8ede17582543940adbf5464e50976c9bc2fdf8378d5e9baa121922a041671",
+      "headings": [
+        "# Scoped external tool providers",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/runtime-registry.md",
+      "sha256": "959a7c2cbb99ff28984c0a6e6a9506ffc38be9fa71c32c782e9ac60bf1859737",
+      "headings": [
+        "# Tool and capability registries",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/runtime.md",
+      "sha256": "89573220153c5ff1a89f1c2f83e28629e4a9365fdb87a7eb9f9509efccd5ca91",
+      "headings": [
+        "# Runtime host and turn execution",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Runtime home and subprocess boundary",
+        "### Adapter admission scope",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/cli_apps.md",
+      "sha256": "cfe327a4de386afa7013cd29453f71f81c35a026f5d407d02280aa45e6f70428",
+      "headings": [
+        "# services/cli_apps",
+        "## Overview",
+        "## Key files",
+        "### Complete source ownership",
+        "### Shipped supporting assets",
+        "## Interface",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/codex_auth.md",
+      "sha256": "8aa0900781c43dd0cd5620b30e39ff8b6a3d0188b31997fea1b73afa2245f269",
+      "headings": [
+        "# services/codex_auth",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/config.md",
+      "sha256": "c1493836fe63fd4bd7563f3f91574d75ff4904701c3fc75c33c5135152f2dc6f",
+      "headings": [
+        "# services/config",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Legacy YAML exception",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/cron.md",
+      "sha256": "af1bb09e3db771451afb3aa3de900fe01f4ada3daedccf3084b5fe6122ea5137",
+      "headings": [
+        "# services/cron",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/embedding.md",
+      "sha256": "82184bd34101a6c039a177e17374cfba617a8c8b1323979b498ed9047dd8a754",
+      "headings": [
+        "# services/embedding",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/github_source.md",
+      "sha256": "df080d3dbc471f5edc64d79716c2679fd94aea283b73a8d69328ea6cf8c15085",
+      "headings": [
+        "# services/github_source",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/imagegen.md",
+      "sha256": "803313fbec27d1282ec46a087f32f6cae579715589a3dd2b5eeaec9a5d76b31c",
+      "headings": [
+        "# services/imagegen",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/index-a.md",
+      "sha256": "6b423d58390e393734bdd36582a6d19ec56d40dcc89052349db118dbe75e9972",
+      "headings": [
+        "# Services: Catalog, configuration, and model execution",
+        "## Overview",
+        "## Subdirectories & Boundaries",
+        "## Related service indexes",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/index-b.md",
+      "sha256": "7d906591d60915556eb1ec93a69a9cc3a366180520919bf5304059143e4aa9b0",
+      "headings": [
+        "# Services: Resources, integration, and retrieval",
+        "## Overview",
+        "## Subdirectories & Boundaries",
+        "## Related service indexes",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/index-c.md",
+      "sha256": "0552530dfa7fb04d14f2bde86b9fee9220433357ab2a2aa58fc57a6bda35ab99",
+      "headings": [
+        "# Services: Evidence, durable turns, and workspace execution",
+        "## Overview",
+        "## Subdirectories & Boundaries",
+        "## Related service indexes",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/learning_journal.md",
+      "sha256": "828ed3acadbead6e6d4ba97ee41f70d809239ad85cca898e216eabfc857d8191",
+      "headings": [
+        "# services/learning_journal",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/llm-providers.md",
+      "sha256": "0f7c35d7983eb926ed9fdf14ff709bd79b05bc10e465b577c11013f16f91946d",
+      "headings": [
+        "# services/llm-providers",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/llm-streaming-usage.md",
+      "sha256": "b787c92c6a8de764fd2cbc075bced65fb36944038a47a4883a687c786a60daf0",
+      "headings": [
+        "# services/llm-streaming-usage",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Durable ledger ownership",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/llm.md",
+      "sha256": "5511add0a7f5334ad568fa681230836a0eeb2ca3f1b3d14adcc5a49c1839028d",
+      "headings": [
+        "# services/llm",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Legacy client lifetime",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/mcp.md",
+      "sha256": "83843b9e3e187ee233bce0df182e8c249bf4fef7940735a477be2b634930b82e",
+      "headings": [
+        "# services/mcp",
+        "## Overview",
+        "## Key files",
+        "### Shipped supporting assets",
+        "## Interface",
+        "### Data shapes",
+        "### Configuration and trust boundaries",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/memory.md",
+      "sha256": "c0c6252c4746d127c431143eef8308af2be822336867aac9a2bdf17d4573059a",
+      "headings": [
+        "# services/memory",
+        "## Overview",
+        "## Key files",
+        "### Complete source ownership",
+        "### Shipped supporting assets",
+        "## Interface",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/model_selection.md",
+      "sha256": "f9e660f5b499b7a2aa4eeac5df2af8b7a4ef7f9055477f04d1a9bd8878d99c87",
+      "headings": [
+        "# services/model_selection",
+        "## Overview",
+        "## Key files",
+        "### Complete source ownership",
+        "## Interface",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/notebook.md",
+      "sha256": "5dc622c2bf2bc390f46ce3deecd5ab98285b9d731bf18b10922e436828937d4b",
+      "headings": [
+        "# services/notebook",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/parsing.md",
+      "sha256": "0e67cd5717e00c78ebcf5b8f0849e4a38e6fac752412843f61b0c03fce4d09bc",
+      "headings": [
+        "# services/parsing",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Cache, routing, and recovery",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/partner_groups.md",
+      "sha256": "d61f72573a345a64b1a7915a0822b3987801d89ba804cca46eed7860174bf78f",
+      "headings": [
+        "# services/partner_groups",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/partners.md",
+      "sha256": "8251628ae5c57174e3466441b52680d7aa5284f3b473816b90ffaa3b43ce8457",
+      "headings": [
+        "# services/partners",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/persona.md",
+      "sha256": "611b0f2254df3a1f7453f473ce8ebb346a96a670893b97100ca1bb1f244a32c2",
+      "headings": [
+        "# services/persona",
+        "## Overview",
+        "## Key files",
+        "### Shipped supporting assets",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/practice.md",
+      "sha256": "014248982e0894cf641539fc58f4e582b41d8fb84ddfc644503874138ac07758",
+      "headings": [
+        "# services/practice",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/prompt.md",
+      "sha256": "fe07a61f6427b2849198f7b39f71cf3f64f744e22b460c16b600a34b2def6b31",
+      "headings": [
+        "# services/prompt",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/rag-indexing.md",
+      "sha256": "580ce8cca6a9e68bd5606854e35b7909ee135386e8ea569fbf91a1706fd06a0a",
+      "headings": [
+        "# services/rag-indexing",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/rag-pipeline.md",
+      "sha256": "0638007c9b36938e87f1e45cb5a68a6821762a5591eeeca3556b081d3149bcee",
+      "headings": [
+        "# services/rag-pipeline",
+        "## Overview",
+        "## Key files",
+        "### Shipped supporting assets",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/rag-retrieval.md",
+      "sha256": "99b47dcb3234b6f70b6e3281e5dde1f76dcfcd5aa7b36e77b84b61785c0a0aa8",
+      "headings": [
+        "# services/rag-retrieval",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/rag-storage.md",
+      "sha256": "c387592d1b3a55c2e33f4dbd41556dd83ded9f14cb6fe909550b4892fa0a9c52",
+      "headings": [
+        "# services/rag-storage",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/research.md",
+      "sha256": "cb95225d7eb3cdeb05dba89198d06c072b67acaabe41cd15bb65016ec84912e0",
+      "headings": [
+        "# services/research",
+        "## Overview",
+        "## Key files",
+        "### Complete source ownership",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/sandbox.md",
+      "sha256": "2d837f01b899008eee2f83032d8e8d6cd53eba8a1cf80cb758e8d40ea5f33e02",
+      "headings": [
+        "# services/sandbox",
+        "## Overview",
+        "## Key files",
+        "### Complete source ownership",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/search.md",
+      "sha256": "1e25802ee38b8bcf9b870fa3779e61ace2156b4adbb1bc5c6be1b46e67fd4add",
+      "headings": [
+        "# services/search",
+        "## Overview",
+        "## Key files",
+        "### Complete source ownership",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/session-stores.md",
+      "sha256": "7ef4efa0cac4497b32c24c195ac2ae1ab924f51a05c8699dd8de30d540ae67c6",
+      "headings": [
+        "# services/session-stores",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Optional admission capability",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/session-turns.md",
+      "sha256": "1596f1035d09ccf60a3df02b8236edde8535384703e7db9055b72df469ff6b72",
+      "headings": [
+        "# services/session-turns",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/session.md",
+      "sha256": "f68327f4f781fc5d0d6f52ed69447ab412587224ce1a866811eb4b59a000f1a5",
+      "headings": [
+        "# services/session",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/settings.md",
+      "sha256": "f50f41a42cecbcd75089b249c455fd6018bcb64ad3b01e0b2845b7a06bc59cae",
+      "headings": [
+        "# services/settings",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/setup.md",
+      "sha256": "078fc683872f5f99f7e153927a8a601ca37e702c9f6977c250aee95fcde59bd8",
+      "headings": [
+        "# services/setup",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/shared.md",
+      "sha256": "262bd56b008ff6da2bcdc68396d50201b141222b0373c2d16a2f7f44cb7fd2bd",
+      "headings": [
+        "# services/shared",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/skill.md",
+      "sha256": "8aba2c6fb49167a19dd3aa92a4541faa15737e63be51fa2951be466492221eab",
+      "headings": [
+        "# services/skill",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/storage.md",
+      "sha256": "eac17f6fc693a64681cca323fffcd7e4b9ec1db44f3078639fa11e0e4c1c5ae2",
+      "headings": [
+        "# services/storage",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/subagent.md",
+      "sha256": "9ae043d87fb382aa091046e2d241e8fdd9c1eab7c2d4a30a23c11156f6d8d16e",
+      "headings": [
+        "# services/subagent",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Registered backends and consultation protocol",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/videogen.md",
+      "sha256": "cbdb15a9791d81735f85bea93a8e110774092980c69873884aa3e6e327bc5c54",
+      "headings": [
+        "# services/videogen",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "### Additional caller-facing methods",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/voice.md",
+      "sha256": "dee1d58154cabc441390131a0ee4d3d752969cc90e95b9a50796c89c2545a767",
+      "headings": [
+        "# services/voice",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/web_source.md",
+      "sha256": "465a70decbc3b46fa4056623ac0379de77a2a98e77ede2033a5e758cc21d55c7",
+      "headings": [
+        "# services/web_source",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/services/workspace.md",
+      "sha256": "d6e599afdc629e0294ecee32f0fd148d24152e4b7781a274df3f3c0d1f8f4c1d",
+      "headings": [
+        "# services/workspace",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Data shapes",
+        "## Depends on / used by",
+        "## Invariants",
+        "### Explicit failure-path evidence",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/tools-builtin.md",
+      "sha256": "4d91b0074b2394022570c306e2f63600a906418b2acd02f4d693c4b59f7c2793",
+      "headings": [
+        "# Builtin tool wrappers",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Complete lazy builtin registry",
+        "### USER_TOGGLEABLE_TOOL_NAMES",
+        "### CONFIGURABLE_BUILTIN_TOOL_NAMES",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/tools-prompting.md",
+      "sha256": "61b4c01dab26b463581526828cc1e3078d859a1f7fd067f633478195e4a5dd6b",
+      "headings": [
+        "# Tool prompt hints",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Supporting local interfaces",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/tools-question.md",
+      "sha256": "a0c80a1f219959e81fd5bc82f157c6a671ce90d18902d119e86d5fd20bb3a14e",
+      "headings": [
+        "# Question extraction and exam mimic",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/backend/tools-vision.md",
+      "sha256": "02506e874ba16bc2dc7dfe6a0e53a4f09a5842c13ca8e65a0fb74af741342a39",
+      "headings": [
+        "# Vision parsing and geometry helpers",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/cli-infra/cli.md",
+      "sha256": "baef14dac74446ca0bc7345768ff360054f2e87ad796a699b73c47d2b044ad1b",
+      "headings": [
+        "# DeepTutor CLI command contracts",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Group mounts",
+        "### Complete command and callback table",
+        "### Behavior, delegation and failure surface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/cli-infra/containers.md",
+      "sha256": "5fc5dec5bdfaf391c3b7b3d02c6b304367db11e9f5d4d0e85da056ff3f83ce49",
+      "headings": [
+        "# Containers, compose variants and runner boundary",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Docker stages and execution declarations",
+        "### Every compose service",
+        "### Runtime start behavior",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/cli-infra/content-layout.md",
+      "sha256": "2d5c66e21ba224dc76d8f9dc02296e8ef9d1bc62a23ae19734615f19518746fe",
+      "headings": [
+        "# Content, documentation, examples and runtime layout",
+        "## Overview",
+        "## Key files",
+        "### Shipped example files",
+        "## Interface",
+        "### data",
+        "### docs",
+        "### docs-for-user",
+        "### examples",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/cli-infra/environment.md",
+      "sha256": "9882bbc5c5bf1dd08a59bcf2cca35d5432b20fd2a08ac40f1e161507ae35d582",
+      "headings": [
+        "# Public environment-template name inventory",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/cli-infra/index.md",
+      "sha256": "b510cba28a4ba24e61a9d7b3edd496305161e8ce1d70b033b72e8b6f1687d473",
+      "headings": [
+        "# CLI and infrastructure",
+        "## Overview",
+        "## Subdirectories & Boundaries",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/cli-infra/packaging.md",
+      "sha256": "2317a99ec53257e18a59246c5739de7695c44dd952bfbf8173ab90881662026a",
+      "headings": [
+        "# Distribution and packaged-web contracts",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### All source extras",
+        "### Packaging assets and exclusions",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/cli-infra/tooling.md",
+      "sha256": "ced8fcdeac1866f3ddff615ce6463a3cb74274eeecea9983e15c3dac4640f9b6",
+      "headings": [
+        "# Root tooling, scripts, requirements and layering",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Requirement files",
+        "### Enforced dependency boundaries",
+        "### Hooks and runners",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/cli-infra/workflows.md",
+      "sha256": "148890d1aea5617ed24b6f46783bfa25b8b8564395e05efb776a088d4ba769bc",
+      "headings": [
+        "# GitHub Actions workflow contracts",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Complete workflow triggers",
+        "### Complete job graph and steps",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/tests/backend-tests.md",
+      "sha256": "151d8fc8cc43904fd624477613a29136a07636925880f5c43a706518085f832f",
+      "headings": [
+        "# Backend test structure and configuration",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Test groups and counts (metadata only)",
+        "### Shared infrastructure and reusable fixtures",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/app-features-index.md",
+      "sha256": "20cb56b6b2e1e0fe99597f0c76bbfc3f8831e27932f888bb40bba1bbaffecd62",
+      "headings": [
+        "# Web app-features-index",
+        "## Overview",
+        "## Subdirectories & Boundaries"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/app.md",
+      "sha256": "c89dca9e63ef18441bdf77ef62b1e874d1ef30ab7f0e75d1b250dfbccff98143",
+      "headings": [
+        "# Web app",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Complete page and route-handler map",
+        "### Layout, compatibility and proxy boundaries",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-access.md",
+      "sha256": "af9a7701a76d8fea367534ce2fd01913f5f4263b436ae8789ee90fc73b682bcb",
+      "headings": [
+        "# web/components/access",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-activity.md",
+      "sha256": "3cf496cf5c4d59e4ed3fcc8528066de49094a2329ee40824034112bfd9804b65",
+      "headings": [
+        "# web/components/activity",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-agents.md",
+      "sha256": "8532cf5cfa1f9d45a2eed27e1204072bed4d38e1776754909e66d2de33d8935a",
+      "headings": [
+        "# web/components/agents",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-auth.md",
+      "sha256": "f3d154d459d879d45e1f6c5e0b9b44e69fda77b05f9808081c4f13a49378c986",
+      "headings": [
+        "# web/components/auth",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-chat-home.md",
+      "sha256": "1b319a4e203ea6ff778d40892d64003300ec70ab6fcc50b4bab88107e0dad16d",
+      "headings": [
+        "# Web components-chat-home",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-chat-preview.md",
+      "sha256": "4fd0909769ac31c3825ed4a3059057c6ee18d0d576f062ae23c40d630539d4c8",
+      "headings": [
+        "# Web components-chat-preview",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-chat.md",
+      "sha256": "28838cbfc21f826b799557b2938aad560e68b842781e8d32da2edbf34cb2ff2d",
+      "headings": [
+        "# Web components-chat",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-cli-apps.md",
+      "sha256": "a0c55834dcd12689f0ee5a4efdd3c7088601622cf9758ccbe48d823b0d9ed4d9",
+      "headings": [
+        "# web/components/cli-apps",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-common-root.md",
+      "sha256": "f1669465e2cc170d77916c9b492f4617fac9132b2a42f15f1038941fb9a0b4a2",
+      "headings": [
+        "# Web components-common-root",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-common.md",
+      "sha256": "efa71a2abea99d7890149d2afbda32cea1e7892df33efdc4bb7580a4a5004e48",
+      "headings": [
+        "# Web components-common",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-courses.md",
+      "sha256": "efc762abe10a907141ab8a1c6b952f5106c7b12bf1a9e73f3e33c06da2f72d8e",
+      "headings": [
+        "# Web components-courses",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-index-a.md",
+      "sha256": "ac0ea9819fd978e511a709bbb993b7ce58c1ed4528940870ef287ccd62f1ca3a",
+      "headings": [
+        "# Web components-index-a",
+        "## Overview",
+        "## Subdirectories & Boundaries"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-index-b.md",
+      "sha256": "c96b59abd2cdcf5cf7074a870273a4d143753987afd9962e63bf7ce3c0951cc4",
+      "headings": [
+        "# Web components-index-b",
+        "## Overview",
+        "## Subdirectories & Boundaries"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-knowledge.md",
+      "sha256": "3a56096e44c6802dd5ba8bbe637e63abf47eda31055d592a4b5f3bda24d2466b",
+      "headings": [
+        "# Web components-knowledge",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-layout.md",
+      "sha256": "e681fa160c6751b1783cae785ff8f94d21fef502ccf3de633f3cb886b8cd2e44",
+      "headings": [
+        "# web/components/layout",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-learning.md",
+      "sha256": "5c5fe7cc91d1f3ca216f7065e3f9f860f514234905aecf2a472532e57270e04d",
+      "headings": [
+        "# Web components-learning",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-math-animator.md",
+      "sha256": "d944a5a8ad611860ba5c31b2a28864af1ec52e64b9f51618a8d65d6399541545",
+      "headings": [
+        "# components/math-animator",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Invariants",
+        "## Side Effects",
+        "## Depends on / used by",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-mcp.md",
+      "sha256": "01d100f0a048df2851b52b570265467a101a83eb40e3311879a569c4845f85d0",
+      "headings": [
+        "# components/mcp",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Invariants",
+        "## Side Effects",
+        "## Depends on / used by",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-memory.md",
+      "sha256": "2d64372e6957c192b6fc28bb6532f76203fc0a6ec4d2be9a68288f097fb51339",
+      "headings": [
+        "# components/memory",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Invariants",
+        "## Side Effects",
+        "## Depends on / used by",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-notebook.md",
+      "sha256": "c413d1b4beb0717338a7ec44e4025626adbfb8c68235c13c0f65072e00a4c641",
+      "headings": [
+        "# Web components-notebook",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-partners.md",
+      "sha256": "e7a85a3a849a7a82a7a746903b198539e11f859df1373eb29b28c49f58c3005b",
+      "headings": [
+        "# Web components-partners",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-quiz.md",
+      "sha256": "6f208c796641c278e1d9096fe33db61499cd0deddf7874e098075bedac9d8d82",
+      "headings": [
+        "# Web components-quiz",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-reading.md",
+      "sha256": "1f8ff468556149663eed176864ba79f4462619b8d2fcc31021aab99d9623a465",
+      "headings": [
+        "# Web components-reading",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-research.md",
+      "sha256": "8c6803ca4aa81b3f5ad7d7ec64d3c910cc8eaaa676a9361a7d7f9e2113467f2b",
+      "headings": [
+        "# Web components-research",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-settings.md",
+      "sha256": "8dd35b57e74a98ace7565f2a0f6d38d56776210b27d6bbf4189bc3678cfd85f1",
+      "headings": [
+        "# Web components-settings",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-sidebar.md",
+      "sha256": "296f55ee4261baf8c5ec2cf39e32a8c3cf2f8efe3b811980412b8cf8e1ed6d1c",
+      "headings": [
+        "# Web components-sidebar",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-space.md",
+      "sha256": "95e210342bc92e7028a596bcf737c6c010f564aaa1d0c9b49b710e880a1cd9fb",
+      "headings": [
+        "# Web components-space",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-tasks.md",
+      "sha256": "f9a7cbdfb62877c65f944e8320eed15b8383b8fa090ac01caf404137b7c705a4",
+      "headings": [
+        "# Web components-tasks",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-ui.md",
+      "sha256": "a425c23bb4f8848c538e0718c2460f019f0e47a6db88f36b20bf818494d79e74",
+      "headings": [
+        "# Web components-ui",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-visualize.md",
+      "sha256": "8a80a94175f578c6d98539c673a4f708d1f18064030b26b4838e93cf6255ad9d",
+      "headings": [
+        "# Web components-visualize",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-watching.md",
+      "sha256": "5db239c153a73530c899d90192d77692c316b943078fe941048b712272c8c720",
+      "headings": [
+        "# Web components-watching",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-whisper.md",
+      "sha256": "3e1e6f841d8e7da57acff9d9a3c417bd361dbb2b5fcc6cee6ecbd26181644168",
+      "headings": [
+        "# Web components-whisper",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/components-workspaces.md",
+      "sha256": "1534eff26acc69eedbe13ba9bb93b17fe70e344ec84ad9b0e34fbcd867c5fc7e",
+      "headings": [
+        "# Web components-workspaces",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/context.md",
+      "sha256": "62f182940a7b2b62cf145bb8150099e1e647e73efbd06ba562ced1698c3bb360",
+      "headings": [
+        "# Web context",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/contracts.md",
+      "sha256": "a469efbbe1840f07ebf6a9192f9bff320503959a611db34dd0d19e92aa05aca5",
+      "headings": [
+        "# Web contracts",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/features-capabilities.md",
+      "sha256": "7509d9df04163b380a67deba9bf724b2def95e8611ee7c635deb1a347b162961",
+      "headings": [
+        "# Web features-capabilities",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/features-chat.md",
+      "sha256": "a4194ca4edef82e6141a5d8d00f3f66b5ea9a2ffde7fd1094dba0a3c36f3aeef",
+      "headings": [
+        "# Web features-chat",
+        "## Overview",
+        "### Command boundary",
+        "### Inbound events and replay",
+        "### Session reconciliation and terminal behavior",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/features-co-writer.md",
+      "sha256": "85c4d16b209dbe9256579d3875fd3542de3d31872aab16b55f52c82a47ff5113",
+      "headings": [
+        "# Web features-co-writer",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/features-knowledge.md",
+      "sha256": "ebe6a306a484f541de5aadef5ca03fe70a07e6d790c8c551cc346e6c2f43794f",
+      "headings": [
+        "# Web features-knowledge",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/features-multi-user.md",
+      "sha256": "be4620c80403f69c4e6291cfb5466eedff5ad1f76fb6fa3d4648f8c97d7f5a60",
+      "headings": [
+        "# Web features-multi-user",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/features-runtime-status.md",
+      "sha256": "a15f8ae5eb963c88d0d02fb49f437b430eefd8155e513114ce0457b47e4a09d7",
+      "headings": [
+        "# Web features-runtime-status",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/features-settings.md",
+      "sha256": "83c591eb76cb60939bb469baa44c493f8585b193afefe3d8c2a8b385efbe26dd",
+      "headings": [
+        "# Web features-settings",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/hooks.md",
+      "sha256": "9c1a841387c3dba6e9b62ce5c7ad839e2ec36bc46b30069dda309228bebdb97a",
+      "headings": [
+        "# Web hooks",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/i18n-locales.md",
+      "sha256": "7c24b29b916f091a964577ed4659fab24802f8b4d20503c88794da8795271892",
+      "headings": [
+        "# Web i18n-locales",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/lib-chat-session.md",
+      "sha256": "cf52b3ba3a8fb8d55e672316b3b3ba9af18ffe88cc968dce43984e8601e378bc",
+      "headings": [
+        "# Web lib-chat-session",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/lib-learning-content.md",
+      "sha256": "1004636c3a4e536d833c46de1b3bb1b7db7c2b3cb72cbeba1a2f64f72c6edc9c",
+      "headings": [
+        "# Web lib-learning-content",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/lib-rendering-utilities.md",
+      "sha256": "7a7aab212f9f101bad6ef33376426806c2ca6d3d79b42449ec4264a49e913e14",
+      "headings": [
+        "# Web lib-rendering-utilities",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/lib-settings-workspaces.md",
+      "sha256": "6ebbc9a1f0f86d4bf5fcca027a936f651529cbf471652cda3398a0be2c769a08",
+      "headings": [
+        "# Web lib-settings-workspaces",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/lib-tooling-index.md",
+      "sha256": "bc981cf4129121bf5cc7b19493c53ec431219b65f7ebc506e61ef2e97bd557bd",
+      "headings": [
+        "# Web lib-tooling-index",
+        "## Overview",
+        "## Subdirectories & Boundaries"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/lib-transport-auth.md",
+      "sha256": "b7b81ca8c0515a8a1df589e03616de95eaa4e57c95fc29bd47870c115b4f6cd8",
+      "headings": [
+        "# Web lib-transport-auth",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/mobile.md",
+      "sha256": "4fbd9f919db28ed6d547ce0f5f3e573f27d949b94f2efd91ec8ca3a7a89453f8",
+      "headings": [
+        "# Web mobile delivery",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/shared.md",
+      "sha256": "56723e21594b052b3cb6c9580e0f6d432c5fb8882c10a7016cf82e4d2c388a56",
+      "headings": [
+        "# Web shared",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/tests.md",
+      "sha256": "984f48e602673c265bdd9da45ead8befc8f7f57ab9fba8873e83eb4ed0f5cd44",
+      "headings": [
+        "# Web test layout",
+        "## Overview",
+        "## Key files",
+        "### `web/tests`",
+        "### `web/tests/chat`",
+        "### `web/tests/e2e`",
+        "### `web/tests/e2e/fixtures`",
+        "### `web/tests/fixtures`",
+        "### `web/tests/integration`",
+        "### `web/tests/lib`",
+        "### `web/tests/quiz`",
+        "### `web/tests/settings`",
+        "### `web/tests/setup`",
+        "### `web/tests/visualize`",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/tooling.md",
+      "sha256": "d8fa792ded616ed31b0a95c553d8e54416b6cc054adaad5363d0a8f8b8e55035",
+      "headings": [
+        "# Web tooling",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "### Configured commands and build boundary",
+        "### Dependency/lint contract",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/types.md",
+      "sha256": "05a45c6ca41067c6925ac36c03fce4e5c27d5c7d5e71bfce696e06efdd1dc822",
+      "headings": [
+        "# Web types",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    },
+    {
+      "path": "spec/web/vendor.md",
+      "sha256": "fdef91e6683f7eb0378ad4a1a1f409d52e7cb6d09856246e0e952f45c35c5908",
+      "headings": [
+        "# Web vendor",
+        "## Overview",
+        "## Key files",
+        "## Interface",
+        "## Depends on / used by",
+        "## Invariants",
+        "## Side Effects",
+        "## Verification"
+      ],
+      "reading_scope": "Full text loaded for inventory; manual semantic focus on handoff references, not a renewed audit of every implementation claim."
+    }
+  ],
+  "selected_source_observations": [
+    {
+      "path": "deeptutor/runtime/coordination/recovery.py",
+      "sha256": "221d0e5b067341c9ac50d2927164a774a17aa8a6e7c85d1b85b2a52c299f532d",
+      "scope": "Selected branches identified in handoff; not whole-file semantic or runtime proof."
+    },
+    {
+      "path": "deeptutor/services/mcp/manager.py",
+      "sha256": "f7ff1cd648ed81d01d3f983c3b3cb2cef14174c7b1edb8f02b383e5cc92522c9",
+      "scope": "Selected branches identified in handoff; not whole-file semantic or runtime proof."
+    },
+    {
+      "path": "deeptutor/core/tool_protocol.py",
+      "sha256": "08064010fe6d35cbd7e9af324ea5b67348a34db82c13ff9bf122162e38b782be",
+      "scope": "Selected branches identified in handoff; not whole-file semantic or runtime proof."
+    },
+    {
+      "path": "deeptutor/services/partners/runtime.py",
+      "sha256": "ec22fe75cd76c5d387262d38c77bc842d139e6a9458f3e4aaf9cc4e9174e9a9a",
+      "scope": "Selected branches identified in handoff; not whole-file semantic or runtime proof."
+    },
+    {
+      "path": "deeptutor/services/memory/store.py",
+      "sha256": "feca47652ecd3fb82157235870f8b52c6cf1bb3ed2a1f493ce42d498117fa940",
+      "scope": "Selected branches identified in handoff; not whole-file semantic or runtime proof."
+    }
+  ],
+  "new_handoff_documents": [
+    {
+      "path": "spec/egm/handoff/HANDOFF.md",
+      "sha256": "2f6afbe4afb993f1ce0c193131fba681a4b4ae7d8b6345162743cb7eef72350d"
+    },
+    {
+      "path": "spec/egm/handoff/CONTINUE_PROMPT.md",
+      "sha256": "a9124c7dec53344d8abc7780a191f989838db7a1d17f128f8bace72af2ab6bc7"
+    }
+  ],
+  "preserved_recovery_records": [
+    {
+      "path": "spec/egm/recovery/owner_alignment_2026-11-03.md",
+      "sha256": "3f0eb0af36b9093f5493e5b309d46b3a5b13c9c0e91c4734d3136a1754e2a834"
+    },
+    {
+      "path": "spec/egm/recovery/owner_alignment_2026-11-03_validation.json",
+      "sha256": "098accce3250f96d44efc1c9b877ffd772d01513c2fb00727579bb2999396a2a"
+    }
+  ],
+  "checked_links": [
+    {
+      "document": "HANDOFF.md",
+      "target": "CONTINUE_PROMPT.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "evidence.json",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "https://github.com/CopilotKit/OpenDots",
+      "check": "Pinned README fetched where cited; other remote links are references, not blanket availability checks."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "https://github.com/CopilotKit/openmuse",
+      "check": "Pinned README fetched where cited; other remote links are references, not blanket availability checks."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "https://github.com/CopilotKit/OpenDuet",
+      "check": "Pinned README fetched where cited; other remote links are references, not blanket availability checks."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../../docs/brand/logo-exploration-wild/README.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../../docs/brand/logo-concepts/README.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../FILE_MANIFEST.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../EGM_PREPARATION.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../EGM_EXISTING_AUDIT.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../EGM_PACKAGE_SCOPE.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../CODEX_HANDOFF.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../README.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../VERIFICATION_REPORT.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../DRIFT_REPORT.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/runtime-coordination.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/services/session-turns.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/services/session-stores.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/agents-_shared.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/services/subagent.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/agents-research.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/services/research.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/services/search.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/services/cron.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/services/partners.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/domain-partners.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/services/memory.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/services/sandbox.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/services/workspace.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/api-outputs.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/api-file_library.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/api-file_preview.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../web/features-chat.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../backend/api-task_board.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../web/components-tasks.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../web/mobile.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../web/contracts.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../recovery/owner_alignment_2026-11-03.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../recovery/owner_alignment_2026-11-03_validation.json",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "https://github.com/CopilotKit/OpenDots/blob/3e10a7b5fb546aa760111fffba492c0fec1628a7/README.md",
+      "check": "Pinned README fetched where cited; other remote links are references, not blanket availability checks."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "https://github.com/CopilotKit/openmuse/blob/a4944f4c471d3dc93b8bfc060b5da309b5216ab2/README.md",
+      "check": "Pinned README fetched where cited; other remote links are references, not blanket availability checks."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/README.md",
+      "check": "Pinned README fetched where cited; other remote links are references, not blanket availability checks."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../../AGENT.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "HANDOFF.md",
+      "target": "../../../CODEX.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "CONTINUE_PROMPT.md",
+      "target": "HANDOFF.md",
+      "check": "Local target exists."
+    },
+    {
+      "document": "CONTINUE_PROMPT.md",
+      "target": "evidence.json",
+      "check": "Local target exists."
+    },
+    {
+      "document": "CONTINUE_PROMPT.md",
+      "target": "../recovery/owner_alignment_2026-11-03.md",
+      "check": "Local target exists."
+    }
+  ],
+  "checks": {
+    "all_228_foundation_documents_loaded": true,
+    "preexisting_tracked_files_unchanged": true,
+    "recovery_note_matches_previous_hash": true,
+    "local_handoff_links_checked": true,
+    "source_paths_exist": true,
+    "evidence_classes_and_approval_gates_manually_reviewed": true,
+    "upstream_readmes_fetched_at_recorded_commits": true,
+    "application_tests_run": [],
+    "acceptance_scenarios_run": [],
+    "new_goldfish_reviews": [],
+    "infrastructure_or_provider_actions": []
+  },
+  "publication": {
+    "initial_push": "Normal git push -u origin HEAD:refs/heads/work succeeded at starting HEAD.",
+    "final_checkpoint": "Commit and push follow this pre-commit evidence file; verify local HEAD equals refs/heads/work on remote. Final status is reported in chat after that check.",
+    "force_push": false
+  },
+  "validation_reproduction": "Check local links in HANDOFF.md and CONTINUE_PROMPT.md; compare inventory hashes; git diff --check and git diff --cached --check; verify only the five expected documentation paths changed from starting_head. This file excludes its own hash."
+}

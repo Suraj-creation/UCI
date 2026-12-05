@@ -350,6 +350,15 @@ class RedisCoordinator:
         events.sort(key=lambda event: int(event["seq"]))
         return events
 
+    async def read_event_prefix(self, turn_id: str, limit: int) -> list[dict[str, Any]]:
+        if limit <= 0:
+            return []
+        try:
+            rows = await self.client.xrange(self._key("events", turn_id), count=limit)
+            return [json.loads(fields.get(b"payload") or fields["payload"]) for _, fields in rows]
+        except Exception as exc:
+            raise CoordinationUnavailableError("Redis event prefix unavailable") from exc
+
     async def submit_command(
         self,
         turn_id: str,

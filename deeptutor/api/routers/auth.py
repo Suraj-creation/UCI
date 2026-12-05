@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import time
+from urllib.parse import unquote, urlencode, urlsplit
 
 from fastapi import (
     APIRouter,
@@ -26,8 +27,10 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
+from starlette.concurrency import run_in_threadpool
 
 from deeptutor.services.config import load_auth_settings
+from deeptutor.services.responsibility.arbitration import CONTROL
 
 # SameSite=None lets the cookie work when the browser accesses the frontend via
 # 127.0.0.1 and the backend via localhost (different origins on the same machine).
@@ -48,7 +51,11 @@ from deeptutor.multi_user.device_credentials import (
     list_device_credentials,
     revoke_device_credential,
 )
-from deeptutor.multi_user.identity import get_user_by_id
+from deeptutor.multi_user.identity import (
+    IdentityMigrationBusy,
+    IdentityReconciliationRequired,
+    get_user_by_id,
+)
 from deeptutor.multi_user.learning_access import learning_policy_for_user
 from deeptutor.multi_user.models import AccountPreset
 from deeptutor.multi_user.paths import local_admin_user
@@ -243,6 +250,25 @@ class SessionHandoffCreateRequest(BaseModel):
     """Private request that starts a one-time public handoff."""
 
     public_origin: str = Field(min_length=8, max_length=2048)
+    next: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("next")
+    @classmethod
+    def internal_destination(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if any(ord(char) < 32 or char in "\\\x7f" for char in value):
+            raise ValueError("Choose a Chat or Responsibilities destination")
+        parts = urlsplit(value)
+        path = unquote(parts.path)
+        if (
+            parts.scheme
+            or parts.netloc
+            or value.startswith("//")
+            or not re.fullmatch(r"/chat(?:/[\w-]+)?/?|/responsibilities/?", path)
+        ):
+            raise ValueError("Choose a Chat or Responsibilities destination")
+        return value
 
 
 class SessionHandoffExchangeRequest(BaseModel):
@@ -519,8 +545,13 @@ def _install_request_workspace(request) -> None:
             raise WorkspaceError("Restore this workspace before changing its data.")
         # Management/migration requests acquire their own exclusive lease.
         task_board_request = path == "/api/task-board" or path.startswith("/api/task-board/")
-        if getattr(request, "method", None) is not None and (
-            not management or (task_board_request and path != "/api/task-board/events")
+        lifecycle_request = path == "/api/responsibilities/v1" or path.startswith(
+            "/api/responsibilities/v1/"
+        )
+        if (
+            not lifecycle_request
+            and getattr(request, "method", None) is not None
+            and (not management or (task_board_request and path != "/api/task-board/events"))
         ):
             from deeptutor.services.workspace.activity import acquire_activity
 
@@ -562,7 +593,16 @@ async def ws_require_auth(ws: WebSocket) -> _CtxToken | _WsAuthFailed:
     payload = None
     if AUTH_ENABLED:
         token = ws.query_params.get("token") or ws.cookies.get(_COOKIE_NAME)
-        payload = decode_token(token) if token else None
+        try:
+            payload = decode_token(token) if token else None
+        except (IdentityMigrationBusy, IdentityReconciliationRequired):
+            if "websocket.http.response" in ws.scope.get("extensions", {}):
+                await ws.send_denial_response(
+                    Response(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
+                )
+            else:
+                await ws.close(code=1013)
+            return ws_auth_failed
         if not payload:
             await ws.close(code=4001)
             return ws_auth_failed
@@ -654,6 +694,7 @@ def _learning_surface_for_path(
         ("/api/question", "chat"),
         ("/api/question-notebook", "chat"),
         ("/api/sessions", "chat"),
+        ("/api/continue", "chat"),
         # Task cards are private to the learner's current content workspace.
         ("/api/task-board", "chat"),
         # Mastery Path progress/topics are the learner's own per-user data;
@@ -709,19 +750,19 @@ async def require_learning_surface(
         assert_learning_surface,
         learning_surface_allowed,
     )
+    from deeptutor.services.responsibility.arbitration import ControlBusy
 
     route_path = _resolved_route_path(request)
     # The landing page combines independent learning surfaces (#1987). Admit
     # any granted surface; the handler filters its readers with the same policy.
-    if (
-        request.method == "GET"
-        and request.url.path == "/api/dashboard/learning-index"
-        and route_path == "/api/dashboard/learning-index"
-        and any(learning_surface_allowed(surface) for surface in ("books", "chat", "reading"))
-    ):
-        return
-
     try:
+        if (
+            request.method == "GET"
+            and request.url.path == "/api/dashboard/learning-index"
+            and route_path == "/api/dashboard/learning-index"
+            and any(learning_surface_allowed(surface) for surface in ("books", "chat", "reading"))
+        ):
+            return
         assert_learning_surface(
             _learning_surface_for_path(
                 request.url.path,
@@ -729,6 +770,8 @@ async def require_learning_surface(
                 route_path=route_path,
             )
         )
+    except ControlBusy:
+        raise HTTPException(status_code=503, detail="Account policy is busy.") from None
     except PermissionError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
@@ -840,7 +883,7 @@ async def auth_status(
 
 
 @router.post("/login")
-async def login(body: LoginRequest, request: Request, response: Response) -> dict:
+def login(body: LoginRequest, request: Request, response: Response) -> dict:
     """Validate credentials and set a JWT cookie."""
     if not AUTH_ENABLED:
         return {"ok": True, "message": "Auth is disabled — no login required."}
@@ -1001,10 +1044,13 @@ async def create_session_handoff(
         payload.username,
         target_host,
     )
+    link_query = {"code": record.code}
+    if body.next is not None:
+        link_query["next"] = body.next
     return {
         "ok": True,
         "code": record.code,
-        "handoff_url": f"{target_origin}/handoff?code={record.code}",
+        "handoff_url": f"{target_origin}/handoff?{urlencode(link_query)}",
         "expires_at": record.expires_at,
         "expires_in": CODE_LIFETIME_SECONDS,
     }
@@ -1149,7 +1195,7 @@ async def logout(response: Response) -> dict:
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
-async def register(body: RegisterRequest, request: Request, response: Response) -> dict:
+def register(body: RegisterRequest, request: Request, response: Response) -> dict:
     """
     Bootstrap-only registration.
 
@@ -1192,6 +1238,11 @@ async def register(body: RegisterRequest, request: Request, response: Response) 
             "is_admin": False,
         }
 
+    return _register_first_local_user(body)
+
+
+@CONTROL.source_update()
+def _register_first_local_user(body: RegisterRequest) -> dict:
     # Standard mode — only allowed before the first admin exists.
     if not is_first_user():
         raise HTTPException(
@@ -1286,7 +1337,8 @@ async def get_profile(
 
 
 @router.put("/profile")
-async def update_profile(
+@CONTROL.source_update()
+def update_profile(
     body: UpdateProfileRequest,
     payload: TokenPayload | None = Depends(require_auth),
 ) -> dict:
@@ -1307,7 +1359,8 @@ async def update_profile(
 
 
 @router.put("/profile/avatar")
-async def upload_avatar(
+@CONTROL.source_update()
+def upload_avatar(
     file: UploadFile = File(...),
     payload: TokenPayload | None = Depends(require_auth),
 ) -> dict:
@@ -1332,7 +1385,7 @@ async def upload_avatar(
     if info is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
-    data = await file.read(_AVATAR_MAX_BYTES + 1)
+    data = file.file.read(_AVATAR_MAX_BYTES + 1)
     if len(data) > _AVATAR_MAX_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -1365,7 +1418,8 @@ async def upload_avatar(
 
 
 @router.delete("/profile/avatar")
-async def remove_avatar(
+@CONTROL.source_update()
+def remove_avatar(
     payload: TokenPayload | None = Depends(require_auth),
 ) -> dict:
     """Remove the current user's uploaded avatar image and reset the marker."""
@@ -1522,7 +1576,7 @@ async def get_current_learner_profile(current: TokenPayload = Depends(require_au
 
 
 @router.put("/profile/learner-profile")
-async def put_current_learner_profile(
+def put_current_learner_profile(
     body: LearnerProfileRequest,
     current: TokenPayload = Depends(require_auth),
 ) -> dict:
@@ -1562,7 +1616,7 @@ async def get_learner_profile(username: str, _: TokenPayload = Depends(require_a
 
 
 @router.put("/users/{username}/learner-profile")
-async def put_learner_profile(
+def put_learner_profile(
     username: str,
     body: LearnerProfileRequest,
     current: TokenPayload = Depends(require_admin),
@@ -1630,6 +1684,11 @@ def _create_admin_user(
             "preset": "standard",
         }
 
+    return _create_local_admin_user(body, actor)
+
+
+@CONTROL.source_update()
+def _create_local_admin_user(body: AdminCreateUserRequest, actor: str) -> dict:
     if any(item.get("username") == body.username for item in list_users()):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken")
 
@@ -1691,7 +1750,7 @@ def _create_admin_user(
 
 
 @router.post("/users", status_code=status.HTTP_201_CREATED)
-async def admin_create_user(
+def admin_create_user(
     body: AdminCreateUserRequest,
     current: TokenPayload = Depends(require_admin),
 ) -> dict:
@@ -1791,7 +1850,7 @@ async def admin_import_users(
 
     for row_number, body, username in parsed:
         try:
-            created = _create_admin_user(body, current)
+            created = await run_in_threadpool(_create_admin_user, body, current)
         except HTTPException as exc:
             detail = exc.detail if isinstance(exc.detail, str) else "Failed to create user"
             results.append({"row": row_number, "username": username, "ok": False, "error": detail})
@@ -1825,6 +1884,7 @@ async def admin_import_users(
     }
 
 
+@CONTROL.source_update()
 def _delete_admin_user(username: str, current: TokenPayload | None) -> tuple[int, str]:
     if current and username == current.username:
         return 400, "You cannot delete your own account"
@@ -1848,7 +1908,7 @@ def _delete_admin_user(username: str, current: TokenPayload | None) -> tuple[int
 
 
 @router.delete("/users/{username}", status_code=status.HTTP_200_OK)
-async def remove_user(
+def remove_user(
     username: str,
     current: TokenPayload = Depends(require_admin),
 ) -> dict:
@@ -1860,7 +1920,7 @@ async def remove_user(
 
 
 @router.post("/users/batch-delete")
-async def batch_remove_users(
+def batch_remove_users(
     body: AdminBatchDeleteRequest,
     current: TokenPayload = Depends(require_admin),
 ) -> dict:
@@ -1887,7 +1947,7 @@ async def batch_remove_users(
 
 
 @router.put("/users/{username}/role", status_code=status.HTTP_200_OK)
-async def update_user_role(
+def update_user_role(
     username: str,
     body: SetRoleRequest,
     current: TokenPayload = Depends(require_admin),

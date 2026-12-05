@@ -844,6 +844,128 @@ def test_resolve_tts_config_raises_without_model() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("size", [201, 4096])
+async def test_strict_speech_refuses_real_groq_cap_before_adapter(monkeypatch, size):
+    from deeptutor.services import voice
+
+    catalog = _voice_catalog()
+    profile = catalog["services"]["tts"]["profiles"][0]
+    profile["binding"] = "groq"
+    profile["models"][0]["model"] = "canopylabs/orpheus-v1-english"
+    assert resolve_tts_runtime_config(catalog=catalog).max_input_chars == 200
+    acquired = []
+    monkeypatch.setattr(voice, "get_tts_adapter", lambda name: acquired.append(name))
+    with pytest.raises(voice.SpeechInputLimitError, match="^voice_input_too_long$"):
+        await synthesize_speech("x" * size, catalog=catalog, allow_truncation=False)
+    assert acquired == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "text,cap,strip_markdown,math_speak,want,refuse",
+    [
+        ("x" * 200, 200, True, False, "x" * 200, False),
+        ("**short**", 200, True, False, "short", False),
+        ("$x^2$", 8, True, True, None, True),
+        ("$x^2$", 8, True, False, "x^2", False),
+        ("x" * 201, 200, False, False, None, True),
+        ("x" * 201, 0, False, False, "x" * 201, False),
+    ],
+    ids=[
+        "exact-boundary",
+        "short-projection",
+        "math-expansion",
+        "math-off",
+        "raw-strict",
+        "uncapped",
+    ],
+)
+async def test_strict_speech_prepares_once_and_dispatches_complete_text(
+    monkeypatch, text, cap, strip_markdown, math_speak, want, refuse
+):
+    from deeptutor.services import voice
+    from deeptutor.services.config import provider_runtime
+
+    resolved, prepared, preference, acquired, spoken = [], [], [], [], []
+    config = TTSConfig(model="synthetic", max_input_chars=cap)
+    catalog = {"synthetic": True}
+
+    def resolve(**kwargs):
+        resolved.append(kwargs["catalog"])
+        return config
+
+    clean = voice.strip_markdown_for_speech
+
+    def prepare(value, **kwargs):
+        prepared.append(kwargs)
+        return clean(value, **kwargs)
+
+    def settings():
+        preference.append(True)
+        return math_speak
+
+    class Adapter:
+        async def synthesize(self, value, actual_config):
+            assert actual_config is config
+            spoken.append(value)
+            return b"audio", "audio/mpeg"
+
+    def acquire(name):
+        acquired.append(name)
+        return Adapter()
+
+    monkeypatch.setattr(provider_runtime, "resolve_tts_runtime_config", resolve)
+    monkeypatch.setattr(voice, "strip_markdown_for_speech", prepare)
+    monkeypatch.setattr(voice, "_math_speak_from_settings", settings)
+    monkeypatch.setattr(voice, "get_tts_adapter", acquire)
+    if refuse:
+        with pytest.raises(voice.SpeechInputLimitError):
+            await synthesize_speech(
+                text, catalog=catalog, strip_markdown=strip_markdown, allow_truncation=False
+            )
+        assert acquired == [] and spoken == []
+    else:
+        assert await synthesize_speech(
+            text, catalog=catalog, strip_markdown=strip_markdown, allow_truncation=False
+        ) == (b"audio", "audio/mpeg")
+        assert len(acquired) == 1 and spoken == [want]
+    assert len(resolved) == 1 and resolved[0] is catalog
+    assert preference == [True]
+    assert prepared == ([{"max_chars": 0, "math_speak": math_speak}] if strip_markdown else [])
+
+
+@pytest.mark.asyncio
+async def test_strict_blank_retains_native_empty_behavior_and_default_keeps_clipping(monkeypatch):
+    from deeptutor.services import voice
+    from deeptutor.services.config import provider_runtime
+
+    monkeypatch.setattr(
+        provider_runtime,
+        "resolve_tts_runtime_config",
+        lambda **_: TTSConfig(model="synthetic", max_input_chars=200),
+    )
+    acquired, spoken = [], []
+
+    class Adapter:
+        async def synthesize(self, text, config):
+            spoken.append(text)
+            return b"audio", "audio/mpeg"
+
+    def acquire(name):
+        acquired.append(name)
+        return Adapter()
+
+    monkeypatch.setattr(voice, "get_tts_adapter", acquire)
+    with pytest.raises(VoiceProviderError, match="Nothing to speak"):
+        await synthesize_speech("   ", allow_truncation=False)
+    assert acquired == []
+    await synthesize_speech("x" * 201)
+    assert spoken == ["x" * 200]
+    await synthesize_speech("x" * 201, strip_markdown=False)
+    assert spoken[-1] == "x" * 201
+
+
+@pytest.mark.asyncio
 async def test_synthesize_speech_facade_strips_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     resp = httpx.Response(200, content=b"audio", headers={"content-type": "audio/wav"})
     captured = _capture_post(monkeypatch, resp)

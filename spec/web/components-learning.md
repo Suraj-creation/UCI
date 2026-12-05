@@ -4,6 +4,8 @@
 
 Learning dashboard/library navigation and spaced-practice import, session and analytics surfaces.
 
+Scoped Practice shows the route back to all workspaces and resolves the active workspace’s authorized display name. A saved study review offers direct access to Practice, with its checks following the questions on phones. The review title opens the pinned revision from Inbox. Citation dialogs identify their source, and the export action and custody note are in the document so the persistent actions leave room to read and answer.
+
 ## Key files
 
 This contract owns 12 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.

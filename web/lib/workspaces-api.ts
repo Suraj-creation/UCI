@@ -1,5 +1,6 @@
 import { apiFetch, apiUrl } from '@/lib/api'
 import { invalidateClientCache, withClientCache } from '@/lib/client-cache'
+import { recoveryPrincipal } from '@/lib/recovery-principal'
 import { notifySessionsChanged } from '@/lib/session-events'
 
 export interface WorkspaceResources {
@@ -55,12 +56,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function listWorkspaces(force = false): Promise<ChatWorkspaceRegistration[]> {
   return withClientCache(
-    'workspaces:list',
+    'workspaces:list:' + (recoveryPrincipal() ?? 'unresolved'),
     async () => {
       const result = await request<{ workspaces: ChatWorkspaceRegistration[] }>(endpoint)
       return result.workspaces
     },
-    { force, ttlMs: 15_000 }
+    { force, shareInFlight: true, ttlMs: 15_000 }
   )
 }
 

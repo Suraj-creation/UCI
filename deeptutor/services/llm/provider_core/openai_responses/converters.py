@@ -193,6 +193,15 @@ def adapt_chat_kwargs_to_responses(extra_kwargs: Mapping[str, Any]) -> dict[str,
         for key, value in extra_kwargs.items()
         if value is not None and key not in _CHAT_TOKEN_LIMIT_ALIASES
     }
+    chat_format = result.pop("response_format", None)
+    if chat_format is not None:
+        text = dict(result.get("text", {}))
+        if "format" not in text:
+            if chat_format.get("type") == "json_schema":
+                text["format"] = {**chat_format["json_schema"], "type": "json_schema"}
+            else:
+                text["format"] = chat_format
+        result["text"] = text
     if "max_output_tokens" in result:
         return result
 
@@ -202,3 +211,15 @@ def adapt_chat_kwargs_to_responses(extra_kwargs: Mapping[str, Any]) -> dict[str,
             result["max_output_tokens"] = value
             break
     return result
+
+
+def apply_responses_options(body: dict[str, Any], extra_kwargs: Mapping[str, Any]) -> None:
+    """Apply call options to the Responses wire body before dispatch."""
+    body.update(adapt_chat_kwargs_to_responses(extra_kwargs))
+    output_format = (body.get("text") or {}).get("format") or {}
+    if output_format.get("type") == "json_object":
+        # Azure checks input for a JSON instruction even when top-level instructions specify it.
+        items = body["input"]
+        if isinstance(items, str):
+            items = [{"role": "user", "content": items}]
+        body["input"] = [{"role": "developer", "content": "Return a JSON object."}, *items]

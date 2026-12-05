@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLayoutEffect, useState } from 'react'
 
 import { initI18n } from '@/i18n/init'
 import type { ChatState, MessageItem } from '@/features/chat/ChatStateAdapter'
 import type { StreamEvent } from '@/features/chat/model/protocol'
+import { buildVisiblePath } from '@/lib/message-branches'
 import { updateRecoveryPrincipal } from '@/lib/recovery-principal'
 
 initI18n('en')
@@ -41,21 +42,34 @@ const fixture = vi.hoisted(() => ({
     deleteTurn: vi.fn(),
     editMessage: vi.fn(),
     switchBranch: vi.fn(),
+    restoreBranchView: vi.fn((_sessionId: string, branches: Record<string, number>) => {
+      fixture.adapter.state = { ...fixture.adapter.state, selectedBranches: branches }
+    }),
     newSession: vi.fn(() => 'draft:general'),
     loadSession: vi.fn(async () => []),
     showCachedSession: vi.fn(() => false),
+    selectedSessionKey: undefined as string | undefined,
+    registerCompanionRouteReady: vi.fn(() => () => {}),
     loadMessageTrace: vi.fn(async () => undefined),
     releaseMessageTrace: vi.fn(),
     renameSessionTitle: vi.fn(async () => undefined),
     setCourseId: vi.fn(),
   },
   routeSessionId: null as string | null,
+  /** The page's query string, as `useSearchParams` reports it. */
+  search: '',
+  /** Render only the branch path the learner sees, as the real transcript does. */
+  branchView: false,
+  /** The private-review availability for this learner; null means unavailable. */
+  reviewScope: null as { principal: string; workspace: string; canPrepare: boolean; researchEnabled?: boolean } | null,
+  transcriptGate: null as Promise<void> | null,
   router: { push: vi.fn(), replace: vi.fn() },
   composerProps: null as Record<string, unknown> | null,
   listProps: null as {
     messages: MessageItem[]
     isStreaming: boolean
     canResendLastTurn: boolean
+    onFindResearch?: (messageId: number) => void
   } | null,
   setActiveSessionId: vi.fn(),
 }))
@@ -75,16 +89,25 @@ vi.mock('next/navigation', async importOriginal => {
   const actual = await importOriginal<typeof import('next/navigation')>()
   return {
     ...actual,
-    useSearchParams: () => new URLSearchParams(''),
+    useSearchParams: () => new URLSearchParams(fixture.search),
   }
 })
+
+vi.mock('@/features/study-review/useStudyReview', async importOriginal => ({
+  ...await importOriginal<typeof import('@/features/study-review/useStudyReview')>(),
+  useStudyReviewAvailability: () => fixture.reviewScope,
+}))
 
 vi.mock('next/dynamic', async () => {
   const { createElement, lazy, Suspense } = await import('react')
   return { default: (loader: () => Promise<unknown>) => {
-    // Keep heavy pickers out; exercise the real deferred Interactive controls and lesson player.
-    if (!/InteractiveLessonControls|QuietLessonPlayer/.test(String(loader))) return () => null
-    const Loaded = lazy(async () => ({ default: await loader() as React.ComponentType<object> }))
+    // Exercise the deferred transcript and lesson controls with heavy pickers stubbed.
+    if (!/ChatMessageList|InteractiveLessonControls|QuietLessonPlayer|ChatResearchConnection/.test(String(loader))) return () => null
+    // Named loaders resolve to the component; default-export loaders resolve to its module, as next/dynamic accepts.
+    const Loaded = lazy(async () => {
+      const loaded = await loader() as React.ComponentType<object> | { default: React.ComponentType<object> }
+      return { default: 'default' in loaded ? loaded.default : loaded }
+    })
     return (props: object) => createElement(Suspense, { fallback: null }, createElement(Loaded, props))
   } }
 })
@@ -193,17 +216,21 @@ vi.mock('@/components/chat/home/ChatComposer', () => ({
   },
 }))
 
-vi.mock('@/features/chat/messages', () => ({
+vi.mock('@/features/chat/messages/ChatMessageList', () => ({
   ChatMessageList: (props: {
     messages: MessageItem[]
     isStreaming: boolean
     canResendLastTurn: boolean
+    selectedBranches?: Record<string, number>
+    onFindResearch?: (messageId: number) => void
   }) => {
+    if (fixture.transcriptGate) throw fixture.transcriptGate
     fixture.listProps = props
+    const shown = fixture.branchView ? buildVisiblePath(props.messages, props.selectedBranches).messages : props.messages
     return (
       <div data-testid="message-list" data-streaming={props.isStreaming ? 'true' : 'false'}>
-        {props.messages.map((message, index) => (
-          <div key={message.id ?? index} data-role={message.role}>
+        {shown.map((message, index) => (
+          <div key={message.id ?? index} data-role={message.role} data-chat-message-id={message.id}>
             {message.content}
           </div>
         ))}
@@ -217,7 +244,7 @@ vi.mock('@/components/chat/home/StarterSuggestions', () => ({
 }))
 
 vi.mock('@/components/chat/home/TurnNavigator', () => ({
-  TurnNavigator: () => null,
+  TurnNavigator: ({ entries }: { entries: unknown[] }) => <output data-testid="turn-count">{entries.length}</output>,
 }))
 
 vi.mock('@/components/chat/preview/FilePreviewDrawer', () => ({
@@ -296,9 +323,13 @@ describe('ChatWorkspace smoke', () => {
     updateRecoveryPrincipal(null)
     window.history.replaceState(null, '', '/chat')
     fixture.routeSessionId = null
+    fixture.search = ''
+    fixture.branchView = false
+    fixture.reviewScope = null
     fixture.composerProps = null
     fixture.listProps = null
     fixture.adapter.state = emptyChatState()
+    fixture.adapter.selectedSessionKey = undefined
   })
 
   it('recovers lesson controls after a failed startup check without starting a lesson', async () => {
@@ -315,6 +346,44 @@ describe('ChatWorkspace smoke', () => {
     await waitFor(() => expect(fixture.composerProps?.onSendQuietLesson).toBeTypeOf('function'))
     expect(fixture.adapter.sendMessage).not.toHaveBeenCalled()
     view.unmount()
+  })
+
+  it('aligns a cold saved session when the deferred transcript commits', async () => {
+    fixture.routeSessionId = 'saved'
+    window.history.replaceState(null, '', '/chat/saved')
+    applyState({ sessionKey: 'saved', sessionId: 'saved',
+      messages: [{ id: 1, role: 'user', content: 'Saved question' }] })
+    let release!: () => void
+    fixture.transcriptGate = new Promise(resolve => { release = resolve })
+    // Drain the old load-time frames while only the placeholder has a height.
+    const frames: FrameRequestCallback[] = []
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback))
+    const view = renderWorkspace()
+    try {
+      await act(async () => {})
+      const root = view.container.querySelector<HTMLElement>('[data-chat-scroll-root]')!
+      let top = 0
+      Object.defineProperties(root, {
+        clientHeight: { value: 200 },
+        scrollHeight: { get: () => root.querySelector('[data-testid="message-list"]') ? 1200 : 200 },
+        scrollTop: { get: () => top, set: (value: number) => { top = Math.min(value, root.scrollHeight - root.clientHeight) } },
+      })
+      act(() => { while (frames.length) frames.shift()!(performance.now()) })
+      expect(screen.queryByTestId('message-list')).toBeNull()
+      expect(screen.getByTestId('turn-count')).toHaveTextContent('0')
+      await act(async () => { fixture.transcriptGate = null; release() })
+      expect(within(screen.getByTestId('message-list')).getByText('Saved question')).toBeInTheDocument()
+      expect(screen.getByTestId('turn-count')).toHaveTextContent('1')
+      expect(root.scrollTop).toBe(1000)
+      fireEvent.wheel(root, { deltaY: -50 })
+      root.scrollTop = 300
+      act(() => { while (frames.length) frames.shift()!(performance.now()) })
+      expect(root.scrollTop).toBe(300)
+    } finally {
+      fixture.transcriptGate = null
+      view.unmount()
+      raf.mockRestore()
+    }
   })
 
   it('renders the empty draft home and bootstraps a new session', async () => {
@@ -419,7 +488,7 @@ describe('ChatWorkspace smoke', () => {
     })
     view.rerender(<ChatWorkspace />)
 
-    expect(screen.getByTestId('message-list')).toHaveAttribute('data-streaming', 'true')
+    expect(await screen.findByTestId('message-list')).toHaveAttribute('data-streaming', 'true')
     expect(
       within(screen.getByTestId('message-list')).getByText('Explain photosynthesis')
     ).toBeInTheDocument()
@@ -503,7 +572,7 @@ describe('ChatWorkspace smoke', () => {
     await act(async () => { view.rerender(<PageRoute />) })
     expect(window.location.pathname).toBe('/chat/quiet-session')
     expect(screen.getByRole('group', { name: 'Quiet lesson' })).toBe(liveOwner)
-    expect(liveOwner.compareDocumentPosition(screen.getByTestId('message-list')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(liveOwner.compareDocumentPosition(await screen.findByTestId('message-list')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByTestId('message-list')).not.toContainElement(liveOwner)
     expect(fixture.composerProps?.quietMode).toBe(true)
 
@@ -541,7 +610,7 @@ describe('ChatWorkspace smoke', () => {
       "Couldn't reach the server. Please check your connection and retry."
     )
     // The unsent row renders as part of the transcript, marked by its flag.
-    expect(fixture.listProps?.messages.at(-1)?.failedSubmission).toBe(true)
+    await waitFor(() => expect(fixture.listProps?.messages.at(-1)?.failedSubmission).toBe(true))
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Resend' }))
@@ -655,6 +724,192 @@ describe('ChatWorkspace smoke', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Send' }))
       })
       expect(fixture.adapter.sendMessage.mock.calls[0][5]).not.toHaveProperty('lessonStart')
+    })
+  })
+  describe('Research connection', () => {
+    const asker = (id: number, parent: number | null, content: string): MessageItem => ({ id, role: 'user', content, parentMessageId: parent })
+    const answer = (id: number, parent: number, content: string): MessageItem => ({ id, role: 'assistant', content, parentMessageId: parent })
+    // Question 1 has two answers (2 and a regenerated 3); question 4 is a different root branch.
+    const transcript = [
+      asker(1, null, 'Why is the sky blue?'), answer(2, 1, 'Rayleigh scattering.'), answer(3, 1, 'A shorter regenerated answer.'),
+      asker(4, null, 'A different question'), answer(5, 4, 'A different answer.'),
+    ]
+    const entry = 'Find a research connection'
+    const scope = { principal: 'user:pilot', workspace: 'biology_lab', canPrepare: true, researchEnabled: true }
+    const requests: string[] = []
+
+    function visit(search: string, branches: Record<string, number>, messages: MessageItem[] = transcript) {
+      fixture.search = search
+      fixture.branchView = true
+      fixture.routeSessionId = 'saved'
+      window.history.replaceState(null, '', '/chat/saved' + (search ? '?' + search : ''))
+      fixture.adapter.selectedSessionKey = 'saved'
+      applyState({ sessionKey: 'saved', sessionId: 'saved', messages, selectedBranches: branches,
+        workspaceId: new URLSearchParams(search).get('dt_workspace') })
+    }
+    function audioProbes() {
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+      const getUserMedia = vi.fn()
+      const speak = vi.fn()
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } })
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak, cancel: vi.fn() } })
+      return { play, getUserMedia, speak, total: () => play.mock.calls.length + getUserMedia.mock.calls.length + speak.mock.calls.length }
+    }
+    const playbackOrModel = () => requests.filter(url => /voice|tts|speech|stt|ask-hint|\/api\/chat|\/ws/.test(url))
+
+    beforeEach(() => {
+      requests.length = 0
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        requests.push(String(input))
+        return Response.json({ items: [] })
+      }))
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      Reflect.deleteProperty(navigator, 'mediaDevices')
+      Reflect.deleteProperty(window, 'speechSynthesis')
+    })
+
+    it('returns to the approved answer branch with one local restore, focuses the question, and starts nothing', async () => {
+      const { fetchSessionAskHint } = await import('@/lib/session-api')
+      const audio = audioProbes()
+      visit('research_question=1&research_branch=2', { '1': 3 })
+      renderWorkspace()
+      await waitFor(() => expect(fixture.adapter.restoreBranchView).toHaveBeenCalledTimes(1))
+      expect(fixture.adapter.restoreBranchView).toHaveBeenCalledWith('saved', { '1': 2, null: 1 })
+      const list = await screen.findByTestId('message-list')
+      await waitFor(() => expect(within(list).getByText('Rayleigh scattering.')).toBeInTheDocument())
+      expect(within(list).queryByText('A shorter regenerated answer.')).toBeNull()
+      const question = list.querySelector<HTMLElement>('[data-chat-message-id="1"]')!
+      await waitFor(() => expect(document.activeElement).toBe(question))
+      expect(question).toHaveAttribute('data-research-return', 'question')
+      expect(screen.getByText('Returned to your original question.')).toBeInTheDocument()
+      expect(screen.queryByText('Original question or branch unavailable')).toBeNull()
+      await act(async () => {})
+      expect(fixture.adapter.restoreBranchView).toHaveBeenCalledTimes(1)
+      expect(fetchSessionAskHint).not.toHaveBeenCalled()
+      expect(fixture.adapter.sendMessage).not.toHaveBeenCalled()
+      expect(audio.total()).toBe(0)
+      expect(playbackOrModel()).toEqual([])
+    })
+
+    it('focuses the question without restoring when the approved branch is already showing', async () => {
+      visit('research_question=1&research_branch=3', { null: 1, '1': 3 })
+      renderWorkspace()
+      const list = await screen.findByTestId('message-list')
+      await waitFor(() => expect(document.activeElement).toBe(list.querySelector('[data-chat-message-id="1"]')))
+      expect(fixture.adapter.restoreBranchView).not.toHaveBeenCalled()
+      expect(screen.getByText('Returned to your original question.')).toBeInTheDocument()
+    })
+
+    it('says the place is unavailable, and never shows the question’s own path, when the approved branch cannot show it', async () => {
+      const { fetchSessionAskHint } = await import('@/lib/session-api')
+      for (const search of [
+        'research_question=99&research_branch=2', // the question is gone
+        'research_question=1&research_branch=99', // the approved leaf is gone
+        'research_question=4&research_branch=2', // the question is not on that leaf's chain
+      ]) {
+        visit(search, { '1': 3 })
+        const view = renderWorkspace()
+        expect(await screen.findByText('Original question or branch unavailable')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Open the conversation' })).toHaveAttribute('href', expect.stringMatching(/^\/chat\/saved(\?|$)/))
+        expect(screen.queryByText('Returned to your original question.')).toBeNull()
+        expect(document.querySelector('[data-research-return]')).toBeNull()
+        expect(fixture.adapter.restoreBranchView).not.toHaveBeenCalled()
+        expect(fixture.adapter.state.selectedBranches).toEqual({ '1': 3 })
+        expect(fetchSessionAskHint).not.toHaveBeenCalled()
+        view.unmount()
+        fixture.adapter.restoreBranchView.mockClear()
+      }
+    })
+
+    it('a malformed return link is ignored and the page behaves as before, ask hint included', async () => {
+      const { fetchSessionAskHint } = await import('@/lib/session-api')
+      visit('research_question=1', { '1': 3 })
+      renderWorkspace()
+      await screen.findByTestId('message-list')
+      await waitFor(() => expect(fetchSessionAskHint).toHaveBeenCalledWith('saved'))
+      expect(fixture.adapter.restoreBranchView).not.toHaveBeenCalled()
+      expect(screen.queryByText('Original question or branch unavailable')).toBeNull()
+      expect(screen.queryByText('Returned to your original question.')).toBeNull()
+    })
+
+    it('leaves the legacy Continue anchor to its own parameters', async () => {
+      visit('message=2&branch=2', { '1': 3 })
+      renderWorkspace()
+      await waitFor(() => expect(fixture.adapter.restoreBranchView).toHaveBeenCalledWith('saved', { '1': 2, null: 1 }))
+      expect(document.querySelector('[data-research-return]')).toBeNull()
+      expect(screen.queryByText('Returned to your original question.')).toBeNull()
+    })
+
+    it('puts the reply action in the transcript for Chat and opens the inline review for that reply', async () => {
+      const audio = audioProbes()
+      updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: 'pilot' })
+      fixture.reviewScope = scope
+      visit('dt_workspace=biology_lab', {}, [asker(1, null, 'Why is the sky blue?'), answer(2, 1, 'Rayleigh scattering.')])
+      renderWorkspace()
+      await screen.findByTestId('message-list')
+      await waitFor(() => expect(fixture.listProps?.onFindResearch).toBeTypeOf('function'))
+      expect(screen.queryByRole('button', { name: entry })).toBeNull()
+      const before = audio.total()
+      act(() => { fixture.listProps!.onFindResearch!(2) })
+      const region = await screen.findByRole('region', { name: entry })
+      expect(within(region).getByText('Why is the sky blue?')).toBeInTheDocument()
+      expect(within(region).getByRole('textbox', { name: 'Search words for arXiv' })).toHaveValue('')
+      expect(audio.total()).toBe(before)
+      expect(playbackOrModel()).toEqual([])
+    })
+
+    it('offers no entry without the pilot flag, without write access, or while a reply is streaming', async () => {
+      const messages = [asker(1, null, 'Why is the sky blue?'), answer(2, 1, 'Rayleigh scattering.')]
+      for (const [reviewScope, streaming] of [
+        [null, false],
+        [{ ...scope, researchEnabled: undefined }, false],
+        [{ ...scope, canPrepare: false }, false],
+        [scope, true],
+      ] as const) {
+        updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: 'pilot' })
+        fixture.reviewScope = reviewScope
+        visit('dt_workspace=biology_lab', {}, messages)
+        applyState({ isStreaming: streaming })
+        const view = renderWorkspace()
+        await screen.findByTestId('message-list')
+        await act(async () => {})
+        expect(fixture.listProps?.onFindResearch).toBeUndefined()
+        expect(screen.queryByRole('button', { name: entry })).toBeNull()
+        view.unmount()
+      }
+    })
+
+    it.each(['quiet', 'interactive'] as const)('in %s the reply row has no action and one entry sits beside the player, starting no audio', async mode => {
+      const { getLessonCapabilities } = await import('@/lib/session-api')
+      vi.mocked(getLessonCapabilities).mockResolvedValue({
+        explorations: true, reader: true, generation: true, grounded_exploration_anchors: true,
+        explainer: true, quiet: true, interactive: true, atomic_retirement: true, guarded_admission: true,
+        checkpoint_cas: true, explanation_narration: true, strict_narration: true,
+      })
+      const audio = audioProbes()
+      updateRecoveryPrincipal({ enabled: true, authenticated: true, user_id: 'pilot' })
+      fixture.reviewScope = scope
+      visit('dt_workspace=biology_lab', {}, [asker(1, null, 'Why is the sky blue?'), answer(2, 1, 'Rayleigh scattering.')])
+      renderWorkspace()
+      const start = mode === 'quiet' ? 'onSendQuietLesson' : 'onSendInteractiveLesson'
+      await waitFor(() => expect(fixture.composerProps?.[start]).toBeTypeOf('function'))
+      expect(screen.queryByRole('button', { name: entry })).toBeNull()
+      await act(async () => { await (fixture.composerProps?.[start] as (text: string) => Promise<unknown>)('Teach me color') })
+      await screen.findByRole('group', { name: mode === 'quiet' ? 'Quiet lesson' : 'Interactive lesson' })
+      const button = await screen.findByRole('button', { name: entry })
+      expect(button).toHaveAttribute('data-research-action', 'audio')
+      expect(screen.getAllByRole('button', { name: entry })).toHaveLength(1)
+      expect(fixture.listProps?.onFindResearch).toBeUndefined()
+      const before = audio.total()
+      const sent = fixture.adapter.sendMessage.mock.calls.length
+      await act(async () => { fireEvent.click(button) })
+      const region = await screen.findByRole('region', { name: entry })
+      expect(within(region).getByText('Why is the sky blue?')).toBeInTheDocument()
+      expect(audio.total()).toBe(before)
+      expect(fixture.adapter.sendMessage.mock.calls.length).toBe(sent)
+      expect(playbackOrModel()).toEqual([])
     })
   })
 })

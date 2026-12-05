@@ -75,3 +75,10 @@ None: no local raise/assert contract was found; inherited dependencies and calle
 
 - Static verification: route decorators, router constructors, application mounts, dependency expressions, full function ASTs, models, raises/assertions and I/O call sites were inspected without importing or executing the application. Compare every table row with its cited handler and the mount in `deeptutor/api/main.py`.
 - Suggested runtime verification (not executed in this documentation pass): `python -m pytest tests/api` from repository root. Test presence is not proof of route behavior.
+
+
+### Optional reviewed destination on a native upgrade
+
+The paired web/backend implementation accepts a guarded connection only when the decoded query contains exactly one each of `expected_principal`, `expected_workspace` and `dt_workspace`, each at most 256 characters. Both expectation fields absent selects the ordinary path. Native authentication and workspace resolution run first. In local mode the expected identity is `single-user`. In authenticated mode it is `user:<installed id>`. A successful comparison requires an installed user, a present nonarchived workspace and exact canonical equality before accept or container access. A raw builtin General ID in the workspace selector resolves to the empty canonical scope. Native authentication errors retain their existing close handling. An equality failure denies the upgrade generically.
+
+Both start aliases inherit the installed scope when their workspace field is omitted. On a guarded connection an explicit null or empty field denotes General. A different explicit scope returns the existing terminal `start_turn_rejected` error before the turn service can reserve a submission. The authenticated user token is restored once across denial, accept/setup exceptions and normal teardown. Deployments qualifying this behavior must use the coordinated amended web and backend versions.

@@ -4,6 +4,10 @@
 
 Notebook library selection, records, record actions and save-to-notebook interactions.
 
+On phones, `/notebooks` opens the library at full width. Selecting a notebook opens its
+record pane at the canonical ID URL, with a Notebooks link back to the same course scope.
+Desktop keeps the library and selected records side by side.
+
 ## Key files
 
 This contract owns 8 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.

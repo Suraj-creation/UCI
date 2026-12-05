@@ -4,8 +4,7 @@ import { AnimatePresence, m as motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getModeBadgeLabel } from "@/features/chat/messages";
-import type { ChatOutlineEntry } from "@/lib/chat-outline";
+import { getModeBadgeLabel, type ChatOutlineEntry } from "@/lib/chat-outline";
 
 /**
  * A rail of ticks in the transcript's left gutter — one per question the

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import math
+from unittest.mock import patch
 
 import pytest
 
@@ -58,14 +60,21 @@ async def test_recovery_preserves_unflushed_events_and_marks_retryable_failure(t
     await asyncio.sleep(0.02)
 
     recovery = TurnRecoveryService(coordinator, repository)
-    assert await recovery.recover_once() == 1
+    with patch.object(coordinator, "publish_event", wraps=coordinator.publish_event) as publish:
+        assert await recovery.recover_once() == 1
 
     turn = await repository.get_turn(lease.turn_id)
     assert turn is not None
     assert turn["status"] == "failed"
     assert turn["failure_code"] == "worker_lost"
     assert turn["retryable"] is True
-    assert (await repository.get_events(lease.turn_id))[0]["content"] == "survives"
+    persisted = await repository.get_events(lease.turn_id)
+    assert persisted[0]["content"] == "survives"
+    published = [call.args[1] for call in publish.await_args_list]
+    assert [event["type"] for event in published] == ["error", "done"]
+    for live, saved in zip(published, persisted[1:], strict=True):
+        assert math.isfinite(live["timestamp"]) and live["timestamp"] > 0
+        assert live["timestamp"] == saved["timestamp"]
     assert await coordinator.list_expired_turn_ids() == []
 
 

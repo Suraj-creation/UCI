@@ -35,3 +35,63 @@ source_modules =
     deeptutor.app
 forbidden_modules =
     deeptutor.api
+
+[importlinter:contract:responsibility-tracking-boundary]
+name = Responsibility tracking cannot depend on API/application or effect executors
+type = forbidden
+source_modules =
+    deeptutor.services.responsibility
+forbidden_modules =
+    deeptutor.api
+    deeptutor.app
+    deeptutor.runtime.turn_engine
+    deeptutor.runtime.orchestrator
+    deeptutor.runtime.registry
+    deeptutor.tools
+    deeptutor.agents
+    deeptutor.capabilities
+    deeptutor.services.llm
+    deeptutor.services.embedding
+    deeptutor.services.search
+    deeptutor.services.sandbox
+    deeptutor.services.subagent
+    deeptutor.services.provider_registry
+    deeptutor.services.mcp
+    deeptutor.services.partners
+    deeptutor.services.cron
+    deeptutor.services.videogen
+    deeptutor.services.voice
+
+[importlinter:contract:worker-isolation]
+name = Separately run workers and their wire protocol stay independent of owner services
+type = forbidden
+source_modules =
+    deeptutor.workers
+    deeptutor.responsibility_protocol
+forbidden_modules =
+    deeptutor.__main__
+    deeptutor.__version__
+    deeptutor.agents
+    deeptutor.api
+    deeptutor.app
+    deeptutor.book
+    deeptutor.capabilities
+    deeptutor.co_writer
+    deeptutor.config
+    deeptutor.core
+    deeptutor.events
+    deeptutor.i18n
+    deeptutor.knowledge
+    deeptutor.learning
+    deeptutor.logging
+    deeptutor.multi_user
+    deeptutor.partners
+    deeptutor.plugins
+    deeptutor.reading
+    deeptutor.response_languages
+    deeptutor.runtime
+    deeptutor.services
+    deeptutor.textbook_struct
+    deeptutor.tools
+    deeptutor.video_learning
+    deeptutor.visualizers

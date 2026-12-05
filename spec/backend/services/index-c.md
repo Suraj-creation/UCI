@@ -31,3 +31,28 @@ Evidence, durable turns, and workspace execution. These are package contracts; e
 ## Verification
 
 All linked contracts exist. Owned Python file inventory and selectors are validated statically; application imports, providers and test suites were not executed. Test commands in individual contracts are proposed checks, not passing results.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Register [responsibility.md](responsibility.md) for `deeptutor/services/responsibility/` (nine modules): inert package, models/lifecycle, ledger, config, arbitration/access, owner and stream. It is container-owned independently of turns, default off, tracking-only, with one qualified local owner/store; no executor/provider or shared Task Board replacement.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding text and the Slice 1 delta remain unchanged. This dated addition registers three further modules; the independent implementation review and results record are still being completed.
+
+[responsibility.md](responsibility.md) now owns twelve modules of `deeptutor/services/responsibility/`: the nine of Slice 1 plus `handoff_models.py`, `handoff.py` and `leases.py` (handoff values, pure decisions, in-memory leases). `ledger.py`, `config.py`, `owner.py` and `access.py` gain schema version 2, the operator registration, worker jobs and the token-free recheck. The separately run worker is owned by [core-workers.md](../core-workers.md). Still tracking-only: a synthetic plan is not adopted and no executor or provider is added.
+
+
+## Slice 3 module-count correction — 2026-11-16
+
+The Slice 2 count of twelve above is historical. The current [responsibility service](responsibility.md) owns **fourteen modules**, adding `accounting.py` and `accounting_models.py`. Accounting, schema level 3, payer pins and review corrections are described there; [Slice 3 results](../../egm/persistent-personal-agent/implementation/slice_03_results.md) owns verification and limits. This remains synthetic planning with parent `waiting / execution_unavailable`.
+
+## Slice 4 service ownership addition — 2026-11-16
+
+The current responsibility package has 23 modules: the fourteen historical modules plus `effects_models.py`, `effects.py`, `effects_config.py`, `effects_schema.py`, `effects_store.py`, `effects_accounting.py`, `effects_owner.py`, `effects_dispatcher.py` and `fake_effect_receiver.py`. [responsibility.md](responsibility.md) owns their contracts. They compose fresh-only level 4 into the existing owner/ledger/G and fake receiver; no live provider or new canonical authority is added. Historical counts above remain dated snapshots.
+
+The service contract now also owns final-permit ordering, separately metered original lookup work, bounded range qualification/raw incidents, parent-local privacy projections and native historical reads. Its fresh level-4 DDL pin is `e0756535611548381eb1789dcead588a0eaceef59dab57d5a1ff879163eb4f17`; old levels retain their pins. [N4 results](../../egm/persistent-personal-agent/implementation/slice_04_results.md) remains an in-progress gate/review record.

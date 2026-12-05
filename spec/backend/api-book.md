@@ -164,3 +164,7 @@ Transport boundary: 34 explicit mounted method/path registrations. The table bel
 
 - Static verification: route decorators, router constructors, application mounts, dependency expressions, full function ASTs, models, raises/assertions and I/O call sites were inspected without importing or executing the application. Compare every table row with its cited handler and the mount in `deeptutor/api/main.py`.
 - Suggested runtime verification (not executed in this documentation pass): `python -m pytest tests/api` from repository root. Test presence is not proof of route behavior.
+
+## 2026-11-07 | Admin deletion and native account updates
+
+On `DELETE /api/books/{book_id}`, the existing scoped authorization and book lookup run first. An admin, including the local single-user admin, then tries to acquire the native source-update lock without waiting while workspace activity is held. Contention returns HTTP 503 before book deletion or ACL cleanup. On acquisition, the same thread holds the lock through synchronous engine deletion and removal of explicit book permissions. It releases the lock before publishing the audit entry or response. [Book deletion handler](../../deeptutor/api/routers/book.py)

@@ -20,11 +20,23 @@ export interface PracticeRef {
   content_workspace_id?: string
   content_workspace_name?: string
 }
+export interface PracticeLastReview {
+  reviewed_at: number
+  rating: PracticeRating
+  self_report: boolean
+  origin: { kind: string; aid: string; reference_access: string; delay_s: number | null } | null
+}
 export interface PracticeQuestion {
   content_workspace_id?: string
   content_workspace_name?: string
   entry: NotebookEntry
-  state: { version: number; review_count: number; is_mistake: boolean; due_at: number | null }
+  state: {
+    version: number
+    review_count: number
+    is_mistake: boolean
+    due_at: number | null
+    last_review?: PracticeLastReview | null
+  }
 }
 export type PracticeMetric = 'questions' | 'mistakes' | 'reviews'
 export type PracticeCounts = Record<PracticeMetric, number>

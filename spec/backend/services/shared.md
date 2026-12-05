@@ -52,7 +52,8 @@ The following selectors identify implementation owners. Signatures retain source
 - `running_under_systemd_service() -> bool` — [deeptutor/services/app_update.py:running_under_systemd_service]. A detached process group does not escape a systemd service cgroup.
 - `detect_installation() -> Installation` — [deeptutor/services/app_update.py:detect_installation]. Classify only layouts whose update ownership is unambiguous.
 - `VersionCheckService` — [deeptutor/services/app_update.py:VersionCheckService]. Read the latest stable release with a process-local 24-hour cache.
-- `VersionCheckService.__init__(self, *, api_url: str=GITHUB_LATEST_RELEASE_URL, latest_url: str=GITHUB_LATEST_RELEASE_WEB_URL, timeout: float=8.0, ttl_seconds: float=VERSION_CHECK_TTL_SECONDS, clock: Callable[[], float]=time.time, client_factory: Callable[[], httpx.AsyncClient] | None=None) -> None` — [deeptutor/services/app_update.py:VersionCheckService.__init__].
+- `Installation.release_repository` identifies the project shown in Settings → About. Checkouts and editable installs use the source distribution's repository. Published containers use the repository recorded in `/etc/deeptutor-release-repository` by the image build. PyPI installs and legacy unmarked containers use `HKUDS/DeepTutor`.
+- `VersionCheckService` uses the selected repository for GitHub API and redirect lookups. Both responses must identify a stable tag in that repository. A JSON release's version must agree with its tag link.
 - `update_store_root(home: str | Path | None=None) -> Path` — [deeptutor/services/app_update.py:update_store_root].
 - `UpdateJobStore` — [deeptutor/services/app_update.py:UpdateJobStore]. Persist one update job across the launcher restart boundary.
 - `UpdateJobStore.__init__(self, root: Path) -> None` — [deeptutor/services/app_update.py:UpdateJobStore.__init__].

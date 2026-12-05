@@ -8,6 +8,11 @@ import logging
 from typing import Any
 
 from .context import LOG_CONTEXT_FIELDS, current_log_context
+from .events import event_fields
+
+
+def _text(value: Any) -> str:
+    return json.dumps(value, default=str) if isinstance(value, (dict, list, tuple)) else str(value)
 
 
 class ContextFilter(logging.Filter):
@@ -34,6 +39,9 @@ class JsonlFormatter(logging.Formatter):
             "message": record.getMessage(),
             "context": getattr(record, "log_context", {}) or {},
         }
+        if fields := event_fields(record):
+            entry["event"] = record.event
+            entry["fields"] = fields
         if record.exc_info:
             entry["exception"] = self.formatException(record.exc_info)
         return json.dumps(entry, ensure_ascii=False, default=str)
@@ -47,6 +55,8 @@ class ConsoleFormatter(logging.Formatter):
         stage = f" @{context['stage']}" if context.get("stage") else ""
         task = f" #{context['task_id']}" if context.get("task_id") else ""
         message = f"{record.levelname:<7} {record.name}{stage}{task} - {record.getMessage()}"
+        if fields := event_fields(record):
+            message += " " + " ".join(f"{key}={_text(value)}" for key, value in fields.items())
         if record.exc_info:
             # Without this the console loses the traceback that exc_info=True
             # recorded; only the message would print, hiding the real cause.

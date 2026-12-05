@@ -1,0 +1,5 @@
+# These versions produce the OpenAPI and turn-protocol files in web/contracts/schema.
+# Use with pip -c for local exports. Update the pins and review generated diffs together.
+fastapi==0.165.0
+starlette==1.10.0
+pydantic==2.14.4

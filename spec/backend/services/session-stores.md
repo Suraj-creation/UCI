@@ -1,5 +1,7 @@
 # services/session-stores
 
+SQLite reads the session header, messages and active turns for one session detail response in a single read transaction. A concurrent turn completion therefore appears consistently across the whole response, including when the browser reloads after receiving the final event.
+
 ## Interactive continuation persistence boundary (2026-11-02)
 
 The existing checkpoint model already accepts Interactive; this continuation adds

@@ -37,6 +37,7 @@ export default function MarkdownRenderer({
   enableCode,
   enableMermaid,
   enableImages,
+  enableLinks,
   allowHtml,
   trackSourceLines,
 }: MarkdownRendererProps) {
@@ -68,6 +69,8 @@ export default function MarkdownRenderer({
         content={content}
         className={className}
         variant={variant}
+        enableImages={enableImages}
+        enableLinks={enableLinks}
       />
     );
   }
@@ -81,6 +84,7 @@ export default function MarkdownRenderer({
       enableCode={resolvedEnableCode}
       enableMermaid={resolvedEnableMermaid}
       enableImages={enableImages}
+      enableLinks={enableLinks}
       allowHtml={resolvedAllowHtml}
       trackSourceLines={trackSourceLines}
     />

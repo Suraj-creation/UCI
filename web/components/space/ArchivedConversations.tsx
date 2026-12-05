@@ -12,8 +12,10 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { formatRelativeTime } from "@/lib/relative-time";
+import type { SessionSummary } from "@/lib/session-api";
 import {
   archiveCount,
+  archivedRowKey,
   type ArchiveBuckets,
   type ArchivedConversation,
 } from "@/lib/session-archive";
@@ -24,13 +26,18 @@ import {
 
 interface ArchivedConversationsProps {
   buckets: ArchiveBuckets;
-  /** Conversation being restored right now, so its row can say so. */
-  restoringId?: string | null;
-  deletingId?: string | null;
+  /**
+   * ``archivedRowKey`` of the conversation being restored right now, so its
+   * row, and only its row, can say so.
+   */
+  restoringKey?: string | null;
+  deletingKey?: string | null;
   disabled?: boolean;
-  onDelete?: (sessionId: string) => void;
-  onOpen: (sessionId: string) => void;
-  onRestore: (sessionId: string) => void;
+  // Each action gets the exact row: a session ID alone can name archived
+  // conversations in two workspaces.
+  onDelete?: (sessionId: string, selected: SessionSummary) => void;
+  onOpen: (sessionId: string, selected: SessionSummary) => void;
+  onRestore: (sessionId: string, selected: SessionSummary) => void;
 }
 
 /**
@@ -46,8 +53,8 @@ interface ArchivedConversationsProps {
  */
 export default function ArchivedConversations({
   buckets,
-  restoringId = null,
-  deletingId = null,
+  restoringKey = null,
+  deletingKey = null,
   disabled = false,
   onDelete,
   onOpen,
@@ -66,16 +73,18 @@ export default function ArchivedConversations({
 
   const renderRow = (row: ArchivedConversation) => {
     const { session } = row;
-    const busy = restoringId === session.session_id;
+    const rowKey = archivedRowKey(session);
+    const busy = restoringKey === rowKey;
+    const deleting = deletingKey === rowKey;
     return (
       <div
-        key={session.session_id}
+        key={rowKey}
         className="flex items-center justify-between gap-4 border-t border-[var(--border)]/50 py-2.5 first:border-t-0"
       >
         <button
           type="button"
           disabled={disabled}
-          onClick={() => onOpen(session.session_id)}
+          onClick={() => onOpen(session.session_id, session)}
           className="min-w-0 flex-1 px-1 text-left"
 
         >
@@ -99,12 +108,12 @@ export default function ArchivedConversations({
           <Tooltip label={t("Delete permanently")} side="top">
             <button
               type="button"
-              onClick={() => onDelete(session.session_id)}
-              disabled={disabled || busy || deletingId === session.session_id}
+              onClick={() => onDelete(session.session_id, session)}
+              disabled={disabled || busy || deleting}
               aria-label={t("Delete permanently")}
               className="shrink-0 rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50"
             >
-              {deletingId === session.session_id ? (
+              {deleting ? (
                 <Loader2 size={15} className="animate-spin" />
               ) : (
                 <Trash2 size={15} />
@@ -114,7 +123,7 @@ export default function ArchivedConversations({
         )}
         <button
           type="button"
-          onClick={() => onRestore(session.session_id)}
+          onClick={() => onRestore(session.session_id, session)}
           disabled={disabled || busy}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--muted)] disabled:opacity-50"
         >

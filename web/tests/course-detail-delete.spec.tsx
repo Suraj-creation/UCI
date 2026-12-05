@@ -16,6 +16,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: fixture.push }),
   useParams: () => ({ courseId: "course-1" }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 
 from deeptutor.services.session.protocol import TurnRepository
 
@@ -58,6 +59,7 @@ class TurnRecoveryService:
                 "type": "error",
                 "source": "turn_recovery",
                 "stage": "recovery",
+                "timestamp": time.time(),
                 "content": "The worker executing this turn was lost; regenerate to retry",
                 "metadata": {
                     "turn_terminal": True,
@@ -74,6 +76,7 @@ class TurnRecoveryService:
                 "type": "done",
                 "source": "turn_recovery",
                 "stage": "recovery",
+                "timestamp": time.time(),
                 "content": "",
                 "metadata": {
                     "status": TurnStatus.FAILED.value,

@@ -7,9 +7,8 @@ stored as ``type: subagent`` knowledge bases (per-user, via the KB manager), so
 they ride the same selection/persistence path as the other connected KB types —
 the subagent capability drives them live, nothing is indexed.
 
-Local CLIs run on the host with the host user's credentials; remote backends
-use deployment-wide server configuration. Detection is therefore machine-
-global. Unavailable runtimes are not offered by the connection UI.
+Host-local CLIs are available only when server authentication is disabled.
+Authentication-enabled deployments can use configured remote backends.
 """
 
 from __future__ import annotations
@@ -33,6 +32,7 @@ from deeptutor.services.subagent import (
     save_subagent_settings,
     settings_from_dict,
 )
+from deeptutor.services.subagent.base import local_cli_block_reason
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -127,6 +127,10 @@ async def create_connection(payload: ConnectSubagentRequest):
     from deeptutor.services.subagent import get_backend
 
     backend = get_backend(agent_kind)
+    if backend is not None and getattr(backend, "local_cli", True):
+        reason = local_cli_block_reason()
+        if reason is not None:
+            raise HTTPException(status_code=403, detail=reason)
     raw_cwd = (payload.cwd or "").strip()
     if raw_cwd and backend is not None and getattr(backend, "local_cli", True):
         try:
@@ -269,7 +273,7 @@ async def get_settings():
 
 @router.put("/settings", dependencies=[Depends(require_admin)])
 async def update_settings(payload: SubagentSettingsPayload):
-    """Update the subagent settings (admin-gated; deployment-wide)."""
+    """Update subagent settings in the current runtime scope (admin-gated)."""
     merged = load_subagent_settings().to_dict()
     if payload.consult_budget is not None:
         merged["consult_budget"] = payload.consult_budget

@@ -8,12 +8,13 @@ usage signatures are deliberately not forwarded or stored in the trace.
 
 from __future__ import annotations
 
+from contextlib import aclosing
 from dataclasses import dataclass, field
 import json
 import logging
 from typing import Any
 
-from deeptutor.services.subagent.base import OnEvent, SubagentBackend
+from deeptutor.services.subagent.base import LocalCliBackend, OnEvent
 from deeptutor.services.subagent.config import BackendConfig, default_backend_config
 from deeptutor.services.subagent.process import (
     compact_field,
@@ -50,14 +51,14 @@ class _StreamState:
     tools: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
-class GrokBackend(SubagentBackend):
+class GrokBackend(LocalCliBackend):
     """Consult a locally installed, authenticated xAI Grok CLI."""
 
     kind = "grok"
     display_name = "Grok CLI"
     cli_command = "grok"
 
-    async def detect(self) -> DetectResult:
+    async def _detect(self) -> DetectResult:
         ok, version = await probe_version([self.cli_command, "--version"])
         detail = "" if ok else not_found_detail(version, _NOT_FOUND_DETAIL)
         if ok:
@@ -113,7 +114,7 @@ class GrokBackend(SubagentBackend):
         cmd.append(f"--single={question}")
         return cmd
 
-    async def consult(
+    async def _consult(
         self,
         question: str,
         *,
@@ -146,27 +147,28 @@ class GrokBackend(SubagentBackend):
 
         cmd = self._build_command(question, session_id=session_id, config=config)
         try:
-            async for channel, line in stream_process_lines(cmd, cwd=cwd):
-                if channel == "exit":
-                    if line != "0":
-                        await fail(f"grok exited with code {line}")
-                    continue
-                if channel == "stderr":
-                    if line.strip():
-                        await emit(EVENT_LOG, truncate_field(line), {"stream": channel})
-                    continue
-                try:
-                    event = json.loads(line)
-                except (ValueError, TypeError):
-                    if line.strip():
-                        # Do not echo malformed frames: they may contain a
-                        # truncated thought or other private protocol payload.
-                        await fail("Grok CLI emitted invalid streaming JSON.")
-                    continue
-                if not isinstance(event, dict):
-                    await fail("Grok CLI emitted an invalid streaming event.")
-                    continue
-                await self._handle_event(event, result, state, emit, fail)
+            async with aclosing(stream_process_lines(cmd, cwd=cwd)) as lines:
+                async for channel, line in lines:
+                    if channel == "exit":
+                        if line != "0":
+                            await fail(f"grok exited with code {line}")
+                        continue
+                    if channel == "stderr":
+                        if line.strip():
+                            await emit(EVENT_LOG, truncate_field(line), {"stream": channel})
+                        continue
+                    try:
+                        event = json.loads(line)
+                    except (ValueError, TypeError):
+                        if line.strip():
+                            # Do not echo malformed frames: they may contain a
+                            # truncated thought or other private protocol payload.
+                            await fail("Grok CLI emitted invalid streaming JSON.")
+                        continue
+                    if not isinstance(event, dict):
+                        await fail("Grok CLI emitted an invalid streaming event.")
+                        continue
+                    await self._handle_event(event, result, state, emit, fail)
         except Exception as exc:  # cancellation propagates to the process cleanup
             logger.warning("grok consult failed: %s", exc)
             await fail(str(exc))

@@ -43,7 +43,7 @@ function decide(
 ): NextStep {
   if (!state || state.resources.length === 0) {
     return {
-      headline: t("This course has nothing to work with yet"),
+      headline: t("Add material"),
       detail: t(
         "Attach its textbook or knowledge base and AVEN can start planning from the material itself.",
       ),
@@ -148,6 +148,7 @@ export default function CourseNextStep({
   // Client navigation to these surfaces loads their chunk first, which is
   // slow enough to feel like a dead click without this.
   const [going, setGoing] = useState(false);
+  if (!state) return null;
 
   const take = () => {
     if (!step.action || going) return;
@@ -166,7 +167,7 @@ export default function CourseNextStep({
         />
         <div className="min-w-0 flex-1">
           <p className="font-serif text-[15px] font-semibold leading-snug text-[var(--foreground)]">
-            {step.headline}
+            {state.resources.length === 0 ? <a href="#course-materials" className="inline-flex min-h-11 items-center gap-2 rounded-sm text-primary hover:underline focus-visible:outline-ring">{step.headline}<ArrowRight aria-hidden size={15} /></a> : step.headline}
           </p>
           <p className="mt-1 text-[12px] leading-relaxed text-[var(--muted-foreground)]">
             {step.detail}

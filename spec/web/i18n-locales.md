@@ -6,7 +6,7 @@ Language normalization, lazy locale loading and React i18next bridge, with shipp
 
 ## Key files
 
-This contract owns 15 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
+This contract owns 21 eligible files, including nested modules/assets listed below. Test implementations and ignored build/dependency output are excluded.
 
 | Source file | Declared boundary |
 | --- | --- |
@@ -17,14 +17,20 @@ This contract owns 15 eligible files, including nested modules/assets listed bel
 | `web/i18n/languages.ts` | `APP_LANGUAGES`, `AppLanguage`, `isAppLanguage`, `normalizeLanguage` |
 | `web/locales/de/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
 | `web/locales/de/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/de/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 | `web/locales/en/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
 | `web/locales/en/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/en/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 | `web/locales/fr/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
 | `web/locales/fr/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/fr/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 | `web/locales/pl/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/pl/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 | `web/locales/uk/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/uk/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 | `web/locales/zh/app.json` | Shipped asset/data/configuration; no JS/TS export declaration |
 | `web/locales/zh/common.json` | Shipped asset/data/configuration; no JS/TS export declaration |
+| `web/locales/zh/handoff.json` | Lazy planning-handoff strings (50 flat `responsibilitiesHandoff.*` keys); no JS/TS export declaration |
 
 ## Interface
 
@@ -71,3 +77,45 @@ Observed direct importers: `web/app/layout.tsx`, `web/components/settings/ModelC
 - Static evidence: complete files were parsed without importing the application; declarations/import relationships and explicit call/failure sites above were extracted from source. Behavioral paragraphs are grounded in the named implementations. This mechanical scan is not equivalent to line-by-line review or a runtime test.
 - Proposed, **not executed** (working directory `web/`): `npm run typecheck`, `npm run lint`, `npm run architecture:check`. Script names were checked in `web/package.json`.
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+All six existing locale catalogs en/zh/de/pl/fr/uk receive 69 responsibility keys with identical placeholders (including {{version}}/{{title}}); EN/ZH match frozen supplied values, DE/PL/FR/UK are translated, German uses established informal address. Existing expiry/inspection labels and locale-aware absolute times are reused. No loader/fallback policy changed. Six-locale rendered accessible review names, history/control/recovery strings and parity/audit pass; broader fallback output remains disclosed rather than implying full unrelated catalog translation. [Tests](tests.md).
+
+
+## November 12, 2026 correction to the initial Slice 1 evidence
+
+The four new lifecycle keys are `criteriaGroup`, `criterion`, `addCriterion` and `removeCriterion`, all under `responsibilities.`. The latter numbered criterion and removal labels interpolate `{{number}}`. Each of the six catalogs now exposes 73 lifecycle entries. The original 69-entry contract and every preexisting catalog value are preserved.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding text and corrections remain unchanged. This dated addition describes the handoff keys; the independent implementation review and results record are still being completed.
+
+All six catalogs (en/zh/de/pl/fr/uk) gain 50 identical-key entries for the planning-handoff section. The keys are flat strings in each `app.json` under the prefix `responsibilitiesHandoff.` (for example `responsibilitiesHandoff.handoffTitle`), not under `responsibilities.`: a recorded deviation from the plan, which had named the existing `responsibilities` object. The 73 lifecycle entries and every earlier value are unchanged. Placeholders (`{{version}}`, `{{number}}`, `{{count}}`, `{{limit}}`, `{{time}}`, `{{worker}}` and the like) are identical across catalogs. No loader or fallback policy changed. [Feature](features-responsibilities.md).
+
+
+## Slice 2 correction: lazy handoff bundle — 2026-11-15
+
+The 50 `responsibilitiesHandoff.*` keys no longer live in `app.json` (the English catalog is statically imported into the root app shell that every route ships; measured +4 KB there). Each language keeps them, with identical keys and values, in `web/locales/<lang>/handoff.json`. [web/features/responsibilities/handoffStrings.ts](features-responsibilities.md) loads the active language's file and the English one on demand with `addResourceBundle(lng, 'app', bundle, true, false)` (deep merge, no overwrite, idempotent) into the same single `app` namespace, so `defaultNS`, `keySeparator: false`, the key names and every `t()` call are unchanged and `initI18n`/`ensureLanguage` are untouched. `i18n_parity.mjs` requires `handoff.json` with the English key set in every locale directory; `i18n_audit.mjs` merges it into each catalog for coverage/placeholder checks and resolves `t(PREFIX + "key")` through file-level string constants, so the section's static keys are audited.
+
+
+## Slice 3 implementation delta — 2026-11-16
+
+The preceding text, corrections and the Slice 2 lazy-bundle correction remain unchanged. This dated addition describes the second lazy bundle; the independent implementation review and the results record (`slice_03_results.md`) are still being completed.
+
+Each of the six languages (en/zh/de/pl/fr/uk) gains `web/locales/<lang>/accounting.json` with the same 39 flat `responsibilitiesAccounting.*` keys (for example `responsibilitiesAccounting.accountingTitle`); none is added to `app.json`, so no shared bundle grows and the English catalog statically imported into the root shell is unchanged. [web/features/responsibilities/accountingStrings.ts](features-responsibilities.md) loads the active language's file and the English one on demand with `addResourceBundle(lng, 'app', bundle, true, false)` into the single `app` namespace, exactly as `handoffStrings.ts` does, so `defaultNS`, `keySeparator: false`, `initI18n` and `ensureLanguage` are untouched. `LAZY_BUNDLES` in `web/scripts/i18n_parity.mjs` and `web/scripts/i18n_audit.mjs` now lists `["handoff.json", "accounting.json"]`: parity requires `accounting.json` in every locale directory with exactly the English key set, and the audit merges it into each catalog for coverage and placeholder checks. The 50 handoff keys, the 73 lifecycle entries and every earlier value are unchanged. [Feature](features-responsibilities.md).
+
+
+## Slice 3 review copy correction — 2026-11-16
+
+`accountingLimitSetup` is the 39th flat accounting key in all six lazy bundles. Missing/ambiguous setup is distinct from shared capacity, and `accountingWaitingSharedCapacityInUse` promises no continuation in en/zh/de/pl/fr/uk. No accounting string moved into the shared app catalog.
+
+## Slice 4 lazy strings — 2026-11-16
+
+The selected test-effects section owns `web/locales/{en,zh,de,pl,fr,uk}/effects.json` with matching 148-key bundles, loaded only through feature-local `effectsStrings.ts`. Each of the six `accounting.json` bundles has 20 additive keys for exact combined units/attribution, remaining within allowance and quarantine. The effects keys include read-only historical inspection, original human decisions/times and return-to-current controls. Failure/final-usage/stop wording does not falsely attribute local zero-call evidence to a receiver. Parity/audit scripts explicitly include the new lazy namespace. Source/key coverage is distinct from fluency review and from actual browser verification; [N4 results](../egm/persistent-personal-agent/implementation/slice_04_results.md) records the exercised languages/surfaces.
+
+The latest scoped i18n check reports 4,242/4,242 used keys in en/zh/de/uk/pl and 4,182/4,242 in French with the existing English fallback. The unrelated potential-literal report remains. These exact scoped checks do not claim complete translation fluency or a browser/full-build pass.

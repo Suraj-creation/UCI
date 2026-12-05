@@ -39,6 +39,8 @@ async def test_redis_lease_event_command_and_leader_contract(coordinator) -> Non
     assert first["seq"] == 1
     assert await coordinator.publish_event("turn-a", first) == first
     assert await coordinator.read_events("turn-a") == [first]
+    await coordinator.publish_event("turn-a", {"type": "content", "content": "later"})
+    assert await coordinator.read_event_prefix("turn-a", 1) == [first]
 
     command = await coordinator.submit_command("turn-a", "cancel", {}, command_id="command-a")
     assert command is not None

@@ -14,7 +14,7 @@ including automatic panel-close return with a grounded recap, control over
 earlier review recommendations. The
 [new mission](<C:/Users/Govin/.codex/attachments/82d9031c-77ca-4f92-a8d8-a486ac0097a8/Pasted text.txt>)
 authorizes this separate design package and explicitly excludes application
-implementation during this phase. Historical `design_draft.md` is unchanged.
+implementation during this phase. Historical `design_draft_slice1.md` is unchanged.
 
 Confidence is high in the inspected integration points and medium in the
 unimplemented end-to-end contracts. Start with the ownership foundation and the

@@ -9,6 +9,7 @@ to prove the streaming primitive surfaces stdout/stderr in order with an exit.
 
 from __future__ import annotations
 
+import asyncio
 import sys
 
 import pytest
@@ -25,6 +26,164 @@ from deeptutor.services.subagent.config import (
 )
 from deeptutor.services.subagent.process import resolve_cli_command, stream_process_lines
 from deeptutor.services.subagent.types import ConsultResult
+
+
+@pytest.mark.asyncio
+async def test_cli_deadline_closes_stream_during_a_slow_event_consumer(monkeypatch):
+    from deeptutor.services import auth
+    from deeptutor.services.subagent import base, codex
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    monkeypatch.setattr(base, "LOCAL_RUN_TIMEOUT_SECONDS", 0.05, raising=False)
+    closed = asyncio.Event()
+    events = []
+
+    async def stream(*args, **kwargs):
+        try:
+            yield "stderr", "starting"
+        finally:
+            closed.set()
+
+    async def on_event(event):
+        events.append(event)
+        if event.kind != "error":
+            await asyncio.Future()
+
+    monkeypatch.setattr(codex, "stream_process_lines", stream)
+    result = await asyncio.wait_for(
+        CodexBackend().consult("Describe the example.", on_event=on_event), timeout=1
+    )
+
+    assert not result.success and "timed out" in result.error.lower()
+    assert closed.is_set()
+    assert [event.kind for event in events] == ["log", "error"]
+
+
+@pytest.mark.asyncio
+async def test_shared_server_discovery_does_not_probe_local_runtime(monkeypatch) -> None:
+    from deeptutor.services import auth
+    from deeptutor.services.subagent import codex, registry
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    backend = CodexBackend()
+    monkeypatch.setattr(registry, "_BACKENDS", {"codex": backend})
+    probes = []
+
+    async def probe(cmd):
+        probes.append(cmd)
+        return True, "1.0"
+
+    monkeypatch.setattr(codex, "probe_version", probe)
+    [detection] = await registry.detect_all()
+
+    assert detection.available is False
+    assert detection.detail == "Not available on a shared server."
+    assert probes == []
+
+
+@pytest.mark.asyncio
+async def test_shared_server_consult_cannot_initialize_local_sdk(monkeypatch) -> None:
+    from deeptutor.services import auth
+    from deeptutor.services.subagent import deepseek_harness
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    monkeypatch.setattr(deepseek_harness, "_sdk_available", lambda: True)
+    backend = deepseek_harness.DeepSeekHarnessBackend()
+    calls = []
+
+    async def consult_sdk(*args, **kwargs):
+        calls.append(args)
+        return ConsultResult(final_text="example")
+
+    async def on_event(event):
+        pass
+
+    monkeypatch.setattr(backend, "_consult_sdk", consult_sdk)
+    result = await backend.consult("Summarize this note.", on_event=on_event)
+
+    assert result.success is False
+    assert result.error == "Not available on a shared server."
+    assert calls == []
+
+
+@pytest.mark.asyncio
+async def test_shared_server_catalog_keeps_remote_discovery_without_local_reads(
+    monkeypatch,
+) -> None:
+    from deeptutor.services import auth
+    from deeptutor.services.subagent import models
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    local_reads = []
+
+    async def local_options():
+        local_reads.append(True)
+        return models.BackendOptions("codex", "Codex", True, version="1.0")
+
+    async def remote_options():
+        return models.BackendOptions("hermes_remote", "Hermes Agent (remote)", True)
+
+    monkeypatch.setattr(
+        models, "_PROVIDERS", {"codex": local_options, "hermes_remote": remote_options}
+    )
+    local, remote = await models.list_backend_options()
+
+    assert local.available is False and local.detail == "Not available on a shared server."
+    assert local_reads == []
+    assert remote.available is True
+
+
+@pytest.mark.asyncio
+async def test_shared_server_catalog_sync_does_not_launch_claude(monkeypatch) -> None:
+    from deeptutor.services import auth
+    from deeptutor.services.subagent import claude_models, models
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", True)
+    launches = []
+
+    async def sync_models():
+        launches.append(True)
+        return [], ""
+
+    async def local_options():
+        return models.BackendOptions("claude_code", "Claude Code", True)
+
+    monkeypatch.setattr(claude_models, "sync_claude_models", sync_models)
+    monkeypatch.setattr(models, "_claude_options", local_options)
+    result = await models.sync_backend_options("claude_code")
+
+    assert result.available is False
+    assert launches == []
+
+
+@pytest.mark.asyncio
+async def test_codex_ephemeral_consult_ignores_saved_and_emitted_session_ids(monkeypatch) -> None:
+    from deeptutor.services import auth
+    from deeptutor.services.subagent import codex
+
+    monkeypatch.setattr(auth, "AUTH_ENABLED", False)
+    launches = []
+
+    async def stream_process(cmd, **kwargs):
+        launches.append(cmd)
+        yield "stdout", '{"type":"thread.started","thread_id":"emitted-id"}'
+        yield "exit", "0"
+
+    async def on_event(event):
+        pass
+
+    monkeypatch.setattr(codex, "stream_process_lines", stream_process)
+    result = await CodexBackend().consult(
+        "Summarize this note.",
+        on_event=on_event,
+        session_id="previous-id",
+        config=BackendConfig(ephemeral=True),
+    )
+
+    [command] = launches
+    assert "--ephemeral" in command and "resume" not in command
+    assert result.session_id is None
+
 
 # ---- command building --------------------------------------------------------
 
@@ -292,72 +451,6 @@ def test_deepseek_sdk_notification_mapping() -> None:
     assert text[0].kind == "text" and text[0].text == "Hi"
     assert reasoning[0].kind == "reasoning" and reasoning[0].text == "Plan"
     assert tool[0].kind == "tool" and tool[0].text.startswith("bash(")
-
-
-@pytest.mark.asyncio
-async def test_deepseek_sdk_consult_streams_and_resumes(monkeypatch, tmp_path) -> None:
-    from types import ModuleType, SimpleNamespace
-
-    from deeptutor.services.subagent.deepseek_harness import DeepSeekHarnessBackend
-
-    calls = []
-
-    class FakeHarness:
-        def __init__(self, **kwargs):
-            calls.append({"kwargs": kwargs})
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return None
-
-        def run(self, prompt, *, session_id, on_notification):
-            calls[-1].update({"prompt": prompt, "session_id": session_id})
-            on_notification(
-                SimpleNamespace(
-                    method="session.event",
-                    payload={
-                        "event": {
-                            "type": "assistant/chunk",
-                            "data": {
-                                "step": 1,
-                                "chunk": {"type": "text-delta", "text": "SDK answer"},
-                            },
-                        }
-                    },
-                )
-            )
-            return SimpleNamespace(
-                session_id=session_id,
-                final_response="SDK answer",
-                finish_reason="completed",
-            )
-
-    fake_module = ModuleType("deepseek_harness")
-    fake_module.DeepSeekHarness = FakeHarness
-    monkeypatch.setitem(sys.modules, "deepseek_harness", fake_module)
-    monkeypatch.setenv("DSH_HOME", str(tmp_path / "dsh"))
-    events = []
-
-    async def on_event(event):
-        events.append(event)
-
-    result = await DeepSeekHarnessBackend()._consult_sdk(
-        "again",
-        on_event=on_event,
-        cwd=str(tmp_path),
-        session_id="deepseek-session-7",
-        config=BackendConfig(model="deepseek-v4", effort="high"),
-        images=None,
-    )
-    assert result.success is True
-    assert result.session_id == "deepseek-session-7"
-    assert result.final_text == "SDK answer"
-    assert [event.kind for event in events] == ["text"]
-    assert calls[0]["session_id"] == "deepseek-session-7"
-    assert calls[0]["kwargs"]["model"] == "deepseek-v4"
-    assert calls[0]["kwargs"]["reasoning_effort"] == "high"
 
 
 # ---- Claude Code event parsing -----------------------------------------------
@@ -1559,59 +1652,6 @@ def test_opencode_final_text_skips_synthetic_parts() -> None:
 
 
 # ---- opencode family: managed server registry ---------------------------------
-
-
-class _FakeServerProc:
-    def __init__(self):
-        self.returncode: int | None = None
-        self.terminated = False
-
-    def terminate(self):
-        self.terminated = True
-        self.returncode = -15
-
-    def kill(self):
-        self.returncode = -9
-
-    async def wait(self):
-        return self.returncode
-
-
-def test_server_registry_reaps_idle_and_dead_handles() -> None:
-    from deeptutor.services.subagent import opencode_server as srv
-
-    fresh_proc, stale_proc, dead_proc = _FakeServerProc(), _FakeServerProc(), _FakeServerProc()
-    dead_proc.returncode = 1
-    fresh = srv.ServerHandle(base_url="http://x", username="u", password="p", process=fresh_proc)
-    stale = srv.ServerHandle(base_url="http://y", username="u", password="p", process=stale_proc)
-    stale.last_used -= srv._IDLE_TTL_SECONDS + 1
-    dead = srv.ServerHandle(base_url="http://z", username="u", password="p", process=dead_proc)
-
-    srv._servers.clear()
-    srv._servers[("cli", "a")] = fresh
-    srv._servers[("cli", "b")] = stale
-    srv._servers[("cli", "c")] = dead
-    try:
-        srv._reap_stale()
-        assert set(srv._servers) == {("cli", "a")}
-        assert stale_proc.terminated is True
-        assert fresh_proc.terminated is False
-    finally:
-        srv._servers.clear()
-
-
-@pytest.mark.asyncio
-async def test_server_registry_shutdown_terminates_everything() -> None:
-    from deeptutor.services.subagent import opencode_server as srv
-
-    proc = _FakeServerProc()
-    srv._servers.clear()
-    srv._servers[("cli", "a")] = srv.ServerHandle(
-        base_url="http://x", username="u", password="p", process=proc
-    )
-    await srv.shutdown_servers()
-    assert srv._servers == {}
-    assert proc.terminated is True
 
 
 @pytest.mark.asyncio

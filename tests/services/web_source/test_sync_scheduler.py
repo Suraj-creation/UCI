@@ -202,32 +202,50 @@ async def test_failed_owner_enumeration_does_not_delete_persisted_job(
 async def test_scheduler_renews_lease_during_a_long_sync(tmp_path: Path, monkeypatch) -> None:
     from deeptutor.services.web_source import scheduler as scheduler_module
 
-    monkeypatch.setattr(scheduler_module, "WEB_SYNC_LEASE_SECONDS", 0.2)
-    monkeypatch.setattr(scheduler_module, "WEB_SYNC_LEASE_RENEW_SECONDS", 0.04)
+    now_ms = 1_000
+    monkeypatch.setattr(scheduler_module, "_now_ms", lambda: now_ms)
+    monkeypatch.setattr(scheduler_module, "WEB_SYNC_LEASE_RENEW_SECONDS", 0.01)
     manager = KnowledgeBaseManager(base_dir=str(tmp_path / "kbs"))
     (manager.base_dir / "kb").mkdir()
     (manager.base_dir / "kb" / "metadata.json").write_text("{}", encoding="utf-8")
     manager.register_knowledge_base("kb")
     manager.add_web_source("kb", "https://example.com/docs/")
     repository = SQLiteWebSourceSyncRepository(tmp_path / "jobs.sqlite")
+    monkeypatch.setattr(repository, "_now_ms", lambda: now_ms)
     scheduler = WebSourceSyncScheduler(repository=repository, manager_factory=lambda: manager)
     await scheduler._synchronize_sources()
     job = repository.list_jobs("local-admin", "kb")[0]
 
+    sync_started = asyncio.Event()
     release_sync = asyncio.Event()
 
     async def slow_sync(**_kwargs):
+        sync_started.set()
         await release_sync.wait()
         return WebSyncResult(ok=True)
 
     with patch("deeptutor.services.web_source.sync.sync_source", slow_sync):
         running = asyncio.create_task(scheduler._run_job(job))
-        await asyncio.sleep(0.25)
-        current = repository.get(repository.key(job))
-        assert current is not None and current.state == "running"
-        assert current.lease_until_ms is not None and current.lease_until_ms > int(
-            time.time() * 1000
-        )
-        release_sync.set()
-        await running
+        try:
+            await asyncio.wait_for(sync_started.wait(), timeout=10)
+            key = repository.key(job)
+            claimed = repository.get(key)
+            assert claimed is not None and claimed.lease_until_ms is not None
+            now_ms = claimed.lease_until_ms - 1
+            async with asyncio.timeout(10):
+                while True:
+                    current = repository.get(key)
+                    assert current is not None and current.lease_until_ms is not None
+                    if current.lease_until_ms > claimed.lease_until_ms:
+                        break
+                    await asyncio.sleep(0.01)
+            now_ms = claimed.lease_until_ms + 1
+            repository.recover_interrupted("other-runner")
+            current = repository.get(key)
+            assert current is not None and current.state == "running"
+            assert current.runner_id == claimed.runner_id
+            assert current.lease_until_ms is not None and current.lease_until_ms > now_ms
+        finally:
+            release_sync.set()
+            await running
     assert repository.get(repository.key(job)).state == "pending"

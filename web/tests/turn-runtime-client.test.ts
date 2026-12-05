@@ -436,6 +436,84 @@ test("acknowledged commands get a generated command_id when crypto.randomUUID is
   }
 });
 
+
+test("an expired cancel guard writes no frame and returns a local refusal", async () => {
+  const { client, sockets } = harness();
+  client.connect();
+  sockets[0].open();
+  const verdict = client.sendAwaitingAck(buildCancelTurn("turn-1", "local"), () => false);
+  assert.equal(sockets[0].sent.length, 0);
+  assert.equal(await verdict, false);
+});
+
+
+test("a guarded start writes exactly once even when the first generation dies before a stream event", () => {
+  const { client, sockets, scheduler } = harness();
+  const start = { type: "start_turn", protocol_version: "2.0", content: "one" } as const;
+  client.connect();
+  assert.equal(client.sendIfOpen(start, () => true), false);
+  sockets[0].open();
+  assert.equal(client.sendIfOpen(start, () => false), false);
+  assert.equal(client.sendIfOpen(start, () => true), true);
+  sockets[0].close();
+  scheduler.runNext();
+  sockets[1].open();
+  assert.deepEqual(sockets.map(socket => socket.sent), [[start], []]);
+  // Changing the current socket from inside the final guard cannot send
+  // the command on the replacement generation.
+  assert.equal(client.sendIfOpen(start, () => {
+    client.manualRetry();
+    sockets[2].open();
+    return true;
+  }), false);
+  assert.equal(sockets[2].sent.length, 0);
+});
+
+test("lost one-shot cancellation fails without replaying and closed-before-write is refused", async () => {
+  const { client, sockets, scheduler } = harness();
+  const cancel = buildCancelTurn("turn-1", "scoped");
+  client.connect();
+  assert.equal(await client.sendAwaitingAck(cancel, () => true), false);
+  sockets[0].open();
+  const pending = client.sendAwaitingAck(cancel, () => true);
+  assert.deepEqual(sockets[0].sent, [cancel]);
+  sockets[0].close();
+  await assert.rejects(pending, CommandDeliveryError);
+  scheduler.runNext();
+  sockets[1].open();
+  assert.deepEqual(sockets[1].sent, []);
+  assert.equal(scheduler.tasks.length, 0);
+});
+
+test("a guarded ACK requires the same id, turn and command type", async () => {
+  const { client, sockets, scheduler } = harness();
+  client.connect();
+  sockets[0].open();
+  const pending = client.sendAwaitingAck(buildCancelTurn("turn-1", "scoped"), () => true);
+  const ack = { type: "command_ack", protocol_version: "2.0", command_id: "scoped",
+    command_type: "cancel_turn", accepted: true, turn_id: "turn-1", error_code: "", message: "" };
+  sockets[0].message({ ...ack, turn_id: "old-turn" });
+  sockets[0].message({ ...ack, command_type: "user_input" });
+  sockets[0].message({ ...ack, command_id: "old-id" });
+  assert.equal(client.hasPendingCommands, true);
+  sockets[0].message({ ...ack, accepted: false });
+  assert.equal(await pending, false);
+  assert.equal(scheduler.tasks.length, 0);
+});
+
+
+test("guard invalidation that retires the generation before its write is a local refusal", async () => {
+  const { client, sockets } = harness();
+  client.connect();
+  sockets[0].open();
+  const verdict = await client.sendAwaitingAck(buildCancelTurn("turn-1", "retired"), () => {
+    sockets[0].close();
+    return false;
+  });
+  assert.equal(verdict, false);
+  assert.deepEqual(sockets[0].sent, []);
+});
+
 test("guarded submission binds only its own SESSION before accepting content or adopting a cursor", () => {
   const { client, sockets, events } = harness({ expectedSubmissionId: "c", expectedSessionId: "session-1" });
   client.connect();

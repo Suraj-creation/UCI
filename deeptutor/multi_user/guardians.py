@@ -10,6 +10,7 @@ from typing import Any
 from uuid import uuid4
 
 from deeptutor.services.file_io import atomic_write_text
+from deeptutor.services.responsibility.arbitration import CONTROL
 
 from .identity import get_user_by_id
 from .paths import SYSTEM_ROOT
@@ -83,6 +84,8 @@ def _require_ordinary_user(user_id: str, label: str) -> None:
     if user_record is None:
         raise ValueError(f"Unknown {label} user id: {user_id}")
     _username, record = user_record
+    if record.get("disabled"):
+        raise ValueError(f"Disabled {label} account.")
     if str(record.get("role") or "user") == "admin":
         raise ValueError(f"Admin users cannot be {label}s.")
     preset = str(record.get("preset") or "standard")
@@ -105,7 +108,7 @@ def authorize_guardian(
     if not allowed:
         raise ValueError("At least one guardian permission is required.")
 
-    with _GUARDIANS_WRITE_LOCK:
+    with CONTROL.source_update(), _GUARDIANS_WRITE_LOCK:
         records = _load_records()
         if any(
             record["guardian_user_id"] == guardian_user_id
@@ -164,7 +167,7 @@ def revoke_guardian(
     revoked_by: str,
     reason: str = "",
 ) -> dict[str, Any] | None:
-    with _GUARDIANS_WRITE_LOCK:
+    with CONTROL.source_update(), _GUARDIANS_WRITE_LOCK:
         records = _load_records()
         for record in records:
             if record["id"] != relationship_id:
@@ -179,7 +182,7 @@ def revoke_guardian(
 
 
 def revoke_relationships_for_user(user_id: str, *, reason: str) -> int:
-    with _GUARDIANS_WRITE_LOCK:
+    with CONTROL.source_update(), _GUARDIANS_WRITE_LOCK:
         records = _load_records()
         changed = 0
         now = _utc_now()
@@ -200,11 +203,11 @@ def revoke_relationships_for_user(user_id: str, *, reason: str) -> int:
     return changed
 
 
-def guardian_can_access(
+def authorized_relationship_id(
     guardian_user_id: str,
     learner_user_id: str,
     permission: str,
-) -> bool:
+) -> str | None:
     try:
         # Account presets may change after authorization. Re-check the current
         # identities so an old relationship never turns a former learner (or a
@@ -212,20 +215,31 @@ def guardian_can_access(
         _require_ordinary_user(guardian_user_id, "guardian")
         _require_ordinary_user(learner_user_id, "learner")
     except ValueError:
-        return False
-    return any(
-        record["guardian_user_id"] == guardian_user_id
-        and record["learner_user_id"] == learner_user_id
-        and record["revoked_at"] is None
-        and permission in record["permissions"]
-        for record in _load_records()
-    )
+        return None
+    for record in _load_records():
+        if (
+            record["guardian_user_id"] == guardian_user_id
+            and record["learner_user_id"] == learner_user_id
+            and record["revoked_at"] is None
+            and permission in record["permissions"]
+        ):
+            return record["id"]
+    return None
+
+
+def guardian_can_access(
+    guardian_user_id: str,
+    learner_user_id: str,
+    permission: str,
+) -> bool:
+    return authorized_relationship_id(guardian_user_id, learner_user_id, permission) is not None
 
 
 __all__ = [
     "GUARDIANS_FILE",
     "GUARDIAN_PERMISSIONS",
     "authorize_guardian",
+    "authorized_relationship_id",
     "guardian_can_access",
     "list_relationships",
     "relationship_by_id",

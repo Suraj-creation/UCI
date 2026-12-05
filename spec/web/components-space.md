@@ -2,6 +2,11 @@
 
 ## Overview
 
+The Learning Space directory groups its destinations into labeled resource lists.
+Each link includes its description and, when available, a real count. Missing
+counts leave the navigation available. The groups share a row on wide content
+containers and stack on narrow ones.
+
 Personal space, skills/personas/MCP/history/import surfaces; nested mastery learning and question-bank interfaces.
 
 ## Key files
@@ -62,7 +67,7 @@ This contract owns 49 eligible files, including nested modules/assets listed bel
 
 ## Interface
 
-- web/components/space/ArchivedConversations.tsx: `[web/components/space/ArchivedConversations.tsx:ArchivedConversations]` (default export) — `ArchivedConversations({ buckets, restoringId = null, deletingId = null, disabled = false, onDelete, onOpen, onRestore, }: ArchivedConversationsProps)`.
+- web/components/space/ArchivedConversations.tsx: `[web/components/space/ArchivedConversations.tsx:ArchivedConversations]` (default export) — `ArchivedConversations({ buckets, restoringKey = null, deletingKey = null, disabled = false, onDelete, onOpen, onRestore, }: ArchivedConversationsProps)`. Open, Unarchive and Delete pass `(sessionId, selected)` with the exact row; busy state and row keys use `archivedRowKey` (workspace plus session ID).
 - web/components/space/ChatHistorySection.tsx: `[web/components/space/ChatHistorySection.tsx:ChatHistorySectionProps]`; `[web/components/space/ChatHistorySection.tsx:ChatHistorySection]` (default export) — `ChatHistorySection({ icon, title, description, }: ChatHistorySectionProps = {})`.
 - web/components/space/EduHubImportModal.tsx: `[web/components/space/EduHubImportModal.tsx:EduHubImportModal]` (default export) — `EduHubImportModal({ onClose, onInstalled, installedNames, }: { onClose: () => void; onInstalled: () => void; /** Names of skills already installed locally — shown as "已导入". */ installedNames?: Set<string>; })`.
 - web/components/space/ImportWizard.tsx: `[web/components/space/ImportWizard.tsx:ImportWizard]` (default export) — `ImportWizard({ onClose, onImported, }: ImportWizardProps)`.
@@ -118,7 +123,58 @@ External imports: `lucide-react`, `next/dynamic`, `next/link`, `next/navigation`
 Cross-contract implementation dependencies: `web/components/SessionList.tsx`, `web/components/activity/index.ts`, `web/components/agents/agent-icons.tsx`, `web/components/chat/home/ChatViewerBridges.tsx`, `web/components/chat/home/LazySessionViewerPanel.tsx`, `web/components/chat/home/SessionActivityPanel.tsx`, `web/components/chat/home/StandaloneComposer.tsx`, `web/components/chat/home/TurnNavigator.tsx`, `web/components/common/MarkdownRenderer.tsx`, `web/components/common/Modal.tsx`, `web/components/courses/OrganizedSessionList.tsx`, `web/components/layout/FeaturePage.tsx`, `web/components/learning/LearningCard.tsx`, `web/components/learning/LearningShell.tsx`, `web/components/learning/LibraryWorkspace.tsx`, `web/components/mcp/McpAdminRegistry.tsx`, `web/components/mcp/McpCatalogBrowser.tsx`, `web/components/mcp/McpDeploymentList.tsx`, `web/components/mcp/McpServerForm.tsx`, `web/components/mcp/McpServerList.tsx`, `web/components/mcp/surface.ts`, `web/components/ui/Button.tsx`, `web/context/AppShellContext.tsx`, `web/features/capabilities/presentation.tsx`, `web/features/capabilities/useCapabilityCatalog.ts`, `web/features/chat/ChatStateAdapter.tsx`, `web/features/chat/messages/index.ts`, `web/features/chat/transport/command-delivery.ts`, `web/features/knowledge/api/catalog.ts`, `web/hooks/useAuthStatus.ts`, `web/hooks/useChatAutoScroll.ts`, `web/hooks/useChatWorkspaces.ts`, `web/hooks/useComposerResources.ts`, `web/hooks/useContextBudget.ts`, `web/hooks/useMasteryOpening.ts`, `web/hooks/useMasteryStudySession.ts`, `web/hooks/useMcpServers.ts`, `web/hooks/useMeasuredHeight.ts`, `web/hooks/useModalDialog.ts`, `web/hooks/useResearchOutlineContinuation.ts`, `web/hooks/useTopicSourceLibrary.ts`, `web/hooks/useWorkspaceChatActions.ts`, `web/lib/ask-user-state.ts`, `web/lib/chat-import/agent-store.ts`, `web/lib/chat-import/attribution.ts`, `web/lib/chat-import/index.ts`, `web/lib/chat-outline.ts`, `web/lib/cli-apps-api.ts`, `web/lib/clipboard.ts`, `web/lib/conversation-notebook-save.ts`, `web/lib/courses-api.ts`, `web/lib/imports-api.ts`, `web/lib/learning-api.ts`, `web/lib/learning-journal-api.ts`, `web/lib/learning-library.ts`, `web/lib/learning-routes.ts`, `web/lib/mastery-mode.ts`, `web/lib/mastery-session.ts`, `web/lib/mcp-api.ts`, `web/lib/notebook-api.ts`, `web/lib/notifications.ts`, `web/lib/pending-prompt.ts`, `web/lib/personas-api.ts`, `web/lib/practice-content.ts`, `web/lib/question-bank-answers.ts`, `web/lib/random-uuid.ts`, `web/lib/reading-workspace-api.ts`, `web/lib/relative-time.ts`, `web/lib/session-api.ts`, `web/lib/session-archive.ts`, `web/lib/session-events.ts`, `web/lib/session-title.ts`, `web/lib/skill-slug.ts`, `web/lib/skills-api.ts`, `web/lib/workspace-mode.ts`, `web/lib/workspace-scope.ts`, `web/lib/workspaces-api.ts`, `web/shared/storage/index.ts`, `web/shared/ui/Tooltip.tsx`.
 Observed direct importers: `web/app/(utility)/space/chat-history/page.tsx`, `web/app/(utility)/space/journal/page.tsx`, `web/app/(utility)/space/layout.tsx`, `web/app/(utility)/space/mcp/page.tsx`, `web/app/(utility)/space/page.tsx`, `web/app/(utility)/space/personas/page.tsx`, `web/app/(utility)/space/skills/page.tsx`, `web/app/(workspace)/kanban/page.tsx`, `web/app/(workspace)/learning/books/components/BookCreator.tsx`, `web/app/(workspace)/learning/mastery/[pathId]/page.tsx`, `web/app/(workspace)/learning/mastery/[pathId]/sessions/[sessionId]/page.tsx`, `web/app/(workspace)/learning/mastery/[pathId]/sessions/page.tsx`, `web/app/(workspace)/learning/mastery/page.tsx`, `web/components/agents/AgentsHub.tsx`, `web/components/agents/ConnectedAgents.tsx`, `web/components/chat/home/MasteryHandoffCard.tsx`, `web/components/cli-apps/CliAppsSection.tsx`, `web/components/learning/LearningCard.tsx`, `web/components/learning/practice/PracticePage.tsx`, `web/components/memory/MemorySection.tsx`, `web/components/quiz/QuizViewer.tsx`, `web/features/settings/sections/ArchivedChatsSettingsSection.tsx`.
 
+## Chat History search
+
+Chat History preserves filter and archive management alongside its scoped
+search matches. The active and mixed lists use a flat list in search order.
+A match shows title, source workspace, speaker or title match, and a bounded
+literal excerpt when available. A supported native Chat result reuses the
+existing exact-message restore path. Reader and other learning conversations
+retain their own routes. A failed workspace leaves independent results visible
+and exposes Retry. Result scope includes workspace plus session. Under the
+Archived filter, opening, Unarchive and its in-flight state act on the exact
+row, so of two archived conversations that share a session ID in different
+workspaces only the clicked one is restored and shows as busy. The Settings
+archive (`ArchivedChatsSettingsSection`) opens, restores and deletes, one row
+or all, the same way.
+
+`web/tests/e2e/history-search.audit.ts` checks this section in a real browser
+against the real local backend and packaged Next app, with synthetic accounts
+and conversations. The runner's `history-search-browser` phase runs it on a
+1280 px desktop project and a 360 px phone project. Alice's two workspaces
+hold conversations that share one session ID. Each appears as its own
+result, with a literal excerpt that keeps `<b>` and `[link](x)` as text, plus
+its speaker and workspace. A click and a keyboard Enter each open native Chat
+in the row's workspace with its stored message ID, and the message is
+focused and visible. An archived match is absent from Active and listed with
+Unarchive under Archived. Each project then searches its own archived
+same-ID pair, one per workspace, under Archived and clicks Unarchive on
+the row listed second, the one an ID-only lookup would miss. The held
+`PATCH` must carry that row's workspace, and only that row may be disabled
+while it is in flight. Afterwards it leaves Archived and shows under Active,
+while its twin stays archived. The session detail read and the search API
+confirm the same state in each workspace. The runner requires each project's
+`HISTORY_SEARCH` line to report `restored: exact-same-id-row`. A conversation deleted from the result menu
+disappears and its detail read returns `404`. For the partial-workspace case, the audit takes the
+second workspace's `chat_history.db` in the owned evaluation home offline
+(renamed aside, with an empty directory at its path), so the server's own
+SQLite open fails; no reply is intercepted. While it is offline, the UI reply
+and a direct API search must report exactly that workspace in
+`unavailable_workspaces`, the warning must show, and the first workspace's row
+must keep its title, session, workspace ID and name, matched message and
+excerpt and open the exact message in its `dt_workspace`. After the store is
+restored, Retry must clear the warning and return both rows, and the API must
+report no unavailable workspace. The runner requires `partialRetry:
+real-store-failure`, the backend `OperationalError`, and the restored store. Bob, signed in to a
+separate context, gets no results in the UI or API. His reads of Alice's
+workspace session or scoped search return `404`, and the exact Chat URL does
+not render her message. An unauthenticated search returns `401`. Pages must
+have no horizontal overflow, and off-origin requests are blocked and must
+total zero. Ranking quality and linked-surface search are not covered.
+
 ## Invariants
+
+A Mastery topic link can name an `objective` in its query. The topic page validates the ID in the current scoped map, expands the existing objective report, and focuses the selected outline row. An unavailable objective shows the evidence recovery notice. Activity refreshes preserve a learner's manual collapse.
 
 - `[web/components/space/LearningJournalPanel.tsx:LearningJournalPanel]` keys displayed journal data by URL workspace plus reload revision, so an old store response cannot render as the current result. AbortController gates completion after cleanup; request failure renders an explicit preserved-data error instead of empty fabricated journal content.
 

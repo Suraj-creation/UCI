@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { KeyRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { normalizeInternalReturnPath } from "@/shared/auth/return-url";
@@ -11,10 +11,10 @@ import {
 } from "@/lib/session-handoff-api";
 
 function HandoffPageContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslation();
   const next = normalizeInternalReturnPath(searchParams.get("next"));
+  const [initialCode] = useState(() => searchParams.get("code")?.trim() ?? "");
   const [manualCode, setManualCode] = useState("");
   const [status, setStatus] = useState<"idle" | "working" | "error">("idle");
   const [error, setError] = useState("");
@@ -27,27 +27,28 @@ function HandoffPageContent() {
       try {
         const ticket = await exchangeSessionHandoff(code.trim());
         await completeSessionHandoff(ticket);
-        router.replace(next);
+        window.location.replace(next);
       } catch (err) {
         setStatus("error");
         setError(err instanceof Error ? err.message : String(err));
       }
     },
-    [next, router],
+    [next],
   );
 
   useEffect(() => {
-    const code = searchParams.get("code")?.trim() ?? "";
-    window.history.replaceState(null, "", window.location.pathname);
-    if (!code || started.current) return;
+    if (!initialCode || started.current) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("code");
+    window.history.replaceState(null, "", url.pathname + url.search);
     const timer = window.setTimeout(() => {
       // Effect cleanup may cancel this deferred start before it runs.
       // Mark the exchange as started only when it actually begins.
       started.current = true;
-      void finish(code);
+      void finish(initialCode);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [finish, searchParams]);
+  }, [finish, initialCode]);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-4">

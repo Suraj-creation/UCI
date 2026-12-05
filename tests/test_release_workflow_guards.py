@@ -115,3 +115,18 @@ def test_docker_uses_validated_tag_and_stable_latest_only(tmp_path: Path) -> Non
     assert "needs.validate-release-tag.outputs.image_tag" in tags
     assert "github.event.release.prerelease == false" in tags
     assert "needs.validate-release-tag.outputs.is_stable == 'true'" in tags
+
+
+def test_release_destinations_follow_repository_ownership() -> None:
+    docker, docker_job = _workflow("docker")
+    metadata = next(
+        step for step in docker["jobs"][docker_job]["steps"] if step.get("id") == "meta"
+    )
+    assert metadata["with"]["images"] == "ghcr.io/${{ github.repository }}"
+    build = next(
+        step for step in docker["jobs"][docker_job]["steps"] if step["name"] == "Build and push"
+    )
+    assert build["with"]["build-args"] == "RELEASE_REPOSITORY=${{ github.repository }}"
+
+    pypi, pypi_job = _workflow("pypi")
+    assert pypi["jobs"][pypi_job]["if"] == "github.repository == 'HKUDS/DeepTutor'"

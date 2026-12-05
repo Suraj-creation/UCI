@@ -17,7 +17,7 @@ from deeptutor.services.llm.openai_http_client import (
 )
 from deeptutor.services.llm.provider_core.base import LLMProvider, LLMResponse
 from deeptutor.services.llm.provider_core.openai_responses import (
-    adapt_chat_kwargs_to_responses,
+    apply_responses_options,
     consume_sdk_stream,
     convert_messages,
     convert_tool_choice,
@@ -183,7 +183,7 @@ class AzureOpenAIProvider(LLMProvider):
             reasoning_effort,
             tool_choice,
         )
-        body.update(adapt_chat_kwargs_to_responses(extra_kwargs))
+        apply_responses_options(body, extra_kwargs)
         try:
             create = await resolve_openai_sdk_create(self._client, "responses")
             return parse_response_output(await create(**body))
@@ -212,7 +212,7 @@ class AzureOpenAIProvider(LLMProvider):
             reasoning_effort,
             tool_choice,
         )
-        body.update(adapt_chat_kwargs_to_responses(extra_kwargs))
+        apply_responses_options(body, extra_kwargs)
         body["stream"] = True
         idle_timeout_s = 90
 

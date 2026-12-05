@@ -3,7 +3,7 @@
 * **Author:** shuva.b@dsetconsulting.com
 * **Date:** 2026-10-30
 * **Status:** brainstorm brief, after a six-lens Goldfish review. Not approved for implementation.
-* **Predecessor:** Slice 1 brief, preserved at [concepts_brief_slice1.md](concepts_brief_slice1.md); Slice 1 design at [design_draft.md](design_draft.md).
+* **Predecessor:** Slice 1 brief, preserved at [concepts_brief_slice1.md](concepts_brief_slice1.md); Slice 1 design at [design_draft_slice1.md](design_draft_slice1.md).
 * **Evidence:** review context [research/contextual_learning_review_context.md](research/contextual_learning_review_context.md); design research [research/contextual_learning_design_research.md](research/contextual_learning_design_research.md); six raw reviews `goldfish_raw/contextual-egm-*.md`; synthesis [goldfish_raw/contextual_learning_brainstorm_synthesis.md](goldfish_raw/contextual_learning_brainstorm_synthesis.md).
 
 ## Overview

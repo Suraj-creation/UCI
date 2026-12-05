@@ -4,6 +4,8 @@
 
 Provider runtimes convert the common messages/tools/reasoning/usage model to concrete APIs. Runtime construction lazily selects the SDK backend; a bounded event-loop-keyed pool owns reusable HTTP clients. Shared retry/error/compatibility code governs both agentic and service calls.
 
+Azure and OpenAI-compatible Responses requests map Chat Completions `response_format` to `text.format`, including named JSON schemas. An explicit native format takes precedence. JSON object mode includes a developer instruction in `input` because Azure checks that field for the JSON instruction. Tool inputs and source messages keep their original content.
+
 OpenAI-compatible and Azure completion/streaming paths resolve the SDK's lazy
 `chat.completions.create` or `responses.create` resource in a worker thread.
 The inherited dispatch passes a required explicit wire-resource label into key

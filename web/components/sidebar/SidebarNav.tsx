@@ -15,9 +15,11 @@ import { browserStorage } from "@/shared/storage";
  */
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Fragment,
+  Suspense,
+  useLayoutEffect,
   useCallback,
   useEffect,
   useMemo,
@@ -45,6 +47,10 @@ import {
   isNavActive,
   navVisibleUnderPolicy,
 } from "@/components/sidebar/nav-entries";
+import { useAvailability } from "@/features/responsibilities/useAvailability";
+import { useStudyReviewAvailability } from "@/features/study-review/useStudyReview";
+import { reviewInboxHref } from "@/features/study-review/model";
+import { activeWorkspaceId, scopedUrl } from "@/lib/workspace-scope";
 import { useAuthStatus } from "@/hooks/useAuthStatus";
 import { Tooltip } from "@/shared/ui/Tooltip";
 import { useDragSort, type DragSort } from "@/hooks/useDragSort";
@@ -70,6 +76,8 @@ const EASE_CLASS =
 const MENU_WIDTH = 210;
 
 interface RowMenu {
+  modal: HTMLElement | null;
+  viaKeyboard: boolean;
   href: string;
   folded: boolean;
   position: FloatingMenuPosition;
@@ -83,6 +91,14 @@ interface SidebarNavProps {
   onHomeClick: (event: React.MouseEvent) => void;
   /** Dismisses the mobile drawer on in-place navigation. */
   onNavigate: (event: React.MouseEvent) => void;
+}
+
+// The utility sidebar also survives query-only navigation outside WorkspaceRuntimeBoundary.
+function NavWorkspace({ onChange }: { onChange: (id: string) => void }) {
+  const query = useSearchParams();
+  const workspace = query.get("dt_workspace") ?? query.get("workspace") ?? "";
+  useLayoutEffect(() => onChange(workspace), [onChange, workspace]);
+  return null;
 }
 
 export function SidebarNav({
@@ -101,6 +117,7 @@ export function SidebarNav({
   const [railMenu, setRailMenu] = useState<FloatingMenuPosition | null>(null);
   const menuRootRef = useRef<HTMLDivElement>(null);
   const menuAnchorRef = useRef<HTMLElement | null>(null);
+  const pendingArrangeFocus = useRef<{ modal: HTMLElement; href: string } | null>(null);
 
   // Hydrate after first paint so the server and the client agree on the
   // shipped order, then settle into this machine's arrangement.
@@ -111,13 +128,24 @@ export function SidebarNav({
     setMoreExpanded(browserStorage.readRaw("local", MORE_EXPANDED_KEY) === "1");
   }, []);
 
-  const { learningPolicy } = useAuthStatus();
+  const auth = useAuthStatus();
+  const { learningPolicy } = auth;
+  const [workspace, setWorkspace] = useState(activeWorkspaceId);
+  const lifecycleAvailable = !!useAvailability(auth, workspace).qualified;
+  const studyReviewAvailable = !!useStudyReviewAvailability(workspace, auth);
+  function navDestination(href: string) {
+    if (href !== "/responsibilities") return href;
+    return studyReviewAvailable && !lifecycleAvailable ? reviewInboxHref(workspace) : scopedUrl(href, workspace);
+  }
+  const workspaceObserver = auth.enabled && auth.authenticated ? (
+    <Suspense><NavWorkspace onChange={setWorkspace} /></Suspense>
+  ) : null;
   const moduleHrefs = useMemo(
     () =>
       MODULE_NAV_HREFS.filter((href) =>
-        navVisibleUnderPolicy(href, learningPolicy?.allowedSurfaces ?? null),
+        (href !== "/responsibilities" || lifecycleAvailable || studyReviewAvailable) && navVisibleUnderPolicy(href, learningPolicy?.allowedSurfaces ?? null),
       ),
-    [learningPolicy],
+    [learningPolicy, lifecycleAvailable, studyReviewAvailable],
   );
   const resolved = useMemo(
     () => resolveNavLayout(moduleHrefs, layout, DEFAULT_COLLAPSED_NAV),
@@ -163,7 +191,20 @@ export function SidebarNav({
   });
 
   useEffect(() => {
-    if (!menu && !railMenu) return;
+    if (!menu && !railMenu) {
+      const pending = pendingArrangeFocus.current;
+      pendingArrangeFocus.current = null;
+      if (pending) {
+        const triggers = pending.modal.querySelectorAll<HTMLButtonElement>("[data-arrange-href]");
+        Array.from(triggers).find((trigger) => trigger.dataset.arrangeHref === pending.href)?.focus();
+      }
+      return;
+    }
+    if (menu?.modal && menu.viaKeyboard) {
+      menuRootRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
+        ?.focus({ preventScroll: true });
+    }
     const closeOutside = (event: MouseEvent) => {
       const target = event.target as Node;
       if (
@@ -174,7 +215,16 @@ export function SidebarNav({
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenus();
+      if (event.key !== "Escape") return;
+      const target = event.target;
+      if (
+        !event.defaultPrevented && menu?.modal && target instanceof Node &&
+        (menuRootRef.current?.contains(target) || menuAnchorRef.current?.contains(target))
+      ) {
+        event.preventDefault();
+        menuAnchorRef.current?.focus({ preventScroll: true });
+      }
+      closeMenus();
     };
     const closeOnViewportChange = (event: Event) => {
       const target = event.target;
@@ -207,10 +257,12 @@ export function SidebarNav({
   if (collapsed) {
     return (
       <nav className="mt-1 flex w-full flex-col items-center gap-1 px-1.5">
+        {workspaceObserver}
         {resolved.visible.map((href) => (
           <RailRow
             key={href}
             href={href}
+                destination={navDestination(href)}
             active={isNavActive(pathname, href)}
             locked={isLocked(href)}
             lockedTooltip={lockedTooltip}
@@ -274,7 +326,7 @@ export function SidebarNav({
                   ) : (
                     <Link
                       key={href}
-                      href={href}
+                      href={navDestination(href)}
                       prefetch={false}
                       onClick={(event) => {
                         closeMenus();
@@ -315,8 +367,15 @@ export function SidebarNav({
         href,
         folded,
         position: placeMenu(anchor.getBoundingClientRect(), MENU_WIDTH),
+        modal: anchor.closest<HTMLElement>('[role="dialog"][aria-modal="true"]'),
+        viaKeyboard: event.detail === 0,
       });
     };
+
+  const closeMenuAfterAction = () => {
+    if (menu?.modal) pendingArrangeFocus.current = { modal: menu.modal, href: menu.href };
+    closeMenus();
+  };
 
   const renderRow = (href: string, drag: DragSort, folded: boolean) => {
     const entry = NAV_BY_HREF.get(href);
@@ -338,7 +397,7 @@ export function SidebarNav({
       </Fragment>
     );
     const rowClass =
-      "flex min-h-8 items-center gap-2 rounded-md py-1.5 pl-2.5 pr-7 text-[13px] transition-colors";
+      "flex min-h-11 items-center gap-2 rounded-md py-1.5 pl-2.5 pr-7 text-sm transition-colors md:min-h-8 md:text-[13px]";
 
     return (
       <div
@@ -369,7 +428,7 @@ export function SidebarNav({
         ) : (
           <Link
             key={`${href}-destination`}
-            href={href}
+            href={navDestination(href)}
             prefetch={false}
             draggable={false}
             onClick={href === "/chat" ? onHomeClick : onNavigate}
@@ -386,6 +445,7 @@ export function SidebarNav({
           key={`${href}-arrange`}
           type="button"
           data-no-drag
+          data-arrange-href={href}
           onClick={openRowMenu(href, folded)}
           aria-label={t("Arrange {{feature}}", { feature: label })}
           aria-haspopup="menu"
@@ -404,6 +464,7 @@ export function SidebarNav({
 
   return (
     <nav className="px-2 pt-1">
+      {workspaceObserver}
       <div className="space-y-px">
         {resolved.visible.map((href) => (
           <Fragment key={href}>{renderRow(href, visibleDrag, false)}</Fragment>
@@ -424,7 +485,7 @@ export function SidebarNav({
             // hover here — no surface tint, unlike the feature rows above — so
             // the heading stays a step below them instead of reading as a
             // ninth row.
-            className="group/more flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]"
+            className="group/more flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] md:min-h-8 md:text-[12px]"
           >
             <span className="flex w-[15px] shrink-0 items-center justify-center">
               <ChevronDown
@@ -489,6 +550,9 @@ export function SidebarNav({
               ref={menuRootRef}
               position={menu.position}
               label={t("Arrange sidebar")}
+              onBlur={menu.modal ? (event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) closeMenus();
+              } : undefined}
             >
               <MenuRow
                 icon={menu.folded ? ArrowUpFromLine : ArrowDownToLine}
@@ -500,7 +564,7 @@ export function SidebarNav({
                   // Folding something shows where it went; unfolding leaves the
                   // group open so the next one is one click away.
                   showMore(true);
-                  closeMenus();
+                  closeMenuAfterAction();
                 }}
               />
               {resolved.customized ? (
@@ -514,13 +578,13 @@ export function SidebarNav({
                         order: [...PRIMARY_NAV_HREFS],
                         collapsed: [...DEFAULT_COLLAPSED_NAV],
                       });
-                      closeMenus();
+                      closeMenuAfterAction();
                     }}
                   />
                 </>
               ) : null}
             </FloatingPanel>,
-            document.body,
+            menu.modal ?? document.body,
           )
         : null}
     </nav>
@@ -569,7 +633,7 @@ export function SidebarHome({
     </>
   );
   const className =
-    "flex min-h-8 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] transition-colors";
+    "flex min-h-11 items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors md:min-h-8 md:text-[13px]";
   return (
     <div className="shrink-0 px-2 pb-1 pt-1">
       {locked ? (
@@ -607,12 +671,14 @@ export function SidebarHome({
 
 function RailRow({
   href,
+  destination = href,
   active,
   locked,
   lockedTooltip,
   onHomeClick,
 }: {
   href: string;
+  destination?: string;
   active: boolean;
   locked: boolean;
   lockedTooltip: string;
@@ -651,7 +717,7 @@ function RailRow({
   return (
     <Tooltip label={label} description={description} side="right">
       <Link
-        href={href}
+        href={destination}
         prefetch={false}
         onClick={href === "/chat" ? onHomeClick : undefined}
         aria-label={label}
@@ -671,11 +737,13 @@ function FloatingPanel({
   ref,
   position,
   label,
+  onBlur,
   children,
 }: {
   ref: React.RefObject<HTMLDivElement | null>;
   position: FloatingMenuPosition;
   label: string;
+  onBlur?: React.FocusEventHandler<HTMLDivElement>;
   children: React.ReactNode;
 }) {
   return (
@@ -683,6 +751,7 @@ function FloatingPanel({
       ref={ref}
       role="menu"
       aria-label={label}
+      onBlur={onBlur}
       style={{
         left: position.left,
         top: position.top,

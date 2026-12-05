@@ -19,13 +19,17 @@ import uuid
 
 import httpx
 
-from deeptutor.__version__ import __version__
+from deeptutor.__version__ import SOURCE_RELEASE_REPOSITORY, __version__
 from deeptutor.runtime.home import get_runtime_home
 from deeptutor.runtime.process import is_process_alive
 from deeptutor.services.file_io import atomic_write_json
 
-GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/HKUDS/DeepTutor/releases/latest"
-GITHUB_LATEST_RELEASE_WEB_URL = "https://github.com/HKUDS/DeepTutor/releases/latest"
+PYPI_RELEASE_REPOSITORY = "HKUDS/DeepTutor"
+IMAGE_RELEASE_REPOSITORY_FILE = Path("/etc/deeptutor-release-repository")
+GITHUB_LATEST_RELEASE_URL = (
+    f"https://api.github.com/repos/{PYPI_RELEASE_REPOSITORY}/releases/latest"
+)
+GITHUB_LATEST_RELEASE_WEB_URL = f"https://github.com/{PYPI_RELEASE_REPOSITORY}/releases/latest"
 VERSION_CHECK_TTL_SECONDS = 24 * 60 * 60
 LAUNCHER_PID_ENV = "DEEPTUTOR_LAUNCHER_PID"
 SYSTEMD_UPDATE_REASON = (
@@ -39,6 +43,7 @@ JobStatus = Literal["pending", "handoff", "running", "restarting", "succeeded", 
 
 _STABLE_VERSION = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 _CURRENT_VERSION = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)")
+_REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
 
 
 class VersionCheckError(RuntimeError):
@@ -60,6 +65,7 @@ class Installation:
     automatic_update: bool
     command: str
     reason: str
+    release_repository: str = PYPI_RELEASE_REPOSITORY
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,7 +160,12 @@ def _now() -> str:
 def _running_in_container() -> bool:
     configured = os.getenv("DEEPTUTOR_CONTAINER", "").strip().lower()
     return configured in {"1", "true", "yes", "on"} or any(
-        marker.exists() for marker in (Path("/.dockerenv"), Path("/run/.containerenv"))
+        marker.exists()
+        for marker in (
+            IMAGE_RELEASE_REPOSITORY_FILE,
+            Path("/.dockerenv"),
+            Path("/run/.containerenv"),
+        )
     )
 
 
@@ -220,12 +231,23 @@ def detect_installation() -> Installation:
     """Classify only layouts whose update ownership is unambiguous."""
 
     if _running_in_container():
+        try:
+            repository = IMAGE_RELEASE_REPOSITORY_FILE.read_text(encoding="ascii").strip()
+        except (OSError, UnicodeError):
+            repository = (
+                SOURCE_RELEASE_REPOSITORY
+                if _running_from_source_checkout()
+                else PYPI_RELEASE_REPOSITORY
+            )
+        if not _valid_repository(repository):
+            repository = PYPI_RELEASE_REPOSITORY
         return Installation(
             mode="docker",
             current_version=__version__,
             automatic_update=False,
-            command="docker pull ghcr.io/hkuds/deeptutor:latest",
+            command=f"docker pull ghcr.io/{repository.lower()}:latest",
             reason="Container images are updated and recreated by the Docker host.",
+            release_repository=repository,
         )
 
     if _running_from_source_checkout():
@@ -235,6 +257,7 @@ def detect_installation() -> Installation:
             automatic_update=False,
             command="git pull && pip install -e .",
             reason="Source checkouts stay under the developer's Git workflow.",
+            release_repository=SOURCE_RELEASE_REPOSITORY,
         )
 
     direct_url = _distribution_direct_url()
@@ -253,6 +276,7 @@ def detect_installation() -> Installation:
             automatic_update=False,
             command="git pull && pip install -e .",
             reason="Source checkouts stay under the developer's Git workflow.",
+            release_repository=SOURCE_RELEASE_REPOSITORY,
         )
 
     in_virtualenv = Path(sys.prefix).resolve() != Path(sys.base_prefix).resolve()
@@ -285,21 +309,29 @@ def detect_installation() -> Installation:
     )
 
 
+def _valid_repository(value: str) -> bool:
+    return bool(_REPOSITORY.fullmatch(value)) and value.split("/")[1] not in {".", ".."}
+
+
 class VersionCheckService:
     """Read the latest stable release with a process-local 24-hour cache."""
 
     def __init__(
         self,
         *,
-        api_url: str = GITHUB_LATEST_RELEASE_URL,
-        latest_url: str = GITHUB_LATEST_RELEASE_WEB_URL,
+        repository: str = PYPI_RELEASE_REPOSITORY,
+        api_url: str | None = None,
+        latest_url: str | None = None,
         timeout: float = 8.0,
         ttl_seconds: float = VERSION_CHECK_TTL_SECONDS,
         clock: Callable[[], float] = time.time,
         client_factory: Callable[[], httpx.AsyncClient] | None = None,
     ) -> None:
-        self._api_url = api_url
-        self._latest_url = latest_url
+        if not _valid_repository(repository):
+            raise ValueError("Invalid release repository")
+        self._repository = repository
+        self._api_url = api_url or f"https://api.github.com/repos/{repository}/releases/latest"
+        self._latest_url = latest_url or f"https://github.com/{repository}/releases/latest"
         self._timeout = timeout
         self._ttl_seconds = ttl_seconds
         self._clock = clock
@@ -334,7 +366,7 @@ class VersionCheckService:
         factory = self._client_factory or (
             lambda: httpx.AsyncClient(
                 timeout=httpx.Timeout(self._timeout, connect=5.0),
-                follow_redirects=True,
+                follow_redirects=False,
             )
         )
         async with factory() as client:
@@ -351,7 +383,7 @@ class VersionCheckService:
                 payload = response.json()
             except (httpx.HTTPError, ValueError):
                 return await self._fetch_latest_redirect(client)
-        return _release_from_payload(payload)
+        return _release_from_payload(payload, self._repository)
 
     async def _fetch_latest_redirect(self, client: httpx.AsyncClient) -> ReleaseInfo:
         """Resolve GitHub's rate-limit-free latest-release redirect."""
@@ -376,10 +408,10 @@ class VersionCheckService:
             # between "try again" and "you are offline" / "your proxy blocked
             # github.com".
             raise VersionCheckError(f"Unable to check for updates: {exc}") from None
-        return _release_from_latest_url(release_url)
+        return _release_from_latest_url(release_url, self._repository)
 
 
-def _release_from_payload(payload: Any) -> ReleaseInfo:
+def _release_from_payload(payload: Any, repository: str) -> ReleaseInfo:
     if not isinstance(payload, dict) or payload.get("draft") or payload.get("prerelease"):
         raise VersionCheckError("The latest stable release is unavailable")
     try:
@@ -387,8 +419,9 @@ def _release_from_payload(payload: Any) -> ReleaseInfo:
     except ValueError:
         raise VersionCheckError("The latest release has an invalid version") from None
     url = str(payload.get("html_url") or "").strip()
-    if not url.startswith("https://github.com/HKUDS/DeepTutor/releases/"):
-        raise VersionCheckError("The latest release has an invalid URL")
+    release = _release_from_latest_url(url, repository)
+    if version != release.version:
+        raise VersionCheckError("The latest release tag does not match its URL")
     body = str(payload.get("body") or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     excerpt = _plain_release_excerpt(body)
     lowered = body.lower()
@@ -402,13 +435,13 @@ def _release_from_payload(payload: Any) -> ReleaseInfo:
         version=version,
         name=str(payload.get("name") or "").strip(),
         published_at=str(payload.get("published_at") or "").strip(),
-        url=url,
+        url=release.url,
         excerpt=excerpt,
         migration_warning=migration_warning,
     )
 
 
-def _release_from_latest_url(value: str) -> ReleaseInfo:
+def _release_from_latest_url(value: str, repository: str) -> ReleaseInfo:
     """Build minimal release metadata from GitHub's trusted latest redirect."""
 
     try:
@@ -416,17 +449,17 @@ def _release_from_latest_url(value: str) -> ReleaseInfo:
         port = parsed.port
     except ValueError:
         raise VersionCheckError("The latest release has an invalid URL") from None
-    prefix = "/HKUDS/DeepTutor/releases/tag/"
+    prefix = f"/{repository}/releases/tag/"
     if (
         parsed.scheme != "https"
         or parsed.hostname != "github.com"
         or parsed.username is not None
         or parsed.password is not None
         or port not in {None, 443}
-        or not parsed.path.startswith(prefix)
+        or not parsed.path.lower().startswith(prefix.lower())
     ):
         raise VersionCheckError("The latest release has an invalid URL")
-    tag = unquote(parsed.path.removeprefix(prefix))
+    tag = unquote(parsed.path[len(prefix) :])
     if not tag or "/" in tag:
         raise VersionCheckError("The latest release has an invalid version")
     try:
@@ -651,16 +684,19 @@ def launch_update_worker(store_root: Path, *, parent_pid: int) -> None:
         subprocess.Popen(command, stdout=log, **kwargs)  # nosec B603
 
 
-_version_service = VersionCheckService()
+_version_service: VersionCheckService | None = None
 
 
 def get_version_check_service() -> VersionCheckService:
+    global _version_service
+    if _version_service is None:
+        _version_service = VersionCheckService(repository=detect_installation().release_repository)
     return _version_service
 
 
 def reset_version_check_service_for_tests(service: VersionCheckService | None = None) -> None:
     global _version_service
-    _version_service = service or VersionCheckService()
+    _version_service = service
 
 
 __all__ = [

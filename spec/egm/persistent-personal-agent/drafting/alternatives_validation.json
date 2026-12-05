@@ -1,0 +1,224 @@
+{
+  "checked_at": "2026-11-03T18:46:15.311484+00:00",
+  "local_section_date": "2026-11-04",
+  "result": "PASS: Alternatives Considered scoped drafting and preservation checks",
+  "checks": {
+    "approved_overview_span_byte_preserved_at_c0f45b83c": true,
+    "approved_q1_q3_body_byte_preserved_at_c0f45b83c": true,
+    "complete_previously_approved_body_is_unchanged_prefix": true,
+    "approved_concept_hash_unchanged": true,
+    "all_259_other_existing_spec_documents_preserved": true,
+    "all_4185_hashed_non_spec_files_preserved": true,
+    "only_design_draft_modified": true,
+    "only_one_new_section_verification_record_added": true,
+    "work_head_branch_index_preserved_before_checkpoint": true,
+    "separate_openui_branch_and_history_preserved": true,
+    "only_next_prescribed_section_appended": true,
+    "three_execution_records_retained_in_original_neutral_order": true,
+    "three_q1_store_records_retained_in_original_neutral_order": true,
+    "all_six_options_explicitly_unselected_and_not_rejected": true,
+    "formal_status_and_rejection_reasons_distinguished_from_q2_comparison": true,
+    "conditional_failure_not_misrepresented_as_tested_rejection": true,
+    "excluded_patterns_attributed_to_approved_constraints": true,
+    "cap01_cap10_rows_preserved": true,
+    "all_five_pillars_preserved": true,
+    "all_twenty_local_workload_checks_preserved": true,
+    "all_seven_acceptance_scenarios_preserved": true,
+    "all_twelve_gf_obligations_preserved_open": true,
+    "no_detailed_implementation_or_finalization_section_started": true,
+    "all_local_links_and_anchors_resolve": true,
+    "author_owned_markdown_tables_fences_whitespace": true,
+    "strict_diff_whitespace_for_this_change": true
+  },
+  "counts": {
+    "protected_documents": 259,
+    "hashed_non_spec_files": 4185,
+    "local_navigation_links": 29,
+    "execution_alternative_records": 3,
+    "canonical_store_records": 3,
+    "modified_documents": 1,
+    "new_verification_records": 1
+  },
+  "errors": {
+    "protected": [],
+    "source": [],
+    "links": [],
+    "format": [],
+    "git_whitespace": ""
+  },
+  "owner_approval": {
+    "source": "Current explicit owner message; Q1-Q3 approved as architectural analysis/proposed-contract baseline only",
+    "approved_commit": "c0f45b83cb0741cc50edd02deb60fb3f6d2df6e8",
+    "decision": "Proceed only to installed egm-draft next section; all architecture/storage/execution/placement/implementation choices unselected",
+    "complete_design_approved": false
+  },
+  "approved_body_versions": {
+    "approved_draft_sha256": "8e583d35c0f7552a8ca685a43fcf0ac43dcbc225de1e250891dad3cf640a9644",
+    "overview_span_sha256": "50b51fb752ccb14c09a0667a39bc538fbe01b959f16b3c10714107b25a47771c",
+    "overview_span_scope": "At c0f45b83c, from Overview through separator before Technical Plan",
+    "technical_plan_body_sha256": "d9a4c87b2c50a52d66241523eba125595592109fed205681442e85fdc90ea979",
+    "combined_body_sha256": "5127de2d0d50d66cb92b943c536d5990540cb167f01c729df4c39281edba6839",
+    "preservation": "Exact c0f45b83c body prefix retained; status/preface metadata updates are outside approved bodies"
+  },
+  "actual_installed_instructions": [
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\skills\\egm-draft\\SKILL.md",
+      "sha256": "1718eab3546b0888ef58dcca20c0143cd431a6645da8c6f633840d617b0fb621"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\skills\\egm-draft\\references\\design_doc.md",
+      "sha256": "3ca26849504862dd5bf3fec4cda06c9e98c9ffa763ba11155403bba99ea7acd1"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\docs\\codex.md",
+      "sha256": "90ee73c60bb581b467b05bcc54568f05c08dec43ce3a99353532aabc3157321e"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\resources\\execution_instructions.md",
+      "sha256": "791df19860b2633389c642e94c06bd747512f96ee0cc5be2809106a562848163"
+    }
+  ],
+  "retained_input_evidence": [
+    {
+      "path": "spec/egm/persistent-personal-agent/concepts_brief.md",
+      "sha256": "44ade9029745456288caf520554370363ed189086795a773eb6867589cf303db",
+      "scope": "Retained prior source/analysis/verification evidence, not freshly executed qualification or review"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/execution_and_security.md",
+      "sha256": "6f17315df19ee43aeb8305ad3a20845857e5bd08e5e08b14859f16ae19b44d8a",
+      "scope": "Retained prior source/analysis/verification evidence, not freshly executed qualification or review"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/requirements_traceability.md",
+      "sha256": "665b5b9ac7859dd6be61fe678a18fd41bc538778aa12a81087b77c3dbc8659f4",
+      "scope": "Retained prior source/analysis/verification evidence, not freshly executed qualification or review"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/u2_workload_decision.md",
+      "sha256": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d",
+      "scope": "Retained prior source/analysis/verification evidence, not freshly executed qualification or review"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/acceptance_plan.md",
+      "sha256": "de57dfe09b670a38cfde0271c715c3e44cc1c7ec02170cca165c69683e0fd1fe",
+      "scope": "Retained prior source/analysis/verification evidence, not freshly executed qualification or review"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/technical_evidence.md",
+      "sha256": "7cf1c3066f7131fabad9ba3cde86d8871104f4bc816a1efaabd58ea02b58b62d",
+      "scope": "Retained prior source/analysis/verification evidence, not freshly executed qualification or review"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/technical_validation.json",
+      "sha256": "23531266eb2ada65f1032ead2e2c305f01a483c9f9662db75c1dd3939cee7456",
+      "scope": "Retained prior source/analysis/verification evidence, not freshly executed qualification or review"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/technical_checkpoint_validation.json",
+      "sha256": "20557a002a0c97bc58364037b0f7df15ed730e3b68fe5798ebbf24e5268daeb5",
+      "scope": "Retained prior source/analysis/verification evidence, not freshly executed qualification or review"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/source_inspections/state_inspection.md",
+      "sha256": "ca532f427173fca7b2397bd71d77f6d40201a226d34914f96043aa2140ec7356",
+      "scope": "Retained prior source/analysis/verification evidence, not freshly executed qualification or review"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/source_inspections/execution_inspection.md",
+      "sha256": "63a7e393d6fda9dd5ad97b0f4066f6f533e6b7addf6c4b827277838ecb0b4b2a",
+      "scope": "Retained prior source/analysis/verification evidence, not freshly executed qualification or review"
+    }
+  ],
+  "new_draft_version": {
+    "path": "spec/egm/design_draft.md",
+    "sha256": "6f798e181c601175aac02ba13c5ca3acb2410c81d62aa679e13f06a67b4a95d4"
+  },
+  "option_statuses": {
+    "E-A": {
+      "selected": false,
+      "rejected": false,
+      "rank": null,
+      "reason_for_rejection": "Not applicable; no owner rejection decision exists"
+    },
+    "E-B": {
+      "selected": false,
+      "rejected": false,
+      "rank": null,
+      "reason_for_rejection": "Not applicable; no owner rejection decision exists"
+    },
+    "E-C": {
+      "selected": false,
+      "rejected": false,
+      "rank": null,
+      "reason_for_rejection": "Not applicable; no owner rejection decision exists"
+    },
+    "S-A": {
+      "selected": false,
+      "rejected": false,
+      "rank": null,
+      "reason_for_rejection": "Not applicable; no owner rejection decision exists"
+    },
+    "S-B": {
+      "selected": false,
+      "rejected": false,
+      "rank": null,
+      "reason_for_rejection": "Not applicable; no owner rejection decision exists"
+    },
+    "S-C": {
+      "selected": false,
+      "rejected": false,
+      "rank": null,
+      "reason_for_rejection": "Not applicable; no owner rejection decision exists"
+    }
+  },
+  "formatting_scope": "Strict diff check for this change passes. Earlier seven Markdown hard-break exceptions remain unchanged in the protected historical source report and its checkpoint verification; they are not reclassified as a new zero-warning full-history check.",
+  "git": {
+    "DeepTutor": {
+      "head": "7addfd359c540fe82609612c9ca025414ced974a",
+      "branch": "openui",
+      "status": " M spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/concepts_brief.md\n?? azure-openai-setup.json\n?? docs-for-user/FREE_TIER_DEPLOYMENT.md\n?? spec/egm/generative-ui-technical/alternatives-approval-receipt.json\n?? spec/egm/generative-ui-technical/alternatives-approval-verification.json\n?? spec/egm/generative-ui-technical/alternatives-owner-approval.md\n?? spec/egm/generative-ui-technical/alternatives-receipt.json\n?? spec/egm/generative-ui-technical/alternatives-verification.json\n?? spec/egm/generative-ui-technical/approval-boundary-receipt.json\n?? spec/egm/generative-ui-technical/approval-verification.json\n?? spec/egm/generative-ui-technical/design_draft.md\n?? spec/egm/generative-ui-technical/drafting-receipt.json\n?? spec/egm/generative-ui-technical/overview-verification.json\n?? spec/egm/generative-ui-technical/technical-plan-owner-approval.md\n?? spec/egm/generative-ui-technical/technical-plan-receipt.json\n?? spec/egm/generative-ui-technical/technical-plan-verification.json\n?? spec/egm/generative-ui-technical/validation-plan-receipt.json\n?? spec/egm/generative-ui-technical/validation-plan.md\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/evidence-and-decisions.md\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/paper-walkthrough.md\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/owner-alignment-1/decision-and-handoff.md\n?? spec/egm/research/generative-ui-2026-11-03/owner-alignment-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/owner-decision-1/decision-brief.md\n?? spec/egm/research/generative-ui-2026-11-03/owner-decision-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/baseline-assessment.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/learning-evidence.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/recommendation.md\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/repository-evidence.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/verification-results.json\n?? the-inevitable-vision-capabilities/REFERENCE_REPOSITORY_ADAPTATION_PLAN.md\n?? the-inevitable-vision-capabilities/archaeology/Deepseek-Harness.md\n?? the-inevitable-vision-capabilities/archaeology/Eve.md\n?? the-inevitable-vision-capabilities/archaeology/Hermes-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/OpenHands.md\n?? the-inevitable-vision-capabilities/archaeology/Opencode.md\n?? the-inevitable-vision-capabilities/archaeology/Prime-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SWE-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SYNTHESIS.md\n",
+      "index_sha256": "a4df8270682ada63eb4f35a0df50fe6ba442bb31056e9b6f98892d06b7f0e58a",
+      "diff_sha256": "f016b9d30dec620cd9432480b0a04ab9778eed0a1320e5b983aabffc1dc61c59",
+      "cached_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "DeepTutor-work": {
+      "head": "c0f45b83cb0741cc50edd02deb60fb3f6d2df6e8",
+      "branch": "work",
+      "status": " M spec/egm/design_draft.md\n?? spec/egm/persistent-personal-agent/drafting/alternatives_validation.json\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "index_sha256": "e5289dbac0a5998b46dbd043ca57069ebd14ff253c9f640073d08c55a648d223",
+      "diff_sha256": "2adbad971efc162db084fb0d03b3a028ffe3ea172e9e3a0daa74b7726400dbb2",
+      "cached_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "original_checkout_observations": {
+    "head_unchanged": true,
+    "index_unchanged": true,
+    "tracked_diff_unchanged": true,
+    "new_status_rows": [],
+    "scope": "No write step targets the separate original checkout; concurrent differences, if any, are recorded rather than overwritten."
+  },
+  "workflow": {
+    "step": "egm-draft Step 4",
+    "q1_q3_technical_plan": "owner approved at c0f45b83c as analysis/proposed contracts",
+    "alternatives_considered": "written_owner_section_approval_pending",
+    "detailed_implementation": "not_started_not_authorized",
+    "architecture_winner": null,
+    "canonical_store_selected": false,
+    "complete_design_approved": false
+  },
+  "not_run": [
+    "new source investigation",
+    "new experiment or abstract trace run",
+    "independent/Goldfish review",
+    "application imports/tests/build/coding",
+    "U2/LOCAL-W/A-G runtime qualification",
+    "provider effects or deployment"
+  ],
+  "historical_gf_closure_changed": false,
+  "checkpoint_scope": "Pre-staging/pre-commit record; normal documentation checkpoint verified separately.",
+  "verification_script": {
+    "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-egm-alternatives-w7oj6o4h\\verify_alternatives.py",
+    "sha256": "79c0d6b0592076fd40be1b7dc66e3285f875a6228021ae1f7ea9539f258e997a"
+  }
+}

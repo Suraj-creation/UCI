@@ -34,7 +34,7 @@ export function LearningWays() {
 
   return (
     <>
-      <section aria-labelledby={id} className="mb-10">
+      <section aria-labelledby={id} className="mb-7 md:mb-10">
         <h2 id={id} className="sr-only">
           {t('Ways to learn')}
         </h2>
@@ -52,8 +52,8 @@ export function LearningWays() {
                     so opening and returning never inherit an entrance delay. */}
                 <motion.div
                   layoutId={sharedId('surface', surface.kind)}
-                  className="group relative h-full border border-border bg-card shadow-sm transition-colors hover:border-primary/30"
-                  style={{ borderRadius: 20 }}
+                  className="group relative h-full border border-border bg-card transition-colors hover:border-foreground/35 hover:bg-muted/25"
+                  style={{ borderRadius: 14 }}
                   animate={{ y: 0, scale: 1 }}
                   whileHover={reduceMotion || opened ? undefined : { y: -2 }}
                   whileTap={reduceMotion || opened ? undefined : { scale: 0.99, y: 0 }}
@@ -68,28 +68,28 @@ export function LearningWays() {
                     aria-haspopup="dialog"
                     aria-expanded={opened}
                     aria-controls={opened ? `${id}-panel` : undefined}
-                    className="relative flex h-full min-h-[196px] w-full flex-col items-start rounded-[20px] p-5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                    className="relative grid h-full w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[14px] px-4 py-3.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex sm:min-h-[10rem] sm:flex-col sm:items-start sm:p-5"
                   >
-                    <span className="mb-5 flex w-full items-center justify-between">
+                    <span className="contents sm:mb-4 sm:flex sm:w-full sm:items-center sm:justify-between">
                       <motion.span
                         layout="position"
                         layoutId={sharedId('icon', surface.kind)}
                         transition={spring}
-                        className={tileClass(surface.accent)}
+                        className={`row-span-2 ${tileClass(surface.accent)}`}
                       >
                         <surface.icon size={21} aria-hidden="true" />
                       </motion.span>
                       <ArrowUpRight
                         size={18}
                         aria-hidden="true"
-                        className="text-muted-foreground/50 transition duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground group-focus-within:text-foreground motion-reduce:transform-none"
+                        className="col-start-3 row-span-2 row-start-1 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-focus-within:text-foreground motion-reduce:transform-none"
                       />
                     </span>
                     <motion.h3
                       layout="position"
                       layoutId={sharedId('title', surface.kind)}
                       transition={spring}
-                      className={titleClass}
+                      className={`col-start-2 row-start-1 self-end ${titleClass} sm:self-auto`}
                     >
                       {t(surface.title)}
                     </motion.h3>
@@ -97,7 +97,7 @@ export function LearningWays() {
                       layout="position"
                       layoutId={sharedId('description', surface.kind)}
                       transition={spring}
-                      className="mt-2 text-[12.5px] leading-[1.7] text-muted-foreground"
+                      className="col-start-2 row-start-2 mt-1 self-start text-[13px] leading-relaxed text-muted-foreground sm:mt-2"
                     >
                       {t(surface.description)}
                     </motion.p>

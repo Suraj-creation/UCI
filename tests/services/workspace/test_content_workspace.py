@@ -626,3 +626,7 @@ def test_execution_results_expose_only_workspace_relative_paths(tmp_path: Path) 
     assert str(root) not in rendered
     assert "outputs/chat/turn/code_runs/python_1/main.py" in rendered
     assert logical_workspace_path(run_dir, root) == ("outputs/chat/turn/code_runs/python_1")
+    spaced = root / "course notes" / "example.py"
+    assert logicalize_workspace_text(f'File "{spaced}" near \\alpha', root) == (
+        'File "course notes/example.py" near \\alpha'
+    )

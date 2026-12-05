@@ -108,6 +108,21 @@ test("a tutor thread archived on its own is listed", () => {
   );
 });
 
+test("a parent archived in another workspace does not hide a same-ID thread's parent", () => {
+  const elsewhere = { ...session("parent", { archived: true }), content_workspace_id: "math" };
+  const thread = {
+    ...session("thread", { archived: true, parent_session_id: "parent" }),
+    content_workspace_id: "study",
+  };
+  const buckets = collectArchivedConversations({
+    sessions: [elsewhere, { ...session("parent"), content_workspace_id: "study" }, thread],
+  });
+  assert.deepEqual(
+    buckets.chat.map((row) => row.session.content_workspace_id),
+    ["math", "study"],
+  );
+});
+
 test("each surface lists its newest conversation first", () => {
   const older = session("older", { archived: true });
   const newer = session("newer", { archived: true });

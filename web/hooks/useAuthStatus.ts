@@ -17,6 +17,8 @@ export interface AuthStatusState {
   isAdmin: boolean;
   /** Stable account id for account-scoped browser state. */
   userId: string | null;
+  /** Display name from the same resolved native account. */
+  username?: string;
   /** False when the runtime status endpoint could not be reached. */
   statusAvailable: boolean;
   /** True until the first status fetch resolves. */
@@ -69,6 +71,7 @@ function loadAuthStatus(): Promise<AuthStatusState> {
       typeof status?.user_id === "string" && status.user_id.trim()
         ? status.user_id
         : null,
+    username: status?.username,
     statusAvailable: status !== null,
     loading: false,
     learningPolicy: learningPolicyFromStatus(status),

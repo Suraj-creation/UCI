@@ -26,6 +26,7 @@ The source declares **686 explicit mounted registrations: 677 HTTP method/path p
 - [learning_journal](api-learning_journal.md) — 1 mounted registrations.
 - [marginnote4](api-marginnote4.md) — 6 mounted registrations.
 - [mastery_path](api-mastery_path.md) — 29 mounted registrations.
+- [learning offers](api-learning-offers.md) — 3 native adult pilot HTTP registrations.
 - [mcp_settings](api-mcp_settings.md) — 5 mounted registrations.
 - [memory](api-memory.md) — 27 mounted registrations.
 - [multi_user](api-multi_user.md) — 19 mounted registrations.
@@ -759,3 +760,35 @@ The source declares **686 explicit mounted registrations: 677 HTTP method/path p
 ## Verification
 
 The inventory was extracted without app imports: 54 application router mounts, router prefixes/constructor dependencies, every method decorator, handler dependency expression and plugin `add_api_route` loop were reconciled. OpenAPI comparison normalizes Starlette `{name:path}` converters to `{name}`; its only additional source route is the intentionally schema-hidden GET `/api/knowledge-bases/list`. WebSocket coverage comes from source, not OpenAPI. Application tests were not run.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Register [api-responsibilities.md](api-responsibilities.md), owning `deeptutor/api/routers/responsibilities.py` and `deeptutor/api/contracts/responsibility_protocol.py`. Add GET availability, POST commands, GET commands/{command_id}, GET snapshot, GET responsibilities/{id}, GET events under `/api/responsibilities/v1`. These six OpenAPI paths/21 schemas are additive to the historical 560/356; turn routes and protocol remain compatible. Authentication, original dispositions and stream limits are defined by the new owner.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding text and the Slice 1 delta remain unchanged. This dated addition registers the planner-handoff additions; the independent implementation review and results record are still being completed.
+
+[api-responsibilities.md](api-responsibilities.md) now also owns `deeptutor/api/responsibility_worker_listener.py` (the private 127.0.0.1 worker listener, not a public route) and the additive `GET /api/responsibilities/v1/responsibilities/{id}/planning-handoff`. The public OpenAPI gains one path and 11 schemas (567 paths/388 schemas); the listener's `/aven-handoff/v1/*` paths are not registered on the public application. Lifespan placement is in [api-main.md](api-main.md); the worker side is [core-workers.md](core-workers.md).
+
+
+## Slice 3 implementation delta — 2026-11-16
+
+The preceding text and the Slice 1 and Slice 2 deltas remain unchanged. This dated addition registers the accounting read; the independent implementation review and the results record (`slice_03_results.md`) are still being completed.
+
+[api-responsibilities.md](api-responsibilities.md) now also owns the additive `GET /api/responsibilities/v1/responsibilities/{id}/accounting` (operation `responsibility_v1_accounting_get`, `404 accounting_unsupported` below schema level 3) and the worker protocol 1.1 and `worker_protocol_mismatch` rule of the private listener. The public OpenAPI gains one path and four schemas (568 paths/392 schemas); no `/aven-handoff` path is registered on the public application. [Service](services/responsibility.md), [worker side](core-workers.md).
+
+
+## Slice 3 closeout navigation — 2026-11-16
+
+The [accounting read](api-responsibilities.md) distinguishes setup from shared capacity using the regenerated `setup` constraint. Its 568 paths/392 schemas are unchanged by the fix round. This index's earlier T8 edit is now explicitly inventoried as H062. [Slice 3 results](../egm/persistent-personal-agent/implementation/slice_03_results.md) records evidence and qualification limits.
+
+## Slice 4 API ownership addition — 2026-11-16
+
+[api-responsibilities.md](api-responsibilities.md) additionally owns `deeptutor/api/routers/responsibility_effects.py` and its four scoped test-effect paths. [api-contracts.md](api-contracts.md) owns `deeptutor/api/contracts/effects_protocol.py` and its additive export merge. The existing private worker-listener owner also covers the isolated effects preparation namespace. It adds no public worker/dispatch/provider endpoint and no turn-v2 change. [N4 results](../egm/persistent-personal-agent/implementation/slice_04_results.md) records final counts and qualification separately.
+
+Historical action/review selectors are optional query parameters on the existing scoped effect-detail GET, not additional paths. They return current parent/intent context alongside read-only selected historical content and decisions; mismatched/foreign IDs remain 404 and no historical context authorizes a command. Public accounting/audit projections remain parent-scoped. The current [results record](../egm/persistent-personal-agent/implementation/slice_04_results.md) is explicitly in progress while final review and broad gates are pending.

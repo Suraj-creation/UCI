@@ -12,8 +12,9 @@ import base64
 import hashlib
 from typing import Any
 
-from deeptutor.services.voice.adapters import get_stt_adapter, get_tts_adapter
 from deeptutor.services.voice.base import (
+    BaseSTTAdapter,
+    BaseTTSAdapter,
     TranscriptCue,
     VoiceProviderError,
     strip_markdown_for_speech,
@@ -26,6 +27,24 @@ from deeptutor.services.voice.preparation import (
     prepare_narration,
     validate_narration_audio,
 )
+
+
+def get_tts_adapter(name: str) -> BaseTTSAdapter:
+    # Pure catalog/config imports must not load concrete HTTP executors. Keep
+    # selection at the actual speech call and preserve the registry singletons.
+    from deeptutor.services.voice.adapters import get_tts_adapter as select
+
+    return select(name)
+
+
+def get_stt_adapter(name: str) -> BaseSTTAdapter:
+    from deeptutor.services.voice.adapters import get_stt_adapter as select
+
+    return select(name)
+
+
+class SpeechInputLimitError(ValueError):
+    """The complete prepared speech exceeds this model's known input cap."""
 
 
 def _math_speak_from_settings() -> bool:
@@ -46,6 +65,7 @@ async def synthesize_speech(
     response_format: str | None = None,
     strip_markdown: bool = True,
     math_speak: bool | None = None,
+    allow_truncation: bool = True,
 ) -> tuple[bytes, str]:
     """Synthesize ``text`` using the active TTS catalog selection.
 
@@ -62,12 +82,22 @@ async def synthesize_speech(
         config.response_format = response_format
     speak_math = _math_speak_from_settings() if math_speak is None else math_speak
     prepared = (
-        strip_markdown_for_speech(text, max_chars=config.max_input_chars, math_speak=speak_math)
+        strip_markdown_for_speech(
+            text,
+            max_chars=config.max_input_chars if allow_truncation else 0,
+            math_speak=speak_math,
+        )
         if strip_markdown
         else text.strip()
     )
     if not prepared:
         raise VoiceProviderError("Nothing to speak after cleaning the text.")
+    if (
+        not allow_truncation
+        and config.max_input_chars > 0
+        and len(prepared) > config.max_input_chars
+    ):
+        raise SpeechInputLimitError("voice_input_too_long")
     adapter = get_tts_adapter(config.adapter)
     return await synthesize_with_timeout(adapter, prepared, config)
 
@@ -150,6 +180,7 @@ async def transcribe_audio_cues(
 
 
 __all__ = [
+    "SpeechInputLimitError",
     "TranscriptCue",
     "VoiceProviderError",
     "TTSConfig",

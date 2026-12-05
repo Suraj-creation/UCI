@@ -346,7 +346,10 @@ test.describe("F19 complete Quiet journey", () => {
       await setupResources.wait();
       setupResources.dispose();
       await composer.fill("Teach me recursion. [[e2e:explainer-two-concepts]]");
-      await page.getByRole("button", { name: "Quiet lesson", exact: true }).click();
+      const quietMode = page.getByRole("radio", { name: "Quiet", exact: true });
+      await page.locator("label").filter({ has: quietMode }).click();
+      await expect(quietMode).toBeChecked();
+      await composer.press("Enter");
       await expect.poll(() => evidence.ordinary().length).toBe(1);
       const rootTurn = evidence.ordinary()[0]; rootId = rootTurn.sessionId;
       await expect(page).toHaveURL(url => url.pathname === `/chat/${rootId}`);

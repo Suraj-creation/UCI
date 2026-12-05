@@ -33,6 +33,12 @@
   min-width: 0;
 }
 
+@container feature-page (min-width: 48rem) {
+  .dt-resource-directory {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @container feature-page (min-width: 520px) {
   .dt-page-grid-2,
   .dt-page-grid-3,
@@ -1515,4 +1521,11 @@ a[href^="#dt-locator-"]:hover {
   .learning-content .katex-display {
     border-left-color: CanvasText;
   }
+}
+/* A research return focuses the learner's original question programmatically. Show the ring for any focus
+   source, so the place the learner returned to is visible. */
+[data-research-return="question"]:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 0.75rem;
 }

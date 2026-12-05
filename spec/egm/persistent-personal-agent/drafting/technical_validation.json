@@ -1,0 +1,672 @@
+{
+  "checked_at": "2026-11-03T18:25:48.449304+00:00",
+  "result": "PASS: Q1-Q3 Technical Plan scoped documentation/source/provenance checks",
+  "checks": {
+    "approved_overview_goals_full_body_byte_preserved": true,
+    "authoritative_concepts_brief_sha256_preserved": true,
+    "all_254_other_existing_spec_documents_preserved": true,
+    "all_4185_hashed_non_spec_files_preserved": true,
+    "only_design_draft_modified": true,
+    "only_four_expected_evidence_documents_added": true,
+    "work_head_branch_index_preserved_before_checkpoint": true,
+    "separate_openui_branch_and_commit_history_preserved": true,
+    "exact_current_owner_q1_q3_titles": true,
+    "all_six_required_categories_in_each_q": true,
+    "bounded_approved_packet_lookup_has_no_prior_q_labels": true,
+    "all_cap01_cap10_goal_rows_preserved": true,
+    "all_seven_scenarios_preserved": true,
+    "all_twelve_historical_gf_obligations_mapped_open": true,
+    "twenty_local_workload_checks_preserved": true,
+    "five_pillars_retained": true,
+    "three_execution_alternatives_unselected": true,
+    "no_later_formal_sections_started": true,
+    "technical_navigation_links_and_anchors_resolve": true,
+    "author_owned_markdown_structure_and_whitespace": true,
+    "selected_source_files_and_symbols_exist": true,
+    "nine_new_pinned_upstream_files_match_git_blobs": true,
+    "all_remote_citations_have_recorded_primary_reads": true,
+    "two_completed_read_only_inspection_reports_preserved": true,
+    "finite_design_trace_results_match_declared_scope": true,
+    "git_diff_whitespace": true
+  },
+  "counts": {
+    "protected_spec_documents": 254,
+    "hashed_non_spec_files": 4185,
+    "local_navigation_links": 72,
+    "remote_citations": 9,
+    "new_pinned_upstream_reads": 9,
+    "selected_local_source_files": 51,
+    "source_inspections": 2,
+    "q_questions": 3,
+    "categories_per_q": 6,
+    "modified_documents": 1,
+    "new_evidence_documents": 4
+  },
+  "errors": {
+    "protected": [],
+    "source": [],
+    "links": [],
+    "format": [],
+    "local_sources": [],
+    "upstream_blobs": [],
+    "inspection_reports": [],
+    "unrecorded_remote_urls": []
+  },
+  "approved_overview": {
+    "commit": "4c1365183339dc8c0ceaa8434ab239abeb613d90",
+    "full_draft_sha256": "542bd57784f772a8bce1a861dbcc17eacfe32ae853f72a8681d60920993295f0",
+    "frozen_body_sha256": "d734d3e838cf7426e2070717596c5f8ce6cdeca19c921c1547ff1e5fef39bf63",
+    "preservation": "All prior body bytes beginning with Overview are an unchanged prefix; only status/preface metadata is updated and Technical Plan appended."
+  },
+  "approved_concept": {
+    "commit": "5f8616af0faa0cd411be270742f2790b50ab01e6",
+    "sha256": "44ade9029745456288caf520554370363ed189086795a773eb6867589cf303db"
+  },
+  "organization": {
+    "source": "Current explicit owner clarification, not reconstructed history",
+    "titles": [
+      "Q1 \u2014 Responsibility, Canonical Data and Ownership",
+      "Q2 \u2014 Bounded Execution and Architectural Alternatives",
+      "Q3 \u2014 Recovery, Security and End-to-End Assurance"
+    ],
+    "bounded_prior_lookup": {
+      "arguments": [
+        "git",
+        "grep",
+        "-n",
+        "-E",
+        "(^|[^[:alnum:]_])Q[123]([^[:alnum:]_]|$)",
+        "4c1365183339dc8c0ceaa8434ab239abeb613d90",
+        "--",
+        "spec/egm/design_draft.md",
+        "spec/egm/persistent-personal-agent"
+      ],
+      "return_code": 1,
+      "stdout": "",
+      "stderr": "",
+      "scope": "approved Overview & Goals commit and local personal-agent evidence packet; not unavailable cloud history",
+      "organization_source": "current explicit owner instruction; not reconstructed historical labels"
+    }
+  },
+  "selected_local_sources": [
+    {
+      "path": "deeptutor/app/service.py",
+      "sha256": "1bba3ad58e625056ce06bb562a0b86feeeecda0036ff406b324c25f25443f9d6",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/app/container.py",
+      "sha256": "95d4f1e021cf0557423bc333c9353024f9d8a609a8282d46c5ea93407d779e25",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/session/protocol.py",
+      "sha256": "e96d8a67baf3448ff1a9d04f0e497c817707d7933895b1c05a6523df9d68210e",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/session/scope.py",
+      "sha256": "4540ba6761874cf12063c47d4dc0c3379d87b5a2631f19603d168b2b4eacab56",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/session/sqlite_store.py",
+      "sha256": "ede7c38cbd44cba456a13af27e8519410d8cf60c672ff44f3c1957baca8419a0",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/session/pocketbase_store.py",
+      "sha256": "d4e9dd20156936a5a0bfccf976c7d3fba2c5fe9384e147a53d6416dcb72c3681",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/runtime/coordination/protocol.py",
+      "sha256": "5c8741b47e1f6f413f8e2fd8a6cf1e49d0bbaa0edace290a0c663ee8d1c75257",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/runtime/coordination/types.py",
+      "sha256": "c140bed244f94d8b14654e06ea00b6a99801f1d1ff0e2326045e54c72e61de36",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/runtime/coordination/settings.py",
+      "sha256": "60dbf2bedce90529b74fee547253fc8acee7dfdf420a5692075f273cfe18d80f",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/runtime/coordination/memory.py",
+      "sha256": "ade87dd9eefd87ddd2744ddcd4386efb20af69ec759cf1209e2a54ad33d8e878",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/runtime/coordination/redis.py",
+      "sha256": "3d4a034035e89236f9106b1d4808a86ff11928c4c602041ec5785d21f9ede6eb",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/runtime/coordination/journal.py",
+      "sha256": "1e252727fb2f5adb314d90826468f433611713537185dce573a6a459e6c3526f",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/runtime/coordination/recovery.py",
+      "sha256": "221d0e5b067341c9ac50d2927164a774a17aa8a6e7c85d1b85b2a52c299f532d",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/session/turns/request_preparer.py",
+      "sha256": "7ce318f2b70e86635c93f085a97d02a46cdf571b4d15a8787ee5509b626bf6ea",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/session/turns/lifecycle.py",
+      "sha256": "3e6905b8384ba4349bb0109a551002c3efcd20d497951e819073694eec5554bf",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/session/turns/executor.py",
+      "sha256": "0972433265f92ec930fc18f6a5877b94dbb6eb3df2db10feb886f50af4ac10da",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/memory/store.py",
+      "sha256": "feca47652ecd3fb82157235870f8b52c6cf1bb3ed2a1f493ce42d498117fa940",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/memory/paths.py",
+      "sha256": "b86ed33c3ebcad6da9bc9bc776f62e5563aaf251b7d72a39f798ced3052ba514",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/file_io.py",
+      "sha256": "942e4ed3197ccc1e3417f72befcc6236a15eb049304f44b17a9fa4a59adad21f",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/task_board.py",
+      "sha256": "3d60d2bc707a71073d087af5186a3f6127894a41ee77396f20215bddefc80127",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/runtime/registry/scoped_registry.py",
+      "sha256": "20b72991cf82590f71768693599e28e57d66b78b3367b963d2df23118506b678",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/runtime/providers/view.py",
+      "sha256": "a5559a0f24d25378907ef62a30f76838be1f56a9fb3adced6c765dc3d7e19f75",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/runtime/agentic/tool_dispatch.py",
+      "sha256": "c57e9b9b39e9d656bb4f885ea82c3215b31e5d7acd72acb68826171701d812a1",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/agents/_shared/tool_composition.py",
+      "sha256": "97f80cd0374f2661aca3e1785e0ce0274070c929090b012ba896304859f411de",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/subagent/base.py",
+      "sha256": "68f994a084a9ed198a7cb086f83db62eddae0e4db5c2ca1ce196df7adf918445",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/subagent/types.py",
+      "sha256": "137756107b7b09ecb86637028592ff1c0b4ec84ea4f5e70681a1534af0ceae5b",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/subagent/config.py",
+      "sha256": "a161467391e558998acbc4e3ba8c3d88e91dc12ae884fb11280683b72504a081",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/subagent/codex.py",
+      "sha256": "eb758e7d6ba502a281bcb5dabfe8c9fcac6ab661060efd1ea8c2424c59219555",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/subagent/process.py",
+      "sha256": "bb33ef5bf228d3d6c200e57ed8c9687b1b377c9ab08cff074ca0a2d9d81c18e3",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/subagent/partner.py",
+      "sha256": "8679b0e24c8da462304578da7bc2428f782bf33d1834e741acd33b58f6fb178d",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/api/routers/subagents.py",
+      "sha256": "b97b7ce326dfaf9aeaa74b20446be7d7f6144b78aba081f123ab71e3960e0d71",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/sandbox/service.py",
+      "sha256": "a162614bb0228c34857977b34a86addec760ccd78bb12c929174ca4b9b120c34",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/sandbox/quota.py",
+      "sha256": "a3de495874d45640fa3f937e10aa3ce018fdec4153cb6dc8a622ebc7173ddc96",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/sandbox/backends.py",
+      "sha256": "17af122aa2c9d383438ffc5b1439e489ad36a7084b1bf84cfc56f0c024159a80",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/sandbox/spec.py",
+      "sha256": "3fd1906248bd0ed4a38deeb770cf0da35414bd38ee3271a64c39ff01e303bacf",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/sandbox/runner/server.py",
+      "sha256": "114248703c66f65f28b88d16aec9458f2a0dabaeea9d693dfc9320879654ea98",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/mcp/manager.py",
+      "sha256": "f7ff1cd648ed81d01d3f983c3b3cb2cef14174c7b1edb8f02b383e5cc92522c9",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/partners/runtime.py",
+      "sha256": "ec22fe75cd76c5d387262d38c77bc842d139e6a9458f3e4aaf9cc4e9174e9a9a",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/cron/service.py",
+      "sha256": "86ccec493cd1a55421d6a2ae1f02beaa03cf5c5a075b353ae80eae1f8a04b712",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/cron/executor.py",
+      "sha256": "b7a293938abe3982ee7e922356f03eec2aecf48cf95880560b02d963ee8ff91a",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/cron/repository.py",
+      "sha256": "a42ddd9dc34357401cbbafe12c8b7dd2074c548e78270a689c346310d5441a22",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/workspace/service.py",
+      "sha256": "cbb74f91b7351461dad7c77ab8436df24aad7f26a90472dc0dc9a3280f572b57",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/workspace/models.py",
+      "sha256": "ad64263a0a13160426914307fa5b8934d94695ef26027556a1da7ae727724b34",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/workspace/catalog.py",
+      "sha256": "90b767ec4f1571ca7cb8f0f3d1a4eba9d22e6ae7cbd40e010e6ce1d653f4d031",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/services/storage/attachment_store.py",
+      "sha256": "a5ca0f6fb2a4a6b38cbbb1c3692e49ac2704ea75f069fe55e4c625d3a2554f99",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/api/routers/outputs.py",
+      "sha256": "37731b8461e645300cb5ec2f9b767ebe7e440fdea8575c88724bb4c49c61c512",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "deeptutor/api/routers/unified_ws.py",
+      "sha256": "a6b7942358aebbf1b7314edb596c6fab9160545a1a701d9ccb50556fcd3ce557",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "web/contracts/parse/turn-command.ts",
+      "sha256": "7ab3e1f460e6460ad7fd3c12fcc983488bcbeb2e0e5e55165c23c2d205371d3b",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "web/contracts/parse/turn-event.ts",
+      "sha256": "e6aefc14032d0c995facb6a23230ac34081e0b81b6585b770be9c57147709db4",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "web/contracts/generated/turn-protocol.ts",
+      "sha256": "b88e141e6d56681679ec56364e311039f67e8844b907b59280b5d7f285267a45",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    },
+    {
+      "path": "web/features/chat/transport/TurnRuntimeClient.ts",
+      "sha256": "a6617c729c250339b999e2c5cc3ffd51f184a8ea91e910158f6d3fa7a9bea8f9",
+      "read_scope": "Selected symbols/branches listed in technical_evidence.md and the two source-inspection reports; not an exhaustive whole-file semantic audit unless the investigator explicitly reports it"
+    }
+  ],
+  "selected_source_symbols": {
+    "deeptutor/services/session/sqlite_store.py": [
+      "SQLiteSessionStore._reserve_submission_sync",
+      "SQLiteSessionStore._transition_turn_sync"
+    ],
+    "deeptutor/services/session/pocketbase_store.py": [
+      "PocketBaseSessionStore.transition_turn"
+    ],
+    "deeptutor/services/workspace/service.py": [
+      "ContentWorkspaceService.publish"
+    ],
+    "deeptutor/runtime/registry/scoped_registry.py": [
+      "ScopedToolRegistry.execute"
+    ],
+    "deeptutor/services/sandbox/service.py": [
+      "SandboxService.run"
+    ],
+    "deeptutor/services/subagent/base.py": [
+      "SubagentBackend.consult"
+    ],
+    "deeptutor/runtime/coordination/recovery.py": [
+      "TurnRecoveryService._recover_turn"
+    ]
+  },
+  "new_upstream_sources": [
+    {
+      "key": "muse_bootstrap",
+      "repository": "CopilotKit/openmuse",
+      "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+      "path": "apps/server/src/index.ts",
+      "url": "https://github.com/CopilotKit/openmuse/blob/a4944f4c471d3dc93b8bfc060b5da309b5216ab2/apps/server/src/index.ts",
+      "git_blob_sha1": "6a355b29222461a1b0434e8bdc78fe4e72f377b1",
+      "reported_blob_sha1": "6a355b29222461a1b0434e8bdc78fe4e72f377b1",
+      "sha256": "4d01fb301f92f5826a956dbd411eb9795eadc6c754b3d5f20b9b9eae0dbb3f9c",
+      "semantic_read_scope": "full selected file",
+      "scope_limit": "Pinned selected source only; no build/runtime or full-platform audit"
+    },
+    {
+      "key": "duet_ports",
+      "repository": "CopilotKit/OpenDuet",
+      "commit": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "path": "openbot/toolkit/src/ports.ts",
+      "url": "https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/openbot/toolkit/src/ports.ts",
+      "git_blob_sha1": "b751a62f3050c4245a7319129539cc3a69a3f9a2",
+      "reported_blob_sha1": "b751a62f3050c4245a7319129539cc3a69a3f9a2",
+      "sha256": "bc82b921dcf989f86547815a433b169a03f3c2480601aaf0f0d90e1a0a70d32b",
+      "semantic_read_scope": "full selected file",
+      "scope_limit": "Pinned selected source only; no build/runtime or full-platform audit"
+    },
+    {
+      "key": "duet_barrier",
+      "repository": "CopilotKit/OpenDuet",
+      "commit": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "path": "openbot/agent-computer/src/action-barrier.ts",
+      "url": "https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/openbot/agent-computer/src/action-barrier.ts",
+      "git_blob_sha1": "15ec6420080a9960783f59951f0929530e6ffc75",
+      "reported_blob_sha1": "15ec6420080a9960783f59951f0929530e6ffc75",
+      "sha256": "6197e583e8fedde3c289e931e9e0433b2db1aa71147f4a23bfdc1d84bad54a52",
+      "semantic_read_scope": "full selected file",
+      "scope_limit": "Pinned selected source only; no build/runtime or full-platform audit"
+    },
+    {
+      "key": "duet_auth",
+      "repository": "CopilotKit/OpenDuet",
+      "commit": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "path": "openbot/agent-computer/src/authorisation.ts",
+      "url": "https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/openbot/agent-computer/src/authorisation.ts",
+      "git_blob_sha1": "ddf51b0477a9ad4d4832e113135b54bc677aad57",
+      "reported_blob_sha1": "ddf51b0477a9ad4d4832e113135b54bc677aad57",
+      "sha256": "9e7ad34eb5e2817624cf0c25898a9ff8d9f54b8837aebafe66ccd5b0db401a7b",
+      "semantic_read_scope": "full selected file",
+      "scope_limit": "Pinned selected source only; no build/runtime or full-platform audit"
+    },
+    {
+      "key": "openbot_barrier",
+      "repository": "CopilotKit/OpenBot",
+      "commit": "b6932d31a8d6e7896c15139dfc27a6c6911deb27",
+      "path": "agent-computer/src/action-barrier.ts",
+      "url": "https://github.com/CopilotKit/OpenBot/blob/b6932d31a8d6e7896c15139dfc27a6c6911deb27/agent-computer/src/action-barrier.ts",
+      "git_blob_sha1": "15ec6420080a9960783f59951f0929530e6ffc75",
+      "reported_blob_sha1": "15ec6420080a9960783f59951f0929530e6ffc75",
+      "sha256": "6197e583e8fedde3c289e931e9e0433b2db1aa71147f4a23bfdc1d84bad54a52",
+      "semantic_read_scope": "full selected file",
+      "scope_limit": "Pinned selected source only; no build/runtime or full-platform audit"
+    },
+    {
+      "key": "openbot_auth",
+      "repository": "CopilotKit/OpenBot",
+      "commit": "b6932d31a8d6e7896c15139dfc27a6c6911deb27",
+      "path": "agent-computer/src/authorisation.ts",
+      "url": "https://github.com/CopilotKit/OpenBot/blob/b6932d31a8d6e7896c15139dfc27a6c6911deb27/agent-computer/src/authorisation.ts",
+      "git_blob_sha1": "f0dfbbec17fc37876410d6f51843f6bcb6dac81b",
+      "reported_blob_sha1": "f0dfbbec17fc37876410d6f51843f6bcb6dac81b",
+      "sha256": "2aa058f653a98ba002dc6233cffc29c68b1c0a90009ddb5114622e3105d08334",
+      "semantic_read_scope": "full selected file",
+      "scope_limit": "Pinned selected source only; no build/runtime or full-platform audit"
+    },
+    {
+      "key": "duet_queue",
+      "repository": "CopilotKit/OpenDuet",
+      "commit": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "path": "openbot/server/src/work/queue.ts",
+      "url": "https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/openbot/server/src/work/queue.ts",
+      "git_blob_sha1": "e6325b521be0b457ae1784c639ccae099857da0e",
+      "reported_blob_sha1": "e6325b521be0b457ae1784c639ccae099857da0e",
+      "sha256": "6754decb1710060ea65003686d3f2bac56694c799d838c2f8c1b8cf089dac50a",
+      "semantic_read_scope": [
+        [
+          1,
+          17
+        ],
+        [
+          97,
+          174
+        ],
+        [
+          199,
+          224
+        ],
+        [
+          280,
+          324
+        ],
+        [
+          357,
+          448
+        ]
+      ],
+      "scope_limit": "Pinned selected source only; no build/runtime or full-platform audit"
+    },
+    {
+      "key": "duet_headless",
+      "repository": "CopilotKit/OpenDuet",
+      "commit": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "path": "openbot/toolkit/src/headless-tools.ts",
+      "url": "https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/openbot/toolkit/src/headless-tools.ts",
+      "git_blob_sha1": "58958a2f92c18cc19cb355de5efa89c5c2ea1b74",
+      "reported_blob_sha1": "58958a2f92c18cc19cb355de5efa89c5c2ea1b74",
+      "sha256": "2bfdfdf9b5d02d54a42b9bb6f2f99e24ac96512feb1b8c0abdbc18723b7c57bf",
+      "semantic_read_scope": [
+        [
+          1,
+          60
+        ],
+        [
+          240,
+          326
+        ]
+      ],
+      "scope_limit": "Pinned selected source only; no build/runtime or full-platform audit"
+    },
+    {
+      "key": "duet_approvals",
+      "repository": "CopilotKit/OpenDuet",
+      "commit": "f52288fff5ccdbd3de428d573d9f026fce5ff480",
+      "path": "openbot/server/src/approvals/service.ts",
+      "url": "https://github.com/CopilotKit/OpenDuet/blob/f52288fff5ccdbd3de428d573d9f026fce5ff480/openbot/server/src/approvals/service.ts",
+      "git_blob_sha1": "807e619a30395c7cffbeef3a605c584ab8fc0318",
+      "reported_blob_sha1": "807e619a30395c7cffbeef3a605c584ab8fc0318",
+      "sha256": "7311cae60355efbc38f6ad2be6f7102b5049ec1020db9e176a274928b474094f",
+      "semantic_read_scope": [
+        [
+          105,
+          152
+        ],
+        [
+          279,
+          308
+        ],
+        [
+          414,
+          438
+        ],
+        [
+          480,
+          514
+        ],
+        [
+          664,
+          760
+        ]
+      ],
+      "scope_limit": "Pinned selected source only; no build/runtime or full-platform audit"
+    }
+  ],
+  "source_inspections": [
+    {
+      "native_task": "technical_state_inspection",
+      "fork_turns": "none",
+      "kind": "completed_read_only_source_inspection_not_Goldfish_review",
+      "report_path": "spec/egm/persistent-personal-agent/drafting/source_inspections/state_inspection.md",
+      "report_sha256": "ca532f427173fca7b2397bd71d77f6d40201a226d34914f96043aa2140ec7356",
+      "source_report_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-egm-technical-ad9mkgk7\\state_inspection_report.md",
+      "delivery_only_followup": true,
+      "scope": "Static investigation; no application execution, architecture selection or owner-approval delegation"
+    },
+    {
+      "native_task": "technical_execution_inspection",
+      "fork_turns": "none",
+      "kind": "completed_read_only_source_inspection_not_Goldfish_review",
+      "report_path": "spec/egm/persistent-personal-agent/drafting/source_inspections/execution_inspection.md",
+      "report_sha256": "63a7e393d6fda9dd5ad97b0f4066f6f533e6b7addf6c4b827277838ecb0b4b2a",
+      "source_report_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-egm-technical-ad9mkgk7\\execution_inspection_report.md",
+      "delivery_only_followup": false,
+      "scope": "Static investigation; no application execution, architecture selection or owner-approval delegation"
+    }
+  ],
+  "abstract_design_validation": {
+    "script_path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-egm-technical-ad9mkgk7\\analyze_dispatch_traces.py",
+    "script_sha256": "fd50b8389a97ea6d0afcbb4601a9c768edaaa2de5e96261431c897d06eb50be7",
+    "result_sha256": "d50511b5b294482c856a274c80fda270b9b61f82dedf94107f2883f4c04de0c3",
+    "result": {
+      "checked_at": "2026-11-03T18:08:03.245535+00:00",
+      "scope": "Finite abstract trace analysis of one worker and one cancellation. Not an implementation model or runtime acceptance test.",
+      "assumptions": [
+        "Worker read precedes handoff and provider application. Cancellation may occur at any of four positions.",
+        "Current-authority handoff and cancellation are serialized at one enforceable boundary in the guarded variant.",
+        "Provider may apply a legitimately handed-off action after cancellation; there is no remote rollback assumption."
+      ],
+      "traces_per_variant": 4,
+      "cached_check_counterexamples": [
+        {
+          "order": [
+            "read",
+            "cancel",
+            "handoff",
+            "apply"
+          ],
+          "handoff": true,
+          "applied": true,
+          "stale_new_handoff": true,
+          "legitimate_handoff_applied_after_cancel": false
+        }
+      ],
+      "guarded_handoff_counterexamples": [],
+      "guarded_late_remote_completions": [
+        {
+          "order": [
+            "read",
+            "handoff",
+            "cancel",
+            "apply"
+          ],
+          "handoff": true,
+          "applied": true,
+          "stale_new_handoff": false,
+          "legitimate_handoff_applied_after_cancel": true
+        }
+      ],
+      "fresh_action_idempotency_limit": "A fresh different action has no prior provider idempotency receipt; therefore the cached-check counterexample is not removed by duplicate suppression.",
+      "limits": [
+        "Only these four serial interleavings and explicit assumptions are checked. No lease-clock, network, multi-worker, storage or provider implementation is validated.",
+        "A concrete adapter must demonstrate the assumed atomic handoff boundary; this analysis cannot qualify it.",
+        "No A-G, U2 or historical GF obligation is passed or closed."
+      ]
+    }
+  },
+  "new_markdown_versions": [
+    {
+      "path": "spec/egm/design_draft.md",
+      "sha256": "8e583d35c0f7552a8ca685a43fcf0ac43dcbc225de1e250891dad3cf640a9644"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/technical_evidence.md",
+      "sha256": "33d87e57954cc632d95d6ce6c191e8ef8494c57db8b695e21e30050b972a092e"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/source_inspections/state_inspection.md",
+      "sha256": "ca532f427173fca7b2397bd71d77f6d40201a226d34914f96043aa2140ec7356"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/drafting/source_inspections/execution_inspection.md",
+      "sha256": "63a7e393d6fda9dd5ad97b0f4066f6f533e6b7addf6c4b827277838ecb0b4b2a"
+    }
+  ],
+  "git": {
+    "DeepTutor": {
+      "head": "7addfd359c540fe82609612c9ca025414ced974a",
+      "branch": "openui",
+      "status": " M spec/egm/research/generative-ui-2026-11-03/concept-refinement-1/concepts_brief.md\n?? azure-openai-setup.json\n?? docs-for-user/FREE_TIER_DEPLOYMENT.md\n?? spec/egm/generative-ui-technical/alternatives-approval-receipt.json\n?? spec/egm/generative-ui-technical/alternatives-approval-verification.json\n?? spec/egm/generative-ui-technical/alternatives-owner-approval.md\n?? spec/egm/generative-ui-technical/alternatives-receipt.json\n?? spec/egm/generative-ui-technical/alternatives-verification.json\n?? spec/egm/generative-ui-technical/approval-boundary-receipt.json\n?? spec/egm/generative-ui-technical/approval-verification.json\n?? spec/egm/generative-ui-technical/design_draft.md\n?? spec/egm/generative-ui-technical/drafting-receipt.json\n?? spec/egm/generative-ui-technical/overview-verification.json\n?? spec/egm/generative-ui-technical/technical-plan-owner-approval.md\n?? spec/egm/generative-ui-technical/technical-plan-receipt.json\n?? spec/egm/generative-ui-technical/technical-plan-verification.json\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/evidence-and-decisions.md\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/paper-walkthrough.md\n?? spec/egm/research/generative-ui-2026-11-03/architecture-walkthrough-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/owner-alignment-1/decision-and-handoff.md\n?? spec/egm/research/generative-ui-2026-11-03/owner-alignment-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/owner-decision-1/decision-brief.md\n?? spec/egm/research/generative-ui-2026-11-03/owner-decision-1/verification-results.json\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/baseline-assessment.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/learning-evidence.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/recommendation.md\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/repository-evidence.txt\n?? spec/egm/research/generative-ui-2026-11-03/recursion-validation-1/verification-results.json\n?? the-inevitable-vision-capabilities/REFERENCE_REPOSITORY_ADAPTATION_PLAN.md\n?? the-inevitable-vision-capabilities/archaeology/Deepseek-Harness.md\n?? the-inevitable-vision-capabilities/archaeology/Eve.md\n?? the-inevitable-vision-capabilities/archaeology/Hermes-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/OpenHands.md\n?? the-inevitable-vision-capabilities/archaeology/Opencode.md\n?? the-inevitable-vision-capabilities/archaeology/Prime-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SWE-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SYNTHESIS.md\n",
+      "index_sha256": "a4df8270682ada63eb4f35a0df50fe6ba442bb31056e9b6f98892d06b7f0e58a",
+      "diff_sha256": "f016b9d30dec620cd9432480b0a04ab9778eed0a1320e5b983aabffc1dc61c59",
+      "cached_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "DeepTutor-work": {
+      "head": "4c1365183339dc8c0ceaa8434ab239abeb613d90",
+      "branch": "work",
+      "status": " M spec/egm/design_draft.md\n?? spec/egm/persistent-personal-agent/drafting/source_inspections/execution_inspection.md\n?? spec/egm/persistent-personal-agent/drafting/source_inspections/state_inspection.md\n?? spec/egm/persistent-personal-agent/drafting/technical_evidence.md\n?? spec/egm/persistent-personal-agent/drafting/technical_validation.json\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "index_sha256": "5b20d7aa1f03f3611e99c8195f17d3cfa17f47f1b0f5f990742928f72cf0a857",
+      "diff_sha256": "9c3b699f566bd2fabf135b7dd67cfa6b723247fd0a1dbd631b76bfc1fc076d6f",
+      "cached_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "original_checkout_observations": {
+    "head_unchanged": true,
+    "index_unchanged": true,
+    "tracked_diff_unchanged": true,
+    "new_status_rows": [],
+    "scope": "Only read operations target original checkout; concurrent differences, if any, are recorded and not overwritten."
+  },
+  "workflow": {
+    "skill": "egm-draft",
+    "step2_overview_goals": "owner_approved_at_4c1365183",
+    "step3_technical_plan": "written_owner_section_review_pending",
+    "architecture_winner": null,
+    "canonical_store_selected": false,
+    "complete_design_approved": false,
+    "later_sections_advanced": false
+  },
+  "not_run": [
+    "application implementation/imports/tests/builds",
+    "U2/LOCAL-W or A-G runtime acceptance",
+    "live provider/computer/service qualification",
+    "new independent Goldfish design review",
+    "deployment"
+  ],
+  "historical_gf_findings_closed": false,
+  "owner_architecture_decisions_made": false,
+  "approval_needed": "Technical Plan section review; unresolved architecture choices retain their later owner gates.",
+  "verification_script": {
+    "path": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-egm-technical-ad9mkgk7\\verify_technical.py",
+    "sha256": "a7e14d1c196f982c35b3926140706c7059c1365668c670fd9ffb84154f47e63c"
+  },
+  "checkpoint_scope": "Pre-staging/pre-commit snapshot; a normal documentation checkpoint is verified separately."
+}

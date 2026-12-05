@@ -15,8 +15,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import CourseClassroomPanel from "@/components/courses/CourseClassroomPanel";
 import CourseConventions from "@/components/courses/CourseConventions";
 import CourseDialog from "@/components/courses/CourseDialog";
+import CourseFeedPanel from "@/components/courses/CourseFeedPanel";
 import CourseNextStep from "@/components/courses/CourseNextStep";
 import CourseProgress from "@/components/courses/CourseProgress";
 import CourseResources from "@/components/courses/CourseResources";
@@ -322,6 +324,9 @@ export default function CourseDetailPage() {
       <p className="-mt-3 mb-6 text-[11px] text-[var(--muted-foreground)]">
         {t("{{count}} active conversations", { count: rootCount })}
       </p>
+
+      {course.status === "active" && <CourseClassroomPanel key={"classroom-" + course.id} courseId={course.id} />}
+      {course.status === "active" && <CourseFeedPanel key={course.id} courseId={course.id} />}
 
       <div className="mt-4">
         <CourseNextStep state={state} courseId={courseId} />

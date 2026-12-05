@@ -1,0 +1,852 @@
+{
+ "scope": "N4 fake-provider vertical slice under selected S4-D1-D3; independently reviewed revision2; additive implementation amendments retain all owner policy choices",
+ "source_baseline": "a4b251ec219007761625c95c3637a6c02c01b559",
+ "files": [
+  {
+   "id": "J001",
+   "action": "create",
+   "path": "deeptutor/services/responsibility/effects_models.py",
+   "task": "T1",
+   "rationale": "Strict/pure/config/schema/canonical effect rows and combined N3/N4 accounting in the existing owner transaction"
+  },
+  {
+   "id": "J002",
+   "action": "create",
+   "path": "deeptutor/services/responsibility/effects.py",
+   "task": "T1",
+   "rationale": "Strict/pure/config/schema/canonical effect rows and combined N3/N4 accounting in the existing owner transaction"
+  },
+  {
+   "id": "J003",
+   "action": "create",
+   "path": "deeptutor/services/responsibility/effects_config.py",
+   "task": "T1",
+   "rationale": "Strict/pure/config/schema/canonical effect rows and combined N3/N4 accounting in the existing owner transaction"
+  },
+  {
+   "id": "J004",
+   "action": "create",
+   "path": "deeptutor/services/responsibility/effects_schema.py",
+   "task": "T1",
+   "rationale": "Strict/pure/config/schema/canonical effect rows and combined N3/N4 accounting in the existing owner transaction"
+  },
+  {
+   "id": "J005",
+   "action": "create",
+   "path": "deeptutor/services/responsibility/effects_store.py",
+   "task": "T1",
+   "rationale": "Strict/pure/config/schema/canonical effect rows and combined N3/N4 accounting in the existing owner transaction"
+  },
+  {
+   "id": "J006",
+   "action": "create",
+   "path": "deeptutor/services/responsibility/effects_accounting.py",
+   "task": "T1",
+   "rationale": "Strict/pure/config/schema/canonical effect rows and combined N3/N4 accounting in the existing owner transaction"
+  },
+  {
+   "id": "J007",
+   "action": "modify",
+   "path": "deeptutor/services/responsibility/ledger.py",
+   "task": "T1",
+   "rationale": "Level4 registry/binding/delegation and combined planning/discovery/control integration; preserve levels1-3 hashes"
+  },
+  {
+   "id": "J008",
+   "action": "modify",
+   "path": "deeptutor/services/responsibility/owner.py",
+   "task": "T1",
+   "rationale": "Level4 registry/binding/delegation and combined planning/discovery/control integration; preserve levels1-3 hashes"
+  },
+  {
+   "id": "J009",
+   "action": "modify",
+   "path": "tests/responsibility/test_accounting_ledger.py",
+   "task": "T1",
+   "rationale": "Level4 registry/binding/delegation and combined planning/discovery/control integration; preserve levels1-3 hashes"
+  },
+  {
+   "id": "J010",
+   "action": "create",
+   "path": "tests/responsibility/test_effects_domain.py",
+   "task": "T1",
+   "rationale": "Canonical/evidence/combined-budget and schema/fault/tamper regressions"
+  },
+  {
+   "id": "J011",
+   "action": "create",
+   "path": "tests/responsibility/test_effects_ledger.py",
+   "task": "T1",
+   "rationale": "Canonical/evidence/combined-budget and schema/fault/tamper regressions"
+  },
+  {
+   "id": "J012",
+   "action": "create",
+   "path": "deeptutor/services/responsibility/effects_owner.py",
+   "task": "T2",
+   "rationale": "Original session witnesses, guarded actual acceptance, nonblocking completion, atomic receiver and original evidence/recovery"
+  },
+  {
+   "id": "J013",
+   "action": "create",
+   "path": "deeptutor/services/responsibility/effects_dispatcher.py",
+   "task": "T2",
+   "rationale": "Original session witnesses, guarded actual acceptance, nonblocking completion, atomic receiver and original evidence/recovery"
+  },
+  {
+   "id": "J014",
+   "action": "create",
+   "path": "deeptutor/services/responsibility/fake_effect_receiver.py",
+   "task": "T2",
+   "rationale": "Original session witnesses, guarded actual acceptance, nonblocking completion, atomic receiver and original evidence/recovery"
+  },
+  {
+   "id": "J015",
+   "action": "create",
+   "path": "tests/responsibility/test_effects_owner.py",
+   "task": "T2",
+   "rationale": "Original session witnesses, guarded actual acceptance, nonblocking completion, atomic receiver and original evidence/recovery"
+  },
+  {
+   "id": "J016",
+   "action": "create",
+   "path": "tests/responsibility/test_fake_effect_receiver.py",
+   "task": "T2",
+   "rationale": "Original session witnesses, guarded actual acceptance, nonblocking completion, atomic receiver and original evidence/recovery"
+  },
+  {
+   "id": "J017",
+   "action": "create",
+   "path": "deeptutor/workers/effects_wire.py",
+   "task": "T3",
+   "rationale": "Closed separately signed preparation worker; no approval/provider/native/storage authority; preserve old namespace"
+  },
+  {
+   "id": "J018",
+   "action": "create",
+   "path": "deeptutor/workers/synthetic_effect_preparer/__init__.py",
+   "task": "T3",
+   "rationale": "Closed separately signed preparation worker; no approval/provider/native/storage authority; preserve old namespace"
+  },
+  {
+   "id": "J019",
+   "action": "create",
+   "path": "deeptutor/workers/synthetic_effect_preparer/__main__.py",
+   "task": "T3",
+   "rationale": "Closed separately signed preparation worker; no approval/provider/native/storage authority; preserve old namespace"
+  },
+  {
+   "id": "J020",
+   "action": "create",
+   "path": "deeptutor/workers/synthetic_effect_preparer/client.py",
+   "task": "T3",
+   "rationale": "Closed separately signed preparation worker; no approval/provider/native/storage authority; preserve old namespace"
+  },
+  {
+   "id": "J021",
+   "action": "create",
+   "path": "deeptutor/workers/synthetic_effect_preparer/prepare.py",
+   "task": "T3",
+   "rationale": "Closed separately signed preparation worker; no approval/provider/native/storage authority; preserve old namespace"
+  },
+  {
+   "id": "J022",
+   "action": "create",
+   "path": "deeptutor/workers/synthetic_effect_preparer/run.py",
+   "task": "T3",
+   "rationale": "Closed separately signed preparation worker; no approval/provider/native/storage authority; preserve old namespace"
+  },
+  {
+   "id": "J023",
+   "action": "create",
+   "path": "tests/responsibility/test_effects_worker.py",
+   "task": "T3",
+   "rationale": "Closed separately signed preparation worker; no approval/provider/native/storage authority; preserve old namespace"
+  },
+  {
+   "id": "J024",
+   "action": "modify",
+   "path": "deeptutor/api/responsibility_worker_listener.py",
+   "task": "T3",
+   "rationale": "Sibling effect-preparation handler using current worker authentication/session/sequence and level4 gate"
+  },
+  {
+   "id": "J025",
+   "action": "create",
+   "path": "deeptutor/api/routers/responsibility_effects.py",
+   "task": "T4",
+   "rationale": "Scoped native exact-action HTTP presentation/command/original-result surface and explicit public schemas"
+  },
+  {
+   "id": "J026",
+   "action": "create",
+   "path": "deeptutor/api/contracts/effects_protocol.py",
+   "task": "T4",
+   "rationale": "Scoped native exact-action HTTP presentation/command/original-result surface and explicit public schemas"
+  },
+  {
+   "id": "J027",
+   "action": "create",
+   "path": "tests/responsibility/test_effects_http.py",
+   "task": "T4",
+   "rationale": "Scoped native exact-action HTTP presentation/command/original-result surface and explicit public schemas"
+  },
+  {
+   "id": "J028",
+   "action": "modify",
+   "path": "deeptutor/api/main.py",
+   "task": "T4",
+   "rationale": "Mount/export new paths and versioned accounting intentionally; preserve old public behavior and turn-v2 bytes"
+  },
+  {
+   "id": "J029",
+   "action": "modify",
+   "path": "deeptutor/api/contracts/export.py",
+   "task": "T4",
+   "rationale": "Mount/export new paths and versioned accounting intentionally; preserve old public behavior and turn-v2 bytes"
+  },
+  {
+   "id": "J030",
+   "action": "modify",
+   "path": "deeptutor/api/routers/responsibilities.py",
+   "task": "T4",
+   "rationale": "Mount/export new paths and versioned accounting intentionally; preserve old public behavior and turn-v2 bytes"
+  },
+  {
+   "id": "J031",
+   "action": "modify",
+   "path": "web/contracts/schema/openapi.json",
+   "task": "T4",
+   "rationale": "Mount/export new paths and versioned accounting intentionally; preserve old public behavior and turn-v2 bytes"
+  },
+  {
+   "id": "J032",
+   "action": "modify",
+   "path": "web/contracts/generated/api.ts",
+   "task": "T4",
+   "rationale": "Mount/export new paths and versioned accounting intentionally; preserve old public behavior and turn-v2 bytes"
+  },
+  {
+   "id": "J033",
+   "action": "modify",
+   "path": "tests/responsibility/test_integration.py",
+   "task": "T4",
+   "rationale": "Mount/export new paths and versioned accounting intentionally; preserve old public behavior and turn-v2 bytes"
+  },
+  {
+   "id": "J034",
+   "action": "modify",
+   "path": "tests/responsibility/test_handoff_compat.py",
+   "task": "T4",
+   "rationale": "Mount/export new paths and versioned accounting intentionally; preserve old public behavior and turn-v2 bytes"
+  },
+  {
+   "id": "J035",
+   "action": "modify",
+   "path": "tests/api/test_canonical_route_surface.py",
+   "task": "T4",
+   "rationale": "Mount/export new paths and versioned accounting intentionally; preserve old public behavior and turn-v2 bytes"
+  },
+  {
+   "id": "J036",
+   "action": "create",
+   "path": "web/features/responsibilities/EffectsSection.tsx",
+   "task": "T5",
+   "rationale": "Contextual lazy permission/intent/complete action/review/outcome/recovery UI and exact combined-resource presentation"
+  },
+  {
+   "id": "J037",
+   "action": "create",
+   "path": "web/features/responsibilities/EffectRequestForm.tsx",
+   "task": "T5",
+   "rationale": "Contextual lazy permission/intent/complete action/review/outcome/recovery UI and exact combined-resource presentation"
+  },
+  {
+   "id": "J038",
+   "action": "create",
+   "path": "web/features/responsibilities/EffectReview.tsx",
+   "task": "T5",
+   "rationale": "One selected exact-action view combines review and independent outcome/usage/stop evidence"
+  },
+  {
+   "id": "J040",
+   "action": "create",
+   "path": "web/features/responsibilities/effectsApi.ts",
+   "task": "T5",
+   "rationale": "Contextual lazy permission/intent/complete action/review/outcome/recovery UI and exact combined-resource presentation"
+  },
+  {
+   "id": "J041",
+   "action": "create",
+   "path": "web/features/responsibilities/effectsModel.ts",
+   "task": "T5",
+   "rationale": "Contextual lazy permission/intent/complete action/review/outcome/recovery UI and exact combined-resource presentation"
+  },
+  {
+   "id": "J042",
+   "action": "create",
+   "path": "web/features/responsibilities/effectsStrings.ts",
+   "task": "T5",
+   "rationale": "Contextual lazy permission/intent/complete action/review/outcome/recovery UI and exact combined-resource presentation"
+  },
+  {
+   "id": "J043",
+   "action": "create",
+   "path": "web/features/responsibilities/useEffects.ts",
+   "task": "T5",
+   "rationale": "Contextual lazy permission/intent/complete action/review/outcome/recovery UI and exact combined-resource presentation"
+  },
+  {
+   "id": "J044",
+   "action": "create",
+   "path": "web/features/responsibilities/combinedAccountingModel.ts",
+   "task": "T5",
+   "rationale": "Strict separate version1.1 exact-decimal accounting parser; old1.0 validator unchanged"
+  },
+  {
+   "id": "J045",
+   "action": "create",
+   "path": "web/features/responsibilities/CombinedAccountingSection.tsx",
+   "task": "T5",
+   "rationale": "Contextual lazy permission/intent/complete action/review/outcome/recovery UI and exact combined-resource presentation"
+  },
+  {
+   "id": "J046",
+   "action": "modify",
+   "path": "web/features/responsibilities/ResponsibilitiesPage.tsx",
+   "task": "T5",
+   "rationale": "Selected detail mount/versioned resource read, preserve old v1.0 model/results and lazy root boundaries"
+  },
+  {
+   "id": "J047",
+   "action": "modify",
+   "path": "web/features/responsibilities/AccountingSection.tsx",
+   "task": "T5",
+   "rationale": "Selected detail mount/versioned resource read, preserve old v1.0 model/results and lazy root boundaries"
+  },
+  {
+   "id": "J048",
+   "action": "modify",
+   "path": "web/features/responsibilities/accountingApi.ts",
+   "task": "T5",
+   "rationale": "Selected detail mount/versioned resource read, preserve old v1.0 model/results and lazy root boundaries"
+  },
+  {
+   "id": "J050",
+   "action": "modify",
+   "path": "web/features/responsibilities/useAccounting.ts",
+   "task": "T5",
+   "rationale": "Selected detail mount/versioned resource read, preserve old v1.0 model/results and lazy root boundaries"
+  },
+  {
+   "id": "J051",
+   "action": "create",
+   "path": "web/locales/en/effects.json",
+   "task": "T5",
+   "rationale": "Six equal lazy effect locale bundles, no strings in global app catalog"
+  },
+  {
+   "id": "J052",
+   "action": "create",
+   "path": "web/locales/zh/effects.json",
+   "task": "T5",
+   "rationale": "Six equal lazy effect locale bundles, no strings in global app catalog"
+  },
+  {
+   "id": "J053",
+   "action": "create",
+   "path": "web/locales/de/effects.json",
+   "task": "T5",
+   "rationale": "Six equal lazy effect locale bundles, no strings in global app catalog"
+  },
+  {
+   "id": "J054",
+   "action": "create",
+   "path": "web/locales/pl/effects.json",
+   "task": "T5",
+   "rationale": "Six equal lazy effect locale bundles, no strings in global app catalog"
+  },
+  {
+   "id": "J055",
+   "action": "create",
+   "path": "web/locales/fr/effects.json",
+   "task": "T5",
+   "rationale": "Six equal lazy effect locale bundles, no strings in global app catalog"
+  },
+  {
+   "id": "J056",
+   "action": "create",
+   "path": "web/locales/uk/effects.json",
+   "task": "T5",
+   "rationale": "Six equal lazy effect locale bundles, no strings in global app catalog"
+  },
+  {
+   "id": "J057",
+   "action": "modify",
+   "path": "web/locales/en/accounting.json",
+   "task": "T5",
+   "rationale": "Coverage/attribution/recovery-remaining copy for versioned combined accounting, preserve old wording where unchanged"
+  },
+  {
+   "id": "J058",
+   "action": "modify",
+   "path": "web/locales/zh/accounting.json",
+   "task": "T5",
+   "rationale": "Coverage/attribution/recovery-remaining copy for versioned combined accounting, preserve old wording where unchanged"
+  },
+  {
+   "id": "J059",
+   "action": "modify",
+   "path": "web/locales/de/accounting.json",
+   "task": "T5",
+   "rationale": "Coverage/attribution/recovery-remaining copy for versioned combined accounting, preserve old wording where unchanged"
+  },
+  {
+   "id": "J060",
+   "action": "modify",
+   "path": "web/locales/pl/accounting.json",
+   "task": "T5",
+   "rationale": "Coverage/attribution/recovery-remaining copy for versioned combined accounting, preserve old wording where unchanged"
+  },
+  {
+   "id": "J061",
+   "action": "modify",
+   "path": "web/locales/fr/accounting.json",
+   "task": "T5",
+   "rationale": "Coverage/attribution/recovery-remaining copy for versioned combined accounting, preserve old wording where unchanged"
+  },
+  {
+   "id": "J062",
+   "action": "modify",
+   "path": "web/locales/uk/accounting.json",
+   "task": "T5",
+   "rationale": "Coverage/attribution/recovery-remaining copy for versioned combined accounting, preserve old wording where unchanged"
+  },
+  {
+   "id": "J063",
+   "action": "modify",
+   "path": "web/scripts/i18n_parity.mjs",
+   "task": "T5",
+   "rationale": "Effect lazy bundle, selected desktop/Pixel7 projects, controlled external-home fixture and independently reported effect phases"
+  },
+  {
+   "id": "J064",
+   "action": "modify",
+   "path": "web/scripts/i18n_audit.mjs",
+   "task": "T5",
+   "rationale": "Effect lazy bundle, selected desktop/Pixel7 projects, controlled external-home fixture and independently reported effect phases"
+  },
+  {
+   "id": "J065",
+   "action": "modify",
+   "path": "web/playwright.config.ts",
+   "task": "T5",
+   "rationale": "Effect lazy bundle, selected desktop/Pixel7 projects, controlled external-home fixture and independently reported effect phases"
+  },
+  {
+   "id": "J066",
+   "action": "modify",
+   "path": "tests/responsibility/conftest.py",
+   "task": "T5",
+   "rationale": "Effect lazy bundle, selected desktop/Pixel7 projects, controlled external-home fixture and independently reported effect phases"
+  },
+  {
+   "id": "J067",
+   "action": "modify",
+   "path": "tests/responsibility/evaluation_app.py",
+   "task": "T5",
+   "rationale": "Effect lazy bundle, selected desktop/Pixel7 projects, controlled external-home fixture and independently reported effect phases"
+  },
+  {
+   "id": "J068",
+   "action": "modify",
+   "path": "scripts/verify_responsibility_slice.py",
+   "task": "T5",
+   "rationale": "Effect lazy bundle, selected desktop/Pixel7 projects, controlled external-home fixture and independently reported effect phases"
+  },
+  {
+   "id": "J069",
+   "action": "create",
+   "path": "tests/responsibility/effects_worker_fixture.py",
+   "task": "T5",
+   "rationale": "Windows-native owned-process/crash/fence evidence and exact contextual UI/browser tests"
+  },
+  {
+   "id": "J070",
+   "action": "create",
+   "path": "tests/responsibility/test_effects_process.py",
+   "task": "T5",
+   "rationale": "Windows-native owned-process/crash/fence evidence and exact contextual UI/browser tests"
+  },
+  {
+   "id": "J071",
+   "action": "create",
+   "path": "web/tests/responsibility-effects-model.spec.ts",
+   "task": "T5",
+   "rationale": "Vitest strict effect/combined parser tests including original recovery/advanced permission inspection"
+  },
+  {
+   "id": "J072",
+   "action": "create",
+   "path": "web/tests/responsibility-combined-accounting.spec.tsx",
+   "task": "T5",
+   "rationale": "Rendered exact combined accounting with v1.0 regression"
+  },
+  {
+   "id": "J073",
+   "action": "create",
+   "path": "web/tests/responsibility-effects-section.spec.tsx",
+   "task": "T5",
+   "rationale": "Rendered contextual request/review/outcome/original recovery flow"
+  },
+  {
+   "id": "J074",
+   "action": "create",
+   "path": "web/tests/e2e/responsibility-effects.audit.ts",
+   "task": "T5",
+   "rationale": "Windows-native owned-process/crash/fence evidence and exact contextual UI/browser tests"
+  },
+  {
+   "id": "J075",
+   "action": "create",
+   "path": "scripts/smoke_effects_azure.py",
+   "task": "T6",
+   "rationale": "Manual owner-authorized one-request synthetic Azure diagnostic after implementation; never a product provider or automatic suite dependency"
+  },
+  {
+   "id": "J076",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_investigation_2026-11-16.md",
+   "task": "T6",
+   "rationale": "Durable evidence/selected policy/reviewed design/exact plan/ownership/results; no duplicate approval claim"
+  },
+  {
+   "id": "J077",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_owner_decisions_2026-11-16.md",
+   "task": "T6",
+   "rationale": "Durable evidence/selected policy/reviewed design/exact plan/ownership/results; no duplicate approval claim"
+  },
+  {
+   "id": "J078",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_effects_design_2026-11-16.md",
+   "task": "T6",
+   "rationale": "Durable evidence/selected policy/reviewed design/exact plan/ownership/results; no duplicate approval claim"
+  },
+  {
+   "id": "J079",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_effects_plan_2026-11-16.md",
+   "task": "T6",
+   "rationale": "Durable evidence/selected policy/reviewed design/exact plan/ownership/results; no duplicate approval claim"
+  },
+  {
+   "id": "J080",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_file_inventory.json",
+   "task": "T6",
+   "rationale": "Durable evidence/selected policy/reviewed design/exact plan/ownership/results; no duplicate approval claim"
+  },
+  {
+   "id": "J081",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_results.md",
+   "task": "T6",
+   "rationale": "Durable evidence/selected policy/reviewed design/exact plan/ownership/results; no duplicate approval claim"
+  },
+  {
+   "id": "J082",
+   "action": "modify",
+   "path": "spec/backend/services/responsibility.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J083",
+   "action": "modify",
+   "path": "spec/backend/services/index-c.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J084",
+   "action": "modify",
+   "path": "spec/backend/api-responsibilities.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J085",
+   "action": "modify",
+   "path": "spec/backend/api-index.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J086",
+   "action": "modify",
+   "path": "spec/backend/api-contracts.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J087",
+   "action": "modify",
+   "path": "spec/backend/core-workers.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J088",
+   "action": "modify",
+   "path": "spec/web/features-responsibilities.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J089",
+   "action": "modify",
+   "path": "spec/web/contracts.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J090",
+   "action": "modify",
+   "path": "spec/web/tests.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J091",
+   "action": "modify",
+   "path": "spec/web/tooling.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J092",
+   "action": "modify",
+   "path": "spec/web/i18n-locales.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J093",
+   "action": "modify",
+   "path": "spec/tests/backend-tests.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J094",
+   "action": "modify",
+   "path": "spec/FILE_MANIFEST.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J095",
+   "action": "modify",
+   "path": "spec/README.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J096",
+   "action": "modify",
+   "path": "docs-for-user/responsibility-lifecycle-evaluation.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J097",
+   "action": "modify",
+   "path": "spec/egm/persistent-personal-agent/acceptance_plan.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J098",
+   "action": "modify",
+   "path": "spec/egm/persistent-personal-agent/requirements_traceability.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J099",
+   "action": "modify",
+   "path": "spec/egm/persistent-personal-agent/research/2026-11-15/failure-fixture-catalogue.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J100",
+   "action": "modify",
+   "path": "spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J101",
+   "action": "modify",
+   "path": "spec/egm/persistent-personal-agent/workflow_state.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J102",
+   "action": "modify",
+   "path": "spec/egm/persistent-personal-agent/implementation/SESSION_HANDOFF_2026-11-16.md",
+   "task": "T6",
+   "rationale": "Reconcile actual N4 authority/typed fake behavior/gates/scope and next entry point, preserving historical records"
+  },
+  {
+   "id": "J103",
+   "action": "modify",
+   "path": "deeptutor/services/responsibility/access.py",
+   "task": "T2",
+   "rationale": "Additive opt-in private current_approval authority/expiry port; no token-free fallback"
+  },
+  {
+   "id": "J104",
+   "action": "modify",
+   "path": "deeptutor/app/container.py",
+   "task": "T2",
+   "rationale": "Native current_approval bridge reuses original full current-session validation and trusted expiry facts"
+  },
+  {
+   "id": "J105",
+   "action": "modify",
+   "path": "spec/backend/core-app.md",
+   "task": "T6",
+   "rationale": "Document additive native approval-session authority bridge and unchanged ordinary application behavior"
+  },
+  {
+   "id": "J106",
+   "action": "create",
+   "path": "deeptutor/workers/synthetic_effect_preparer/guard.py",
+   "task": "T3",
+   "rationale": "Explicit owned guard per independent implementation note; preserve cross-worker import boundary"
+  },
+  {
+   "id": "J107",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_design_review_2026-11-16.md",
+   "task": "T6",
+   "rationale": "Durable exact-hash independent design findings, correction/re-review and scope record"
+  },
+  {
+   "id": "J108",
+   "action": "modify",
+   "path": "scripts/check_architecture.py",
+   "task": "T3",
+   "rationale": "Enforce the new effects-wire listener-only reverse-import boundary and preparer self-import boundary without weakening old rules"
+  },
+  {
+   "id": "J109",
+   "action": "modify",
+   "path": "tests/architecture/test_import_boundaries.py",
+   "task": "T3",
+   "rationale": "RED/GREEN fixtures prove both new worker reverse-import boundaries and preserve the old allowlists"
+  },
+  {
+   "id": "J110",
+   "action": "create",
+   "path": "web/features/responsibilities/effectsValidation.ts",
+   "task": "T5",
+   "rationale": "Shared strict local guards used only by the lazy effects readers"
+  },
+  {
+   "id": "J111",
+   "action": "create",
+   "path": "web/features/responsibilities/effectsPending.ts",
+   "task": "T5",
+   "rationale": "Scoped metadata-only original command recovery; no token or action payload persistence"
+  },
+  {
+   "id": "J112",
+   "action": "create",
+   "path": "web/tests/fixtures/responsibility-effects.ts",
+   "task": "T5",
+   "rationale": "Independent effect fixtures for model/rendered tests"
+  },
+  {
+   "id": "J113",
+   "action": "modify",
+   "path": "tests/responsibility/test_http.py",
+   "task": "T4",
+   "rationale": "Mount additive effects router in the existing real-native HTTP test assembly; fixture ownership omission reconciled explicitly"
+  },
+  {
+   "id": "J114",
+   "action": "modify",
+   "path": "deeptutor/services/voice/__init__.py",
+   "task": "T6",
+   "rationale": "Defer concrete voice adapter registry loading until actual speech selection; pure provider config import must not trigger aiohttp Windows subprocess metadata probe"
+  },
+  {
+   "id": "J115",
+   "action": "create",
+   "path": "tests/responsibility/test_effects_import_boundary.py",
+   "task": "T6",
+   "rationale": "Fresh interpreter import guard proves pure config does not load concrete voice adapters/aiohttp or spawn/connect; existing voice/config regressions preserve speech behavior"
+  },
+  {
+   "id": "J116",
+   "action": "modify",
+   "path": "spec/backend/services/voice.md",
+   "task": "T6",
+   "rationale": "Document lazy concrete adapter selection and preserved facade/config behavior; observed Windows import-process correction"
+  },
+  {
+   "id": "J117",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_implementation_review_2026-11-16.md",
+   "task": "T6",
+   "rationale": "Durable independently reviewed final source findings/closures and conditional executable hash evidence"
+  },
+  {
+   "id": "J118",
+   "action": "create",
+   "path": "spec/egm/persistent-personal-agent/implementation/slice_04_verification_manifest_2026-11-16.json",
+   "task": "T6",
+   "rationale": "Final exact source/gate/log/artifact hash identities without secrets or private runtime data"
+  },
+  {
+   "id": "J119",
+   "action": "modify",
+   "path": "tests/responsibility/test_handoff_listener.py",
+   "task": "T3/T6",
+   "rationale": "Deterministic platform-probe refusal and exact socket-rebind regression for the observed Windows listener import/process boundary; path ownership omission reconciled explicitly after the red/green correction"
+  }
+ ],
+ "deletions": [],
+ "runtime_dependency_changes": [],
+ "no_unlisted_implementation_changes": true,
+ "private_evidence_excluded": ".superpowers/",
+ "environment": "Current Windows machine; Linux-only qualification deferred; no live product provider; at-most-one separate authorized Azure diagnostic after implementation",
+ "implementation_amendments": [
+  {
+   "date": "2026-11-16",
+   "scope": "T3",
+   "description": "J108/J109 enforce effects-wire listener-only and preparer self-import boundaries before their checker source edit; no old allowlist relaxation"
+  },
+  {
+   "date": "2026-11-16",
+   "scope": "T5",
+   "description": "Combine planned review/outcome cards in EffectReview; use combinedAccountingModel and Vitest test names; add shared validation, scoped metadata recovery and fixture ownership; old accountingModel remains unchanged. J039/J049 removed as unused planned paths."
+  },
+  {
+   "date": "2026-11-16",
+   "scope": "T6",
+   "description": "Observed browser/native Popen traced non-invasively to pure config importing eager voice adapter registry; defer adapter loading at facade selection, no platform emulation, warmup or oracle filter. Add import isolation proof and preserve existing speech/config tests. T4 HTTP fixture path omission and final review/verification-record ownership are explicit."
+  },
+  {
+   "date": "2026-11-16",
+   "scope": "T3/T6",
+   "description": "Second actual Windows Popen source is Uvicorn pre-bound-sockets startup querying platform.system before worker-count check. Owned responsibility_worker_listener.py starts its strictly single pre-bound socket with the same loaded h11 protocol/server-state/lifespan and asyncio.create_server, preserving bind/shutdown/wire semantics. Existing test_handoff_listener.py gained a deterministic platform-probe refusal regression before the source edit; its separate inventory path entry was omitted then and is reconciled here after red/green verification. No library patch, WMI emulation, warmup or process oracle exemption."
+  }
+ ]
+}

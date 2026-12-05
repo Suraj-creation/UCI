@@ -202,6 +202,9 @@ class TurnRequestPreparer:
             payload = {**payload, "language": get_response_language(default="en")}
         raw_config = dict(payload.get("config", {}) or {})
         linked_task_ids = raw_config.pop("linked_task_ids", None)
+        # Only the Coworker surface may declare itself, and only as "coworker" (OD-7). Anything
+        # else is ignored, and a top-level payload key of the same name is overwritten below.
+        origin_surface = "coworker" if raw_config.pop("origin_surface", None) == "coworker" else ""
         resource_reuse = raw_config.pop("_resource_reuse", None)
         persistent_kbs = raw_config.pop("_persistent_knowledge_bases", None)
         per_turn_auto_route = payload.get("auto_route")
@@ -420,6 +423,7 @@ class TurnRequestPreparer:
             **payload,
             "capability": capability,
             "workspace_mode": workspace_mode,
+            "_origin_surface": origin_surface,
             "course_id": requested_course_id,
             # Rendered here, where the course is already loaded and validated,
             # and carried on the payload so the run phase needs no second read.

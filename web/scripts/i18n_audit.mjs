@@ -60,20 +60,43 @@ const fileFilter =
   fileFilterIdx >= 0 ? String(process.argv[fileFilterIdx + 1] || "").trim() : "";
 const showAll = process.argv.includes("--show-all");
 
-/** Parse literal keys without mistaking comments, escapes or plural keys for gaps. */
-function literalKeys(expression) {
+/**
+ * Parse literal keys without mistaking comments, escapes or plural keys for gaps.
+ * `consts` maps file-level `const NAME = "text"` bindings so `t(PREFIX + "key")` resolves.
+ */
+function literalKeys(expression, consts = new Map()) {
   if (!expression) return [];
   if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) {
     return [expression.text];
   }
+  if (ts.isIdentifier(expression) && consts.has(expression.text)) return [consts.get(expression.text)];
+  if (ts.isParenthesizedExpression(expression)) return literalKeys(expression.expression, consts);
+  if (ts.isBinaryExpression(expression) && expression.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const right = literalKeys(expression.right, consts);
+    return literalKeys(expression.left, consts).flatMap((left) => right.map((tail) => left + tail));
+  }
   if (ts.isConditionalExpression(expression)) {
-    return [...literalKeys(expression.whenTrue), ...literalKeys(expression.whenFalse)];
+    return [...literalKeys(expression.whenTrue, consts), ...literalKeys(expression.whenFalse, consts)];
   }
   return [];
 }
 
+function stringConsts(source) {
+  const consts = new Map();
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue;
+    for (const { name, initializer } of statement.declarationList.declarations) {
+      if (ts.isIdentifier(name) && initializer && (ts.isStringLiteral(initializer) || ts.isNoSubstitutionTemplateLiteral(initializer))) {
+        consts.set(name.text, initializer.text);
+      }
+    }
+  }
+  return consts;
+}
+
 function translationKeys(file, content) {
   const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+  const consts = stringConsts(source);
   const keys = new Set();
   function visit(node) {
     if (ts.isCallExpression(node)) {
@@ -82,7 +105,7 @@ function translationKeys(file, content) {
         (ts.isIdentifier(callee) && callee.text === "t") ||
         (ts.isPropertyAccessExpression(callee) && callee.name.text === "t");
       if (isTranslation) {
-        for (const key of literalKeys(node.arguments[0])) keys.add(key);
+        for (const key of literalKeys(node.arguments[0], consts)) keys.add(key);
       }
     }
     ts.forEachChild(node, visit);
@@ -92,6 +115,8 @@ function translationKeys(file, content) {
 }
 
 const REQUIRED_LOCALES = ["en", "zh", "fr", "de", "uk"];
+// Bundles loaded on demand into the same `app` namespace; their keys count as catalog entries.
+const LAZY_BUNDLES = ["handoff.json", "accounting.json", "effects.json"];
 // French and Ukrainian are deliberately partial. i18next falls back to the
 // English resource per key; these floors make a coverage regression visible.
 const MIN_USED_COVERAGE = new Map([
@@ -144,7 +169,12 @@ function reportUntranslatedKeys() {
       process.exitCode = 1;
       continue;
     }
-    known.set(locale, JSON.parse(fs.readFileSync(file, "utf8")));
+    const entries = JSON.parse(fs.readFileSync(file, "utf8"));
+    for (const bundle of LAZY_BUNDLES) {
+      const lazy = path.join(localeDir, locale, bundle);
+      if (fs.existsSync(lazy)) Object.assign(entries, JSON.parse(fs.readFileSync(lazy, "utf8")));
+    }
+    known.set(locale, entries);
   }
   const english = known.get("en");
   if (!english) return;

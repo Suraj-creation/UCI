@@ -6,7 +6,7 @@ import { MASTERY_HOME, masterySessionRoute as existingMasterySessionRoute, maste
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
@@ -61,6 +61,7 @@ import { NEXT_CTA_LABELS, NEXT_LABELS } from "@/components/space/learning/next-s
 export default function MasteryTopicPage() {
   const params = useParams<{ pathId: string }>();
   const pathId = String(params.pathId || "");
+  const requestedObjective = useSearchParams().get("objective")?.trim() || "";
   const router = useRouter();
   const { t, i18n } = useTranslation();
   const zh = Boolean(i18n.language?.toLowerCase().startsWith("zh"));
@@ -71,6 +72,7 @@ export default function MasteryTopicPage() {
   const [sessionsError, setSessionsError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [handledObjectiveLink, setHandledObjectiveLink] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"reset" | "delete" | null>(
     null,
@@ -85,6 +87,19 @@ export default function MasteryTopicPage() {
   const editorTriggerRef = useRef<HTMLElement | null>(null);
   const confirmTriggerRef = useRef<HTMLElement | null>(null);
   const activity = useMasteryPathActivity(pathId || null);
+  const objectiveLink = requestedObjective && topic?.path_id === pathId
+    ? JSON.stringify([pathId, requestedObjective])
+    : "";
+  const linkedObjective = objectiveLink && topic?.map.modules.some((module) =>
+    module.knowledge_points.some((point) => point.id === requestedObjective),
+  ) ? requestedObjective : null;
+  // Apply a link once, after validating it against this path's loaded map.
+  // Activity refreshes must leave a learner's manual collapse in place.
+  if (objectiveLink !== handledObjectiveLink) {
+    setHandledObjectiveLink(objectiveLink);
+    setSelectedId(linkedObjective);
+    if (linkedObjective) setTopicView("outline");
+  }
 
   const openEditor = (trigger: HTMLButtonElement) => {
     editorTriggerRef.current = trigger;
@@ -320,6 +335,11 @@ export default function MasteryTopicPage() {
     // be three tiny scrollers.
     <main className="mastery-shell flex h-full flex-col overflow-y-auto [scrollbar-gutter:stable]">
       <PageContainer className="flex min-h-0 flex-1 flex-col pb-40 sm:pb-10">
+        {objectiveLink && !linkedObjective && (
+          <p role="status" className="mb-3 text-sm text-muted-foreground">
+            {t("Evidence could not be loaded")}
+          </p>
+        )}
         <div className="flex items-center justify-between gap-3">
           <Link
             href={scopedUrl(MASTERY_HOME)}
@@ -570,6 +590,7 @@ export default function MasteryTopicPage() {
                   topic={topic}
                   revision={Math.max(topic.path_revision, activity.revision)}
                   selectedId={selectedId}
+                  focusObjectiveId={linkedObjective}
                   zh={zh}
                   onSelect={setSelectedId}
                   onOverride={handleOverride}

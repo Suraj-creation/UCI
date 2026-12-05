@@ -56,7 +56,7 @@ This matrix does not claim that the earlier deferred Generative UI proposal's fi
 | --- | --- | --- |
 | `deeptutor/services/config/runtime_settings.py:1548` | Docstring: "all off by default" while `:44-52` defaults all seven to true **[V]** | **Fix in the same change** |
 | `spec/backend/services/config.md:240` | Four flags false; `:23` says all seven true **[V\*]** | **Fix in the same change** |
-| `spec/egm/design_draft.md:700,904,923,942,1370-1372` | "default off" **[V\*]** | Historical record of an earlier design; not edited; the owner is told |
+| `spec/egm/design_draft_slice1.md:700,904,923,942,1370-1372` | "default off" **[V\*]** | Historical record of an earlier design; not edited; the owner is told |
 | `spec/egm/conversational_explainer_i8_results.md:4-5` | Quiet remains off, Interactive hard disabled **[V\*]** | Historical evaluation record; not edited. Code and `learning_mode.py:12-39` enable both **[V\*]** |
 | `spec/web/components-chat-home.md:277`, `spec/web/features-chat.md:440` | Still say default-off **[V\*]** | Updated in the same change as the web spec edits |
 | `docs-for-user/` | No mention found **[V\*]** | None |

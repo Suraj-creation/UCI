@@ -148,3 +148,30 @@ The following are source-configured commands for a separately configured applica
 | web | `npm run audit`, `npm run test:e2e:critical`, `npm run test:e2e:multi-worker` | Playwright projects; reachable configured services required |
 
 The Python API schema exporter is intentionally absent from the executed checks: rendering imports the effectful API module even with --check. Inspecting source/AST and saved schema files avoids that initialization. The preparation [plan](EGM_PREPARATION.md), [scope snapshot](EGM_PACKAGE_SCOPE.md) and [baseline audit](EGM_EXISTING_AUDIT.md) remain available as historical inputs; current contracts and verification reports describe the completed execution snapshot.
+
+
+## Slice 1 implementation delta — 2026-11-12
+
+The preceding source snapshot and historical claims remain unchanged. This dated addition describes the reviewed tracking slice; final whole-slice review is pending.
+
+Slice 1 now has owning [lifecycle service](backend/services/responsibility.md), [v1 HTTP/SSE](backend/api-responsibilities.md) and [browser feature](web/features-responsibilities.md) contracts. [Evaluation instructions](../docs-for-user/responsibility-lifecycle-evaluation.md) and [implementation evidence](egm/persistent-personal-agent/implementation/slice_01_results.md) name actual commands, runtime, failure cuts and remaining scope. T1–T7 have scoped specification/quality approval; T8 documentation is ready for independent review and final whole-slice review remains pending. This addition does not revise the October source-snapshot counts or close full AVEN/U2/A–G/GF gates.
+
+
+## Slice 2 implementation delta — 2026-11-15
+
+The preceding source snapshot and the Slice 1 delta remain unchanged. This dated addition describes the synthetic planner handoff; the independent implementation review and results record are still being completed. It does not revise the October source-snapshot counts or close any full AVEN, U2, A–G or GF gate.
+
+A separately run synthetic planner worker now takes a planning unit of a tracking-only responsibility through the ledger owner over a private signed loopback listener and returns a synthetic plan proposal that is not adopted; the parent stays `waiting` with blocker `execution_unavailable`. Navigation: [lifecycle service](backend/services/responsibility.md) (schema version 2, registration, S2-D3 kind rule, S2-D4 clarification), [HTTP and listener](backend/api-responsibilities.md), [worker processes](backend/core-workers.md), [browser section](web/features-responsibilities.md) and [evaluation instructions](../docs-for-user/responsibility-lifecycle-evaluation.md). Registered in the [file manifest](FILE_MANIFEST.md). Fence-and-re-offer after lease expiry is valid only for owner-mediated assignment kinds; stop evidence for an unmediated kind does not exist.
+
+
+## Slice 3 implementation and review correction — 2026-11-16
+
+Whole-parent accounting now reserves and settles synthetic planning usage across scope revisions, under operator-defined shared payers. The parent remains `waiting / execution_unavailable` and `execution_supported` remains false. Owning contracts: [accounting service](backend/services/responsibility.md), [HTTP](backend/api-responsibilities.md), [worker](backend/core-workers.md), [web section](web/features-responsibilities.md), [tooling](web/tooling.md). [Slice 3 results](egm/persistent-personal-agent/implementation/slice_03_results.md), [programme ledger](egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md) and [handoff](egm/persistent-personal-agent/implementation/SESSION_HANDOFF_2026-11-16.md) distinguish implemented fixes from executed verification and remaining qualification. N4 is next in dependency order and has not started.
+
+## Slice 4 trusted test effects — 2026-11-16
+
+The opt-in N4 implementation is described by [selected owner decisions](egm/persistent-personal-agent/implementation/slice_04_owner_decisions_2026-11-16.md), [independently reviewed design](egm/persistent-personal-agent/implementation/slice_04_effects_design_2026-11-16.md), [file plan](egm/persistent-personal-agent/implementation/slice_04_effects_plan_2026-11-16.md) and [results/limits](egm/persistent-personal-agent/implementation/slice_04_results.md). Owning contracts: [service](backend/services/responsibility.md), [native approval session](backend/core-app.md), [HTTP](backend/api-responsibilities.md), [worker](backend/core-workers.md), [browser](web/features-responsibilities.md) and [evaluation](../docs-for-user/responsibility-lifecycle-evaluation.md). It is a fake-only exact-action approval/reconciliation exercise with unchanged tracking parent behavior. Linux-only checks are explicitly deferred on the current Windows host; N5–N9 are not activated.
+
+## N4 implementation record — 2026-11-17
+
+The trusted fake-effect slice is implemented on `work` in `7efcc0308`/`4b1c6f131`. [Results](egm/persistent-personal-agent/implementation/slice_04_results.md), [independent review](egm/persistent-personal-agent/implementation/slice_04_implementation_review_2026-11-16.md) and [verification manifest](egm/persistent-personal-agent/implementation/slice_04_verification_manifest_2026-11-16.json) distinguish the passing Windows fake/native path from broader frontend/legacy blockers and deferred Linux qualification. Parent execution remains unavailable; no N5–N9 or live product provider is activated.

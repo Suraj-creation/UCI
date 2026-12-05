@@ -1,0 +1,212 @@
+{
+  "scope": "Delta of private SDD evidence since continuation_evidence_delta_2026-11-14.zip (owner-requested completion, 2026-11-15). Restore 2026-11-13, then 2026-11-14 delta, then this one.",
+  "base_archives": {
+    "continuation_evidence_2026-11-13.zip": "3d560b4d4ef49605a0ce941eac2de99e282b3e2595a511035bd870ced37a4cf2",
+    "continuation_evidence_delta_2026-11-14.zip": "c648e543a9933fcae33698120c9240d2c62bc53832e875b5fe42fedf475bbca9"
+  },
+  "archive": "continuation_evidence_delta_2026-11-15.zip",
+  "archive_sha256": "5ff4a4f169875f95aa0567443113a776be23318aa8672262793751d7cfd56ff6",
+  "archive_bytes": 168674,
+  "added": 32,
+  "changed": 1,
+  "files": [
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-api-01.log",
+      "bytes": 7839,
+      "sha256": "42c94463785f478847fd20ea4ec0f74c7bad6251a5a414f6c08af7135a1664fc",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-browser-regression.log",
+      "bytes": 8070,
+      "sha256": "c7db38ab4625c54e65c3e63f16bbd64b5cd82c18e960a2e9c16cc0fb669d1c95",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-buildperf-01.log",
+      "bytes": 5420,
+      "sha256": "60a43be5d34980dc6ea82471aa0a1cf59529a46a5322ce615a1c98a716b9a707",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-companion-run1.log",
+      "bytes": 7351,
+      "sha256": "efad59ddc0eede5dad30b7641f8f84cc96a734f9ca3086e637d7d04d3c1d72c2",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-companion-run2.log",
+      "bytes": 7383,
+      "sha256": "93cccdae8939773dd0a40daa1ee9043e02d314dc88534fea504f604619027193",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-conv-01.log",
+      "bytes": 15679,
+      "sha256": "5fc83fec6be14deb39d3c48a9d42c93b071b29796de07ae11cd29e64a7be1a03",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-conv-02.log",
+      "bytes": 1688,
+      "sha256": "4a2778c7a43a0ab358d8a908e4da9134012696db55c13d85de8d142e199cd792",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-full-check-01.log",
+      "bytes": 160860,
+      "sha256": "34ebe46a969120cff63a33eec9e7a7363c4a95ec3a0180bfba0279c23cee1646",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-full-check-02.log",
+      "bytes": 159880,
+      "sha256": "02583388ea28ab14bf0ed433324ceac8bd4b0e42c9d5d2e63d0ccb6dd360e6bc",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-http.log",
+      "bytes": 2112,
+      "sha256": "13113fad5d9e67330697f961e2dcd1853c2290aa9413687afca06da8f84b9e84",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-lint-01.log",
+      "bytes": 1362,
+      "sha256": "17f7a81eddbded54559458313b10dfaaa835598e76fb698c2b7fe959dec16159",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-reading-node-01.log",
+      "bytes": 2308,
+      "sha256": "296a873b0553afb9394604d6ca77de63b82bc62233a624e8b2474f4bccb705f6",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-reading-unit-01.log",
+      "bytes": 1188,
+      "sha256": "f0d30a13507e6690b4aa6be298ac7ca05891e2beb3c07f15210688c4bfe97b50",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-reading-unit-02.log",
+      "bytes": 4155,
+      "sha256": "d3f7a46b2fa7c0d81c2cb956d2267ba009846956eff72ddde30ba420ebbe3ad8",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-red-01.log",
+      "bytes": 51425,
+      "sha256": "98ade661e8700ffee33ed8b077869bf37887f09e8cd60e6ad0f9bd9fd3d8c99c",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-review-2-access-01.log",
+      "bytes": 1124,
+      "sha256": "c7064eebfdbeb0eb277fff4380c814cfbea8be0660eef21b6d2fefc6b792d528",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-review-2-py-01.log",
+      "bytes": 5794,
+      "sha256": "bbf858cec71b021b0e22bbe061140eeba502840b52bfa9e25af4178303800e02",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-review-2.md",
+      "bytes": 6340,
+      "sha256": "7f43716cc0dbfd472059f6788baf6653f4787368e45e9523461a02b8a7c8053f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-review-contracts-01.log",
+      "bytes": 482,
+      "sha256": "373d43eedcf3b8aebc8c314119e1fdf2d4fa2b347c4791c4b35a4a62a6b5612f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-review-conv-01.log",
+      "bytes": 1866,
+      "sha256": "ff04d7124b88c97caa1d3bf810c242aa3a92d4a9228155eb1ad069b31ad41084",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-review-voice-01.log",
+      "bytes": 99,
+      "sha256": "ea5f1fcd74c3fff0d1d7ef93407ddeb5e9f1e404f774249a82722c61a573bec7",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-review.md",
+      "bytes": 18998,
+      "sha256": "353551d389cacb2b96738d02aacc7578818e0184d5e8f4ae9f0bab8b2b30e724",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-settings-01.log",
+      "bytes": 1365,
+      "sha256": "56627a7f18aeade3897510d79cd7707b846add416d52dcfcc26bb5cd71847fd5",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-storage.log",
+      "bytes": 2316,
+      "sha256": "6d499c3c2ff34bd5624d735f9995b5237a58a947793fff07cb9754c02648d10e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-type-01.log",
+      "bytes": 387,
+      "sha256": "fe902ae131a816182fd994daa76b8dcb3058d1835064bb9a88b700fc631a6a9e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-type-02.log",
+      "bytes": 387,
+      "sha256": "a005f4fe7b897d367ed30e6c5339d3f858c0460e55c0598dfc045bed084dcc2e",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-unit-03.log",
+      "bytes": 16670,
+      "sha256": "0c702112fc4c71b88caf5e17de39dfd1255505017053a2cd1528319833c5d24d",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-unit-04.log",
+      "bytes": 13508,
+      "sha256": "2fcd3a20d66994fd7b13161eb343ce1100d9c4e1421f3209094232a219c2e45b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-unit-05.log",
+      "bytes": 1107,
+      "sha256": "f3a7217d1d8f284a74d152af6487b9e6b81c38f4582e6b39ccf140d23b2cab4a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-voice-01.log",
+      "bytes": 659,
+      "sha256": "cc719d9e2589297f43e9d6083f373c761998954a0ba1fc97fc399918f9ed258f",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix-voice-red-01.log",
+      "bytes": 1603,
+      "sha256": "3725bcd64bc34b19e24addf3e3685280c454d9f140111ced1b0310ff9b49d26a",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/owner-fix2-unit-01.log",
+      "bytes": 1871,
+      "sha256": "63258a11f0fa847c0bb40233d2e44abcd0e6e6ad0c377d32235f4955bbf6fe9b",
+      "status": "added"
+    },
+    {
+      "path": ".superpowers/sdd/companion_interaction_plan_2026-11-12/progress.md",
+      "bytes": 46677,
+      "sha256": "c2092731313b683ad26873f7a99a95d5ef4996c8c1011396b5948739c4ae106e",
+      "status": "changed"
+    }
+  ]
+}

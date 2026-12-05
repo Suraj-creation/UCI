@@ -297,3 +297,70 @@ def test_launcher_available_uses_the_read_only_process_probe(monkeypatch) -> Non
 
     assert app_update.launcher_available() is True
     assert probed == [4242]
+
+
+def test_release_repository_follows_installation(monkeypatch, tmp_path):
+    marker = tmp_path / "release-repository"
+    monkeypatch.setattr(app_update, "IMAGE_RELEASE_REPOSITORY_FILE", marker)
+    monkeypatch.setattr(app_update, "_running_in_container", lambda: True)
+    monkeypatch.setattr(app_update, "_running_from_source_checkout", lambda: False)
+    assert app_update.detect_installation().command == "docker pull ghcr.io/hkuds/deeptutor:latest"
+    marker.write_text("Suraj-creation/UCI\n", encoding="utf-8")
+    image = app_update.detect_installation()
+    assert image.release_repository == "Suraj-creation/UCI"
+    assert image.command == "docker pull ghcr.io/suraj-creation/uci:latest"
+
+    monkeypatch.setattr(app_update, "_running_in_container", lambda: False)
+    monkeypatch.setattr(app_update, "_running_from_source_checkout", lambda: True)
+    assert app_update.detect_installation().release_repository == "Suraj-creation/UCI"
+    monkeypatch.setattr(app_update, "_running_from_source_checkout", lambda: False)
+    monkeypatch.setattr(app_update, "_distribution_direct_url", lambda: {})
+    assert app_update.detect_installation().release_repository == "HKUDS/DeepTutor"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fallback", [False, True])
+async def test_fork_release_metadata_and_redirect_share_the_selected_repository(
+    fallback, monkeypatch
+):
+    repository = "Suraj-creation/UCI"
+    url = f"https://github.com/{repository}/releases/tag/v1.7.0"
+    requests = []
+
+    def handler(request):
+        requests.append(str(request.url))
+        if request.method == "HEAD":
+            return httpx.Response(302, headers={"location": url})
+        return httpx.Response(403 if fallback else 200, json=_release(html_url=url))
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(
+        app_update.httpx,
+        "AsyncClient",
+        lambda **kwargs: client(transport=httpx.MockTransport(handler), **kwargs),
+    )
+    monkeypatch.setattr(app_update, "_version_service", None)
+    monkeypatch.setattr(app_update, "_running_in_container", lambda: False)
+    monkeypatch.setattr(app_update, "_running_from_source_checkout", lambda: True)
+    service = app_update.get_version_check_service()
+    assert (await service.check()).release.url == url
+    expected = [f"https://api.github.com/repos/{repository}/releases/latest"]
+    if fallback:
+        expected.append(f"https://github.com/{repository}/releases/latest")
+    assert requests == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fallback", [False, True])
+async def test_fork_rejects_release_links_for_another_distribution(fallback):
+    def handler(request):
+        if request.method == "HEAD":
+            return httpx.Response(302, headers={"location": _release()["html_url"]})
+        return httpx.Response(403 if fallback else 200, json=_release())
+
+    service = VersionCheckService(
+        repository="Suraj-creation/UCI",
+        client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+    with pytest.raises(VersionCheckError, match="invalid URL"):
+        await service.check()

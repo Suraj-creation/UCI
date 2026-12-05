@@ -6,23 +6,21 @@ agent run surfaces live in the sidebar instead of all at once at the end — the
 guarantee the process is torn down when the consumer stops early or the turn is
 cancelled.
 
-There is deliberately **no timeout** on the wait: per the product contract,
-AVEN waits unconditionally for the subagent's own logic to finish; only the
-subagent exiting (cleanly or with an error) ends the stream. Cancellation (the
-user aborting the turn) propagates as ``CancelledError`` and the ``finally``
-block terminates the child so no orphaned agent process is left behind.
+The stream owns the process tree through exit, deadline and cancellation. A
+root exit alone cannot confirm that descendants have stopped.
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Mapping, Sequence
-import contextlib
 import json
 import logging
 import os
 import shutil
 from typing import Any
+
+from deeptutor.services.subagent.base import LOCAL_RUN_TIMEOUT_SECONDS
 
 logger = logging.getLogger(__name__)
 
@@ -56,14 +54,13 @@ def resolve_cli_command(cmd: Sequence[str], *, path: str | None = None) -> list[
 # item, whose text is the integer return code as a string).
 ProcessLine = tuple[str, str]
 
-_TERMINATE_GRACE_SECONDS = 5.0
-
 
 async def stream_process_lines(
     cmd: Sequence[str],
     *,
     cwd: str | None = None,
     env: Mapping[str, str] | None = None,
+    timeout: float = LOCAL_RUN_TIMEOUT_SECONDS,
 ) -> AsyncIterator[ProcessLine]:
     """Yield ``(channel, line)`` for each stdout/stderr line until the process exits.
 
@@ -71,18 +68,17 @@ async def stream_process_lines(
     clean finish from an early break. stdout and stderr are interleaved in
     arrival order via a shared queue.
     """
+    from deeptutor.services.subagent.process_tree import launch_process_tree
+
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
     full_env = {**os.environ, **(env or {})}
     resolved_cmd = resolve_cli_command(cmd, path=full_env.get("PATH"))
-    process = await asyncio.create_subprocess_exec(
-        *resolved_cmd,
-        cwd=cwd or None,
-        env=full_env,
-        stdin=asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
+    async with asyncio.timeout_at(deadline):
+        tree = await launch_process_tree(resolved_cmd, cwd=cwd, env=full_env)
+    process = tree.process
 
-    queue: asyncio.Queue[ProcessLine | None] = asyncio.Queue()
+    queue: asyncio.Queue[ProcessLine | Exception | None] = asyncio.Queue(maxsize=256)
 
     async def _pump(stream: asyncio.StreamReader | None, channel: str) -> None:
         if stream is None:
@@ -105,13 +101,30 @@ async def stream_process_lines(
                 await queue.put((channel, pending.decode("utf-8", "replace").rstrip("\r\n")))
         except Exception:  # pragma: no cover - defensive: a broken pipe must not hang the queue
             logger.debug("subagent %s pump failed", channel, exc_info=True)
-        finally:
-            await queue.put(None)  # sentinel: this channel is drained
+        await queue.put(None)  # sentinel: this channel is drained
+
+    async def stop_at_exit_or_deadline() -> Exception | None:
+        # Process.wait can remain pending after returncode is known when a
+        # descendant inherits a pipe. Observe the root directly, then reap the tree.
+        while process.returncode is None and loop.time() < deadline:
+            await asyncio.sleep(min(0.05, max(0, deadline - loop.time())))
+        expired = process.returncode is None
+        error = None
+        try:
+            await tree.stop()
+        except Exception as exc:
+            error = exc
+        if expired and error is None:
+            error = TimeoutError("Run timed out.")
+        if error is not None:
+            await queue.put(error)
+        return error
 
     readers = [
         asyncio.create_task(_pump(process.stdout, "stdout")),
         asyncio.create_task(_pump(process.stderr, "stderr")),
     ]
+    monitor = asyncio.create_task(stop_at_exit_or_deadline())
     drained = 0
     try:
         while drained < len(readers):
@@ -119,34 +132,20 @@ async def stream_process_lines(
             if item is None:
                 drained += 1
                 continue
+            if isinstance(item, Exception):
+                raise item
             yield item
-        returncode = await process.wait()
-        yield "exit", str(returncode)
+        error = await monitor
+        if error is not None:
+            raise error
+        yield "exit", str(process.returncode)
     finally:
-        for task in readers:
+        for task in [*readers, monitor]:
             task.cancel()
-        with contextlib.suppress(Exception):
-            await asyncio.gather(*readers, return_exceptions=True)
-        await _terminate(process)
-
-
-async def _terminate(process: asyncio.subprocess.Process) -> None:
-    """Best-effort teardown: terminate, wait briefly, then kill."""
-    if process.returncode is not None:
-        return
-    with contextlib.suppress(ProcessLookupError):
-        process.terminate()
-    try:
-        await asyncio.wait_for(process.wait(), timeout=_TERMINATE_GRACE_SECONDS)
-        return
-    except (TimeoutError, asyncio.TimeoutError):
-        pass
-    except ProcessLookupError:  # pragma: no cover
-        return
-    with contextlib.suppress(ProcessLookupError):
-        process.kill()
-    with contextlib.suppress(Exception):
-        await process.wait()
+        try:
+            await asyncio.gather(*readers, monitor, return_exceptions=True)
+        finally:
+            await tree.stop()
 
 
 def not_found_detail(probe_text: str, fallback: str) -> str:
@@ -162,31 +161,32 @@ def not_found_detail(probe_text: str, fallback: str) -> str:
     return fallback if text in ("", "not installed") else text
 
 
-async def probe_version(cmd: Sequence[str], *, timeout: float = 8.0) -> tuple[bool, str]:
-    """Run a fast ``--version``-style probe; return ``(ok, stdout-or-error)``.
+async def capture_process(
+    cmd: Sequence[str], *, timeout: float, stderr: int = asyncio.subprocess.STDOUT
+) -> tuple[int, bytes]:
+    """Capture a bounded local probe and confirm teardown before returning."""
+    from deeptutor.services.subagent.process_tree import launch_process_tree
 
-    Used by backend ``detect`` to answer "is this CLI installed here?" without
-    the no-timeout consult semantics — a probe that hangs is a failed probe.
-    """
+    async with asyncio.timeout(timeout):
+        tree = await launch_process_tree(resolve_cli_command(cmd), stderr=stderr)
+        try:
+            out, _ = await tree.process.communicate()
+            return tree.process.returncode, out or b""
+        finally:
+            await tree.stop()
+
+
+async def probe_version(cmd: Sequence[str], *, timeout: float = 8.0) -> tuple[bool, str]:
+    """Run a fast ``--version``-style probe; return ``(ok, stdout-or-error)``."""
     try:
-        resolved_cmd = resolve_cli_command(cmd)
-        process = await asyncio.create_subprocess_exec(
-            *resolved_cmd,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-        )
+        returncode, out = await capture_process(cmd, timeout=timeout)
     except FileNotFoundError:
         return False, "not installed"
+    except TimeoutError:
+        return False, "probe timed out"
     except Exception as exc:  # pragma: no cover - defensive
         return False, str(exc)
-    try:
-        out, _ = await asyncio.wait_for(process.communicate(), timeout=timeout)
-    except (TimeoutError, asyncio.TimeoutError):
-        await _terminate(process)
-        return False, "probe timed out"
-    text = (out or b"").decode("utf-8", "replace").strip()
-    return process.returncode == 0, text
+    return returncode == 0, out.decode("utf-8", "replace").strip()
 
 
 #: How much of one event field reaches the trace. Four CLI backends render
@@ -214,6 +214,7 @@ def compact_field(obj: Any) -> str:
 __all__ = [
     "MAX_FIELD_CHARS",
     "ProcessLine",
+    "capture_process",
     "compact_field",
     "not_found_detail",
     "probe_version",

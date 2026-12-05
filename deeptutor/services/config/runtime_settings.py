@@ -22,6 +22,10 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
     "version_check_enabled": True,
     "backend_port": 8001,
     "backend_workers": 1,
+    "responsibility_lifecycle": {"mode": "off", "profile": None},
+    # S1 entitlement seam (FIRST_SLICE.md 12.2): off by default. Even on, no product caller
+    # names a work kind, so learners stay refused; it exists so the seam is testable.
+    "learner_entitlements_enabled": False,
     "frontend_port": 3782,
     "next_public_api_base_external": "",
     "next_public_api_base": "",
@@ -1393,6 +1397,13 @@ class RuntimeSettingsService:
         )
         # A per-message total below the per-file cap is contradictory; lift it.
         max_total_mb = max(max_total_mb, max_file_mb)
+        lifecycle = settings.get("responsibility_lifecycle", {"mode": "off", "profile": None})
+        if lifecycle not in (
+            {"mode": "off", "profile": None},
+            {"mode": "evaluation", "profile": "evaluation-v1"},
+            {"mode": "inspection", "profile": "evaluation-v1"},
+        ):
+            lifecycle = {"mode": "invalid", "profile": None}
         raw_lesson = settings.get("lesson_experience")
         lesson = raw_lesson if isinstance(raw_lesson, dict) else {}
         raw_guard = settings.get("security_guard")
@@ -1402,6 +1413,10 @@ class RuntimeSettingsService:
             "version": 1,
             "version_check_enabled": _coerce_bool(settings.get("version_check_enabled"), True),
             "backend_port": _coerce_port(settings.get("backend_port"), 8001),
+            "responsibility_lifecycle": dict(lifecycle),
+            "learner_entitlements_enabled": _coerce_bool(
+                settings.get("learner_entitlements_enabled"), False
+            ),
             "backend_workers": _coerce_clamped_int(settings.get("backend_workers"), 1, 1, 64),
             "frontend_port": _coerce_port(settings.get("frontend_port"), 3782),
             "next_public_api_base_external": public_api_base,

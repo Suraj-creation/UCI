@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { format } from "prettier";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -17,9 +17,9 @@ const outputs = [
     name: "api.ts",
     command: path.join(webRoot, "node_modules", "openapi-typescript", "bin", "cli.js"),
     args: [
-      path.join(schemaRoot, "openapi.json"),
+      pathToFileURL(path.join(schemaRoot, "openapi.json")).href,
       "--output",
-      path.join(temporaryRoot, "api.ts"),
+      pathToFileURL(path.join(temporaryRoot, "api.ts")).href,
       "--alphabetize",
       "--immutable",
       "--root-types",
@@ -72,7 +72,7 @@ try {
       if (error.code !== "ENOENT") throw error;
     }
 
-    if (current === generated) continue;
+    if (current?.replace(/\r\n/g, "\n") === generated) continue;
     hasDrift = true;
     if (check) {
       console.error(`Generated contract is stale: contracts/generated/${output.name}`);

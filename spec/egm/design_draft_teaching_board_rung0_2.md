@@ -4,7 +4,7 @@
 * **Status:** Draft, revision 2 (after six fresh Goldfish reviews). In Review. Not approved. This document authorizes no code, dependency, provider, model, participant recruitment, live model run or commit. Per-section owner approval gates were not run (the owner asked for one end-to-end pass); the owner's approval before any implementation gate remains open.
 * **Date:** 2026-11-05
 * **Branch and baseline:** `teaching-environment`, HEAD `d29ff1789` (identical to `explainer` and `main`)
-* **Predecessors:** [brainstorm](concepts_brief_teaching_environment.md), [pre-review brainstorm draft](concepts_brief_teaching_environment_v0_pre_review.md), [brainstorm review synthesis S01 to S26](goldfish_raw/teaching_environment_brainstorm_synthesis.md), [Conversational Explainer brief](concepts_brief.md) (unchanged). `spec/egm/design_draft.md` belongs to the earlier lesson work and is not touched.
+* **Predecessors:** [brainstorm](concepts_brief_teaching_environment.md), [pre-review brainstorm draft](concepts_brief_teaching_environment_v0_pre_review.md), [brainstorm review synthesis S01 to S26](goldfish_raw/teaching_environment_brainstorm_synthesis.md), [Conversational Explainer brief](concepts_brief.md) (unchanged). `spec/egm/design_draft_slice1.md` belongs to the earlier lesson work and is not touched.
 * **Review of revision 1:** [consolidated report](goldfish_raw/teaching_board_rung0_2_review_report.md) (R01 to R38) and the [annotated resolution](goldfish_review_report_teaching_board_rung0_2.md). Revision 1 is preserved in `spec/egm/teaching_board_rung0_2_v1_reviewed/`.
 * **Supporting files** (`spec/egm/teaching_board_rung0_2/`): [ADR](teaching_board_rung0_2/adr_lesson_figures.md), [experiment protocol E0 to E5](teaching_board_rung0_2/experiment_protocol.md), [acceptance spec](teaching_board_rung0_2/acceptance_spec.md), [interruption walkthrough](teaching_board_rung0_2/interruption_walkthrough.md), [traceability S01 to S26](teaching_board_rung0_2/traceability.md), [owner decisions](teaching_board_rung0_2/owner_decisions.md), [review brief](teaching_board_rung0_2/review_brief.md). Recon: `spec/egm/research/rung0-2-design/`.
 
@@ -346,7 +346,7 @@ Enforceable specifications with enforcement class and test for each ID are in [a
 ### Additional Resources
 
 * Evidence: `spec/egm/research/rung0-2-design/`, `spec/egm/research/teaching-environment/`.
-* Existing evaluation instruments: the 0/1/2 content rubric and blind pairwise protocol with Cohen's kappa (`spec/egm/design_draft.md:660-670` **[V\*]**), the routing dataset with a backpropagation prompt, the usage ledger **[V\*]**.
+* Existing evaluation instruments: the 0/1/2 content rubric and blind pairwise protocol with Cohen's kappa (`spec/egm/design_draft_slice1.md:660-670` **[V\*]**), the routing dataset with a backpropagation prompt, the usage ledger **[V\*]**.
 * No-cost scripted fixtures: `deeptutor/testing/turn_fixture.py`, `web/scripts/e2e-fixture-stack.mjs --explainer`, `web/tests/e2e/fixtures/explainer-server.py` **[V\*]**.
 
 ### Future Improvements

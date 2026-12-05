@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { PracticePermission } from "./PracticePermission";
 import {
   getGuardianMaterials,
   getGuardianReport,
@@ -276,6 +277,9 @@ export default function GuardianSettingsPage() {
             </p>
           ) : null}
 
+          {can("manage_restrictions") && selectedRelationship && (
+            <PracticePermission key={selectedRelationship.id} learnerId={selectedRelationship.learner_user_id} />
+          )}
           {can("assign_materials") && (
             <div className="rounded-lg border border-[var(--border)] p-4">
               <div className="mb-3 flex items-center justify-between gap-3">

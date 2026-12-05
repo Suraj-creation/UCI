@@ -12,7 +12,7 @@ file is only about running the published image.
 
 ## Overview
 
-The published `ghcr.io/hkuds/deeptutor` image runs both the FastAPI
+The UCI release workflow targets `ghcr.io/suraj-creation/uci`. To run an unreleased branch, build from the checkout with `python scripts/docker_compose.py -f docker-compose.yml up -d --build`. The production image runs both the FastAPI
 backend (`:8001`) and the Next.js frontend (`:3782`) under `supervisord`
 inside a single container, on top of `python:3.11-slim`. The private runtime
 tree (`/app/data` inside the container) holds settings, credentials, databases,
@@ -63,7 +63,7 @@ one port mapping.
 docker run --rm --name deeptutor \
   -p 127.0.0.1:3782:3782 \
   -v deeptutor-data:/app/data \
-  ghcr.io/hkuds/deeptutor:latest
+  ghcr.io/suraj-creation/uci:latest
 ```
 
 Open <http://127.0.0.1:3782>. The container creates
@@ -84,7 +84,7 @@ docker run --rm --name deeptutor \
   -e PUID=99 -e PGID=100 \
   -p 127.0.0.1:3782:3782 \
   -v /mnt/user/appdata/deeptutor:/app/data \
-  ghcr.io/hkuds/deeptutor:latest
+  ghcr.io/suraj-creation/uci:latest
 ```
 
 If the runtime user still cannot write `/app/data`, the entrypoint
@@ -108,7 +108,7 @@ docker run --rm --name deeptutor \
   -v "$PWD/deeptutor-workspace:/workspace" \
   -e DEEPTUTOR_WORKSPACE_ROOT=/workspace \
   -e DEEPTUTOR_WORKSPACE_ALLOWED_ROOTS=/workspace \
-  ghcr.io/hkuds/deeptutor:latest
+  ghcr.io/suraj-creation/uci:latest
 ```
 
 For the supplied Compose files:
@@ -168,7 +168,7 @@ docker run --rm --name deeptutor \
   -p 127.0.0.1:1455:3782 \
   -p 127.0.0.1:1457:3782 \
   -v deeptutor-data:/app/data \
-  ghcr.io/hkuds/deeptutor:latest
+  ghcr.io/suraj-creation/uci:latest
 ```
 
 For Compose, add the same temporary overlay to the base file you normally use:
@@ -280,7 +280,7 @@ docker run --rm --name deeptutor \
   -p 127.0.0.1:3782:3782 -p 127.0.0.1:8001:8001 \
   --add-host=host.docker.internal:host-gateway \
   -v deeptutor-data:/app/data \
-  ghcr.io/hkuds/deeptutor:latest
+  ghcr.io/suraj-creation/uci:latest
 ```
 
 Then in **Settings → Models**, point the provider Base URL at
@@ -313,7 +313,7 @@ to loopback breaks the published `-p` port forward.
 
 For users who want the strongest default posture — rootless, with a
 read-only root filesystem — `compose.yaml` is the supported starting
-point. It pulls the same `ghcr.io/hkuds/deeptutor:latest` image and
+point. It pulls the same `ghcr.io/suraj-creation/uci:latest` image and
 relies on the entrypoint chown + supervisord's per-program privilege drop,
 the URL-forwarding `proxy.ts`, and host-side bind mounts to make it all work.
 
@@ -375,7 +375,7 @@ podman run --rm -d --name deeptutor \
   --tmpfs /root:size=16m,mode=0700 \
   --tmpfs /home:size=16m,mode=0755 \
   --userns=keep-id \
-  ghcr.io/hkuds/deeptutor:latest
+  ghcr.io/suraj-creation/uci:latest
 ```
 
 After the container is up, the backend and frontend always run as the
@@ -498,7 +498,7 @@ container as root to work around this.
 **`sed -i` errors on a fresh image.** There shouldn't be any — the
 runtime no longer mutates the bundle. The URL is forwarded at request
 time. If you see one, you are probably on an older image; pull
-`ghcr.io/hkuds/deeptutor:latest` again.
+`ghcr.io/suraj-creation/uci:latest` again.
 
 **Settings page won't accept the API base URL.** Open
 `data/user/settings/system.json` on the host and set

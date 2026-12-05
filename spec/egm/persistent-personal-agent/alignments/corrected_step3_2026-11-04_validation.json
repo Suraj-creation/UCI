@@ -1,0 +1,1212 @@
+{
+  "date": "2026-11-04T22:48:18.054647+05:30",
+  "kind": "fresh local Step 4 identity, approval-record and preservation validation",
+  "result": "pass",
+  "owner_alignment": "received for exact corrected hash after passing preflight; separate handoff remains pending",
+  "approved_artifact": {
+    "path": "spec/egm/persistent-personal-agent/concepts_brief.md",
+    "sha256": "629839bb0a124b20fda697a9a0d5f8ca9f17ec61ebf90725b8ca2331448dc59c",
+    "bytes": 30411,
+    "context_head": "410c82902c9a7fd5cb5b8da32de0bae2af4b6d51",
+    "branch": "work",
+    "artifact_commit": "none created; corrected working-tree bytes are not claimed contained in HEAD"
+  },
+  "initial_repository_state": {
+    "status": "M spec/egm/persistent-personal-agent/README.md\n M spec/egm/persistent-personal-agent/acceptance_plan.md\n M spec/egm/persistent-personal-agent/concepts_brief.md\n M spec/egm/persistent-personal-agent/execution_and_security.md\n M spec/egm/persistent-personal-agent/requirements_traceability.md\n M spec/egm/persistent-personal-agent/workflow_state.md\n M spec/egm/persistent-personal-agent/working_hypothesis.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json",
+    "staged_diff": "",
+    "tracked_changes": [
+      "spec/egm/persistent-personal-agent/README.md",
+      "spec/egm/persistent-personal-agent/acceptance_plan.md",
+      "spec/egm/persistent-personal-agent/concepts_brief.md",
+      "spec/egm/persistent-personal-agent/execution_and_security.md",
+      "spec/egm/persistent-personal-agent/requirements_traceability.md",
+      "spec/egm/persistent-personal-agent/workflow_state.md",
+      "spec/egm/persistent-personal-agent/working_hypothesis.md"
+    ],
+    "visible_untracked": [
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md",
+      "spec/egm/recovery/local_continuation_2026-11-03.md",
+      "spec/egm/recovery/local_continuation_2026-11-03_validation.json",
+      "spec/egm/recovery/recovery_attempt_2_2026-11-03.md",
+      "spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json"
+    ],
+    "ignored_archive": "Existing *.zip rule; verified and preserved locally, not claimed committed"
+  },
+  "final_repository_status": " M spec/egm/persistent-personal-agent/README.md\n M spec/egm/persistent-personal-agent/acceptance_plan.md\n M spec/egm/persistent-personal-agent/concepts_brief.md\n M spec/egm/persistent-personal-agent/execution_and_security.md\n M spec/egm/persistent-personal-agent/requirements_traceability.md\n M spec/egm/persistent-personal-agent/workflow_state.md\n M spec/egm/persistent-personal-agent/working_hypothesis.md\n?? spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04.md\n?? spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04_validation.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+  "current_operation_files_modified": [
+    {
+      "path": "spec/egm/persistent-personal-agent/README.md",
+      "before_sha256": "eff260c29014c4bf157050f0656902cfcd8717a1ffd8336344d987dd8456bea5",
+      "after_sha256": "c47de52bb2ef84fdd79da6b12ac92ba9af096c8f5aa21a91f696a507be647952"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/workflow_state.md",
+      "before_sha256": "7f4962a4158a126c028e9070412e635a3a58878d0101400f362066d73fd86e05",
+      "after_sha256": "3c1cebf291f548437e2318c292dc519bb0a79a5c39ea292c37268133a7787b47"
+    }
+  ],
+  "current_operation_files_added": [
+    {
+      "path": "spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04.md",
+      "sha256": "960c0d5bdbf7e166696fefaa241b9ea7f2cd343f9c281eb3caa3d7ea692be0ec"
+    },
+    {
+      "path": "spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04_validation.json",
+      "sha256": null,
+      "note": "Report cannot include its own final digest without circularity."
+    }
+  ],
+  "preflight_checks_executed": [
+    {
+      "check": "work branch and context HEAD",
+      "passed": true,
+      "detail": "410c82902c9a7fd5cb5b8da32de0bae2af4b6d51"
+    },
+    {
+      "check": "index has no staged changes",
+      "passed": true,
+      "detail": "Clean index; seven pre-existing corrective working-tree edits remain unstaged."
+    },
+    {
+      "check": "exact corrected brief SHA256",
+      "passed": true,
+      "detail": "629839bb0a124b20fda697a9a0d5f8ca9f17ec61ebf90725b8ca2331448dc59c"
+    },
+    {
+      "check": "seven expected corrective files only",
+      "passed": true,
+      "detail": [
+        "spec/egm/persistent-personal-agent/README.md",
+        "spec/egm/persistent-personal-agent/acceptance_plan.md",
+        "spec/egm/persistent-personal-agent/concepts_brief.md",
+        "spec/egm/persistent-personal-agent/execution_and_security.md",
+        "spec/egm/persistent-personal-agent/requirements_traceability.md",
+        "spec/egm/persistent-personal-agent/workflow_state.md",
+        "spec/egm/persistent-personal-agent/working_hypothesis.md"
+      ]
+    },
+    {
+      "check": "all seven current corrected document hashes",
+      "passed": true,
+      "detail": {
+        "spec/egm/persistent-personal-agent/concepts_brief.md": "629839bb0a124b20fda697a9a0d5f8ca9f17ec61ebf90725b8ca2331448dc59c",
+        "spec/egm/persistent-personal-agent/execution_and_security.md": "315f9ee5726c42439ed94d229cfda92e7eb124cc70fc26f173e91aa45ce5bb78",
+        "spec/egm/persistent-personal-agent/acceptance_plan.md": "1b8c57546db936aa864ff6164d8fbe07b35f49041e252e508e707b1020977b77",
+        "spec/egm/persistent-personal-agent/working_hypothesis.md": "f946d1fe9adbbd2fbef6a913b99025108add808fd65aa49b5c9a430b8d2def47",
+        "spec/egm/persistent-personal-agent/requirements_traceability.md": "13216c778a1f93cb690401d49fa54f53378be14e2b22db16bb83ad986ebae6a8",
+        "spec/egm/persistent-personal-agent/workflow_state.md": "7f4962a4158a126c028e9070412e635a3a58878d0101400f362066d73fd86e05",
+        "spec/egm/persistent-personal-agent/README.md": "eff260c29014c4bf157050f0656902cfcd8717a1ffd8336344d987dd8456bea5"
+      }
+    },
+    {
+      "check": "corrective artifact checksum: file_changes.json",
+      "passed": true,
+      "detail": "4f7859dd14571cc20a46aab147afbefe61518685b4584fbc43911cf985aedd41"
+    },
+    {
+      "check": "corrective artifact checksum: frozen_review_inputs.zip",
+      "passed": true,
+      "detail": "9d67ff21613dceffe60949ce9c27f7a7819c52a2283511efb7fab117f5362779"
+    },
+    {
+      "check": "corrective artifact checksum: lr_dispositions.md",
+      "passed": true,
+      "detail": "51eab0dbbc943d33daa7f85b010158ffa6069daca0069cc75f1ae0bbb60ac0ee"
+    },
+    {
+      "check": "corrective artifact checksum: preservation.json",
+      "passed": true,
+      "detail": "23285af2e643bcc466bb64ac9160e16efd2356e84ea155905c4e399a1f715cac"
+    },
+    {
+      "check": "corrective artifact checksum: provenance.json",
+      "passed": true,
+      "detail": "e10664735bfd0458110f38037f799572eb426d9dfc48d5ae72bdb10b775276af"
+    },
+    {
+      "check": "corrective artifact checksum: provenance.md",
+      "passed": true,
+      "detail": "2225593bd4ed80e078b2a30c1e1cb9be425662ebfe717201c33825597b1525ed"
+    },
+    {
+      "check": "corrective artifact checksum: validation.json",
+      "passed": true,
+      "detail": "ea1833c1c19052d485b14bfecfbbfe656526f23f371e51fcc2a9634af97da4ee"
+    },
+    {
+      "check": "corrective artifact checksum: validation_commands.md",
+      "passed": true,
+      "detail": "6f689779693a79d8913ae061a12c04cae624922a2b7fa0380ad9269a7531026e"
+    },
+    {
+      "check": "nine corrective evidence files present",
+      "passed": true,
+      "detail": [
+        "SHA256SUMS",
+        "file_changes.json",
+        "frozen_review_inputs.zip",
+        "lr_dispositions.md",
+        "preservation.json",
+        "provenance.json",
+        "provenance.md",
+        "validation.json",
+        "validation_commands.md"
+      ]
+    },
+    {
+      "check": "fresh comparison of prior protected files",
+      "passed": true,
+      "detail": {
+        "checked": 265,
+        "mismatches": []
+      }
+    },
+    {
+      "check": "exact Git repository bytes: u2_workload_decision.md",
+      "passed": true,
+      "detail": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d"
+    },
+    {
+      "check": "exact Git repository bytes: source_study.md",
+      "passed": true,
+      "detail": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d"
+    },
+    {
+      "check": "frozen archive versus actual originals",
+      "passed": true,
+      "detail": "13 exact original inputs/outputs, not recreated records."
+    },
+    {
+      "check": "historical validation identity",
+      "passed": true,
+      "detail": "37 checks reported by the preserved prior report; not claimed freshly rerun."
+    },
+    {
+      "check": "untracked inventory with existing ZIP ignore rule",
+      "passed": true,
+      "detail": {
+        "git_visible_files": 12,
+        "ignored_archive": ".gitignore:276:*.zip\tspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/frozen_review_inputs.zip"
+      }
+    }
+  ],
+  "post_record_checks_executed": [
+    {
+      "check": "branch and HEAD unchanged",
+      "result": "pass",
+      "detail": {
+        "head": "410c82902c9a7fd5cb5b8da32de0bae2af4b6d51",
+        "branch": "work"
+      }
+    },
+    {
+      "check": "no staging or staged-content mutation",
+      "result": "pass",
+      "detail": "No staged changes before or after; no commit created."
+    },
+    {
+      "check": "tracked-diff scope retains existing candidate edits",
+      "result": "pass",
+      "detail": [
+        "spec/egm/persistent-personal-agent/README.md",
+        "spec/egm/persistent-personal-agent/acceptance_plan.md",
+        "spec/egm/persistent-personal-agent/concepts_brief.md",
+        "spec/egm/persistent-personal-agent/execution_and_security.md",
+        "spec/egm/persistent-personal-agent/requirements_traceability.md",
+        "spec/egm/persistent-personal-agent/workflow_state.md",
+        "spec/egm/persistent-personal-agent/working_hypothesis.md"
+      ]
+    },
+    {
+      "check": "branch histories preserved",
+      "result": "pass",
+      "detail": "refs/heads/Excalidraw 7b413ca82359a2b27500af8f63036f08ee030f47\nrefs/heads/explainer d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/feat/explorable-lessons-pr0-pr1 bcb8d7236da64d21aa65c1e60f6b303a1ec68913\nrefs/heads/main d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/openui 7b413ca82359a2b27500af8f63036f08ee030f47\nrefs/heads/teaching-environment d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/work 410c82902c9a7fd5cb5b8da32de0bae2af4b6d51"
+    },
+    {
+      "check": "worktree inventory preserved",
+      "result": "pass",
+      "detail": "worktree C:/Users/Govin/Desktop/deeptutor/DeepTutor\nHEAD d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nbranch refs/heads/teaching-environment\n\nworktree C:/Users/Govin/Desktop/deeptutor/DeepTutor-work\nHEAD 410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\nbranch refs/heads/work"
+    },
+    {
+      "check": "whitespace in existing tracked edits",
+      "result": "pass",
+      "detail": {
+        "unstaged": "",
+        "staged": ""
+      }
+    },
+    {
+      "check": "approved corrected brief exact bytes preserved",
+      "result": "pass",
+      "detail": {
+        "sha256": "629839bb0a124b20fda697a9a0d5f8ca9f17ec61ebf90725b8ca2331448dc59c",
+        "bytes": 30411,
+        "pre_approval_label_retained": true
+      }
+    },
+    {
+      "check": "only two status/index Markdown files changed this operation",
+      "result": "pass",
+      "detail": [
+        "spec/egm/persistent-personal-agent/README.md",
+        "spec/egm/persistent-personal-agent/workflow_state.md"
+      ]
+    },
+    {
+      "check": "all existing protected spec/document bytes preserved",
+      "result": "pass",
+      "detail": {
+        "checked_files": 279,
+        "mismatches": []
+      }
+    },
+    {
+      "check": "only new receipt and verification report added",
+      "result": "pass",
+      "detail": [
+        "spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04.md",
+        "spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04_validation.json"
+      ]
+    },
+    {
+      "check": "pre-existing untracked inventory retained",
+      "result": "pass",
+      "detail": [
+        "spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04.md",
+        "spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04_validation.json",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md",
+        "spec/egm/recovery/local_continuation_2026-11-03.md",
+        "spec/egm/recovery/local_continuation_2026-11-03_validation.json",
+        "spec/egm/recovery/recovery_attempt_2_2026-11-03.md",
+        "spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json"
+      ]
+    },
+    {
+      "check": "prior workflow narrative retained verbatim",
+      "result": "pass",
+      "detail": "Newest alignment notice precedes the unchanged corrective and older checkpoint narrative."
+    },
+    {
+      "check": "direct Git-byte identity: u2_workload_decision.md",
+      "result": "pass",
+      "detail": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d"
+    },
+    {
+      "check": "direct Git-byte identity: source_study.md",
+      "result": "pass",
+      "detail": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d"
+    },
+    {
+      "check": "approved formal design and complete drafting subtree preserved",
+      "result": "pass",
+      "detail": {
+        "formal_file_sha256": "fcdcc6ed485db8f99b7d5f8ba913fda5ec1f733e309913bb346edbd970a09ab0",
+        "overview_to_end_sha256": "5b221d7c4ea6f8cba963fd73ac2c911febea50268a33070cd5235d10376dd209",
+        "no_formal_edit": true
+      }
+    },
+    {
+      "check": "earlier corrective checksums remain intact",
+      "result": "pass",
+      "detail": [
+        {
+          "file": "file_changes.json",
+          "sha256": "4f7859dd14571cc20a46aab147afbefe61518685b4584fbc43911cf985aedd41",
+          "matches": true
+        },
+        {
+          "file": "frozen_review_inputs.zip",
+          "sha256": "9d67ff21613dceffe60949ce9c27f7a7819c52a2283511efb7fab117f5362779",
+          "matches": true
+        },
+        {
+          "file": "lr_dispositions.md",
+          "sha256": "51eab0dbbc943d33daa7f85b010158ffa6069daca0069cc75f1ae0bbb60ac0ee",
+          "matches": true
+        },
+        {
+          "file": "preservation.json",
+          "sha256": "23285af2e643bcc466bb64ac9160e16efd2356e84ea155905c4e399a1f715cac",
+          "matches": true
+        },
+        {
+          "file": "provenance.json",
+          "sha256": "e10664735bfd0458110f38037f799572eb426d9dfc48d5ae72bdb10b775276af",
+          "matches": true
+        },
+        {
+          "file": "provenance.md",
+          "sha256": "2225593bd4ed80e078b2a30c1e1cb9be425662ebfe717201c33825597b1525ed",
+          "matches": true
+        },
+        {
+          "file": "validation.json",
+          "sha256": "ea1833c1c19052d485b14bfecfbbfe656526f23f371e51fcc2a9634af97da4ee",
+          "matches": true
+        },
+        {
+          "file": "validation_commands.md",
+          "sha256": "6f689779693a79d8913ae061a12c04cae624922a2b7fa0380ad9269a7531026e",
+          "matches": true
+        }
+      ]
+    },
+    {
+      "check": "frozen originals and archive still byte-identical",
+      "result": "pass",
+      "detail": "13 directly available source/archive members verified again; original historical input paths remain unchanged."
+    },
+    {
+      "check": "prior alignment and candidate history not rewritten",
+      "result": "pass",
+      "detail": "Old approval, findings, manifest and validation reports unchanged."
+    },
+    {
+      "check": "receipt binds current exact identity",
+      "result": "pass",
+      "detail": "Approval bound to exact current bytes, not the context HEAD or older concept hash."
+    },
+    {
+      "check": "handoff remains a distinct unanswered four-option gate",
+      "result": "pass",
+      "detail": "Formal destination recommended only. No formal intake, section or implementation specification produced."
+    },
+    {
+      "check": "local links and anchors in approval/status artifacts",
+      "result": "pass",
+      "detail": {
+        "local_links_checked": 58,
+        "errors": [],
+        "external_links_not_fetched": 0
+      }
+    },
+    {
+      "check": "Markdown format and whitespace in new/updated artifacts",
+      "result": "pass",
+      "detail": []
+    },
+    {
+      "check": "original checkout branch/head/index/status preserved",
+      "result": "pass",
+      "detail": {
+        "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+        "branch": "teaching-environment",
+        "head": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+        "index_sha256": "fb75f6ce0c84d1775b4c78fa28f180eb8407fb5a93c61ba5a71fdc09633d6e0a",
+        "status_sha256": "2554f7819810207a2dbf425b6b1be2844ed3dbeeecfd75026d480c11255aca7a"
+      }
+    }
+  ],
+  "errors": [],
+  "actual_commands": [
+    {
+      "argv": [
+        "python",
+        "-X",
+        "utf8",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-step4-alignment-4m_aqzek\\preflight.py"
+      ],
+      "exit_code": 0,
+      "result": "20 fresh read-only identity/evidence checks passed"
+    },
+    {
+      "argv": [
+        "python",
+        "-X",
+        "utf8",
+        "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-step4-alignment-4m_aqzek\\validate_alignment.py"
+      ],
+      "expected_exit_code": 0,
+      "result": "pass"
+    }
+  ],
+  "actual_git_commands_preflight": [
+    {
+      "argv": [
+        "git",
+        "branch",
+        "--show-current"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "work\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--cached",
+        "--name-only"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--name-only"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "spec/egm/persistent-personal-agent/README.md\nspec/egm/persistent-personal-agent/acceptance_plan.md\nspec/egm/persistent-personal-agent/concepts_brief.md\nspec/egm/persistent-personal-agent/execution_and_security.md\nspec/egm/persistent-personal-agent/requirements_traceability.md\nspec/egm/persistent-personal-agent/workflow_state.md\nspec/egm/persistent-personal-agent/working_hypothesis.md\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "check-ignore",
+        "-v",
+        "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/frozen_review_inputs.zip"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": ".gitignore:276:*.zip\tspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/frozen_review_inputs.zip\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "ls-files",
+        "--others",
+        "--exclude-standard"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md\nspec/egm/recovery/local_continuation_2026-11-03.md\nspec/egm/recovery/local_continuation_2026-11-03_validation.json\nspec/egm/recovery/recovery_attempt_2_2026-11-03.md\nspec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "--git-path",
+        "index"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": ".git/index\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "branch",
+        "--show-current"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "work\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "status",
+        "--porcelain=v1",
+        "-uall"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": " M spec/egm/persistent-personal-agent/README.md\n M spec/egm/persistent-personal-agent/acceptance_plan.md\n M spec/egm/persistent-personal-agent/concepts_brief.md\n M spec/egm/persistent-personal-agent/execution_and_security.md\n M spec/egm/persistent-personal-agent/requirements_traceability.md\n M spec/egm/persistent-personal-agent/workflow_state.md\n M spec/egm/persistent-personal-agent/working_hypothesis.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--cached",
+        "--name-only"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--name-only"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "spec/egm/persistent-personal-agent/README.md\nspec/egm/persistent-personal-agent/acceptance_plan.md\nspec/egm/persistent-personal-agent/concepts_brief.md\nspec/egm/persistent-personal-agent/execution_and_security.md\nspec/egm/persistent-personal-agent/requirements_traceability.md\nspec/egm/persistent-personal-agent/workflow_state.md\nspec/egm/persistent-personal-agent/working_hypothesis.md\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "for-each-ref",
+        "--format=%(refname) %(objectname)",
+        "refs/heads/"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "refs/heads/Excalidraw 7b413ca82359a2b27500af8f63036f08ee030f47\nrefs/heads/explainer d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/feat/explorable-lessons-pr0-pr1 bcb8d7236da64d21aa65c1e60f6b303a1ec68913\nrefs/heads/main d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/openui 7b413ca82359a2b27500af8f63036f08ee030f47\nrefs/heads/teaching-environment d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/work 410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "worktree",
+        "list",
+        "--porcelain"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "worktree C:/Users/Govin/Desktop/deeptutor/DeepTutor\nHEAD d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nbranch refs/heads/teaching-environment\n\nworktree C:/Users/Govin/Desktop/deeptutor/DeepTutor-work\nHEAD 410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\nbranch refs/heads/work\n\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "branch",
+        "--show-current"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": "teaching-environment\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "status",
+        "--porcelain=v1",
+        "-uall"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": "?? azure-openai-setup.json\n?? docs-for-user/FREE_TIER_DEPLOYMENT.md\n?? spec/egm/concepts_brief_teaching_environment.md\n?? spec/egm/research/teaching-environment/excalidraw_and_alternatives.md\n?? spec/egm/research/teaching-environment/pedagogy_and_patterns.md\n?? spec/egm/research/teaching-environment/repo_evidence.md\n?? the-inevitable-vision-capabilities/REFERENCE_REPOSITORY_ADAPTATION_PLAN.md\n?? the-inevitable-vision-capabilities/archaeology/Deepseek-Harness.md\n?? the-inevitable-vision-capabilities/archaeology/Eve.md\n?? the-inevitable-vision-capabilities/archaeology/Hermes-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/OpenHands.md\n?? the-inevitable-vision-capabilities/archaeology/Opencode.md\n?? the-inevitable-vision-capabilities/archaeology/Prime-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SWE-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SYNTHESIS.md\n",
+      "stderr": ""
+    }
+  ],
+  "actual_git_commands_post_record": [
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "branch",
+        "--show-current"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "work\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--cached",
+        "--name-only"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--name-only"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "spec/egm/persistent-personal-agent/README.md\nspec/egm/persistent-personal-agent/acceptance_plan.md\nspec/egm/persistent-personal-agent/concepts_brief.md\nspec/egm/persistent-personal-agent/execution_and_security.md\nspec/egm/persistent-personal-agent/requirements_traceability.md\nspec/egm/persistent-personal-agent/workflow_state.md\nspec/egm/persistent-personal-agent/working_hypothesis.md\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "for-each-ref",
+        "--format=%(refname) %(objectname)",
+        "refs/heads/"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "refs/heads/Excalidraw 7b413ca82359a2b27500af8f63036f08ee030f47\nrefs/heads/explainer d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/feat/explorable-lessons-pr0-pr1 bcb8d7236da64d21aa65c1e60f6b303a1ec68913\nrefs/heads/main d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/openui 7b413ca82359a2b27500af8f63036f08ee030f47\nrefs/heads/teaching-environment d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nrefs/heads/work 410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "worktree",
+        "list",
+        "--porcelain"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "worktree C:/Users/Govin/Desktop/deeptutor/DeepTutor\nHEAD d29ff1789143e4d689b8fcfa301c5bba44b67a3b\nbranch refs/heads/teaching-environment\n\nworktree C:/Users/Govin/Desktop/deeptutor/DeepTutor-work\nHEAD 410c82902c9a7fd5cb5b8da32de0bae2af4b6d51\nbranch refs/heads/work\n\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "status",
+        "--porcelain=v1",
+        "-uall"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": " M spec/egm/persistent-personal-agent/README.md\n M spec/egm/persistent-personal-agent/acceptance_plan.md\n M spec/egm/persistent-personal-agent/concepts_brief.md\n M spec/egm/persistent-personal-agent/execution_and_security.md\n M spec/egm/persistent-personal-agent/requirements_traceability.md\n M spec/egm/persistent-personal-agent/workflow_state.md\n M spec/egm/persistent-personal-agent/working_hypothesis.md\n?? spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04.md\n?? spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04_validation.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json\n?? spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md\n?? spec/egm/recovery/local_continuation_2026-11-03.md\n?? spec/egm/recovery/local_continuation_2026-11-03_validation.json\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03.md\n?? spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "ls-files",
+        "--others",
+        "--exclude-standard"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "spec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04.md\nspec/egm/persistent-personal-agent/alignments/corrected_step3_2026-11-04_validation.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json\nspec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md\nspec/egm/recovery/local_continuation_2026-11-03.md\nspec/egm/recovery/local_continuation_2026-11-03_validation.json\nspec/egm/recovery/recovery_attempt_2_2026-11-03.md\nspec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--cached",
+        "--check"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor-work",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "branch",
+        "--show-current"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": "teaching-environment\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "--git-path",
+        "index"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": ".git/index\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "status",
+        "--porcelain=v1",
+        "-uall"
+      ],
+      "cwd": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "exit_code": 0,
+      "stdout": "?? azure-openai-setup.json\n?? docs-for-user/FREE_TIER_DEPLOYMENT.md\n?? spec/egm/concepts_brief_teaching_environment.md\n?? spec/egm/research/teaching-environment/excalidraw_and_alternatives.md\n?? spec/egm/research/teaching-environment/pedagogy_and_patterns.md\n?? spec/egm/research/teaching-environment/repo_evidence.md\n?? the-inevitable-vision-capabilities/REFERENCE_REPOSITORY_ADAPTATION_PLAN.md\n?? the-inevitable-vision-capabilities/archaeology/Deepseek-Harness.md\n?? the-inevitable-vision-capabilities/archaeology/Eve.md\n?? the-inevitable-vision-capabilities/archaeology/Hermes-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/OpenHands.md\n?? the-inevitable-vision-capabilities/archaeology/Opencode.md\n?? the-inevitable-vision-capabilities/archaeology/Prime-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SWE-Agent.md\n?? the-inevitable-vision-capabilities/archaeology/SYNTHESIS.md\n",
+      "stderr": ""
+    }
+  ],
+  "scratch_checker_sha256": {
+    "preflight.py": "0ae97f6848a42d9a8fecd9bae2ec81b6e9569a7921886c2ee22a0ebb4866e46e",
+    "validate_alignment.py": "98d7d0acd00f24ecfb30df084ab3bc3b67c2121140e9b4f0cb2112173159e117"
+  },
+  "baseline_file": "C:\\Users\\Govin\\AppData\\Local\\Temp\\uci-step4-alignment-4m_aqzek\\baseline.json",
+  "installed_instructions_read": [
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\skills\\egm-brainstorm\\SKILL.md",
+      "sha256": "5de9dcbc665c797ed373db2e3213d3a5b85ae781adda7c1ebd122e92b9658c5c",
+      "read": "full text in this alignment turn"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\docs\\codex.md",
+      "sha256": "90ee73c60bb581b467b05bcc54568f05c08dec43ce3a99353532aabc3157321e",
+      "read": "full text in this alignment turn"
+    },
+    {
+      "path": "C:\\Users\\Govin\\.claude\\plugins\\cache\\egm\\egm\\0.1.0\\resources\\execution_instructions.md",
+      "sha256": "791df19860b2633389c642e94c06bd747512f96ee0cc5be2809106a562848163",
+      "read": "full text in this alignment turn"
+    }
+  ],
+  "repository_semantic_reads": [
+    "Current corrected LR dispositions and prior alignment receipt in full; current README and workflow checkpoint metadata; existing formal draft headings/intake metadata and Q1 lifecycle paragraph; decision register headings and D05/D06 text; D03 required formal-design obligations. Protected-file hashing reads bytes without representing every file as a substantive fresh architecture inspection."
+  ],
+  "preservation": {
+    "existing_spec_files_snapshotted": 281,
+    "protected_files_checked": 279,
+    "protected_sha256": {
+      "spec/CODEX_HANDOFF.md": "53e75fa20982da3d3340c3e634834ed93c46cbccaabff35320d10a5887cacf64",
+      "spec/DRIFT_REPORT.md": "2600c11c224ef8651dd7e2e4830d78b4222934a3102f04fb2d85784582bd9137",
+      "spec/EGM_EXISTING_AUDIT.md": "bbcc8197155451e844942af378d8a5c308912b4259bd25cb1de276376dcb8779",
+      "spec/EGM_PACKAGE_SCOPE.md": "4c09e4e58fcf00ab3cbf6b7f82087bae3e522398b0ff0a5f8718b017fddfd4e9",
+      "spec/EGM_PREPARATION.md": "004fca9017427140a95b37b10bf2838066db5718908c05cd7ea74df5ee5edc73",
+      "spec/FILE_MANIFEST.md": "145b9791ae8270bb32c767605edd394c9d38a2a731c722431596eedeb21429de",
+      "spec/README.md": "dcf1a90dfab7e800b219b320626a196150ab4e741f3b6c881b710cab74d12c92",
+      "spec/VERIFICATION_REPORT.md": "16b4bbbeb1ddf06c968ef141667c1d3b469b853b18af0c02a8e64e97d1e2170a",
+      "spec/backend/agents-chat.md": "ed98791f53944722592cf163a9e1fc59641a16749b21b8acda6db978e6219ae4",
+      "spec/backend/agents-loop.md": "d11bbb6e1c138bf3b784292297c99f26d988f452af583db05144489d2457931c",
+      "spec/backend/agents-math_animator.md": "712c063df50492170487e695ef7233295159321a30368293d27dc4c2144daa4a",
+      "spec/backend/agents-notebook.md": "efaaa690d0aeaaa82af04cdc9d5202e5f94d946be4b02dc0309eaebbf5161421",
+      "spec/backend/agents-question.md": "115895315c96464a15ecc416d8ab51ecdd80bf595fbef2c95d262c71f91e8d73",
+      "spec/backend/agents-research.md": "380787f5fcdc5edc17f4f4458be33f3afdcf9a86750de1f945941450f4c248fa",
+      "spec/backend/agents-tools-index.md": "4b3b3cfd4576dff952d2f06cce6765adbefd52ad60141ebbd08d16a7ade3bb41",
+      "spec/backend/agents-tools-shared.md": "343a055b1d3c78a9ad79b9563723623540ba5a5654f66d51d7e2885b1cbbe972",
+      "spec/backend/agents-vision_solver.md": "175ae1f6dd76c1fb8f502fdd34a7d268f91bd1f5aa1f2dcbf50a5b182e89a330",
+      "spec/backend/agents-visualize.md": "fc13b9948442c4aae9abfd654eb1966f71dd740017b4628a14c0eab644d9093f",
+      "spec/backend/agents-_shared.md": "a158ee21a382e0c00aecf62ce77bb51ea71618bfab8b358f7729bd2638f67dc7",
+      "spec/backend/api-agent_config.md": "81ca4630b44368ff26214df1644e43883b7621d59fe767a6e757418cae62bd6e",
+      "spec/backend/api-attachments.md": "c68013933a6136b5e639e202927865b0b8c6eff303dac8b187289d8e1a5042a7",
+      "spec/backend/api-auth.md": "d10c20022e0af2465f53647187678f63d837f2b5988c1f6ce32ef2c621699a25",
+      "spec/backend/api-book.md": "b228b92850c63e036e926b333e234a5a7fada5da994d7cb765cdf6805cd1cd98",
+      "spec/backend/api-capabilities.md": "7c3d63829740571b0bc7bcd3c7acf894a7ff996c619129210f3261cd2dba93ce",
+      "spec/backend/api-capabilities_settings.md": "318273f8ca2ff84e8f77b958ddebf38b0f23d5057da6c35250fce99272577fb1",
+      "spec/backend/api-contracts.md": "30186d5c0be69c264681a5a807cf0d8acca71a63bda375c9382ffb704bbe7e22",
+      "spec/backend/api-courses.md": "5fdf06695e64208b874e09a10f0014a2d66f54c588df41ed15a2b2dd96aac2ae",
+      "spec/backend/api-co_writer.md": "9789bc2b293aaf872303d3cd3c5e81f4fe1d995dc1c1afcb36f53efbb537b81e",
+      "spec/backend/api-dashboard.md": "bbdb6ad8769ef6f24c1747a4b69dbd3eb59e137fed3b478fdd8c3adb115faa1b",
+      "spec/backend/api-file_library.md": "a4769cda0678038ffb502e856430164e76f2c5acacc71ce98f9d3ba1ed6d62cf",
+      "spec/backend/api-file_preview.md": "4981b4c52eca3c1f8febed0425e263d19a328e729300b69c9033cd0f76b1edac",
+      "spec/backend/api-imports.md": "45ab34fdc1ee1466bf3fbeff0e7a7585a83c8e240fa5b53534b93b6c2626fbef",
+      "spec/backend/api-index.md": "d88486f8d1218cbcafb39221302bb2356b61fb85ff8c0bcec08c51aca80089fe",
+      "spec/backend/api-knowledge.md": "295bb5d61030c8d97d71d29de797b3f488c2a0fbb6c4b32e27529bac95ea83b7",
+      "spec/backend/api-learning_journal.md": "6a972513bd5ddd911bfa71f432fa6b102378e1d43fc7ea7767cd229955fe8944",
+      "spec/backend/api-main.md": "9f2516a0dfd82c7e16c8e21a6b20264dade0c67aa1a530447c3a0fc7aba869a6",
+      "spec/backend/api-marginnote4.md": "edb095db0e65f8540282d08805404396853f8c37291470dca3fd7a1e2ceefb93",
+      "spec/backend/api-mastery_path.md": "6191a748c890bb9d61158b62d867814b66f7490079336ccc5b74d46933834a55",
+      "spec/backend/api-mcp_settings.md": "7f4672aadfb4137e0be87d36ab5893fc13f0480970061179b16d282da602f550",
+      "spec/backend/api-memory.md": "a0affa4e6816677e95941b5f954efc6e25409aa8334e0659da4d25daa862812f",
+      "spec/backend/api-multi_user.md": "f533c271b79ab7f4d707c8232d88ac028a382b0f2c4418eab6e811ce6469c399",
+      "spec/backend/api-notebook.md": "6fc35f7e97e81828da8e3d9ba9bb22bbc56dd809753dc7e41f3c96cf48088f96",
+      "spec/backend/api-outputs.md": "756e25bdfcb2eeaeac8624171561143c18fd4d7bacabbbf6a6c84a73b9894389",
+      "spec/backend/api-partners.md": "6fbb9f229b7cdd200ec11acf829b166403c0d8ea2f1e057310eca0ac14d7df86",
+      "spec/backend/api-partner_groups.md": "35349cbdf4bb624adc5ef6051e947a0216b17231afd7295b1c472e1066bdc654",
+      "spec/backend/api-personas.md": "ecdadc767dbebf0c37d4ccd74af2f85565ca04f85a6604428f719e132e74eb79",
+      "spec/backend/api-plugins.md": "a0c9aa540009b80e0844772d9500d9d66769e6c99e260be3aa56fb85aba083f3",
+      "spec/backend/api-practice.md": "52121e2be47cfa124304ca93c1930570f5f1f4cce0ae5764c10a39fdcc15354a",
+      "spec/backend/api-question.md": "714b193aab035ecb852631e14894c1003dd9c981aacf6b7d0c3dd06d2723c5c5",
+      "spec/backend/api-question_notebook.md": "f722cc2eecf682b3dfbc9ae604dadbc5b17431477e6f9c88e21c99c7dfa5c27b",
+      "spec/backend/api-quiz_judge.md": "e87643f53b4e295dc1858a3b7afeaec17920769d6f7d599fe929cb71d858fe69",
+      "spec/backend/api-reading.md": "3fa95d52359d676c03bdc67a7f88464bacc218b11c93a7d8642e9dad1432af8f",
+      "spec/backend/api-reading_extensions.md": "a122e66ad9661da45da8ff236b0e7c30dd53900f6b577fa0306b0b7a08726ac5",
+      "spec/backend/api-sessions.md": "df331e47956f497427ab15f986b0271fc910e81178d67f8a067c7f73bcb87ef9",
+      "spec/backend/api-settings.md": "b39a670d394f7b81327a6613dee2ec9d072a436769400ee4c8c64045cfe733b1",
+      "spec/backend/api-skills.md": "2ecab0db638d9587aa3cbb898549bc6ab510fa0ea68fd426d7e9a3265c8afe13",
+      "spec/backend/api-space_cli_apps.md": "d6af972d6f6543480088e3537312967463b18c3674138373f10f8e04a513c45f",
+      "spec/backend/api-space_mcp.md": "06e98677ba1ba5e6f5647cd56ad936cc828509988ed70f32ed84af24fe42d5ac",
+      "spec/backend/api-subagents.md": "3d25eb76b6af1328744fb09449f086e95a1ee755bf89fc0661828d7fd6630768",
+      "spec/backend/api-system.md": "ae90b7ace3a48d97c126dc6fc75cc464fd1f0bb33f322049ff8dfb711a43a065",
+      "spec/backend/api-task_board.md": "dbeaf37437878f2e1022ce613d85bfcdf80cb0691a9e93efb8b04adfdae684c0",
+      "spec/backend/api-tools.md": "ac6a9db4ef3a7d0c0a7398b7975721341704dbcd4b26193dd07672bc6c5d3fb4",
+      "spec/backend/api-unified_ws.md": "52d8e5962f8bb747f7f06a81eb5fb0451e3249154ad19dffcc7434b43eb3a9a7",
+      "spec/backend/api-utils.md": "5b57cbb13f8402c0722b855fbb84849e097b2eb66249522efdf7a1b74bbaa7d4",
+      "spec/backend/api-video_learning.md": "79d1c377de7cf848a6d8eeb17f6498af2ba7021f2b759feef6441495985a4162",
+      "spec/backend/api-visualizers.md": "4a80c7f809268e45107663542e429015a82e7446cfc4452f5f8044ab9b59d572",
+      "spec/backend/api-voice.md": "b84d699f5a49a50ce73b8b19abbbfe62ecb60a79c01c3810cf9d6aa4945ef2f6",
+      "spec/backend/api-workspace.md": "b4bf76a770920f50a2b0abe7f2acdda3f84f0051fcf33c7b58334a2cf40cf5fe",
+      "spec/backend/capabilities-ask_questions.md": "be7c6dc85511c495a1e40a37aca425a7d3b823b2c83088b7ed3129b0939c14a0",
+      "spec/backend/capabilities-audio_overview.md": "9bbf9e40d7b643bcbe9ec5c4f64fa946a5dde0141e8f459eba49a8d7282a270b",
+      "spec/backend/capabilities-course_study.md": "5b02efeea77981fc5eaf18beb677bcc7363685d0d260e925419e278d675c8c9a",
+      "spec/backend/capabilities-explore_context.md": "f679acaa9c9befa9b2261cb2254baaaea40d7c9fe924ccc724d24ef4e82de0f5",
+      "spec/backend/capabilities-ima.md": "ebf2be2d7bb4104e5ee7fdafb65f3dcc5e050a4be5cfe2090a0f3d4d2a68258e",
+      "spec/backend/capabilities-index.md": "f4153a3e6cf8146f8b156e884f5fc11de59ceee4f7924ec1063395b630226dd7",
+      "spec/backend/capabilities-marginnote4.md": "53746104711e825d2f6af758c82292780351b279abf5fb75465b0d6225e950bd",
+      "spec/backend/capabilities-mastery.md": "ff2531aa58d514af1ea288849aa4086ac062d0fde3338d6bea47335d740d46ac",
+      "spec/backend/capabilities-obsidian.md": "8c99595b428be3dd2ededdb7294cd67c1b7b468d5a51938a57cc9e4df1b2fc76",
+      "spec/backend/capabilities-partner_authoring.md": "89549d740a7713cab6268097e6e55ec359e7e52a1aabd5276dc0c838e3ddb00e",
+      "spec/backend/capabilities-partner_group.md": "a0a2669de62bef851cd210652c536524ef35b3585285fb6f9ab1fd00df553e0b",
+      "spec/backend/capabilities-prompts.md": "b267982e3bbdd8f04b23ffe73831a02c129c67ac89a44c4159533f913b4e1129",
+      "spec/backend/capabilities-reading.md": "570f38791877e862e4b9cb9b63099c4dd7a961145d586bd90491fc0c3b9f7fe9",
+      "spec/backend/capabilities-setup.md": "3a0b02d14f1e064e79f9fe2fb2e4df31421ef596978cfd3a3fff5dbec473fa67",
+      "spec/backend/capabilities-shared.md": "03a00502ebcf9eaaa6eb5a932cf38bf60a24308a73490bbc6f47fa67e12a6c31",
+      "spec/backend/capabilities-solve.md": "47bd86b8029c8936974eba26e8e10185de7fb4c8a352f6f110af36136ea1f8a6",
+      "spec/backend/capabilities-subagent.md": "5d0ede61e123cf8020f701bb3625dbd317df2b4f30f626b3d3f8bd99b8126954",
+      "spec/backend/core-app.md": "51d4e37746a9b26081cfafab6bd7cf7974149dcaa75090c1df1b53a9a60f9faa",
+      "spec/backend/core-config.md": "645153b59fdebf7b1df22bd4f64df14f1e6b2e028d11beecf9981967552fb3d4",
+      "spec/backend/core-core.md": "5e9d0301219a8e1e1da7f8c2a8917c0866b0a8b78c7544a93d5ffa578b068094",
+      "spec/backend/core-entrypoints.md": "5532d6f7af33c084bd77f7e8121c906e0b8e0a20690e487e42a4e570122d5261",
+      "spec/backend/core-events.md": "8c46b78d14c00a7bed6599e4d778205600d8918c1173388ff89455280bd00b42",
+      "spec/backend/core-i18n.md": "05d2b99c7fd517c14b88cd8fe9b10437fafdb8168e3e69fb735fbc8b8321f8b3",
+      "spec/backend/core-logging.md": "ea6ca03d12e02da7ef8e726083b90813a5467167867b623c4c34318581308401",
+      "spec/backend/core-platform-index.md": "0284b230b17e5c8f819b8c51ef956cfabee62fb1ccf12dfb65a85645ac653c8c",
+      "spec/backend/core-plugins.md": "47f80fecba9637c11a34eba8f610e82d384c678b85dcd5fa29ed9143c9a1578d",
+      "spec/backend/core-skills.md": "1e7bbb8feea9eda1d88c59e94434ecb85fbf99dc69242c741135c4ac68b4c7d9",
+      "spec/backend/core-textbook_struct.md": "43248fe297cf11cd5e4d3df0e33e1839e84fedfa1ebf757a928f94c694e424e8",
+      "spec/backend/core-utils.md": "70454919bd5707e7dda8151e4a9104304ce4da282e044c2602eaa4af413796d5",
+      "spec/backend/domain-book.md": "18f8d4d83aca352fbd84e484a328a48bcef385352b45ef1064cbb497deb344bb",
+      "spec/backend/domain-co_writer.md": "8dbd6c95087ea73bfb6e7b384cd92343a47b90f0d37fa71a4c1456586ff4f828",
+      "spec/backend/domain-index.md": "38e6da63ddf31eb6377f74d094ba727238d7504ae5b5c1efaca53261f84e6f73",
+      "spec/backend/domain-knowledge.md": "d546b93a7344acd50d9fd2aed4fba0b6ea6d0317eaae8184fbab5b79370a6126",
+      "spec/backend/domain-learning.md": "16e0f4f8a1b637ebd819a87d3d8214f5ee5e495f52e4c0c0310ca34280b3eadb",
+      "spec/backend/domain-partners.md": "d4a0e224befd3e024c7063ae0068e7479be87369011fb4382f6bf2de53a27547",
+      "spec/backend/domain-reading.md": "8cbd469e4670d8a3c13afa0af8ecb914efc973b971e939b73f7b21f77414e291",
+      "spec/backend/domain-video_learning.md": "22d4ff9e5a5e497e23c3d0e90079d2aa8394d995d632233de45e064c1538fc07",
+      "spec/backend/domain-visualizers.md": "a700a02cc6e5b71be43da1b20970bb5867f531558bd03c8af6bb4c04d7c9d73f",
+      "spec/backend/multi-user.md": "6e1913c058762020b1f2548017baec4c84f7cdfdafa8fb76df6c69b9355facb8",
+      "spec/backend/runtime-agentic.md": "4d41fb185f876266c54945df0d5606c423cd11067a096713a60873fede52e045",
+      "spec/backend/runtime-bootstrap.md": "56a1928d3423d5d9def27a488a9aa3ab741f9e2b391b07a0bcb02ec58eaa47d5",
+      "spec/backend/runtime-coordination.md": "03fc56657735befbd8dceb9be31ee58a445eff103c3f47b799b30fb4a4bbbcef",
+      "spec/backend/runtime-providers.md": "98c8ede17582543940adbf5464e50976c9bc2fdf8378d5e9baa121922a041671",
+      "spec/backend/runtime-registry.md": "959a7c2cbb99ff28984c0a6e6a9506ffc38be9fa71c32c782e9ac60bf1859737",
+      "spec/backend/runtime.md": "89573220153c5ff1a89f1c2f83e28629e4a9365fdb87a7eb9f9509efccd5ca91",
+      "spec/backend/tools-builtin.md": "4d91b0074b2394022570c306e2f63600a906418b2acd02f4d693c4b59f7c2793",
+      "spec/backend/tools-prompting.md": "61b4c01dab26b463581526828cc1e3078d859a1f7fd067f633478195e4a5dd6b",
+      "spec/backend/tools-question.md": "a0c80a1f219959e81fd5bc82f157c6a671ce90d18902d119e86d5fd20bb3a14e",
+      "spec/backend/tools-vision.md": "02506e874ba16bc2dc7dfe6a0e53a4f09a5842c13ca8e65a0fb74af741342a39",
+      "spec/cli-infra/cli.md": "baef14dac74446ca0bc7345768ff360054f2e87ad796a699b73c47d2b044ad1b",
+      "spec/cli-infra/containers.md": "5fc5dec5bdfaf391c3b7b3d02c6b304367db11e9f5d4d0e85da056ff3f83ce49",
+      "spec/cli-infra/content-layout.md": "2d5c66e21ba224dc76d8f9dc02296e8ef9d1bc62a23ae19734615f19518746fe",
+      "spec/cli-infra/environment.md": "9882bbc5c5bf1dd08a59bcf2cca35d5432b20fd2a08ac40f1e161507ae35d582",
+      "spec/cli-infra/index.md": "b510cba28a4ba24e61a9d7b3edd496305161e8ce1d70b033b72e8b6f1687d473",
+      "spec/cli-infra/packaging.md": "2317a99ec53257e18a59246c5739de7695c44dd952bfbf8173ab90881662026a",
+      "spec/cli-infra/tooling.md": "ced8fcdeac1866f3ddff615ce6463a3cb74274eeecea9983e15c3dac4640f9b6",
+      "spec/cli-infra/workflows.md": "148890d1aea5617ed24b6f46783bfa25b8b8564395e05efb776a088d4ba769bc",
+      "spec/egm/design_draft.md": "fcdcc6ed485db8f99b7d5f8ba913fda5ec1f733e309913bb346edbd970a09ab0",
+      "spec/tests/backend-tests.md": "151d8fc8cc43904fd624477613a29136a07636925880f5c43a706518085f832f",
+      "spec/web/app-features-index.md": "20cb56b6b2e1e0fe99597f0c76bbfc3f8831e27932f888bb40bba1bbaffecd62",
+      "spec/web/app.md": "c89dca9e63ef18441bdf77ef62b1e874d1ef30ab7f0e75d1b250dfbccff98143",
+      "spec/web/components-access.md": "af9a7701a76d8fea367534ce2fd01913f5f4263b436ae8789ee90fc73b682bcb",
+      "spec/web/components-activity.md": "3cf496cf5c4d59e4ed3fcc8528066de49094a2329ee40824034112bfd9804b65",
+      "spec/web/components-agents.md": "8532cf5cfa1f9d45a2eed27e1204072bed4d38e1776754909e66d2de33d8935a",
+      "spec/web/components-auth.md": "f3d154d459d879d45e1f6c5e0b9b44e69fda77b05f9808081c4f13a49378c986",
+      "spec/web/components-chat-home.md": "1b319a4e203ea6ff778d40892d64003300ec70ab6fcc50b4bab88107e0dad16d",
+      "spec/web/components-chat-preview.md": "4fd0909769ac31c3825ed4a3059057c6ee18d0d576f062ae23c40d630539d4c8",
+      "spec/web/components-chat.md": "28838cbfc21f826b799557b2938aad560e68b842781e8d32da2edbf34cb2ff2d",
+      "spec/web/components-cli-apps.md": "a0c55834dcd12689f0ee5a4efdd3c7088601622cf9758ccbe48d823b0d9ed4d9",
+      "spec/web/components-common-root.md": "f1669465e2cc170d77916c9b492f4617fac9132b2a42f15f1038941fb9a0b4a2",
+      "spec/web/components-common.md": "efa71a2abea99d7890149d2afbda32cea1e7892df33efdc4bb7580a4a5004e48",
+      "spec/web/components-courses.md": "efc762abe10a907141ab8a1c6b952f5106c7b12bf1a9e73f3e33c06da2f72d8e",
+      "spec/web/components-index-a.md": "ac0ea9819fd978e511a709bbb993b7ce58c1ed4528940870ef287ccd62f1ca3a",
+      "spec/web/components-index-b.md": "c96b59abd2cdcf5cf7074a870273a4d143753987afd9962e63bf7ce3c0951cc4",
+      "spec/web/components-knowledge.md": "3a56096e44c6802dd5ba8bbe637e63abf47eda31055d592a4b5f3bda24d2466b",
+      "spec/web/components-layout.md": "e681fa160c6751b1783cae785ff8f94d21fef502ccf3de633f3cb886b8cd2e44",
+      "spec/web/components-learning.md": "5c5fe7cc91d1f3ca216f7065e3f9f860f514234905aecf2a472532e57270e04d",
+      "spec/web/components-math-animator.md": "d944a5a8ad611860ba5c31b2a28864af1ec52e64b9f51618a8d65d6399541545",
+      "spec/web/components-mcp.md": "01d100f0a048df2851b52b570265467a101a83eb40e3311879a569c4845f85d0",
+      "spec/web/components-memory.md": "2d64372e6957c192b6fc28bb6532f76203fc0a6ec4d2be9a68288f097fb51339",
+      "spec/web/components-notebook.md": "c413d1b4beb0717338a7ec44e4025626adbfb8c68235c13c0f65072e00a4c641",
+      "spec/web/components-partners.md": "e7a85a3a849a7a82a7a746903b198539e11f859df1373eb29b28c49f58c3005b",
+      "spec/web/components-quiz.md": "6f208c796641c278e1d9096fe33db61499cd0deddf7874e098075bedac9d8d82",
+      "spec/web/components-reading.md": "1f8ff468556149663eed176864ba79f4462619b8d2fcc31021aab99d9623a465",
+      "spec/web/components-research.md": "8c6803ca4aa81b3f5ad7d7ec64d3c910cc8eaaa676a9361a7d7f9e2113467f2b",
+      "spec/web/components-settings.md": "8dd35b57e74a98ace7565f2a0f6d38d56776210b27d6bbf4189bc3678cfd85f1",
+      "spec/web/components-sidebar.md": "296f55ee4261baf8c5ec2cf39e32a8c3cf2f8efe3b811980412b8cf8e1ed6d1c",
+      "spec/web/components-space.md": "95e210342bc92e7028a596bcf737c6c010f564aaa1d0c9b49b710e880a1cd9fb",
+      "spec/web/components-tasks.md": "f9a7cbdfb62877c65f944e8320eed15b8383b8fa090ac01caf404137b7c705a4",
+      "spec/web/components-ui.md": "a425c23bb4f8848c538e0718c2460f019f0e47a6db88f36b20bf818494d79e74",
+      "spec/web/components-visualize.md": "8a80a94175f578c6d98539c673a4f708d1f18064030b26b4838e93cf6255ad9d",
+      "spec/web/components-watching.md": "5db239c153a73530c899d90192d77692c316b943078fe941048b712272c8c720",
+      "spec/web/components-whisper.md": "3e1e6f841d8e7da57acff9d9a3c417bd361dbb2b5fcc6cee6ecbd26181644168",
+      "spec/web/components-workspaces.md": "1534eff26acc69eedbe13ba9bb93b17fe70e344ec84ad9b0e34fbcd867c5fc7e",
+      "spec/web/context.md": "62f182940a7b2b62cf145bb8150099e1e647e73efbd06ba562ced1698c3bb360",
+      "spec/web/contracts.md": "a469efbbe1840f07ebf6a9192f9bff320503959a611db34dd0d19e92aa05aca5",
+      "spec/web/features-capabilities.md": "7509d9df04163b380a67deba9bf724b2def95e8611ee7c635deb1a347b162961",
+      "spec/web/features-chat.md": "a4194ca4edef82e6141a5d8d00f3f66b5ea9a2ffde7fd1094dba0a3c36f3aeef",
+      "spec/web/features-co-writer.md": "85c4d16b209dbe9256579d3875fd3542de3d31872aab16b55f52c82a47ff5113",
+      "spec/web/features-knowledge.md": "ebe6a306a484f541de5aadef5ca03fe70a07e6d790c8c551cc346e6c2f43794f",
+      "spec/web/features-multi-user.md": "be4620c80403f69c4e6291cfb5466eedff5ad1f76fb6fa3d4648f8c97d7f5a60",
+      "spec/web/features-runtime-status.md": "a15f8ae5eb963c88d0d02fb49f437b430eefd8155e513114ce0457b47e4a09d7",
+      "spec/web/features-settings.md": "83c591eb76cb60939bb469baa44c493f8585b193afefe3d8c2a8b385efbe26dd",
+      "spec/web/hooks.md": "9c1a841387c3dba6e9b62ce5c7ad839e2ec36bc46b30069dda309228bebdb97a",
+      "spec/web/i18n-locales.md": "7c24b29b916f091a964577ed4659fab24802f8b4d20503c88794da8795271892",
+      "spec/web/lib-chat-session.md": "cf52b3ba3a8fb8d55e672316b3b3ba9af18ffe88cc968dce43984e8601e378bc",
+      "spec/web/lib-learning-content.md": "1004636c3a4e536d833c46de1b3bb1b7db7c2b3cb72cbeba1a2f64f72c6edc9c",
+      "spec/web/lib-rendering-utilities.md": "7a7aab212f9f101bad6ef33376426806c2ca6d3d79b42449ec4264a49e913e14",
+      "spec/web/lib-settings-workspaces.md": "6ebbc9a1f0f86d4bf5fcca027a936f651529cbf471652cda3398a0be2c769a08",
+      "spec/web/lib-tooling-index.md": "bc981cf4129121bf5cc7b19493c53ec431219b65f7ebc506e61ef2e97bd557bd",
+      "spec/web/lib-transport-auth.md": "b7b81ca8c0515a8a1df589e03616de95eaa4e57c95fc29bd47870c115b4f6cd8",
+      "spec/web/mobile.md": "4fbd9f919db28ed6d547ce0f5f3e573f27d949b94f2efd91ec8ca3a7a89453f8",
+      "spec/web/shared.md": "56723e21594b052b3cb6c9580e0f6d432c5fb8882c10a7016cf82e4d2c388a56",
+      "spec/web/tests.md": "984f48e602673c265bdd9da45ead8befc8f7f57ab9fba8873e83eb4ed0f5cd44",
+      "spec/web/tooling.md": "d8fa792ded616ed31b0a95c553d8e54416b6cc054adaad5363d0a8f8b8e55035",
+      "spec/web/types.md": "05a45c6ca41067c6925ac36c03fce4e5c27d5c7d5e71bfce696e06efdd1dc822",
+      "spec/web/vendor.md": "fdef91e6683f7eb0378ad4a1a1f409d52e7cb6d09856246e0e952f45c35c5908",
+      "spec/backend/services/cli_apps.md": "cfe327a4de386afa7013cd29453f71f81c35a026f5d407d02280aa45e6f70428",
+      "spec/backend/services/codex_auth.md": "8aa0900781c43dd0cd5620b30e39ff8b6a3d0188b31997fea1b73afa2245f269",
+      "spec/backend/services/config.md": "c1493836fe63fd4bd7563f3f91574d75ff4904701c3fc75c33c5135152f2dc6f",
+      "spec/backend/services/cron.md": "af1bb09e3db771451afb3aa3de900fe01f4ada3daedccf3084b5fe6122ea5137",
+      "spec/backend/services/embedding.md": "82184bd34101a6c039a177e17374cfba617a8c8b1323979b498ed9047dd8a754",
+      "spec/backend/services/github_source.md": "df080d3dbc471f5edc64d79716c2679fd94aea283b73a8d69328ea6cf8c15085",
+      "spec/backend/services/imagegen.md": "803313fbec27d1282ec46a087f32f6cae579715589a3dd2b5eeaec9a5d76b31c",
+      "spec/backend/services/index-a.md": "6b423d58390e393734bdd36582a6d19ec56d40dcc89052349db118dbe75e9972",
+      "spec/backend/services/index-b.md": "7d906591d60915556eb1ec93a69a9cc3a366180520919bf5304059143e4aa9b0",
+      "spec/backend/services/index-c.md": "0552530dfa7fb04d14f2bde86b9fee9220433357ab2a2aa58fc57a6bda35ab99",
+      "spec/backend/services/learning_journal.md": "828ed3acadbead6e6d4ba97ee41f70d809239ad85cca898e216eabfc857d8191",
+      "spec/backend/services/llm-providers.md": "0f7c35d7983eb926ed9fdf14ff709bd79b05bc10e465b577c11013f16f91946d",
+      "spec/backend/services/llm-streaming-usage.md": "b787c92c6a8de764fd2cbc075bced65fb36944038a47a4883a687c786a60daf0",
+      "spec/backend/services/llm.md": "5511add0a7f5334ad568fa681230836a0eeb2ca3f1b3d14adcc5a49c1839028d",
+      "spec/backend/services/mcp.md": "83843b9e3e187ee233bce0df182e8c249bf4fef7940735a477be2b634930b82e",
+      "spec/backend/services/memory.md": "c0c6252c4746d127c431143eef8308af2be822336867aac9a2bdf17d4573059a",
+      "spec/backend/services/model_selection.md": "f9e660f5b499b7a2aa4eeac5df2af8b7a4ef7f9055477f04d1a9bd8878d99c87",
+      "spec/backend/services/notebook.md": "5dc622c2bf2bc390f46ce3deecd5ab98285b9d731bf18b10922e436828937d4b",
+      "spec/backend/services/parsing.md": "0e67cd5717e00c78ebcf5b8f0849e4a38e6fac752412843f61b0c03fce4d09bc",
+      "spec/backend/services/partners.md": "8251628ae5c57174e3466441b52680d7aa5284f3b473816b90ffaa3b43ce8457",
+      "spec/backend/services/partner_groups.md": "d61f72573a345a64b1a7915a0822b3987801d89ba804cca46eed7860174bf78f",
+      "spec/backend/services/persona.md": "611b0f2254df3a1f7453f473ce8ebb346a96a670893b97100ca1bb1f244a32c2",
+      "spec/backend/services/practice.md": "014248982e0894cf641539fc58f4e582b41d8fb84ddfc644503874138ac07758",
+      "spec/backend/services/prompt.md": "fe07a61f6427b2849198f7b39f71cf3f64f744e22b460c16b600a34b2def6b31",
+      "spec/backend/services/rag-indexing.md": "580ce8cca6a9e68bd5606854e35b7909ee135386e8ea569fbf91a1706fd06a0a",
+      "spec/backend/services/rag-pipeline.md": "0638007c9b36938e87f1e45cb5a68a6821762a5591eeeca3556b081d3149bcee",
+      "spec/backend/services/rag-retrieval.md": "99b47dcb3234b6f70b6e3281e5dde1f76dcfcd5aa7b36e77b84b61785c0a0aa8",
+      "spec/backend/services/rag-storage.md": "c387592d1b3a55c2e33f4dbd41556dd83ded9f14cb6fe909550b4892fa0a9c52",
+      "spec/backend/services/research.md": "cb95225d7eb3cdeb05dba89198d06c072b67acaabe41cd15bb65016ec84912e0",
+      "spec/backend/services/sandbox.md": "2d837f01b899008eee2f83032d8e8d6cd53eba8a1cf80cb758e8d40ea5f33e02",
+      "spec/backend/services/search.md": "1e25802ee38b8bcf9b870fa3779e61ace2156b4adbb1bc5c6be1b46e67fd4add",
+      "spec/backend/services/session-stores.md": "7ef4efa0cac4497b32c24c195ac2ae1ab924f51a05c8699dd8de30d540ae67c6",
+      "spec/backend/services/session-turns.md": "1596f1035d09ccf60a3df02b8236edde8535384703e7db9055b72df469ff6b72",
+      "spec/backend/services/session.md": "f68327f4f781fc5d0d6f52ed69447ab412587224ce1a866811eb4b59a000f1a5",
+      "spec/backend/services/settings.md": "f50f41a42cecbcd75089b249c455fd6018bcb64ad3b01e0b2845b7a06bc59cae",
+      "spec/backend/services/setup.md": "078fc683872f5f99f7e153927a8a601ca37e702c9f6977c250aee95fcde59bd8",
+      "spec/backend/services/shared.md": "262bd56b008ff6da2bcdc68396d50201b141222b0373c2d16a2f7f44cb7fd2bd",
+      "spec/backend/services/skill.md": "8aba2c6fb49167a19dd3aa92a4541faa15737e63be51fa2951be466492221eab",
+      "spec/backend/services/storage.md": "eac17f6fc693a64681cca323fffcd7e4b9ec1db44f3078639fa11e0e4c1c5ae2",
+      "spec/backend/services/subagent.md": "9ae043d87fb382aa091046e2d241e8fdd9c1eab7c2d4a30a23c11156f6d8d16e",
+      "spec/backend/services/videogen.md": "cbdb15a9791d81735f85bea93a8e110774092980c69873884aa3e6e327bc5c54",
+      "spec/backend/services/voice.md": "dee1d58154cabc441390131a0ee4d3d752969cc90e95b9a50796c89c2545a767",
+      "spec/backend/services/web_source.md": "465a70decbc3b46fa4056623ac0379de77a2a98e77ede2033a5e758cc21d55c7",
+      "spec/backend/services/workspace.md": "d6e599afdc629e0294ecee32f0fd148d24152e4b7781a274df3f3c0d1f8f4c1d",
+      "spec/egm/handoff/CONTINUE_PROMPT.md": "a9124c7dec53344d8abc7780a191f989838db7a1d17f128f8bace72af2ab6bc7",
+      "spec/egm/handoff/evidence.json": "b45144ad24c1f8d985305267102ba5afa3c9eef85d318d2b55a1f76191b6946e",
+      "spec/egm/handoff/HANDOFF.md": "2f6afbe4afb993f1ce0c193131fba681a4b4ae7d8b6345162743cb7eef72350d",
+      "spec/egm/persistent-personal-agent/acceptance_plan.md": "1b8c57546db936aa864ff6164d8fbe07b35f49041e252e508e707b1020977b77",
+      "spec/egm/persistent-personal-agent/concepts_brief.md": "629839bb0a124b20fda697a9a0d5f8ca9f17ec61ebf90725b8ca2331448dc59c",
+      "spec/egm/persistent-personal-agent/evidence_manifest.json": "52ae2d1ae20ae79732db4fd03600a0542697eb30d5213f0d245da98d46f614c7",
+      "spec/egm/persistent-personal-agent/execution_and_security.md": "315f9ee5726c42439ed94d229cfda92e7eb124cc70fc26f173e91aa45ce5bb78",
+      "spec/egm/persistent-personal-agent/owner_alignment.md": "47fc7c22d990259ce383c94ca60890b4555b8a638936d2594ddce57a5047227b",
+      "spec/egm/persistent-personal-agent/refinement_review.md": "1f10c33cb598c643a88b49f0c0d1c3460c28699a4bd09da585dcda22895bcef8",
+      "spec/egm/persistent-personal-agent/requirements_traceability.md": "13216c778a1f93cb690401d49fa54f53378be14e2b22db16bb83ad986ebae6a8",
+      "spec/egm/persistent-personal-agent/source_study.md": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d",
+      "spec/egm/persistent-personal-agent/u2_workload_decision.md": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d",
+      "spec/egm/persistent-personal-agent/validation.json": "00ab38716b0b7c004bc8943354887837c2088c38d6c947ca1392ccc437a450c6",
+      "spec/egm/persistent-personal-agent/working_hypothesis.md": "f946d1fe9adbbd2fbef6a913b99025108add808fd65aa49b5c9a430b8d2def47",
+      "spec/egm/recovery/local_continuation_2026-11-03.md": "0b764b5194e5feb7bd9ffc8eaa2f2b3744b89be9d5f8d4b5a943af6f1f1c0b4e",
+      "spec/egm/recovery/local_continuation_2026-11-03_validation.json": "a6eff1ca5987bdeca6e4dcb2ad8f37f6e1eba605a04ad2bad7b16fc111716b0b",
+      "spec/egm/recovery/owner_alignment_2026-11-03.md": "3f0eb0af36b9093f5493e5b309d46b3a5b13c9c0e91c4734d3136a1754e2a834",
+      "spec/egm/recovery/owner_alignment_2026-11-03_validation.json": "098accce3250f96d44efc1c9b877ffd772d01513c2fb00727579bb2999396a2a",
+      "spec/egm/recovery/recovery_attempt_2_2026-11-03.md": "3c3de82f40ebcb0c6ee799d6a3a53de1b18b7f21e8043f520f14d284c4c44123",
+      "spec/egm/recovery/recovery_attempt_2_2026-11-03_validation.json": "8207cf6cd131253218a5bf26da7e8f934615a3871445889cffb7926d395d8235",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/file_changes.json": "4f7859dd14571cc20a46aab147afbefe61518685b4584fbc43911cf985aedd41",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/frozen_review_inputs.zip": "9d67ff21613dceffe60949ce9c27f7a7819c52a2283511efb7fab117f5362779",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/lr_dispositions.md": "51eab0dbbc943d33daa7f85b010158ffa6069daca0069cc75f1ae0bbb60ac0ee",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/preservation.json": "23285af2e643bcc466bb64ac9160e16efd2356e84ea155905c4e399a1f715cac",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.json": "e10664735bfd0458110f38037f799572eb426d9dfc48d5ae72bdb10b775276af",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/provenance.md": "2225593bd4ed80e078b2a30c1e1cb9be425662ebfe717201c33825597b1525ed",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/SHA256SUMS": "bb9a7874140a4d9e4abf72b58b24d30ad12eccde33bfa1cfaa9c1f25c8da58ce",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json": "ea1833c1c19052d485b14bfecfbbfe656526f23f371e51fcc2a9634af97da4ee",
+      "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation_commands.md": "6f689779693a79d8913ae061a12c04cae624922a2b7fa0380ad9269a7531026e",
+      "spec/egm/persistent-personal-agent/drafting/alternatives_owner_approval.md": "9de5adae9c13ef386718d40eb009d8c55aa7225eef0e8f8375a6cb661dfbaca0",
+      "spec/egm/persistent-personal-agent/drafting/alternatives_validation.json": "e1dde8d0ab33b642209c854f78c921d3b3216020b1bf901f0044c3d1a1cb2b58",
+      "spec/egm/persistent-personal-agent/drafting/d01_validation.json": "7db7a8f2a2869019fb9c13a3d61bb6b4fecd836f1598a96378599d7d5b048b0e",
+      "spec/egm/persistent-personal-agent/drafting/d02_validation.json": "16cc16e298967e35f9e18c926ae4102b044f1753c8862e7daf4f71f6f67c3446",
+      "spec/egm/persistent-personal-agent/drafting/d03_validation.json": "98f46f927687e9101fd2e094a97a11b0ec06c27a7c4575f4f18f46248dc75b3c",
+      "spec/egm/persistent-personal-agent/drafting/d04_validation.json": "88449dc80e9e09aad554f39bda018e025f1e2e1655511cd9bb5782b4569b2034",
+      "spec/egm/persistent-personal-agent/drafting/intake.md": "e77b0750bf9e38c59b626c59b28900cf7b32202fe0b18e96970ca27f1d6fab4d",
+      "spec/egm/persistent-personal-agent/drafting/overview_validation.json": "9963b5f2e8b0367b39cb55a734e6af05ac030e02d7685f06b278eae2a6ffbc2a",
+      "spec/egm/persistent-personal-agent/drafting/owner_decisions.md": "8a2ad1f9f3b2767474c326507891291f1b29955b1e7ca0d9d2679939b27fc43f",
+      "spec/egm/persistent-personal-agent/drafting/owner_gate_validation.json": "b8d7c7b9214db6e421c40808fefa3a74c9f7365d49edab8c83f514b4b210fa8c",
+      "spec/egm/persistent-personal-agent/drafting/technical_checkpoint_validation.json": "20557a002a0c97bc58364037b0f7df15ed730e3b68fe5798ebbf24e5268daeb5",
+      "spec/egm/persistent-personal-agent/drafting/technical_evidence.md": "7cf1c3066f7131fabad9ba3cde86d8871104f4bc816a1efaabd58ea02b58b62d",
+      "spec/egm/persistent-personal-agent/drafting/technical_validation.json": "23531266eb2ada65f1032ead2e2c305f01a483c9f9662db75c1dd3939cee7456",
+      "spec/egm/persistent-personal-agent/drafting/decisions/d01_independent_admission.md": "ede0d63e22523875158bf43cf42c57bb5d159795ab69152a56bbfa96c3ca4323",
+      "spec/egm/persistent-personal-agent/drafting/decisions/d02_host_dependent_recovery.md": "01095a0b5dddc6bc0d20f0277bedd4db49d5af52421b3c6d7909b08601fff942",
+      "spec/egm/persistent-personal-agent/drafting/decisions/d03_dedicated_embedded_ledger.md": "29bddf96857b6d1397b6d93edacfbc19a27591fba1b7ddf5e756190733d9b713",
+      "spec/egm/persistent-personal-agent/drafting/decisions/d04_native_bounded_execution.md": "cc33a5379b35dccea4435654111fab4a89eeefc79f511c89b4cd8f2d4b54eeb1",
+      "spec/egm/persistent-personal-agent/drafting/source_inspections/execution_inspection.md": "63a7e393d6fda9dd5ad97b0f4066f6f533e6b7addf6c4b827277838ecb0b4b2a",
+      "spec/egm/persistent-personal-agent/drafting/source_inspections/state_inspection.md": "ca532f427173fca7b2397bd71d77f6d40201a226d34914f96043aa2140ec7356",
+      "spec/egm/persistent-personal-agent/reviews/refinement-2026-11-03/lifecycle_review.md": "74a569724825686a02e0a73a49234045ffffef4dd945988de326cd6f0b9a9c69",
+      "spec/egm/persistent-personal-agent/reviews/refinement-2026-11-03/product_capability_review.md": "5d7a5cb6562816d99072019661c558e59bfaeed7c9f80e99985a0320179e937c"
+    },
+    "protected_mismatches": [],
+    "important_artifacts": {
+      "spec/egm/persistent-personal-agent/concepts_brief.md": {
+        "before_sha256": "629839bb0a124b20fda697a9a0d5f8ca9f17ec61ebf90725b8ca2331448dc59c",
+        "after_sha256": "629839bb0a124b20fda697a9a0d5f8ca9f17ec61ebf90725b8ca2331448dc59c",
+        "unchanged": true
+      },
+      "spec/egm/persistent-personal-agent/execution_and_security.md": {
+        "before_sha256": "315f9ee5726c42439ed94d229cfda92e7eb124cc70fc26f173e91aa45ce5bb78",
+        "after_sha256": "315f9ee5726c42439ed94d229cfda92e7eb124cc70fc26f173e91aa45ce5bb78",
+        "unchanged": true
+      },
+      "spec/egm/persistent-personal-agent/acceptance_plan.md": {
+        "before_sha256": "1b8c57546db936aa864ff6164d8fbe07b35f49041e252e508e707b1020977b77",
+        "after_sha256": "1b8c57546db936aa864ff6164d8fbe07b35f49041e252e508e707b1020977b77",
+        "unchanged": true
+      },
+      "spec/egm/persistent-personal-agent/working_hypothesis.md": {
+        "before_sha256": "f946d1fe9adbbd2fbef6a913b99025108add808fd65aa49b5c9a430b8d2def47",
+        "after_sha256": "f946d1fe9adbbd2fbef6a913b99025108add808fd65aa49b5c9a430b8d2def47",
+        "unchanged": true
+      },
+      "spec/egm/persistent-personal-agent/requirements_traceability.md": {
+        "before_sha256": "13216c778a1f93cb690401d49fa54f53378be14e2b22db16bb83ad986ebae6a8",
+        "after_sha256": "13216c778a1f93cb690401d49fa54f53378be14e2b22db16bb83ad986ebae6a8",
+        "unchanged": true
+      },
+      "spec/egm/persistent-personal-agent/u2_workload_decision.md": {
+        "before_sha256": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d",
+        "after_sha256": "7a62422f3bd91b921e3e4363dfd83e46df46cc52f93c86264430277336f1870d",
+        "unchanged": true,
+        "direct_git_blob_byte_equality": true
+      },
+      "spec/egm/persistent-personal-agent/source_study.md": {
+        "before_sha256": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d",
+        "after_sha256": "60b24d75e0c2875f9fd7fe09b75f3d63d1ee79b3c50c6c75dee11402f0b4314d",
+        "unchanged": true,
+        "direct_git_blob_byte_equality": true
+      },
+      "spec/egm/persistent-personal-agent/refinement_review.md": {
+        "before_sha256": "1f10c33cb598c643a88b49f0c0d1c3460c28699a4bd09da585dcda22895bcef8",
+        "after_sha256": "1f10c33cb598c643a88b49f0c0d1c3460c28699a4bd09da585dcda22895bcef8",
+        "unchanged": true
+      },
+      "spec/egm/persistent-personal-agent/owner_alignment.md": {
+        "before_sha256": "47fc7c22d990259ce383c94ca60890b4555b8a638936d2594ddce57a5047227b",
+        "after_sha256": "47fc7c22d990259ce383c94ca60890b4555b8a638936d2594ddce57a5047227b",
+        "unchanged": true
+      },
+      "spec/egm/persistent-personal-agent/evidence_manifest.json": {
+        "before_sha256": "52ae2d1ae20ae79732db4fd03600a0542697eb30d5213f0d245da98d46f614c7",
+        "after_sha256": "52ae2d1ae20ae79732db4fd03600a0542697eb30d5213f0d245da98d46f614c7",
+        "unchanged": true
+      },
+      "spec/egm/persistent-personal-agent/validation.json": {
+        "before_sha256": "00ab38716b0b7c004bc8943354887837c2088c38d6c947ca1392ccc437a450c6",
+        "after_sha256": "00ab38716b0b7c004bc8943354887837c2088c38d6c947ca1392ccc437a450c6",
+        "unchanged": true
+      }
+    },
+    "other_checkout_before": {
+      "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "branch": "teaching-environment",
+      "head": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+      "index_sha256": "fb75f6ce0c84d1775b4c78fa28f180eb8407fb5a93c61ba5a71fdc09633d6e0a",
+      "status_sha256": "2554f7819810207a2dbf425b6b1be2844ed3dbeeecfd75026d480c11255aca7a"
+    },
+    "other_checkout_after": {
+      "path": "C:\\Users\\Govin\\Desktop\\deeptutor\\DeepTutor",
+      "branch": "teaching-environment",
+      "head": "d29ff1789143e4d689b8fcfa301c5bba44b67a3b",
+      "index_sha256": "fb75f6ce0c84d1775b4c78fa28f180eb8407fb5a93c61ba5a71fdc09633d6e0a",
+      "status_sha256": "2554f7819810207a2dbf425b6b1be2844ed3dbeeecfd75026d480c11255aca7a"
+    },
+    "frozen_archive_members": 13
+  },
+  "prior_corrective_report": {
+    "path": "spec/egm/persistent-personal-agent/corrective-refinement-2026-11-04/validation.json",
+    "sha256": "ea1833c1c19052d485b14bfecfbbfe656526f23f371e51fcc2a9634af97da4ee",
+    "reported_checks": 37,
+    "freshly_rerun": false,
+    "fresh_work_this_turn": "Direct candidate/evidence/hash/Git-byte and archive comparisons, then approval-record/link/scope preservation checks, as listed separately."
+  },
+  "exceptions_and_limits": [
+    "The first inline read-only preflight incorrectly expected the ZIP in git ls-files --others --exclude-standard. Fresh diagnosis found no extra/missing artifact: the existing .gitignore:276 *.zip rule excludes only this intact archive. This corrected preflight explicitly verifies its bytes and ignore classification. No approval or repository edit preceded the successful checks.",
+    "The brief and supporting snapshots retain pre-approval wording; the later receipt/workflow/index establish current alignment without editing them.",
+    "README and workflow metadata hashes now differ from the earlier corrective snapshot by authorization; the earlier file-change/provenance reports remain unchanged historical evidence.",
+    "No new independent/Goldfish review, network research, application test/build/import, runtime experiment, provider effect or deployment occurs. A-G/LOCAL-W/GF evidence/status are unchanged.",
+    "The existing formal design and register remain unchanged. Q1 paused-revision wording and intake provenance need later authorized reconciliation. No implementation specification, schema, engine, handoff protocol, placement or provider is selected or drafted.",
+    "No staged changes, commit, push or branch/history rewrite occurs; previous working-tree changes and recovery records remain in place.",
+    "No full fresh source-code architecture investigation occurs at the Step 4 gate. That is a prerequisite for a later explicitly authorized formal stage, not a task claimed complete here."
+  ],
+  "next_gate": {
+    "installed_rule": "egm-brainstorm Step 4.2: Once approved, present the standardized handoff choices",
+    "state": "pending explicit owner selection",
+    "choices": [
+      "Publish concepts_brief.md as RFC for team feedback",
+      "Proceed to egm-draft toward AVEN / UCI — Implementation Specification",
+      "Continue refining concepts_brief.md in ideation mode",
+      "Conclude brainstorming and keep brief for later"
+    ],
+    "recommendation": "egm-draft formal path, subject to selection and its own actual workflow/section/owner gates",
+    "selected": null
+  }
+}

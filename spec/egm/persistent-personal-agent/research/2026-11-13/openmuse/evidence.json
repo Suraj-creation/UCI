@@ -1,0 +1,1092 @@
+{
+ "target": "CopilotKit/openmuse",
+ "default_branch": "main",
+ "head": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+ "head_committed": "2026-10-26T08:38:10-07:00",
+ "pin": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+ "delta_commits_on_main": 0,
+ "research_date": "2026-11-13",
+ "method": "static source reading of a full-history clone; nothing executed",
+ "claims": [
+  {
+   "id": "P01",
+   "claim": "Default branch is main and HEAD is a4944f4c471d3dc93b8bfc060b5da309b5216ab2 (committed 2026-10-26T08:38:10-07:00), identical to the frozen pin.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "",
+   "lines": "",
+   "note": "git rev-parse HEAD; git symbolic-ref; git ls-remote origin HEAD refs/heads/main"
+  },
+  {
+   "id": "P02",
+   "claim": "git log pin..HEAD and git diff --stat pin..HEAD are empty; no upstream change on main since the pin.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "",
+   "lines": "",
+   "note": "0 commits; tree e2834ecb34f6e2a4a80696188f017140240eac9e; 231 tracked files"
+  },
+  {
+   "id": "P03",
+   "claim": "Unmerged branch docs/point-to-openbot adds a README banner saying OpenMuse now lives in OpenBot and this repo is community maintained.",
+   "status": "seen",
+   "commit": "7ae9b0fa5d1eca62628c145fff2dbebdd7947271",
+   "path": "README.md",
+   "lines": "1-18",
+   "note": "branch tip, not main"
+  },
+  {
+   "id": "P04",
+   "claim": "Unmerged branch jerel/readme-point-to-openbot says OpenMuse is available as a UX skin in OpenBot and this repo stays a community-maintained starter.",
+   "status": "seen",
+   "commit": "cb2b398e80d4a0c3f75970aa8b8c852976d513eb",
+   "path": "README.md",
+   "lines": "14-48",
+   "note": "branch tip, not main"
+  },
+  {
+   "id": "P05",
+   "claim": "Unmerged branch jerel/automatic-learning adds opt-in hosted Automatic Learning (learning.ts, docs/LEARNING.md); its doc says background task-worker runs are not collected.",
+   "status": "seen",
+   "commit": "56e9a9a3223ad178e6ff36026e93fbbb6d0e5346",
+   "path": "docs/LEARNING.md",
+   "lines": "1-20",
+   "note": "branch tip from an old base; not on main"
+  },
+  {
+   "id": "P06",
+   "claim": "Unmerged branch jerel/chat-goal-idea-cards adds chat tools and cards for goals and ideas.",
+   "status": "seen",
+   "commit": "8df739f69b362072dc159a8037b038371bc8aefb",
+   "path": "apps/mobile/src/goal-tool-cards.tsx",
+   "lines": "1-176",
+   "note": "branch tip from an old base; not on main"
+  },
+  {
+   "id": "P07",
+   "claim": "The November README branches indicate an intent to reposition this repository as a community-maintained starter with OpenBot as the maintained product.",
+   "status": "inferred",
+   "commit": "cb2b398e80d4a0c3f75970aa8b8c852976d513eb",
+   "path": "README.md",
+   "lines": "",
+   "note": "unmerged; direction only"
+  },
+  {
+   "id": "C01-1",
+   "claim": "AgentTask is the primary work entity with nine statuses, plan, evidence, input, state, lease fields, actionId, result, error, question and artifactIds.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "packages/domain/src/agent.ts",
+   "lines": "3-49",
+   "note": ""
+  },
+  {
+   "id": "C01-2",
+   "claim": "createTask derives the id from a hashed idempotency key or a random UUID, returns an existing row early, seeds a plan by kind and inserts if absent.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "193-247",
+   "note": ""
+  },
+  {
+   "id": "C01-3",
+   "claim": "User control (pause, resume, cancel, retry) is a CAS on status and lease id that clears the lease and aborts the local worker run.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "248-335",
+   "note": ""
+  },
+  {
+   "id": "C01-4",
+   "claim": "All records live in one table records(owner, kind, id, data jsonb, updated_at); compareAndSwap shallow-merges a patch when data contains the expected object.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/db.ts",
+   "lines": "93-105,200-202",
+   "note": ""
+  },
+  {
+   "id": "C01-5",
+   "claim": "There is no partial-completion status; partial work is visible only as saved artifacts plus a non-success status.",
+   "status": "inferred",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "packages/domain/src/agent.ts",
+   "lines": "3-12",
+   "note": ""
+  },
+  {
+   "id": "C02-1",
+   "claim": "Chat delegate_task uses a request key of threadId, latest user message id, tool name and a hash of the arguments.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/conversation.ts",
+   "lines": "45-46,145-146,333-339",
+   "note": ""
+  },
+  {
+   "id": "C02-2",
+   "claim": "DelegateSheet reuses one submission id for an identical serialized input.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/agent-ui.tsx",
+   "lines": "905-933",
+   "note": ""
+  },
+  {
+   "id": "C02-3",
+   "claim": "An accepted idea reserves a deterministic task id before the task is created; maintenance repairs an accepted idea whose task is missing.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "85-109,681-716",
+   "note": ""
+  },
+  {
+   "id": "C02-4",
+   "claim": "Reusing a request key with a different payload returns the existing task without comparing payloads.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "195-197",
+   "note": ""
+  },
+  {
+   "id": "C03-1",
+   "claim": "A new task is seeded with a fixed step template per kind, all pending.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "208-221,230",
+   "note": ""
+  },
+  {
+   "id": "C03-2",
+   "claim": "set_plan replaces the whole plan with 1 to 12 pending steps and can be called at any point in a run.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "105-115",
+   "note": ""
+  },
+  {
+   "id": "C03-3",
+   "claim": "finish marks every plan step succeeded regardless of what was done.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "899-907",
+   "note": ""
+  },
+  {
+   "id": "C03-4",
+   "claim": "No server code sets a plan step status to running or failed, and no tool lets the model advance one step.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "230,905,1000,1036,1062-1065,1202",
+   "note": "repository search over apps/server/src and packages for plan writes"
+  },
+  {
+   "id": "C03-5",
+   "claim": "For model tasks the plan is display-only: 0 of N until finish_task, then N of N; the header's running-step branch cannot match server data.",
+   "status": "inferred",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/App.tsx",
+   "lines": "265-273",
+   "note": ""
+  },
+  {
+   "id": "C03-6",
+   "claim": "No route lets the user edit, approve or reorder a plan.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/routes.ts",
+   "lines": "29-167",
+   "note": ""
+  },
+  {
+   "id": "C03-7",
+   "claim": "There is no plan entity, plan version, step dependency or step-to-worker assignment.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "packages/domain/src/agent.ts",
+   "lines": "20-25",
+   "note": ""
+  },
+  {
+   "id": "C04-1",
+   "claim": "Worker polls every second, selects queued, due scheduled, expired running and settled-review tasks, and runs at most three in flight per process.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/worker.ts",
+   "lines": "47-55,66-123",
+   "note": ""
+  },
+  {
+   "id": "C04-2",
+   "claim": "Claim is a CAS on status and previous lease id (plus previous deadline for a running takeover) that sets a new 60 second lease and increments attempts.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/worker.ts",
+   "lines": "124-140",
+   "note": ""
+  },
+  {
+   "id": "C04-3",
+   "claim": "TaskContext exposes signal, guard, checkpoint and event; checkpoint and heartbeat are fenced by lease id and running status.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/worker.ts",
+   "lines": "12-17,144-190",
+   "note": ""
+  },
+  {
+   "id": "C04-4",
+   "claim": "Lost lease or abort requeues the task only while the old token still owns it; other errors mark it failed.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/worker.ts",
+   "lines": "212-249",
+   "note": ""
+  },
+  {
+   "id": "C04-5",
+   "claim": "A test source shows a handler receiving saved state after the store is reopened with an expired lease.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "tests/engine.test.ts",
+   "lines": "70-99",
+   "note": "test read, not executed"
+  },
+  {
+   "id": "C04-6",
+   "claim": "Lease expiry takeover does not prove the previous holder stopped.",
+   "status": "inferred",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/worker.ts",
+   "lines": "79-86,128-139",
+   "note": ""
+  },
+  {
+   "id": "C05-1",
+   "claim": "Without a configured model an open-ended task returns waiting_input with a configuration question instead of a result.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "29-36",
+   "note": ""
+  },
+  {
+   "id": "C05-2",
+   "claim": "Tool calls are serialized through an in-memory promise queue; once an outcome is set every later tool returns paused.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "46-85",
+   "note": ""
+  },
+  {
+   "id": "C05-3",
+   "claim": "Each task run is a fresh model invocation with threadId equal to the task id, a new runId, one user message of prompt plus all earlier answers, at most 16 steps and a five minute timer.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "335-401",
+   "note": ""
+  },
+  {
+   "id": "C05-4",
+   "claim": "A run that ends with no outcome becomes waiting_input asking for a follow-up instruction.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "402-411",
+   "note": ""
+  },
+  {
+   "id": "C05-5",
+   "claim": "Completion is the model calling finish_task, which saves a final report artifact; no verifier or acceptance check exists.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "304-324",
+   "note": ""
+  },
+  {
+   "id": "C05-6",
+   "claim": "The engine has one agent per task; there is no sub-agent, specialist selection, hand-off or task dependency.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "801-898",
+   "note": "execute routes by kind to a built-in workflow or the single model loop"
+  },
+  {
+   "id": "C05-7",
+   "claim": "Only import_pdf and fill_pdf use the operation result cache; other tools re-execute on a resumed run.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "86-96,139,161",
+   "note": ""
+  },
+  {
+   "id": "C05-8",
+   "claim": "The task run transcript is not persisted; only concatenated assistant text is stored as one step event capped at 12000 characters.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "365-403",
+   "note": ""
+  },
+  {
+   "id": "C05-9",
+   "claim": "A resumed model may choose new operationId values for computer commands it already ran.",
+   "status": "inferred",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer-tools.ts",
+   "lines": "72-80",
+   "note": ""
+  },
+  {
+   "id": "C05-10",
+   "claim": "Provider SDK retries are limited to two and never re-fire external writes.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/config.ts",
+   "lines": "97-104",
+   "note": ""
+  },
+  {
+   "id": "C05-11",
+   "claim": "Live-model task quality is not established; the repository roadmap lists live model acceptance as outstanding.",
+   "status": "unknown",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "ROADMAP.md",
+   "lines": "18",
+   "note": ""
+  },
+  {
+   "id": "C06-1",
+   "claim": "ask_user sets a waiting_input outcome; answers accumulate with their questions and are replayed into the next run.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "14-21,295-303,349-357",
+   "note": ""
+  },
+  {
+   "id": "C06-2",
+   "claim": "answer requires waiting_input and uses a CAS to queue the task; there is no way to add an instruction to a running task.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "336-366",
+   "note": ""
+  },
+  {
+   "id": "C07-1",
+   "claim": "Proposal id is a hash of the idempotency key and an existing row is returned before the payload is validated; the review hash binds input, connection, target and target version; expiry is 30 minutes.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/actions.ts",
+   "lines": "45-52,77-88",
+   "note": ""
+  },
+  {
+   "id": "C07-2",
+   "claim": "The model has prepare tools only and no approval tool.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "253-294,340",
+   "note": ""
+  },
+  {
+   "id": "C08-1",
+   "claim": "execute routes document, monitor and finance kinds to deterministic workflows and everything else to the model loop.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "828-898",
+   "note": ""
+  },
+  {
+   "id": "C08-2",
+   "claim": "Monitor tasks cycle running to scheduled with nextRunAt; failures back off exponentially up to 60 minutes and pause after five.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "829-870,1166-1168",
+   "note": ""
+  },
+  {
+   "id": "C08-3",
+   "claim": "Monitor notifications derive from a notice committed in task state so publication retries deduplicate.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "961-965,1182-1190",
+   "note": ""
+  },
+  {
+   "id": "C08-4",
+   "claim": "The page monitor is the only recurring or proactive execution in the source.",
+   "status": "inferred",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "399-436",
+   "note": ""
+  },
+  {
+   "id": "C09-1",
+   "claim": "Ideas are produced by regex rules over inbox mail and goals without milestones.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "561-644",
+   "note": ""
+  },
+  {
+   "id": "C09-2",
+   "claim": "A milestone-linked task does not complete its milestone; the UI states completion is tracked manually.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/agent-ui.tsx",
+   "lines": "391-396",
+   "note": ""
+  },
+  {
+   "id": "C09-3",
+   "claim": "A succeeded task with a goal and no milestone appends a done milestone to the goal.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "918-935",
+   "note": ""
+  },
+  {
+   "id": "C09-4",
+   "claim": "Goal completion is only set by an explicit patch; nothing derives it from tasks.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/routes.ts",
+   "lines": "63-66",
+   "note": ""
+  },
+  {
+   "id": "C10-1",
+   "claim": "Structured artifacts have four kinds, a deterministic id of taskId and key, and are written with overwrite semantics.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "740-760",
+   "note": ""
+  },
+  {
+   "id": "C10-2",
+   "claim": "Task detail returns task, signed files, decorated browsers, events and artifacts scoped by the ids the task names.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "172-192",
+   "note": ""
+  },
+  {
+   "id": "C10-3",
+   "claim": "Chat task cards hydrate results by task id on replay; signed URLs are never stored in messages.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/thread-artifacts.tsx",
+   "lines": "62-113",
+   "note": ""
+  },
+  {
+   "id": "C10-4",
+   "claim": "No document, slide, spreadsheet, image or code-bundle artifact type exists; ArtifactCard is a generic key/value renderer.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/agent-ui.tsx",
+   "lines": "638-697",
+   "note": ""
+  },
+  {
+   "id": "C11-1",
+   "claim": "The client polls GET /api/agent every three seconds only while visible, with overlap and stale-response guards.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/agent-workspace.tsx",
+   "lines": "30-73",
+   "note": ""
+  },
+  {
+   "id": "C11-2",
+   "claim": "Task progress has no server-sent or socket feed; no event-stream, EventSource or WebSocket appears in server, mobile or packages source.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/routes.ts",
+   "lines": "31",
+   "note": "repository search returned no match"
+  },
+  {
+   "id": "C11-3",
+   "claim": "Each poll returns the full workspace: all tasks, goals, monitors, ideas, memories, artifacts and notifications.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "136-166",
+   "note": ""
+  },
+  {
+   "id": "C11-4",
+   "claim": "Outcome notifications use deterministic keys and are re-published from durable task status by a 60 second maintenance loop.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "71-91,726-736,908-975",
+   "note": ""
+  },
+  {
+   "id": "C11-5",
+   "claim": "Header status and pending count are computed from polled tasks, notifications and awaiting reviews; pressing the mascot opens Activity.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/App.tsx",
+   "lines": "257-273,312-361",
+   "note": ""
+  },
+  {
+   "id": "C11-6",
+   "claim": "An in-chat background update card shows the first unread task notification, only in the main chat, and can be disabled by an identity preference.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/background-updates.tsx",
+   "lines": "8-64",
+   "note": ""
+  },
+  {
+   "id": "C11-7",
+   "claim": "Worker liveness is a heartbeat row; the UI shows Worker is offline when it is older than 15 seconds.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/service.ts",
+   "lines": "149-164",
+   "note": ""
+  },
+  {
+   "id": "C12-1",
+   "claim": "The runtime exposes one agent named default: the built-in ConversationAgent, or an AG-UI HttpAgent when AGENT_BACKEND=agui.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/agent.ts",
+   "lines": "37-57",
+   "note": ""
+  },
+  {
+   "id": "C12-2",
+   "claim": "The CopilotKit Intelligence API key is required to read config and construct the app.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/config.ts",
+   "lines": "80-88,152",
+   "note": ""
+  },
+  {
+   "id": "C12-3",
+   "claim": "The workspace reports richThreads true unconditionally.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/workspace.ts",
+   "lines": "363-368",
+   "note": ""
+  },
+  {
+   "id": "C12-4",
+   "claim": "The client's local /api/conversation branch is unreachable against this server; chat history lives only in the hosted service.",
+   "status": "inferred",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/chat.tsx",
+   "lines": "278-323",
+   "note": ""
+  },
+  {
+   "id": "C12-5",
+   "claim": "Stop pauses the client queue and calls stopAgent; it does not touch delegated tasks.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/chat.tsx",
+   "lines": "449-456",
+   "note": ""
+  },
+  {
+   "id": "C12-6",
+   "claim": "Follow-up messages are queued in the open app only and labelled Keep the app open until sent.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/chat.tsx",
+   "lines": "787-827",
+   "note": ""
+  },
+  {
+   "id": "C12-7",
+   "claim": "Unsubscribing a chat run aborts its tools and the model run on the server.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/conversation.ts",
+   "lines": "405-415",
+   "note": ""
+  },
+  {
+   "id": "C12-8",
+   "claim": "Visited chats stay mounted and hidden while navigating so drafts and queues survive section changes.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/App.tsx",
+   "lines": "407-418",
+   "note": ""
+  },
+  {
+   "id": "C12-9",
+   "claim": "Intelligence retention, deletion, access control and cross-device replay are not established; the roadmap lists cross-device acceptance as outstanding.",
+   "status": "unknown",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "ROADMAP.md",
+   "lines": "17",
+   "note": ""
+  },
+  {
+   "id": "C13-1",
+   "claim": "Tool cards are registered with useRenderTool as render-only views of server tool calls.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/chat.tsx",
+   "lines": "54-148",
+   "note": ""
+  },
+  {
+   "id": "C13-2",
+   "claim": "A tool result naming a task id is rendered as a live task card from the polled workspace.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/chat.tsx",
+   "lines": "149-205",
+   "note": ""
+  },
+  {
+   "id": "C13-3",
+   "claim": "The server forwards only a frontend tool named open_workspace, and no client code registers it.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/conversation.ts",
+   "lines": "407-409",
+   "note": "repository search: single occurrence of open_workspace"
+  },
+  {
+   "id": "C13-4",
+   "claim": "In live mode present_choices refuses a comparison whose labels or details are not present in page text read this turn.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/jev/tools.ts",
+   "lines": "43-80",
+   "note": ""
+  },
+  {
+   "id": "C14-1",
+   "claim": "Browser ownership and the per-thread session association are persisted before the worker is contacted.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/browser.ts",
+   "lines": "128-139,194-213",
+   "note": ""
+  },
+  {
+   "id": "C14-2",
+   "claim": "The worker keeps a persistent Chromium profile per session, limits 3 active and 20 saved, closes idle sessions after 30 minutes and keeps the profile on close.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/worker/src/browser.ts",
+   "lines": "44,140-174,292-298",
+   "note": ""
+  },
+  {
+   "id": "C14-3",
+   "claim": "The only caller of BrowserService.input is the console route; model tools only navigate and read.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/app.ts",
+   "lines": "337-340",
+   "note": "grep for .input( in apps/server/src returns this line only"
+  },
+  {
+   "id": "C14-4",
+   "claim": "The takeover console is a screenshot refreshed every two seconds with whitelisted click, text, key and scroll input.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/browser-console.ts",
+   "lines": "2-38",
+   "note": ""
+  },
+  {
+   "id": "C14-5",
+   "claim": "No route deletes a browser profile or its downloads.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/app.ts",
+   "lines": "298-340",
+   "note": ""
+  },
+  {
+   "id": "C15-1",
+   "claim": "ComputerBackend and ComputerSession define the provider contract with Docker and E2B implementations.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer-backend.ts",
+   "lines": "12-25",
+   "note": ""
+  },
+  {
+   "id": "C15-2",
+   "claim": "The Docker backend re-verifies every isolation property and ownership label on attach and refuses if any differs.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer-backend.ts",
+   "lines": "97-166",
+   "note": ""
+  },
+  {
+   "id": "C15-3",
+   "claim": "Each terminal command is a separate docker exec with a 30 second in-container timeout; there is no interactive shell, PTY or streamed output.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer-backend.ts",
+   "lines": "277-323",
+   "note": ""
+  },
+  {
+   "id": "C15-4",
+   "claim": "A command receipt is saved as running before dispatch; a repeated operation id returns the existing receipt and rejects a different command.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer.ts",
+   "lines": "444-475",
+   "note": ""
+  },
+  {
+   "id": "C15-5",
+   "claim": "Timeout or interruption stops the whole sandbox and records stop confirmation state.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer.ts",
+   "lines": "519-561",
+   "note": ""
+  },
+  {
+   "id": "C15-6",
+   "claim": "One computer and one lifecycle lease per owner are shared by chat and all tasks; a held lease returns Computer is busy.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer.ts",
+   "lines": "139-152,244-272",
+   "note": ""
+  },
+  {
+   "id": "C15-7",
+   "claim": "The HTTP command route takes no operation id.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer-routes.ts",
+   "lines": "37-43",
+   "note": ""
+  },
+  {
+   "id": "C16-1",
+   "claim": "E2B desktops auto-pause after 15 idle minutes with memory discarded and auto-resume off; viewing extends to 30 minutes.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer-e2b-desktop.ts",
+   "lines": "17-19,99-110",
+   "note": ""
+  },
+  {
+   "id": "C16-2",
+   "claim": "The desktop tool instructions state outbound network is enabled, listening ports are publicly reachable and the internet is reachable without the app's approval checks.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer-tools.ts",
+   "lines": "17",
+   "note": ""
+  },
+  {
+   "id": "C16-3",
+   "claim": "A desktop action persists an interrupted intent receipt before input and never replays an uncertain input.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer.ts",
+   "lines": "690-718",
+   "note": ""
+  },
+  {
+   "id": "C16-4",
+   "claim": "Screenshot image parts are sent to the model for one step and stripped from stored thread history.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/tanstack-agent.ts",
+   "lines": "170-189",
+   "note": ""
+  },
+  {
+   "id": "C16-5",
+   "claim": "The E2B provider bypasses the reviewed-action gate for anything done through a GUI browser.",
+   "status": "inferred",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/computer-tools.ts",
+   "lines": "17",
+   "note": ""
+  },
+  {
+   "id": "C17-1",
+   "claim": "With AGENT_BACKEND=agui only interactive chat is replaced; server tools are defined inside ConversationAgent and background tasks always use the built-in model loop.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/conversation.ts",
+   "lines": "149-380",
+   "note": ""
+  },
+  {
+   "id": "C17-2",
+   "claim": "The repository doc states remote AG-UI backends must supply their own equivalent tools.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "docs/RICH-THREADS.md",
+   "lines": "38",
+   "note": ""
+  },
+  {
+   "id": "C17-3",
+   "claim": "OpenBotAdapter is a disabled seam: not imported by server or client, with workspace status hard-coded to unconfigured.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/workspace.ts",
+   "lines": "356-366",
+   "note": ""
+  },
+  {
+   "id": "C17-4",
+   "claim": "OpenBotAdapter covers probe, channel creation, computer status, snapshot, navigate and human-control handover through an injected transport, flagging mutation failures as outcome unknown.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "packages/backends/src/openbot.ts",
+   "lines": "11-14,104-316",
+   "note": ""
+  },
+  {
+   "id": "C17-5",
+   "claim": "There is no harness-neutral tool contract; tools are CopilotKit defineTool objects closed over services.",
+   "status": "inferred",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "57-85",
+   "note": ""
+  },
+  {
+   "id": "C17-6",
+   "claim": "Whether an external AG-UI agent works end to end in this app is not established; no test covers it.",
+   "status": "unknown",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/agent.ts",
+   "lines": "46-50",
+   "note": ""
+  },
+  {
+   "id": "C18-1",
+   "claim": "Memory is a flat list of text, source and date with create, update and forget routes.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/routes.ts",
+   "lines": "99-125",
+   "note": ""
+  },
+  {
+   "id": "C18-2",
+   "claim": "Identity and all memories are injected into delegated task prompts as data.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/model.ts",
+   "lines": "326-340",
+   "note": ""
+  },
+  {
+   "id": "C18-3",
+   "claim": "The interactive chat prompt is a fixed string starting You are OpenMuse and includes neither stored identity nor memories.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/conversation.ts",
+   "lines": "381-404",
+   "note": ""
+  },
+  {
+   "id": "C18-4",
+   "claim": "remember_fact inserts a memory with source User confirmed in chat without a separate confirmation step.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/conversation.ts",
+   "lines": "365-379",
+   "note": ""
+  },
+  {
+   "id": "C19-1",
+   "claim": "Every session maps to the literal owner local-user with a 24 hour bearer token.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/auth.ts",
+   "lines": "15-30",
+   "note": ""
+  },
+  {
+   "id": "C19-2",
+   "claim": "The client holds the token only in React state.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/App.tsx",
+   "lines": "70",
+   "note": ""
+  },
+  {
+   "id": "C20-1",
+   "claim": "Web search calls a fixed hosted MCP endpoint with a 45 second deadline and bounded results, and is enabled unless explicitly disabled.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/search.ts",
+   "lines": "30-31,62-65,128-157",
+   "note": ""
+  },
+  {
+   "id": "C21-1",
+   "claim": "Telemetry sample rate defaults to 1 before runtime import unless already set.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/config.ts",
+   "lines": "26-28",
+   "note": ""
+  },
+  {
+   "id": "L01",
+   "claim": "Mascot is a static image over a coloured circle rendered in the header and on sign-in and loading screens; no drag, overlay, minimise or always-on-top code exists.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/ui.tsx",
+   "lines": "402-436",
+   "note": ""
+  },
+  {
+   "id": "L02",
+   "claim": "No voice, microphone, speech, audio, realtime or push-token code is present in tracked source at this commit.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "",
+   "lines": "",
+   "note": "case-insensitive search of all tracked ts, tsx, js, json and py files returned no source hit"
+  },
+  {
+   "id": "L03",
+   "claim": "Device push notifications and voice input or replies are listed as future product extensions.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "ROADMAP.md",
+   "lines": "27",
+   "note": ""
+  },
+  {
+   "id": "L04",
+   "claim": "Hosted Intelligence is used for thread provisioning and storage only on main; no learning or memory feature of the hosted service is wired on main.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/app.ts",
+   "lines": "51-52,227-231",
+   "note": ""
+  },
+  {
+   "id": "L05",
+   "claim": "Only memories, sessions and cached calendar events can be deleted through the API; tasks, events, artifacts, files, notifications, browser profiles and receipts have no delete route.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/routes.ts",
+   "lines": "121-125",
+   "note": "search for delete, remove and take across apps/server/src"
+  },
+  {
+   "id": "L06",
+   "claim": "Threads can be archived and restored from the client, not deleted.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/threads.tsx",
+   "lines": "246-259",
+   "note": ""
+  },
+  {
+   "id": "L07",
+   "claim": "The task worker runs inside the API process by default with embedded PGlite; a standalone worker requires external Postgres.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/index.ts",
+   "lines": "6-13",
+   "note": ""
+  },
+  {
+   "id": "L08",
+   "claim": "The repository states the server host must remain running for durable work.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "docs/VERIFICATION.md",
+   "lines": "30",
+   "note": ""
+  },
+  {
+   "id": "L09",
+   "claim": "Polling stops while the app is hidden, so no update reaches a backgrounded client.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/src/agent-workspace.tsx",
+   "lines": "45-51",
+   "note": ""
+  },
+  {
+   "id": "L10",
+   "claim": "The chat prompt forbids claiming task completion before server status confirms it; this is an instruction, not enforcement.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/engine/conversation.ts",
+   "lines": "389",
+   "note": ""
+  },
+  {
+   "id": "L11",
+   "claim": "Runtime behaviour, CI status, native app behaviour and provider-side behaviour are not established by this static read.",
+   "status": "unknown",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "",
+   "lines": "",
+   "note": ""
+  },
+  {
+   "id": "R1",
+   "claim": "The Nov 12 description of Intelligence Rich Threads as optional is inaccurate for current source: the key is mandatory.",
+   "status": "seen",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/server/src/app.ts",
+   "lines": "35,51",
+   "note": ""
+  },
+  {
+   "id": "R3",
+   "claim": "The header's running-plan-step status branch exists but cannot be satisfied by server-produced plans.",
+   "status": "inferred",
+   "commit": "a4944f4c471d3dc93b8bfc060b5da309b5216ab2",
+   "path": "apps/mobile/App.tsx",
+   "lines": "270",
+   "note": ""
+  }
+ ]
+}

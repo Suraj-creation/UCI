@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import SessionViewerPanel from "@/components/chat/home/SessionViewerPanel";
@@ -14,15 +14,24 @@ initI18n("en");
 it("keeps an explicit return to the conversation inside the Activity view", async () => {
   const onClose = vi.fn();
 
-  render(
-    <SessionViewerPanel
-      open
-      sessionId="session-a"
-      activity={buildSessionActivity([])}
-      onClose={onClose}
-      onAutoOpen={() => {}}
-    />,
-  );
+  vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+  try {
+    render(
+      <SessionViewerPanel
+        open
+        sessionId="session-a"
+        activity={buildSessionActivity([])}
+        onClose={onClose}
+        onAutoOpen={() => {}}
+      />,
+    );
+    act(() => {
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersToNextFrame();
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 
   const back = await screen.findByRole("button", { name: "Back to conversation" });
   expect(back).toBeVisible();

@@ -1,0 +1,682 @@
+{
+  "scope": "Slice 1 responsibility lifecycle implementation; proposed for review, no code authorized",
+  "files": [
+    {
+      "id": "F001",
+      "action": "create",
+      "path": "deeptutor/services/responsibility/__init__.py",
+      "task": "T1",
+      "rationale": "Inert package; no import-time owner, DB or provider construction"
+    },
+    {
+      "id": "F002",
+      "action": "create",
+      "path": "deeptutor/services/responsibility/arbitration.py",
+      "task": "T3",
+      "rationale": "One process-wide G, ordered source-update context and private operation ownership"
+    },
+    {
+      "id": "F003",
+      "action": "create",
+      "path": "deeptutor/services/responsibility/models.py",
+      "task": "T1",
+      "rationale": "Strict versioned domain values, commands, receipts, snapshots and change envelopes"
+    },
+    {
+      "id": "F004",
+      "action": "create",
+      "path": "deeptutor/services/responsibility/config.py",
+      "task": "T3",
+      "rationale": "Disabled default, evaluation profile, finite bounds and runtime qualification"
+    },
+    {
+      "id": "F005",
+      "action": "create",
+      "path": "deeptutor/services/responsibility/access.py",
+      "task": "T3",
+      "rationale": "Explicit native principal/scope capture and current revalidation without admin fallback"
+    },
+    {
+      "id": "F006",
+      "action": "create",
+      "path": "deeptutor/services/responsibility/lifecycle.py",
+      "task": "T1",
+      "rationale": "Pure transitions, immutable revision rules and server-side canonical fingerprints"
+    },
+    {
+      "id": "F007",
+      "action": "create",
+      "path": "deeptutor/services/responsibility/ledger.py",
+      "task": "T2",
+      "rationale": "Sole private SQLite connector, schema v1, atomic commands, reads and cursor batches"
+    },
+    {
+      "id": "F008",
+      "action": "create",
+      "path": "deeptutor/services/responsibility/owner.py",
+      "task": "T3",
+      "rationale": "Lifetime OS lock, dedicated DB thread, bounded queue, safe drain and owner incarnation"
+    },
+    {
+      "id": "F009",
+      "action": "create",
+      "path": "deeptutor/services/responsibility/stream.py",
+      "task": "T4",
+      "rationale": "Bounded detached SSE batches, current access, cursor repair and disconnect cleanup"
+    },
+    {
+      "id": "F010",
+      "action": "create",
+      "path": "deeptutor/api/contracts/responsibility_protocol.py",
+      "task": "T4",
+      "rationale": "HTTP transport contracts and exported SSE protocol document over domain values"
+    },
+    {
+      "id": "F011",
+      "action": "create",
+      "path": "deeptutor/api/routers/responsibilities.py",
+      "task": "T4",
+      "rationale": "Six additive v1 HTTP/SSE endpoints using only mediated owner methods"
+    },
+    {
+      "id": "F012",
+      "action": "modify",
+      "path": "deeptutor/app/container.py",
+      "task": "T3",
+      "rationale": "Construct/start/close optional lifecycle owner without changing turn authority"
+    },
+    {
+      "id": "F013",
+      "action": "modify",
+      "path": "deeptutor/api/main.py",
+      "task": "T4",
+      "rationale": "Mount router and guarantee responsibility cleanup on startup failure and shutdown"
+    },
+    {
+      "id": "F014",
+      "action": "modify",
+      "path": "deeptutor/api/run_server.py",
+      "task": "T3",
+      "rationale": "Reject enabled lifecycle evaluation with reload or configured multiple backend workers"
+    },
+    {
+      "id": "F015",
+      "action": "modify",
+      "path": "deeptutor/api/routers/auth.py",
+      "task": "T3",
+      "rationale": "Exact lifecycle-prefix activity exemption; retain auth, scope and archived-workspace rules"
+    },
+    {
+      "id": "F016",
+      "action": "modify",
+      "path": "deeptutor/multi_user/identity.py",
+      "task": "T3",
+      "rationale": "G-before-identity-lock around account-store invalidators; strict existing-record snapshot helper"
+    },
+    {
+      "id": "F017",
+      "action": "modify",
+      "path": "deeptutor/multi_user/grants.py",
+      "task": "T3",
+      "rationale": "Order grant writes/rollback under G before existing grant lock"
+    },
+    {
+      "id": "F018",
+      "action": "modify",
+      "path": "deeptutor/services/config/runtime_settings.py",
+      "task": "T3",
+      "rationale": "Preserve nested responsibility_lifecycle opt-in configuration through normalization"
+    },
+    {
+      "id": "F019",
+      "action": "modify",
+      "path": "deeptutor/api/contracts/export.py",
+      "task": "T4",
+      "rationale": "Merge responsibility SSE/document schemas; retain turn protocol bytes"
+    },
+    {
+      "id": "F020",
+      "action": "modify",
+      "path": ".importlinter",
+      "task": "T1",
+      "rationale": "Forbid lifecycle package imports of API, app and effectful executors"
+    },
+    {
+      "id": "F021",
+      "action": "modify",
+      "path": "scripts/check_architecture.py",
+      "task": "T1",
+      "rationale": "Enforce private ledger ownership and restricted lifecycle effect imports"
+    },
+    {
+      "id": "F022",
+      "action": "modify",
+      "path": "tests/architecture/test_import_boundaries.py",
+      "task": "T1",
+      "rationale": "Exercise forbidden import and direct canonical-storage ownership violations"
+    },
+    {
+      "id": "F023",
+      "action": "modify",
+      "path": "tests/services/config/test_runtime_settings.py",
+      "task": "T3",
+      "rationale": "Disabled defaults, explicit nested profile preservation and fail-closed invalid config"
+    },
+    {
+      "id": "F024",
+      "action": "modify",
+      "path": "tests/runtime/test_run_server_memory_mode.py",
+      "task": "T3",
+      "rationale": "Enabled topology/reload rejection while default-disabled launcher stays compatible"
+    },
+    {
+      "id": "F025",
+      "action": "modify",
+      "path": "tests/api/test_canonical_route_surface.py",
+      "task": "T4",
+      "rationale": "Add six v1 routes while preserving required and retired legacy routes"
+    },
+    {
+      "id": "F026",
+      "action": "create",
+      "path": "tests/responsibility/conftest.py",
+      "task": "T1",
+      "rationale": "Isolated fixtures and explicit qualified-storage acceptance option"
+    },
+    {
+      "id": "F027",
+      "action": "create",
+      "path": "tests/responsibility/test_lifecycle.py",
+      "task": "T1",
+      "rationale": "State guards, pause-preserving revisions, reopening and canonical fingerprints"
+    },
+    {
+      "id": "F028",
+      "action": "create",
+      "path": "tests/responsibility/test_ledger.py",
+      "task": "T2",
+      "rationale": "Schema, scoped keys, atomic admission, original dispositions and consistent snapshots"
+    },
+    {
+      "id": "F029",
+      "action": "create",
+      "path": "tests/responsibility/test_owner.py",
+      "task": "T3",
+      "rationale": "Native ownership, queue cancellation, unfinished-driver cleanup and process restart"
+    },
+    {
+      "id": "F030",
+      "action": "create",
+      "path": "tests/responsibility/test_access.py",
+      "task": "T3",
+      "rationale": "Two ordinary users, current identity/grants and archive/source invalidation ordering"
+    },
+    {
+      "id": "F031",
+      "action": "create",
+      "path": "tests/responsibility/test_http.py",
+      "task": "T4",
+      "rationale": "HTTP validation, versions, loss recovery, structured errors and disabled availability"
+    },
+    {
+      "id": "F032",
+      "action": "create",
+      "path": "tests/responsibility/test_stream.py",
+      "task": "T4",
+      "rationale": "Snapshot/feed correlation, cursors, gaps, reauthentication and detached DB lifetimes"
+    },
+    {
+      "id": "F033",
+      "action": "create",
+      "path": "tests/responsibility/test_integration.py",
+      "task": "T4",
+      "rationale": "Container startup failure, main wiring, activity exemption and source/default-off regressions"
+    },
+    {
+      "id": "F034",
+      "action": "create",
+      "path": "tests/responsibility/test_runtime_profile.py",
+      "task": "T3",
+      "rationale": "Unsupported SQLite/topology/profile/path rejection without opening a database"
+    },
+    {
+      "id": "F035",
+      "action": "create",
+      "path": "tests/responsibility/evaluation_app.py",
+      "task": "T7",
+      "rationale": "Controlled ASGI assembly using actual auth, lifecycle and Task Board adapters"
+    },
+    {
+      "id": "F036",
+      "action": "create",
+      "path": "scripts/verify_responsibility_slice.py",
+      "task": "T7",
+      "rationale": "Qualified-runtime preflight and sanitized temporary-home acceptance runner"
+    },
+    {
+      "id": "F037",
+      "action": "create",
+      "path": "web/app/(workspace)/responsibilities/page.tsx",
+      "task": "T5",
+      "rationale": "Thin Suspense route using responsibility query selection within current workspace shell"
+    },
+    {
+      "id": "F038",
+      "action": "create",
+      "path": "web/features/responsibilities/model.ts",
+      "task": "T5",
+      "rationale": "Runtime DTO parsing, allowed actions and monotonic snapshot/change reconciliation"
+    },
+    {
+      "id": "F039",
+      "action": "create",
+      "path": "web/features/responsibilities/api.ts",
+      "task": "T5",
+      "rationale": "Scoped HTTP calls and original-command lookup with structured uncertainty"
+    },
+    {
+      "id": "F040",
+      "action": "create",
+      "path": "web/features/responsibilities/stream.ts",
+      "task": "T5",
+      "rationale": "Credentialed EventSource lifetime, cursor handling and read-only recovery"
+    },
+    {
+      "id": "F041",
+      "action": "create",
+      "path": "web/features/responsibilities/pending.ts",
+      "task": "T5",
+      "rationale": "Principal/scope-owned minimal sessionStorage command metadata and reload recovery"
+    },
+    {
+      "id": "F042",
+      "action": "create",
+      "path": "web/features/responsibilities/useAvailability.ts",
+      "task": "T5",
+      "rationale": "Fail-closed server-owned availability shared by nav and direct page"
+    },
+    {
+      "id": "F043",
+      "action": "create",
+      "path": "web/features/responsibilities/useLifecycle.ts",
+      "task": "T5",
+      "rationale": "One route-owned scope-fenced snapshot/detail/feed/control state"
+    },
+    {
+      "id": "F044",
+      "action": "create",
+      "path": "web/features/responsibilities/ResponsibilitiesPage.tsx",
+      "task": "T5",
+      "rationale": "Accessible responsive list/detail/history and honest tracking-only state"
+    },
+    {
+      "id": "F045",
+      "action": "create",
+      "path": "web/features/responsibilities/ResponsibilityForm.tsx",
+      "task": "T5",
+      "rationale": "Explicit accept/revise contract review with preserved draft and no automatic submission"
+    },
+    {
+      "id": "F046",
+      "action": "create",
+      "path": "web/features/responsibilities/ResponsibilityControls.tsx",
+      "task": "T5",
+      "rationale": "Version-bound pause/resume/cancel/reopen confirmation and conflict handling"
+    },
+    {
+      "id": "F047",
+      "action": "modify",
+      "path": "web/components/sidebar/nav-entries.ts",
+      "task": "T5",
+      "rationale": "Add non-LLM lifecycle entry without granting learning-policy visibility"
+    },
+    {
+      "id": "F048",
+      "action": "modify",
+      "path": "web/components/sidebar/SidebarNav.tsx",
+      "task": "T5",
+      "rationale": "Filter entry by verified native principal and server availability before layout resolution"
+    },
+    {
+      "id": "F049",
+      "action": "modify",
+      "path": "web/locales/en/app.json",
+      "task": "T6",
+      "rationale": "Lifecycle copy and accessible names"
+    },
+    {
+      "id": "F050",
+      "action": "modify",
+      "path": "web/locales/zh/app.json",
+      "task": "T6",
+      "rationale": "Translate identical lifecycle keys"
+    },
+    {
+      "id": "F051",
+      "action": "modify",
+      "path": "web/locales/de/app.json",
+      "task": "T6",
+      "rationale": "Translate identical lifecycle keys for strict locale parity"
+    },
+    {
+      "id": "F052",
+      "action": "modify",
+      "path": "web/locales/pl/app.json",
+      "task": "T6",
+      "rationale": "Translate identical lifecycle keys for strict locale parity"
+    },
+    {
+      "id": "F053",
+      "action": "modify",
+      "path": "web/locales/fr/app.json",
+      "task": "T6",
+      "rationale": "Translate identical lifecycle keys without relying on partial-locale fallback"
+    },
+    {
+      "id": "F054",
+      "action": "modify",
+      "path": "web/locales/uk/app.json",
+      "task": "T6",
+      "rationale": "Translate identical lifecycle keys without relying on partial-locale fallback"
+    },
+    {
+      "id": "F055",
+      "action": "modify",
+      "path": "web/playwright.config.ts",
+      "task": "T6",
+      "rationale": "Dedicated responsibility desktop/mobile projects; exclude from unrelated default audit project"
+    },
+    {
+      "id": "F056",
+      "action": "modify",
+      "path": "web/next.config.js",
+      "task": "T7",
+      "rationale": "Honor explicit DEEPTUTOR_HOME for evaluation settings without changing default paths"
+    },
+    {
+      "id": "F057",
+      "action": "modify",
+      "path": "web/contracts/schema/openapi.json",
+      "task": "T4",
+      "rationale": "Generated response and SSE document schemas; never hand edit"
+    },
+    {
+      "id": "F058",
+      "action": "modify",
+      "path": "web/contracts/generated/api.ts",
+      "task": "T4",
+      "rationale": "Generated typed lifecycle API contracts; never hand edit"
+    },
+    {
+      "id": "F059",
+      "action": "modify",
+      "path": "web/tests/sidebar-defaults.spec.tsx",
+      "task": "T6",
+      "rationale": "Visibility-aware new-entry expectations and saved order compatibility"
+    },
+    {
+      "id": "F060",
+      "action": "modify",
+      "path": "web/tests/learner-navigation.spec.tsx",
+      "task": "T6",
+      "rationale": "Keep lifecycle hidden for learning-policy accounts"
+    },
+    {
+      "id": "F061",
+      "action": "modify",
+      "path": "web/tests/sidebar-prefetch.spec.tsx",
+      "task": "T6",
+      "rationale": "Deterministic disabled availability and preserved prefetch behavior"
+    },
+    {
+      "id": "F062",
+      "action": "create",
+      "path": "web/tests/next-config-runtime-home.test.ts",
+      "task": "T7",
+      "rationale": "Check isolated settings path and unchanged legacy default path"
+    },
+    {
+      "id": "F063",
+      "action": "create",
+      "path": "web/tests/responsibility-model.test.ts",
+      "task": "T5",
+      "rationale": "Runtime validation, version monotonicity, cursor and operation guards"
+    },
+    {
+      "id": "F064",
+      "action": "create",
+      "path": "web/tests/responsibility-api.spec.ts",
+      "task": "T5",
+      "rationale": "Scope, cookies, stable command identity, original outcome lookup and pending storage"
+    },
+    {
+      "id": "F065",
+      "action": "create",
+      "path": "web/tests/responsibility-sync.spec.tsx",
+      "task": "T5",
+      "rationale": "Controlled stream duplicates, gaps, delayed reads, principal switch and cleanup"
+    },
+    {
+      "id": "F066",
+      "action": "create",
+      "path": "web/tests/responsibilities-page.spec.tsx",
+      "task": "T6",
+      "rationale": "Form, history, controls, unavailable/disabled gate and honest waiting state"
+    },
+    {
+      "id": "F067",
+      "action": "create",
+      "path": "web/tests/fixtures/responsibilities.ts",
+      "task": "T5",
+      "rationale": "Typed deterministic lifecycle fixtures shared by browser unit/render tests"
+    },
+    {
+      "id": "F068",
+      "action": "create",
+      "path": "web/tests/e2e/responsibility-lifecycle.audit.ts",
+      "task": "T7",
+      "rationale": "Actual controlled backend/SQLite lifecycle on desktop and mobile; no provider calls"
+    },
+    {
+      "id": "F069",
+      "action": "create",
+      "path": "docs/responsibility-lifecycle-evaluation.md",
+      "task": "T8",
+      "rationale": "Qualified runtime, isolated evaluation, startup/shutdown and acceptance instructions"
+    },
+    {
+      "id": "F070",
+      "action": "create",
+      "path": "spec/backend/services/responsibility.md",
+      "task": "T8",
+      "rationale": "Own all new lifecycle service files and actual supported fault/operation boundary"
+    },
+    {
+      "id": "F071",
+      "action": "create",
+      "path": "spec/backend/api-responsibilities.md",
+      "task": "T8",
+      "rationale": "Own v1 endpoints, authentication, response/disposition and stream semantics"
+    },
+    {
+      "id": "F072",
+      "action": "create",
+      "path": "spec/web/features-responsibilities.md",
+      "task": "T8",
+      "rationale": "Own lifecycle feature route/state/transport and exact UX behavior"
+    },
+    {
+      "id": "F073",
+      "action": "modify",
+      "path": "spec/README.md",
+      "task": "T8",
+      "rationale": "Add implemented slice navigation without rewriting historical source snapshot claims"
+    },
+    {
+      "id": "F074",
+      "action": "modify",
+      "path": "spec/FILE_MANIFEST.md",
+      "task": "T8",
+      "rationale": "Register three new owning contracts and linked slice evidence"
+    },
+    {
+      "id": "F075",
+      "action": "modify",
+      "path": "spec/backend/services/index-c.md",
+      "task": "T8",
+      "rationale": "Register responsibility service boundary"
+    },
+    {
+      "id": "F076",
+      "action": "modify",
+      "path": "spec/backend/api-index.md",
+      "task": "T8",
+      "rationale": "Register additive lifecycle router and actual method/path inventory"
+    },
+    {
+      "id": "F077",
+      "action": "modify",
+      "path": "spec/backend/api-main.md",
+      "task": "T8",
+      "rationale": "Describe owner startup cleanup and router lifecycle integration"
+    },
+    {
+      "id": "F078",
+      "action": "modify",
+      "path": "spec/backend/core-app.md",
+      "task": "T8",
+      "rationale": "Describe optional container-owned lifecycle facade independently of turns"
+    },
+    {
+      "id": "F079",
+      "action": "modify",
+      "path": "spec/backend/api-auth.md",
+      "task": "T8",
+      "rationale": "Document targeted activity exemption and unchanged legacy auth behavior"
+    },
+    {
+      "id": "F080",
+      "action": "modify",
+      "path": "spec/backend/multi-user.md",
+      "task": "T8",
+      "rationale": "Document native identity/grant barrier integration and evaluation scope"
+    },
+    {
+      "id": "F081",
+      "action": "modify",
+      "path": "spec/backend/services/config.md",
+      "task": "T8",
+      "rationale": "Document disabled opt-in and restart-bound evaluation profile"
+    },
+    {
+      "id": "F082",
+      "action": "modify",
+      "path": "spec/backend/api-contracts.md",
+      "task": "T8",
+      "rationale": "Document generated responsibility SSE/HTTP schemas and turn compatibility"
+    },
+    {
+      "id": "F083",
+      "action": "modify",
+      "path": "spec/web/app-features-index.md",
+      "task": "T8",
+      "rationale": "Register lifecycle feature and its owning contract"
+    },
+    {
+      "id": "F084",
+      "action": "modify",
+      "path": "spec/web/app.md",
+      "task": "T8",
+      "rationale": "Register additive responsibilities query route"
+    },
+    {
+      "id": "F085",
+      "action": "modify",
+      "path": "spec/web/components-sidebar.md",
+      "task": "T8",
+      "rationale": "Document availability and learning-policy visibility"
+    },
+    {
+      "id": "F086",
+      "action": "modify",
+      "path": "spec/web/contracts.md",
+      "task": "T8",
+      "rationale": "Document generated v1 DTO/event ownership"
+    },
+    {
+      "id": "F087",
+      "action": "modify",
+      "path": "spec/web/i18n-locales.md",
+      "task": "T8",
+      "rationale": "Document lifecycle keys in all six locales"
+    },
+    {
+      "id": "F088",
+      "action": "modify",
+      "path": "spec/web/tests.md",
+      "task": "T8",
+      "rationale": "Document lifecycle node/render/browser test boundaries"
+    },
+    {
+      "id": "F089",
+      "action": "modify",
+      "path": "spec/web/tooling.md",
+      "task": "T8",
+      "rationale": "Document dedicated browser projects and isolated settings path"
+    },
+    {
+      "id": "F090",
+      "action": "modify",
+      "path": "spec/tests/backend-tests.md",
+      "task": "T8",
+      "rationale": "Document lifecycle fixtures, qualified-storage gate and acceptance command"
+    },
+    {
+      "id": "F091",
+      "action": "modify",
+      "path": "spec/egm/persistent-personal-agent/requirements_traceability.md",
+      "task": "T8",
+      "rationale": "Append scoped slice evidence without declaring full CAP/GF closure"
+    },
+    {
+      "id": "F092",
+      "action": "modify",
+      "path": "spec/egm/persistent-personal-agent/acceptance_plan.md",
+      "task": "T8",
+      "rationale": "Append first-slice assertions and explicit remaining A-G obligations"
+    },
+    {
+      "id": "F093",
+      "action": "modify",
+      "path": "spec/egm/persistent-personal-agent/workflow_state.md",
+      "task": "T8",
+      "rationale": "Record actual implementation/review/test state after later authorization"
+    },
+    {
+      "id": "F094",
+      "action": "modify",
+      "path": "spec/egm/persistent-personal-agent/README.md",
+      "task": "T8",
+      "rationale": "Link implemented slice evidence and retain remaining AVEN scope"
+    },
+    {
+      "id": "F095",
+      "action": "create",
+      "path": "spec/egm/persistent-personal-agent/implementation/slice_01_results.md",
+      "task": "T8",
+      "rationale": "Record actual later commands, environment, failures, results and unqualified scope"
+    }
+  ],
+  "delete": [],
+  "runtime_dependency_changes": [],
+  "no_unlisted_implementation_changes": true,
+  "planning_artifacts": [
+    "spec/egm/persistent-personal-agent/implementation/slice_01_lifecycle_plan.md",
+    "spec/egm/persistent-personal-agent/implementation/slice_01_file_inventory.json",
+    "spec/egm/persistent-personal-agent/implementation/slice_01_locale_contract.json",
+    "spec/egm/persistent-personal-agent/implementation/slice_01_source_evidence.json",
+    "spec/egm/persistent-personal-agent/implementation/slice_01_plan_validation_2026-11-07.json",
+    "spec/egm/persistent-personal-agent/drafting/slice_by_slice_owner_direction_2026-11-07.md"
+  ],
+  "no_runtime_install_or_activation_in_planning": true
+}

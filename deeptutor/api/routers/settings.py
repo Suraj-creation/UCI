@@ -14,10 +14,10 @@ from copy import deepcopy
 import json
 import logging
 import time
-from typing import Any, List, Literal, Optional
+from typing import Annotated, Any, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
@@ -1712,7 +1712,34 @@ async def test_mineru_connection(payload: MinerUSettingsUpdate):
 
 
 @router.get("/llm-options")
-async def get_llm_options():
+async def get_llm_options(companion_workspace: Annotated[str | None, Query(max_length=256)] = None):
+    if companion_workspace is not None:
+        from deeptutor.api.routers import auth
+        from deeptutor.services.voice.selection import companion_chat_access
+        from deeptutor.services.workspace.context import resolve_workspace_scope
+        from deeptutor.services.workspace.models import WorkspaceError
+
+        try:
+            scope = resolve_workspace_scope(companion_workspace)
+        except WorkspaceError as exc:
+            raise HTTPException(status_code=404, detail="Workspace unavailable.") from exc
+        catalog = get_model_catalog_service().read_selection_snapshot()
+        access = companion_chat_access(catalog, auth_enabled=auth.AUTH_ENABLED)
+        if access.learning_restricted is None:
+            raise HTTPException(status_code=503, detail="Account policy unavailable.")
+        companion = {
+            "principal": access.principal,
+            "requestedWorkspace": companion_workspace,
+            "workspace": scope.workspace_id,
+            "writable": not scope.archived,
+            "chatAllowed": access.chat_allowed,
+            "learningRestricted": access.learning_restricted,
+            "stt": access.selection(catalog, scope, "stt"),
+            "tts": access.selection(catalog, scope, "tts"),
+        }
+        return JSONResponse(
+            {**access.options, "companion": companion}, headers={"Cache-Control": "no-store"}
+        )
     if not get_current_user().is_admin:
         return allowed_llm_options()
     return list_llm_options(get_model_catalog_service().load())

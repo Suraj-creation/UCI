@@ -8,12 +8,13 @@ session key makes follow-up consults deterministic; operators can add
 
 from __future__ import annotations
 
+from contextlib import aclosing
 import json
 import logging
 from typing import Any
 import uuid
 
-from deeptutor.services.subagent.base import OnEvent, SubagentBackend
+from deeptutor.services.subagent.base import LocalCliBackend, OnEvent
 from deeptutor.services.subagent.config import BackendConfig
 from deeptutor.services.subagent.process import (
     not_found_detail,
@@ -32,12 +33,12 @@ from deeptutor.services.subagent.types import (
 logger = logging.getLogger(__name__)
 
 
-class OpenClawBackend(SubagentBackend):
+class OpenClawBackend(LocalCliBackend):
     kind = "openclaw"
     display_name = "OpenClaw"
     cli_command = "openclaw"
 
-    async def detect(self) -> DetectResult:
+    async def _detect(self) -> DetectResult:
         ok, text = await probe_version([self.cli_command, "--version"])
         return DetectResult(
             kind=self.kind,
@@ -78,7 +79,7 @@ class OpenClawBackend(SubagentBackend):
         cmd += ["--message", prompt]
         return cmd
 
-    async def consult(
+    async def _consult(
         self,
         question: str,
         *,
@@ -108,14 +109,15 @@ class OpenClawBackend(SubagentBackend):
             await on_event(SubagentEvent(kind=kind, text=text, raw=raw))
 
         try:
-            async for channel, line in stream_process_lines(cmd, cwd=cwd):
-                if channel == "exit":
-                    returncode = line
-                elif channel == "stderr":
-                    if line.strip():
-                        await emit(EVENT_LOG, line, {"stream": "stderr"})
-                else:
-                    stdout_lines.append(line)
+            async with aclosing(stream_process_lines(cmd, cwd=cwd)) as lines:
+                async for channel, line in lines:
+                    if channel == "exit":
+                        returncode = line
+                    elif channel == "stderr":
+                        if line.strip():
+                            await emit(EVENT_LOG, line, {"stream": "stderr"})
+                    else:
+                        stdout_lines.append(line)
         except Exception as exc:  # pragma: no cover - defensive process boundary
             logger.warning("openclaw consult failed: %s", exc, exc_info=True)
             result.success = False

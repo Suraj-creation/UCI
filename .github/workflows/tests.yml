@@ -2,6 +2,11 @@ name: Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      study_review_linux:
+        description: Run private study review qualification on Linux
+        type: boolean
+        default: false
   schedule:
     - cron: "17 3 * * *"
   push:
@@ -15,12 +20,16 @@ on:
       - "requirements/**"
       - "requirements.txt"
       - "pyproject.toml"
+      - ".importlinter"
+      - "scripts/**"
+      - "packaging/**"
       - "web/**"
-      - ".github/workflows/tests.yml"
+      - ".github/workflows/**"
   pull_request:
     branches:
       - main
       - dev
+      - work
     paths:
       - "deeptutor/**"
       - "deeptutor_cli/**"
@@ -28,12 +37,27 @@ on:
       - "requirements/**"
       - "requirements.txt"
       - "pyproject.toml"
+      - ".importlinter"
+      - "scripts/**"
+      - "packaging/**"
       - "web/**"
-      - ".github/workflows/tests.yml"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/requirements/contract-constraints.txt
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
     name: Lint and Format
+    if: ${{ !inputs.study_review_linux }}
+    timeout-minutes: 15
     runs-on: ubuntu-latest
 
     steps:
@@ -63,6 +87,8 @@ jobs:
 
   web-tests:
     name: Web Node Tests
+    if: ${{ !inputs.study_review_linux }}
+    timeout-minutes: 45
     # Pinned: Playwright's browser install does not support ubuntu-latest (26.04) yet.
     runs-on: ubuntu-24.04
 
@@ -87,35 +113,102 @@ jobs:
 
       - name: Install Playwright Chromium
         working-directory: web
-        run: npx playwright install --with-deps chromium
+        run: bash ../scripts/ci/install-browser-runtime.sh chromium
+
+      - name: Set up Python for the native audit API
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements/cli.txt
+            requirements/server.txt
+
+      - name: Install native audit API dependencies
+        run: python -m pip install -r requirements/server.txt
 
       - name: Run interaction, accessibility, and visual matrix audits
         working-directory: web
+        shell: bash
+        env:
+          DEEPTUTOR_API_BASE_URL: http://127.0.0.1:8001
+          DEEPTUTOR_VERSION_CHECK_ENABLED: "false"
+          WEB_BASE_URL: http://127.0.0.1:3000
         run: |
-          npm start -- --hostname 127.0.0.1 --port 3000 > /tmp/deeptutor-web-audit.log 2>&1 &
-          audit_server_pid=$!
-          trap 'kill "$audit_server_pid"' EXIT
-          for attempt in $(seq 1 100); do
-            if curl --fail --silent http://127.0.0.1:3000/ > /dev/null; then
-              break
+          wait_ready() {
+            for attempt in {1..120}; do
+              if ! kill -0 "$api_pid" 2>/dev/null || ! kill -0 "$web_pid" 2>/dev/null; then
+                break
+              fi
+              if curl --fail --silent --max-time 2 "$DEEPTUTOR_API_BASE_URL/health/ready" > /dev/null &&
+                 curl --fail --silent --max-time 2 "$WEB_BASE_URL/api/auth/status" |
+                   jq -e --argjson auth "$AUTH_ENABLED" '.enabled == $auth' > /dev/null; then
+                return 0
+              fi
+              sleep 1
+            done
+            tail -n 60 "$audit_dir/api.log" "$audit_dir/web.log"
+            return 1
+          }
+
+          run_profile() (
+            export AUTH_ENABLED="$1" DEEPTUTOR_AUTH_ENABLED="$1"
+            audit_dir=$(mktemp -d "$RUNNER_TEMP/deeptutor-web-audit.XXXXXXXX")
+            export DEEPTUTOR_HOME="$audit_dir/home"
+            mkdir "$DEEPTUTOR_HOME"
+            python -m uvicorn deeptutor.api.main:app --app-dir .. --host 127.0.0.1 --port 8001 > "$audit_dir/api.log" 2>&1 &
+            api_pid=$!
+            node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > "$audit_dir/web.log" 2>&1 &
+            web_pid=$!
+            cleanup() {
+              kill "$web_pid" "$api_pid" 2>/dev/null || true
+              wait "$web_pid" "$api_pid" 2>/dev/null || true
+              rm -rf -- "$audit_dir"
+            }
+            trap cleanup EXIT
+            trap 'exit 130' INT
+            trap 'exit 143' TERM
+            wait_ready
+            login_test='invalid credentials announce the native login error'
+            if [[ "$AUTH_ENABLED" == true ]]; then
+              python -c 'import json, secrets; print(json.dumps({"username":"audit-owner","password":secrets.token_urlsafe(24)}))' |
+                curl --fail --silent --show-error --max-time 15 --json @- "$WEB_BASE_URL/api/auth/register" > /dev/null
+              curl --fail --silent --max-time 5 "$WEB_BASE_URL/api/auth/is_first_user" | jq -e '.is_first_user == false' > /dev/null
+              npm run audit -- tests/e2e/compact-ui-regressions.audit.ts --grep "$login_test"
+            else
+              npm run audit -- --grep-invert "$login_test"
             fi
-            if ! kill -0 "$audit_server_pid" 2>/dev/null; then
-              cat /tmp/deeptutor-web-audit.log
-              exit 1
-            fi
-            sleep 0.1
-          done
-          WEB_BASE_URL=http://127.0.0.1:3000 npm run audit
+          )
+          run_profile false
+          run_profile true
 
   multi-worker-web:
     name: Four-worker browser acceptance
-    if: vars.DEEPTUTOR_MULTI_WORKER_E2E_URL != ''
+    timeout-minutes: 45
+    if: ${{ !inputs.study_review_linux }}
     # Pinned: Playwright's browser install does not support ubuntu-latest (26.04) yet.
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Set up Python for the four native workers
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements/cli.txt
+            requirements/server.txt
+
+      - name: Install the native API and Redis server
+        run: |
+          python -m pip install -r requirements/server.txt
+          if ! command -v redis-server >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends redis-server
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -128,62 +221,232 @@ jobs:
         working-directory: web
         run: npm ci --legacy-peer-deps
 
-      - name: Install Playwright Chromium
+      - name: Build the standalone frontend and install both browsers
         working-directory: web
-        run: npx playwright install --with-deps chromium
+        run: |
+          npm run build
+          bash ../scripts/ci/install-browser-runtime.sh chromium webkit
 
       - name: Run desktop and mobile four-worker scenarios
-        working-directory: web
-        run: >-
-          npx playwright test
-          --project=multi-worker-turns-desktop
-          --project=multi-worker-turns-mobile
-        env:
-          DEEPTUTOR_MULTI_WORKER_E2E: "1"
-          WEB_BASE_URL: ${{ vars.DEEPTUTOR_MULTI_WORKER_E2E_URL }}
-          NEXT_PUBLIC_API_BASE: ${{ vars.DEEPTUTOR_MULTI_WORKER_E2E_URL }}
-          DEEPTUTOR_MULTI_WORKER_CONTROL_URL: ${{ vars.DEEPTUTOR_MULTI_WORKER_CONTROL_URL || vars.DEEPTUTOR_MULTI_WORKER_E2E_URL }}
+        run: python scripts/verify_multiworker_web.py
 
       - name: Upload browser traces and videos
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: multi-worker-browser-evidence
+          path: web/test-results/four-worker
+          if-no-files-found: warn
+
+  study-review-linux:
+    name: Private learning (${{ matrix.phase }})
+    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: >-
+          ${{ fromJSON(inputs.study_review_linux && '["study-review-browser"]' ||
+          '["learning-offers-browser","offer-review-browser","research-connection-browser"]') }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up CPython with qualified SQLite
+        shell: bash
+        run: bash scripts/ci/setup-qualified-linux-python.sh 3.12
+
+      - name: Install Python dependencies
+        id: install-python
+        run: python -m pip install -r requirements/server.txt pytest pytest-asyncio
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install frontend and Chromium
+        id: install-frontend
+        working-directory: web
+        run: |
+          npm ci --legacy-peer-deps
+          bash ../scripts/ci/install-browser-runtime.sh chromium
+
+      - name: Exercise native CLI process ownership
+        if: inputs.study_review_linux
+        env:
+          DEEPTUTOR_HOME: ${{ runner.temp }}/study-review-process-tests
+        run: >-
+          python -m pytest -q --confcutdir=tests/services
+          tests/services/test_subagent_process_tree.py -k 'not test_windows_'
+          --junitxml "$RUNNER_TEMP/linux-process-tree.xml"
+
+      - name: Check classroom, worker and calendar flows on qualified storage
+        if: matrix.phase == 'learning-offers-browser'
+        env:
+          DEEPTUTOR_HOME: ${{ runner.temp }}/scoped-learning-tests
+        run: |
+          mkdir "$DEEPTUTOR_HOME"
+          python -m pytest -q --confcutdir=tests/responsibility --require-qualified-storage \
+            tests/responsibility/test_classroom_worksheet.py tests/responsibility/test_course_feed_http.py \
+            tests/responsibility/test_managed_study_brief.py tests/responsibility/test_workspace_specialist.py \
+            tests/responsibility/test_study_calendar.py --junitxml "$RUNNER_TEMP/scoped-learning.xml"
+
+      - name: Verify research connection admission and execution on Linux
+        if: matrix.phase == 'research-connection-browser'
+        env:
+          DEEPTUTOR_HOME: ${{ runner.temp }}/research-connection-tests
+        run: |
+          mkdir "$DEEPTUTOR_HOME"
+          python -m pytest -q --confcutdir=tests/responsibility --require-qualified-storage \
+            tests/responsibility/test_research_connection_admission.py \
+            tests/responsibility/test_research_connection_execution.py --junitxml "$RUNNER_TEMP/research-connection.xml"
+
+      - name: Run the packaged browser audit with its owned fixture
+        if: ${{ !cancelled() && steps.install-python.outcome == 'success' && steps.install-frontend.outcome == 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}
+          AUDIT_PHASE: ${{ matrix.phase }}
+        run: python scripts/verify_responsibility_slice.py --phase "$AUDIT_PHASE"
+
+      - name: Run study review with the local live model
+        if: ${{ !cancelled() && inputs.study_review_linux && steps.install-python.outcome == 'success' }}
+        env:
+          no_proxy: 127.0.0.1
+        shell: bash
+        run: |
+          live_dir=$(mktemp -d "$RUNNER_TEMP/aven-study-review-live.XXXXXX")
+          mkdir "$live_dir/home"
+          download() {
+            curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error \
+              --retry 2 --retry-max-time 300 --connect-timeout 15 --max-time 300 "$1" --output "$2"
+            printf '%s  %s\n' "$3" "$2" | sha256sum --check
+          }
+          download https://github.com/ggml-org/llama.cpp/releases/download/b12608/llama-b12608-bin-ubuntu-x64.tar.gz \
+            "$live_dir/llama.tar.gz" 437a78088609f8faac6eddb8654614a0bafd761d3e9803b304c1b623074f599c
+          model="$live_dir/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+          download https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/a615a81362316d7b9f5a7a9c4313adfdf9b54588/qwen2.5-1.5b-instruct-q4_k_m.gguf \
+            "$model" 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+          tar -xzf "$live_dir/llama.tar.gz" -C "$live_dir"
+          server="$live_dir/llama-b12608/llama-server"
+          port=$(python - <<'PY'
+          import socket
+          with socket.socket() as listener:
+              listener.bind(("127.0.0.1", 0))
+              print(listener.getsockname()[1])
+          PY
+          )
+          base="http://127.0.0.1:$port"
+          LD_LIBRARY_PATH="$(dirname "$server")" "$server" --model "$model" \
+            --host 127.0.0.1 --port "$port" --alias aven-qualification --ctx-size 4096 \
+            --parallel 1 --threads 4 --threads-batch 4 --n-gpu-layers 0 --no-webui --top-k 1 --seed 42 \
+            > "$RUNNER_TEMP/llama-server.log" 2>&1 &
+          server_pid=$!
+          cleanup() {
+            kill "$server_pid" 2>/dev/null || true
+            for attempt in {1..20}; do
+              if ! kill -0 "$server_pid" 2>/dev/null; then
+                break
+              fi
+              sleep 0.25
+            done
+            if kill -0 "$server_pid" 2>/dev/null; then
+              kill -KILL "$server_pid" 2>/dev/null || true
+            fi
+            wait "$server_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          ready=false
+          for attempt in {1..90}; do
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              break
+            fi
+            if ss -H -ltnp "sport = :$port" | grep -Fq "pid=$server_pid," &&
+               curl --noproxy '*' --fail --silent --max-time 2 "$base/health" | jq -e '.status == "ok"' >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/llama-server.log"
+            exit 1
+          fi
+          AVEN_STUDY_REVIEW_LIVE_BASE_URL="$base/v1" \
+            AVEN_STUDY_REVIEW_LIVE_BINDING=llama_cpp \
+            AVEN_STUDY_REVIEW_LIVE_MODEL=aven-qualification DEEPTUTOR_HOME="$live_dir/home" \
+            timeout --kill-after=5s 180s python -m pytest -q -s --confcutdir=tests/responsibility \
+            tests/responsibility/test_study_review_live.py --junitxml "$RUNNER_TEMP/live-study-review.xml" \
+            | tee "$RUNNER_TEMP/live-study-review.log"
+
+      - name: Upload Linux qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.study_review_linux && 'study-review-linux-evidence' || format('{0}-linux-evidence', matrix.phase) }}
           path: |
-            web/playwright-report
-            web/test-results
+            ${{ runner.temp }}/scoped-learning.xml
+            ${{ runner.temp }}/research-connection.xml
+            ${{ runner.temp }}/linux-process-tree.xml
+            ${{ runner.temp }}/aven-browser-evidence-*
+            ${{ runner.temp }}/live-study-review.xml
+            ${{ runner.temp }}/live-study-review.log
+            ${{ runner.temp }}/llama-server.log
           if-no-files-found: ignore
 
   import-check:
     name: Import Check (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    if: ${{ !inputs.study_review_linux }}
+    timeout-minutes: 30
     runs-on: ${{ matrix.os }}
     env:
       PYTHONIOENCODING: utf-8
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - python-version: "3.11"
-            os: ubuntu-latest
-          - python-version: "3.12"
-            os: ubuntu-latest
-          - python-version: "3.13"
-            os: ubuntu-latest
-          - python-version: "3.14"
-            os: ubuntu-latest
-          - python-version: "3.14"
-            os: macos-latest
-          - python-version: "3.14"
-            os: windows-latest
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        os: [ubuntu-latest]
+        # Windows covers the native sandbox on every PR. Run macOS compatibility on
+        # branch pushes, scheduled runs and manual dispatch.
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request'
+          && '[{"python-version":"3.14","os":"windows-latest"}]'
+          || '[{"python-version":"3.14","os":"windows-latest"},{"python-version":"3.14","os":"macos-latest"}]') }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
       - name: Set up Python ${{ matrix.python-version }}
+        if: runner.os != 'Windows'
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+
+      - name: Set up Windows Python 3.14 with qualified SQLite
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = "cpython-3.14.10+20261110-x86_64-pc-windows-msvc-install_only.tar.gz"
+          $target = Join-Path $env:RUNNER_TEMP "qualified-cpython"
+          New-Item -ItemType Directory -Path $target | Out-Null
+          $download = Join-Path $target $archive
+          Invoke-WebRequest "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/$archive" -OutFile $download
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $download).Hash -ne "b9bee0a6f590914a495a8305701951e543b4475bb620d11661b49052b990456b") { throw "Python archive checksum mismatch" }
+          tar -xzf $download -C $target
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $pythonDir = Join-Path $target "python"
+          & (Join-Path $pythonDir "python.exe") -c "import sqlite3,sys; assert sys.version_info[:2] == (3, 14) and sqlite3.sqlite_version_info >= (3, 51, 3), (sys.version, sqlite3.sqlite_version)"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $pythonDir >> $env:GITHUB_PATH
+          (Join-Path $pythonDir "Scripts") >> $env:GITHUB_PATH
 
       - name: Cache pip packages
         uses: actions/cache@v4
@@ -196,9 +459,9 @@ jobs:
       - name: Install minimal dependencies for import check
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements/server.txt
+          python -m pip install -r requirements/server.txt
           # Exercise project metadata too, especially `requires-python`.
-          pip install -e . --no-deps
+          python -m pip install -e . --no-deps
 
       - name: Check module imports
         run: |
@@ -229,8 +492,35 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
           DEEPTUTOR_HOME: ${{ runner.temp }}/mineru-process-tests
 
+      - name: Set up Node.js for the Windows sandbox fixture
+        if: runner.os == 'Windows'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify Windows sandbox and NTFS paired notes
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          DEEPTUTOR_HOME: ${{ runner.temp }}/computer-sandbox-tests
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:DEEPTUTOR_HOME | Out-Null
+          python -m pytest -q --confcutdir=tests/responsibility --require-qualified-storage tests/responsibility/test_computer_sandbox.py tests/responsibility/test_paired_notes.py
+
+      - name: Verify research connection admission and execution on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          DEEPTUTOR_HOME: ${{ runner.temp }}/research-connection-tests
+        run: |
+          New-Item -ItemType Directory -Path $env:DEEPTUTOR_HOME | Out-Null
+          python -m pytest -q --confcutdir=tests/responsibility --require-qualified-storage tests/responsibility/test_research_connection_admission.py tests/responsibility/test_research_connection_execution.py
+
   python-tests:
-    name: Python Tests (Python ${{ matrix.python-version }})
+    name: Python Tests (Python ${{ matrix.python-version }}, ${{ matrix.suite }})
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     needs: import-check
     services:
@@ -247,66 +537,79 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+        suite: [application, responsibility]
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
+        env:
+          CI_PYTHON_MINOR: ${{ matrix.python-version }}
+        run: bash scripts/ci/setup-qualified-linux-python.sh "$CI_PYTHON_MINOR"
 
       - name: Cache pip packages
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('requirements/server.txt', 'requirements/cli.txt', 'requirements/partners.txt', 'pyproject.toml') }}
+          key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('requirements/server.txt', 'requirements/cli.txt', 'requirements/partners.txt', 'requirements/contract-constraints.txt', 'pyproject.toml') }}
           restore-keys: |
             ${{ runner.os }}-pip-${{ matrix.python-version }}-
 
       - name: Install smoke test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements/server.txt
-          pip install -r requirements/partners.txt
-          pip install pytest pytest-asyncio
+          python -m pip install -r requirements/server.txt
+          python -m pip install -r requirements/partners.txt
+          python -m pip install pytest pytest-asyncio
 
       - name: Install optional fastapi-guard
-        run: pip install -r requirements/guard.txt
+        run: python -m pip install -r requirements/guard.txt
 
       - name: Install optional LightRAG SDK
         if: matrix.python-version == '3.12'
-        run: pip install "lightrag-hku==1.5.7"
+        run: python -m pip install "lightrag-hku==1.5.7"
 
       - name: Install optional GraphRAG SDK
         if: matrix.python-version == '3.12'
-        run: pip install "graphrag>=3.0.1,<4.0.0"
+        run: python -m pip install "graphrag>=3.0.1,<4.0.0"
 
       - name: Create minimal runtime config
         run: |
-          mkdir -p data/user/settings
-          cat > data/user/settings/main.yaml <<'YAML'
+          export DEEPTUTOR_HOME="$RUNNER_TEMP/python-tests"
+          echo "DEEPTUTOR_HOME=$DEEPTUTOR_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$DEEPTUTOR_HOME/data/user/settings"
+          cat > "$DEEPTUTOR_HOME/data/user/settings/main.yaml" <<'YAML'
           system:
             language: en
           logging:
             level: WARNING
           YAML
-          cp tests/fixtures/ci_model_catalog.json data/user/settings/model_catalog.json
+          cp tests/fixtures/ci_model_catalog.json "$DEEPTUTOR_HOME/data/user/settings/model_catalog.json"
+
+      - name: Check committed schemas with the pinned contract generator
+        run: python scripts/export_frontend_contracts.py --check
 
       - name: Run Python tests
+        shell: bash
         run: |
-          echo "🧪 Running Python tests on Python ${{ matrix.python-version }}"
-          pytest -q tests deeptutor/learning/tests
+          case "$CI_TEST_SUITE" in
+            responsibility) targets=(tests/responsibility) ;;
+            application) targets=(--ignore=tests/responsibility tests deeptutor/learning/tests) ;;
+            *) exit 2 ;;
+          esac
+          python -m pytest -q --durations=15 "${targets[@]}"
         env:
+          CI_TEST_SUITE: ${{ matrix.suite }}
           PYTHONPATH: ${{ github.workspace }}
           DEEPTUTOR_TEST_REDIS_URL: redis://127.0.0.1:6379/0
 
   test-summary:
     name: Test Summary
+    timeout-minutes: 5
     runs-on: ubuntu-latest
-    needs: [lint, web-tests, multi-worker-web, import-check, python-tests]
-    if: always()
+    needs: [lint, web-tests, multi-worker-web, study-review-linux, import-check, python-tests]
+    if: ${{ always() && !inputs.study_review_linux }}
 
     steps:
       - name: Check test results
@@ -317,10 +620,15 @@ jobs:
           echo "|-------|--------|" >> $GITHUB_STEP_SUMMARY
           echo "| Lint and format | ${{ needs.lint.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Web node tests | ${{ needs.web-tests.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Four-worker browser acceptance | ${{ needs.multi-worker-web.result == 'success' && '✅ Passed' || needs.multi-worker-web.result == 'skipped' && '⏭️ Fixture not configured' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Import/lazy/worker check (3.11–3.14; 3.14 on Linux/macOS/Windows) | ${{ needs.import-check.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Four-worker browser acceptance | ${{ needs.multi-worker-web.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Private learning fixtures | ${{ needs.study-review-linux.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Imports and worker checks (Linux 3.11–3.14, Windows sandbox, macOS off PRs) | ${{ needs.import-check.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Python tests (3.11/3.12/3.13/3.14) | ${{ needs.python-tests.result == 'success' && '✅ Passed' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
 
-      - name: Fail if tests failed
-        if: needs.lint.result == 'failure' || needs.web-tests.result == 'failure' || needs.multi-worker-web.result == 'failure' || needs.import-check.result == 'failure' || needs.python-tests.result == 'failure'
+      - name: Require successful checks
+        if: >-
+          needs.lint.result != 'success' || needs.web-tests.result != 'success' ||
+          needs.import-check.result != 'success' || needs.python-tests.result != 'success' ||
+          needs.study-review-linux.result != 'success' ||
+          needs.multi-worker-web.result != 'success'
         run: exit 1

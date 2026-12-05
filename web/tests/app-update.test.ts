@@ -134,6 +134,26 @@ test("failed version checks notify compact status surfaces", async () => {
   assert.deepEqual(signals, ["Unable to check for updates"]);
 });
 
+test("status uses the installation scope even on a workspace page", async (t) => {
+  const browserLocation = new URL("http://localhost/chat?dt_workspace=ws_foreign");
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { location: browserLocation },
+  });
+  t.after(() => {
+    if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  });
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    assert.equal(String(input), "/api/system/update?dt_workspace=");
+    assert.equal(init?.credentials, "include");
+    return Response.json(statusPayload);
+  });
+
+  assert.equal((await fetchAppUpdateStatus()).current_version, "1.6.1");
+});
+
 test("app update client preserves FastAPI error details", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>

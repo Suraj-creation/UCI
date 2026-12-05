@@ -23,6 +23,7 @@ import React, {
   useMemo,
   useReducer,
   useRef,
+  useState,
 } from "react";
 import type { ClientCommand } from "@/contracts/generated/turn-protocol";
 import {
@@ -39,10 +40,11 @@ import type {
   ChatMessage,
   LLMSelection,
 } from "@/features/chat/model/protocol";
-import { UnifiedTurnClient } from "@/features/chat/transport/UnifiedTurnClient";
+import { decodeTurnCheckpoint, UnifiedTurnClient } from "@/features/chat/transport/UnifiedTurnClient";
 import { buildStartTurnInput } from "@/features/chat/controllers/buildStartTurnInput";
 import {
   getSession,
+  getSessionActivity,
   replaceSubmission,
   getMessageTrace,
   deleteMessage,
@@ -51,6 +53,7 @@ import {
   updateSessionReplyLanguage,
   updateSessionLessonMode,
   type MessageTracePage,
+  type SessionActivity,
   type SessionMessage,
   type OrphanedFailedTurn,
 } from "@/lib/session-api";
@@ -87,7 +90,7 @@ import {
   recomputeAnswerContent,
   shouldAppendEventContent,
 } from "@/lib/stream";
-import { hasPendingAskUserInMessages, pendingAskUserKeyInMessages } from "@/lib/ask-user-state";
+import { hasPendingAskUserInMessages, hasPendingUserCard, pendingAskUserKeyInMessages } from "@/lib/ask-user-state";
 import { notify } from "@/lib/notifications";
 import { forwardReaderAction } from "@/lib/reading-reader-action";
 import {
@@ -114,7 +117,7 @@ import {
 } from "@/lib/reading-references";
 
 type SessionRuntimeStatus =
-  "idle" | "running" | "completed" | "failed" | "cancelled" | "rejected";
+  "idle" | "running" | "waiting_input" | "completed" | "failed" | "cancelled" | "rejected" | "unknown";
 
 interface OutgoingAttachment {
   type: string;
@@ -135,7 +138,123 @@ type QuestionNotebookReferencePayload = number[];
 
 type MemoryReferencePayload = Array<"summary" | "profile">;
 
+export interface CompanionTarget {
+  principal: string;
+  rawWorkspace: string;
+  workspace: string;
+  sessionKey: string;
+  sessionId: string | null;
+}
+
+export interface CompanionBinding extends CompanionTarget {
+  originalKey: string;
+  submissionId: string;
+  turnId: string | null;
+  userMessageId: number | null;
+  assistantMessageId: number | null;
+  phase: "queued" | "running" | "completed" | "failed" | "cancelled" | "unknown";
+}
+
+export interface CompanionStart {
+  target: CompanionTarget;
+  submissionId: string;
+  text: string;
+  selection: LLMSelection;
+  current: () => boolean;
+}
+
+export type StartDisposition = "blocked" | "locally_queued" | "not_sent" | "unknown";
+export type CancelDisposition = "unavailable" | "acknowledged" | "refused" | "unknown";
+
+interface SessionRunner {
+  key: string;
+  client: UnifiedTurnClient;
+  finished?: { turnId?: string };
+  recoveryTurnId?: string;
+  scope?: Pick<CompanionTarget, "principal" | "rawWorkspace" | "workspace">;
+  companion?: {
+    binding: CompanionBinding;
+    writtenGeneration: number | null;
+  };
+  replyCommand?: { fingerprint: string; commandId: string };
+}
+
+function matchesCompanionEvent(binding: CompanionBinding, event: StreamEvent): boolean {
+  const sessionId = event.session_id;
+  const turnId = event.turn_id;
+  if ((binding.sessionId && sessionId && binding.sessionId !== sessionId) ||
+      (binding.turnId && turnId && binding.turnId !== turnId)) return false;
+  if (event.type === "session") {
+    const meta = event.metadata;
+    return Boolean((sessionId || meta?.session_id) && (turnId || meta?.turn_id) &&
+      (!meta?.session_id || !sessionId || meta.session_id === sessionId) &&
+      (!meta?.turn_id || !turnId || meta.turn_id === turnId));
+  }
+  return Boolean(event.type === "error" && event.metadata?.turn_terminal) ||
+    Boolean(binding.turnId && turnId === binding.turnId && sessionId === binding.sessionId);
+}
+
+function rowContainsTurn(row: MessageItem, turnId: string) {
+  return row.trace?.turn_id === turnId || row.events?.some(event => event.turn_id === turnId);
+}
+
+function streamAssistantIndex(session: SessionEntry) {
+  const turnId = session.recoveryTurnId;
+  if (!turnId) return session.messages.length - 1;
+  return session.messages.findLastIndex(row => row.role === "assistant" && rowContainsTurn(row, turnId));
+}
+
+/** A replay can reach this tab before its native user row. Keep the reply
+ * visible after the selected history without manufacturing a parent row or
+ * passing that display position to native message actions. */
+export function buildChatVisiblePath<T extends Pick<MessageItem, "id" | "parentMessageId" | "recoveryDisplayAfter">>(
+  messages: T[], branches?: Record<string, number>,
+) {
+  if (!messages.some(row => row.recoveryDisplayAfter !== undefined)) return buildVisiblePath(messages, branches);
+  const originals = new Map<T, T>();
+  const display = messages.map(row => {
+    if (row.recoveryDisplayAfter === undefined) return row;
+    const placed = { ...row, parentMessageId: row.recoveryDisplayAfter };
+    originals.set(placed, row);
+    return placed;
+  });
+  const path = buildVisiblePath(display, branches);
+  return { ...path, messages: path.messages.map(row => originals.get(row) ?? row) };
+}
+
+function hasNewerSelectedTurn(messages: MessageItem[], branches: SessionEntry["selectedBranches"], bound: CompanionBinding) {
+  if (!bound.assistantMessageId || !bound.turnId) return false;
+  const path = buildVisiblePath(messages, branches).messages;
+  const index = path.findIndex(row => row.role === "assistant" && row.id === bound.assistantMessageId);
+  if (index < 0) return false;
+  for (let i = index + 1; i < path.length; i++) {
+    const row = path[i];
+    const parent = path[i - 1];
+    if (!row.id || row.id < 0 || row.parentMessageId !== parent.id) return false;
+    if (row.role !== "assistant" || parent.role !== "user") continue;
+    const turn = row.trace?.turn_id ?? row.events?.find(event => event.turn_id)?.turn_id;
+    if (turn && turn !== bound.turnId && parent.failedSubmissionId !== bound.submissionId) return true;
+  }
+  return false;
+}
+
+function matchesScope(a: SessionRunner["scope"], b: CompanionTarget) {
+  return a?.principal === b.principal && a.rawWorkspace === b.rawWorkspace &&
+    a.workspace === b.workspace;
+}
+
+function matchesDestination(target: CompanionTarget, session?: SessionEntry) {
+  const path = window.location.pathname.match(/^\/chat\/([^/]+)\/?$/);
+  return session?.key === target.sessionKey && session.sessionId === target.sessionId &&
+    recoveryPrincipal() === target.principal && activeWorkspaceId() === target.rawWorkspace &&
+    ((session.workspaceId ?? "") === target.workspace ||
+      (target.workspace === "" && session.workspaceId === target.rawWorkspace)) &&
+    (!path || (target.sessionId !== null && path[1] === encodeURIComponent(target.sessionId)));
+}
+
 export interface SendMessageOptions {
+  /** Consume the unchanged ordinary editor under its selected-key slot. Local only. */
+  onAdmission?: (submissionId: string) => boolean;
   displayUserMessage?: boolean;
   persistUserMessage?: boolean;
   requestSnapshotOverride?: MessageRequestSnapshot;
@@ -185,10 +304,14 @@ export function emptyResourceSelection(): ResourceSelection {
 }
 
 export interface ChatState {
+  /** Actual draft promotion observed by this provider, scoped to its native submission. */
+  promotedDraft?: { key: string; submissionId: string };
   /** Local identity, available before the backend assigns a session ID. */
   sessionKey: string;
   sessionId: string | null;
   sessionTitle: string;
+  /** The current account or workspace can no longer read this session. */
+  sessionUnavailable?: boolean;
   enabledTools: string[];
   activeCapability: string | null;
   /** Stable product surface; per-turn capability selection is orthogonal. */
@@ -252,7 +375,7 @@ export interface SessionConfiguration {
 
 interface SessionStatusSnapshot {
   sessionId: string;
-  status: SessionRuntimeStatus;
+  status: Exclude<SessionRuntimeStatus, "unknown">;
   activeTurnId: string | null;
   updatedAt: number;
 }
@@ -345,6 +468,8 @@ export interface LessonStretchMeta {
 }
 
 export interface MessageItem {
+  suppressAutoplay?: true;
+  recoveryDisplayAfter?: number | null;
   turnStatus?: string;
   turnId?: string;
   id?: number;
@@ -380,6 +505,11 @@ export interface MessageItem {
 }
 
 interface SessionEntry extends Omit<ChatState, "sessionKey"> {
+  companionBinding?: CompanionBinding;
+  recoveryTurnId?: string;
+  serverActivity?: SessionActivity;
+  storedBranches?: Record<string, number>;
+  branchViewRestored?: boolean;
   key: string;
   status: SessionRuntimeStatus;
   /** Runtime status underneath locally restored unsent messages. */
@@ -404,6 +534,9 @@ interface ProviderState {
 interface SessionSnapshot {
   key: string;
   sessionId: string;
+  serverActivity: SessionActivity;
+  preserveBranchView?: boolean;
+  recoveryTurnId?: string;
   title?: string;
   messages: MessageItem[];
   activeTurnId?: string | null;
@@ -429,6 +562,7 @@ interface SessionSnapshot {
 
 type Action =
   | { type: "RESET_ACCOUNT" }
+  | { type: "SESSION_UNAVAILABLE"; key: string }
   | { type: "SET_TOOLS"; tools: string[] }
   | { type: "SET_CAPABILITY"; cap: string | null }
   | { type: "SET_KB"; kbs: string[] }
@@ -457,7 +591,8 @@ type Action =
   | { type: "SET_SUBMISSION_PERSISTENCE"; key: string; submissionId: string; saved: boolean }
   | { type: "POP_LAST_ASSISTANT"; key: string }
   | { type: "RESTORE_ASSISTANT"; key: string; message: MessageItem }
-  | { type: "STREAM_START"; key: string; startedAt: number }
+  | { type: "STREAM_START"; key: string; startedAt: number; companion?: CompanionBinding }
+  | { type: "UPDATE_COMPANION"; key: string; binding: CompanionBinding }
   | { type: "STREAM_TOUCH"; key: string }
   | { type: "STREAM_EVENT"; key: string; event: StreamEvent }
   | {
@@ -474,6 +609,7 @@ type Action =
     }
   | {
       type: "BIND_SERVER_SESSION";
+      submissionId?: string;
       key: string;
       sessionId: string;
       turnId?: string | null;
@@ -481,6 +617,7 @@ type Action =
   | ({ type: "LOAD_SESSION" } & SessionSnapshot)
   | ({ type: "REVALIDATE_SESSION" } & SessionSnapshot)
   | { type: "SELECT_SESSION"; key: string }
+  | { type: "RESTORE_BRANCH_VIEW"; key: string; branches: Record<string, number> }
   | { type: "SET_SESSION_TITLE"; key: string; title: string }
   | {
       type: "RECONCILE_TURN";
@@ -523,6 +660,7 @@ type Action =
       key: string;
       parentKey: string;
       childId: number;
+      storedBranches?: Record<string, number>;
     }
   | {
       type: "REPLACE_SELECTED_BRANCHES";
@@ -696,6 +834,55 @@ function isSameTurnEvent(a: StreamEvent, b: StreamEvent): boolean {
   const aTurn = a.turn_id || "";
   const bTurn = b.turn_id || "";
   return Boolean(aTurn && bTurn && aTurn === bTurn);
+}
+
+function traceCursor(trace?: MessageTraceMetadata): number {
+  const seq = trace?.last_seq;
+  return typeof seq === "number" && Number.isSafeInteger(seq) && seq > 0 ? seq : 0;
+}
+
+/** Reconcile the one assistant owned by the live recovery socket. The native
+ * row supplies identity independently of which side supplies the answer. */
+function mergeRecoveryHistory(messages: MessageItem[], session: SessionEntry, turnId: string): number {
+  const sameOwner = session.recoveryTurnId === turnId;
+  const local = sameOwner ? session.messages[streamAssistantIndex(session)] : undefined;
+  const index = messages.findIndex(row => row.role === "assistant" && (
+    rowContainsTurn(row, turnId) || ((local?.id ?? 0) > 0 && row.id === local?.id &&
+      !row.trace?.turn_id && !row.events?.some(event => event.turn_id))
+  ));
+  const saved = messages[index];
+  const savedSeq = traceCursor(saved?.trace);
+  const localSeq = sameOwner ? session.lastSeq : 0;
+  const represented = Math.max(localSeq, savedSeq);
+  if (!local) return represented;
+  if (!saved) {
+    const parentPresent = messages.some(row => row.id === local.parentMessageId);
+    messages.push(parentPresent ? { ...local, recoveryDisplayAfter: undefined } : {
+      ...local, recoveryDisplayAfter: tipMessageId(buildChatVisiblePath(messages, session.selectedBranches).messages),
+    });
+    return represented;
+  }
+  const noLocalAnswer = !local.content && !traceCursor(local.trace) &&
+    !local.events?.some(event => shouldAppendEventContent(event) || isRetractionMarker(event));
+  const projection = (savedSeq > 0 && savedSeq >= localSeq) || noLocalAnswer ? saved : local;
+  // History is a compact preview. Keep the events the socket already
+  // delivered, and add native preview entries inside the proven prefix.
+  const events = local.events ?? [];
+  const known = new Set(events.filter(event => event.turn_id === turnId).map(event => event.seq));
+  const missing = (saved.events ?? []).filter(event => event.turn_id === turnId &&
+    event.seq && event.seq <= represented && !known.has(event.seq));
+  const parentMessageId = saved.parentMessageId ?? local.parentMessageId;
+  messages[index] = {
+    ...saved,
+    content: projection.content, rawContent: projection.rawContent,
+    trace: { ...local.trace, ...saved.trace, ...projection.trace, turn_id: turnId },
+    events: missing.length ? [...events, ...missing].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)) : events,
+    parentMessageId,
+    ...(parentMessageId != null && !messages.some(row => row.id === parentMessageId) ? {
+      recoveryDisplayAfter: tipMessageId(buildChatVisiblePath(messages.filter(row => row !== saved), session.selectedBranches).messages),
+    } : {}),
+  };
+  return represented;
 }
 
 function reducer(state: ProviderState, action: Action): ProviderState {
@@ -954,6 +1141,14 @@ function reducer(state: ProviderState, action: Action): ProviderState {
         },
       };
     }
+    case "UPDATE_COMPANION": {
+      const session = state.sessions[action.key];
+      if (session?.companionBinding?.submissionId !== action.binding.submissionId) return state;
+      return { ...state, sessions: { ...state.sessions, [action.key]: {
+        ...session, companionBinding: action.binding,
+        ...(action.binding.phase === "unknown" ? { status: "unknown", isStreaming: false } : {}),
+      } } };
+    }
     case "STREAM_START": {
       const session =
         state.sessions[action.key] ?? createSessionEntry(action.key);
@@ -979,6 +1174,8 @@ function reducer(state: ProviderState, action: Action): ProviderState {
           ...state.sessions,
           [action.key]: {
             ...session,
+            companionBinding: action.companion,
+            recoveryTurnId: undefined,
             isStreaming: true,
             status: "running",
             // Sequence numbers belong to one turn, not the conversation.
@@ -994,6 +1191,7 @@ function reducer(state: ProviderState, action: Action): ProviderState {
                 content: "",
                 rawContent: "",
                 events: [],
+                ...(action.companion ? { suppressAutoplay: true } : {}),
                 // Include connection and provider latency before the first frame (#1435).
                 trace: { started_at: action.startedAt },
                 capability: session.activeCapability || "",
@@ -1024,9 +1222,13 @@ function reducer(state: ProviderState, action: Action): ProviderState {
       // user's just-sent bubble from view.
       if (!state.sessions[action.key]) return state;
       const session = state.sessions[action.key];
+      if (session.recoveryTurnId && action.event.turn_id && action.event.turn_id !== session.recoveryTurnId) return state;
       const msgs = [...session.messages];
-      let last = msgs[msgs.length - 1];
+      let index = streamAssistantIndex(session);
+      let last = msgs[index];
       if (last?.role !== "assistant") {
+        const turnId = session.recoveryTurnId;
+        index = msgs.length;
         msgs.push({
           id: nextOptimisticId(),
           role: "assistant",
@@ -1034,30 +1236,44 @@ function reducer(state: ProviderState, action: Action): ProviderState {
           rawContent: "",
           events: [],
           capability: session.activeCapability || "",
-          parentMessageId: last?.id ?? null,
+          ...(session.companionBinding ? { suppressAutoplay: true } : {}),
+          ...(turnId ? {
+            trace: { turn_id: turnId },
+            recoveryDisplayAfter: tipMessageId(buildChatVisiblePath(msgs, session.selectedBranches).messages),
+          } : { parentMessageId: last?.id ?? null }),
         });
-        last = msgs[msgs.length - 1];
+        last = msgs[index];
       }
-      if (
-        (last?.events || []).some((event) =>
-          isSameTurnEvent(event, action.event),
-        )
-      ) {
-        return state;
+      const previous = last.events ?? [];
+      const duplicate = previous.findIndex(event => isSameTurnEvent(event, action.event));
+      if (duplicate >= 0 && !session.recoveryTurnId) return state;
+      const events = [...previous];
+      const seq = action.event.seq ?? 0;
+      const covered = Boolean(session.recoveryTurnId && seq > 0 && seq <= session.lastSeq);
+      if (duplicate >= 0) {
+        events[duplicate] = action.event;
+      } else {
+        // A snapshot can already show a later tool/card while full replay
+        // is filling in the preceding events omitted from that preview.
+        const next = session.recoveryTurnId && seq > 0 && seq <= (previous.at(-1)?.seq ?? 0)
+          ? previous.findIndex(event => (event.seq ?? 0) > seq) : -1;
+        events.splice(next < 0 ? events.length : next, 0, action.event);
       }
-      const events = [...(last?.events || []), action.event];
       const language = session.language;
-      let rawContent = last?.rawContent ?? last?.content ?? "";
-      let content = last?.content ?? "";
-      if (isRetractionMarker(action.event)) {
+      let rawContent = session.recoveryTurnId ? last.rawContent : last.rawContent ?? last.content;
+      let content = last.content;
+      if (!covered && isRetractionMarker(action.event)) {
         // A capability rejected this round after it had already streamed:
         // drop its text from the answer — it stays in the trace. Recompute
         // from immutable event content, never from display text.
         rawContent = recomputeAnswerContent(events);
         content = repairChineseEmphasis(rawContent, language);
-      } else if (shouldAppendEventContent(action.event)) {
+      } else if (!covered && shouldAppendEventContent(action.event)) {
+        // An unsequenced saved answer has no safe append offset. The read
+        // owner replays from zero, so its first answer starts that stream.
+        if (session.recoveryTurnId && rawContent === undefined && !traceCursor(last.trace)) content = "";
         const delta = action.event.content;
-        rawContent += delta;
+        rawContent = (rawContent ?? content) + delta;
         content = appendWithEmphasisRepair(content, delta, rawContent, language);
       }
       // Any other event (progress, tool rows, stage markers) leaves the text
@@ -1065,7 +1281,7 @@ function reducer(state: ProviderState, action: Action): ProviderState {
       // running the Chinese emphasis repair over the whole reply for events
       // that could not have changed a character of it.
       const capability = last?.capability || session.activeCapability || "";
-      msgs[msgs.length - 1] = {
+      msgs[index] = {
         ...(last || { role: "assistant", content: "" }),
         content,
         rawContent,
@@ -1148,7 +1364,8 @@ function reducer(state: ProviderState, action: Action): ProviderState {
       const settled = (() => {
         if (!ending?.messages?.length) return ending?.messages ?? [];
         const messages = [...ending.messages];
-        const last = messages[messages.length - 1];
+        const index = streamAssistantIndex(ending);
+        const last = messages[index];
         if (last?.role !== "assistant") return messages;
         const raw = last.rawContent ?? last.content ?? "";
         const repaired = repairChineseEmphasis(raw, ending.language);
@@ -1178,7 +1395,7 @@ function reducer(state: ProviderState, action: Action): ProviderState {
           && action.terminalStatus
           ? { turnId: action.turnId, turnStatus: action.terminalStatus } : null;
         if (repaired === last.content && trace === last.trace && events === last.events && !terminal) return messages;
-        messages[messages.length - 1] = { ...last, content: repaired, trace, events, ...terminal };
+        messages[index] = { ...last, content: repaired, trace, events, ...terminal };
         return messages;
       })();
       const endedTurnId = action.turnId || ending?.activeTurnId || null;
@@ -1216,18 +1433,27 @@ function reducer(state: ProviderState, action: Action): ProviderState {
         state.sessions[action.key] ?? createSessionEntry(action.key);
       const targetKey = action.sessionId;
       const existing = state.sessions[targetKey];
+      const boundStart = !!current.companionBinding && current.companionBinding.submissionId === action.submissionId;
+      const streaming = current.isStreaming || boundStart;
       const merged: SessionEntry = {
         ...(existing ?? current),
         ...current,
         key: targetKey,
+        promotedDraft: !current.sessionId && action.key !== targetKey && action.submissionId
+          ? { key: action.key, submissionId: action.submissionId } : current.promotedDraft,
+        companionBinding: boundStart
+          ? { ...current.companionBinding!, sessionKey: targetKey, sessionId: action.sessionId,
+              turnId: action.turnId || null, phase: "running" } : undefined,
         sessionId: action.sessionId,
         sessionTitle: current.sessionTitle || existing?.sessionTitle || "",
         activeTurnId: action.turnId || current.activeTurnId,
+        recoveryTurnId: current.recoveryTurnId ? action.turnId || current.recoveryTurnId : undefined,
         lastSeq:
           action.turnId && action.turnId !== current.activeTurnId
             ? 0
             : current.lastSeq,
-        status: current.isStreaming ? "running" : current.status,
+        isStreaming: streaming,
+        status: streaming ? "running" : current.status,
         updatedAt: Date.now(),
       };
       const nextSessions = { ...state.sessions };
@@ -1248,6 +1474,21 @@ function reducer(state: ProviderState, action: Action): ProviderState {
       if (state.selectedKey === action.key) return state;
       return { ...state, selectedKey: action.key };
     }
+    case "SESSION_UNAVAILABLE": {
+      const session = state.sessions[action.key];
+      if (!session || session.sessionUnavailable) return state;
+      return {
+        ...state,
+        sessions: {
+          ...state.sessions,
+          [action.key]: {
+            ...createSessionEntry(action.key, session.sessionId),
+            sessionUnavailable: true,
+          },
+        },
+        sidebarRefreshToken: state.sidebarRefreshToken + 1,
+      };
+    }
     case "LOAD_SESSION":
     case "REVALIDATE_SESSION": {
       if (action.type === "REVALIDATE_SESSION") {
@@ -1262,6 +1503,67 @@ function reducer(state: ProviderState, action: Action): ProviderState {
       const existing =
         state.sessions[action.key] ??
         createSessionEntry(action.key, action.sessionId);
+      const suppressedIds = new Set<number>();
+      const suppressedTurns = new Set<string>();
+      for (const row of existing.messages) {
+        if (!row.suppressAutoplay) continue;
+        if (row.id != null && row.id > 0) suppressedIds.add(row.id);
+        if (row.trace?.turn_id) suppressedTurns.add(row.trace.turn_id);
+        for (const event of row.events ?? []) {
+          if (event.turn_id) suppressedTurns.add(event.turn_id);
+        }
+      }
+      let companionBinding = existing.companionBinding;
+      if (action.activeTurnId && action.activeTurnId !== companionBinding?.turnId) companionBinding = undefined;
+      if (companionBinding?.turnId) suppressedTurns.add(companionBinding.turnId);
+      let messages = action.messages.map((row): MessageItem => {
+        if (row.role !== "assistant") return row;
+        if ((row.id != null && suppressedIds.has(row.id)) ||
+            (row.trace?.turn_id && suppressedTurns.has(row.trace.turn_id)) ||
+            row.events?.some(event => event.turn_id && suppressedTurns.has(event.turn_id))) {
+          return { ...row, suppressAutoplay: true };
+        }
+        return row;
+      });
+      const lastSeq = action.recoveryTurnId ? mergeRecoveryHistory(messages, existing, action.recoveryTurnId) : 0;
+      // A legacy DONE triggers a read that may still contain only the
+      // previous turn. Retain the standalone reply until history supplies
+      // this turn or its known native assistant ID.
+      for (const reply of existing.messages) {
+        const turnId = reply.trace?.turn_id;
+        if (reply.recoveryDisplayAfter === undefined || !turnId || messages.some(row =>
+          row.role === "assistant" && (rowContainsTurn(row, turnId) || ((reply.id ?? 0) > 0 && row.id === reply.id)))) continue;
+        messages.push(reply.parentMessageId != null && messages.some(row => row.role === "user" && row.id === reply.parentMessageId)
+          ? { ...reply, recoveryDisplayAfter: undefined } : reply);
+      }
+      if (companionBinding?.phase === "completed" && companionBinding.turnId &&
+          !companionBinding.assistantMessageId) {
+        const bound = companionBinding;
+        const users = messages.filter(row => row.role === "user" && (row.id ?? 0) > 0 &&
+          row.failedSubmissionId === bound.submissionId);
+        const replies = messages.filter(row => row.role === "assistant" && (row.id ?? 0) > 0 &&
+          row.parentMessageId === users[0]?.id && rowContainsTurn(row, bound.turnId!));
+        if (users.length === 1 && replies.length === 1) {
+          companionBinding = { ...bound, userMessageId: users[0].id!, assistantMessageId: replies[0].id! };
+        } else {
+          const localUser = existing.messages.find(row => row.role === "user" && row.failedSubmissionId === bound.submissionId);
+          if (localUser?.id != null && existing.messages.some(row => row.role === "assistant" &&
+              row.parentMessageId === localUser.id && row.content && rowContainsTurn(row, bound.turnId!))) {
+            // This particular streamed reply is still newer than the readable
+            // history. A different suppressed reply cannot stand in for it.
+            messages = existing.messages;
+          }
+        }
+      }
+      const storedBranches = action.selectedBranches ?? existing.storedBranches;
+      let selectedBranches = storedBranches ?? existing.selectedBranches;
+      if (messages === existing.messages) {
+        selectedBranches = existing.selectedBranches;
+      } else if (existing.branchViewRestored || action.preserveBranchView) {
+        selectedBranches = { ...storedBranches, ...existing.selectedBranches };
+      }
+      if (companionBinding && !action.activeTurnId &&
+          hasNewerSelectedTurn(messages, selectedBranches, companionBinding)) companionBinding = undefined;
       return {
         ...state,
         selectedKey:
@@ -1272,6 +1574,9 @@ function reducer(state: ProviderState, action: Action): ProviderState {
             ...existing,
             key: action.key,
             sessionId: action.sessionId,
+            sessionUnavailable: false,
+            serverActivity: action.serverActivity,
+            storedBranches,
             sessionTitle:
               action.title !== undefined ? action.title : existing.sessionTitle,
             enabledTools: action.tools ?? existing.enabledTools,
@@ -1309,13 +1614,13 @@ function reducer(state: ProviderState, action: Action): ProviderState {
               action.resourceSelection !== undefined
                 ? action.resourceSelection
                 : existing.resourceSelection,
-            messages: action.messages,
+            companionBinding,
+            recoveryTurnId: action.recoveryTurnId ?? (action.activeTurnId && !companionBinding ? action.activeTurnId : undefined),
+            messages,
             isStreaming: (action.status || "idle") === "running",
             currentStage: "",
-            activeTurnId: action.activeTurnId || null,
-            // Loaded messages contain only a trace preview. Replay the live
-            // turn from the start rather than trusting a cached cursor.
-            lastSeq: 0,
+            activeTurnId: action.activeTurnId || action.recoveryTurnId || null,
+            lastSeq,
             status: action.status || "idle",
             submissionBaseStatus: action.serverStatus ?? action.status ?? "idle",
             language: action.language ?? existing.language,
@@ -1328,8 +1633,7 @@ function reducer(state: ProviderState, action: Action): ProviderState {
                 ? action.lessonMode
                 : existing.lessonMode,
             learningExperience: action.learningExperience ?? existing.learningExperience,
-            selectedBranches:
-              action.selectedBranches ?? existing.selectedBranches,
+            selectedBranches,
             updatedAt: Date.now(),
           },
         },
@@ -1359,6 +1663,32 @@ function reducer(state: ProviderState, action: Action): ProviderState {
       // long conversations.
       const session = state.sessions[action.key];
       if (!session) return state;
+      if (session.recoveryTurnId && action.turnId === session.recoveryTurnId) {
+        const index = streamAssistantIndex(session);
+        const reply = session.messages[index];
+        if (!reply) return state;
+        // Only DONE identifies the missing parent. No local user was submitted
+        // on this read owner, so never remap a nearby optimistic user row.
+        const native = session.messages.find(row => row.id === action.assistantMessageId);
+        if (action.assistantMessageId != null && (reply.id ?? 0) > 0 && reply.id !== action.assistantMessageId) return state;
+        if (native && (native.role !== "assistant" ||
+            (native.trace?.turn_id && native.trace.turn_id !== action.turnId) ||
+            native.events?.some(event => event.turn_id && event.turn_id !== action.turnId))) return state;
+        const parent = native?.parentMessageId ?? reply.parentMessageId ?? action.userMessageId;
+        const hasAnswerEvents = reply.events?.some(event => shouldAppendEventContent(event) || isRetractionMarker(event));
+        const resolved: MessageItem = {
+          ...native, ...reply, id: action.assistantMessageId ?? reply.id,
+          ...(native && native !== reply && !hasAnswerEvents ? { content: native.content, rawContent: native.rawContent } : {}),
+          ...(parent != null ? { parentMessageId: parent } : {}),
+          recoveryDisplayAfter: session.messages.some(row => row.role === "user" && row.id === parent)
+            ? undefined : reply.recoveryDisplayAfter,
+        };
+        const messages = session.messages.flatMap(row => {
+          if (row === (native ?? reply)) return [resolved];
+          return row === reply ? [] : [row];
+        });
+        return { ...state, sessions: { ...state.sessions, [action.key]: { ...session, messages } } };
+      }
       const result = reconcileTurnIds(
         session.messages,
         session.selectedBranches,
@@ -1429,6 +1759,8 @@ function reducer(state: ProviderState, action: Action): ProviderState {
       // settled the message on a trace without its card.
       const session = state.sessions[action.key];
       if (!session) return state;
+      if (session.recoveryTurnId && action.turnId === session.recoveryTurnId &&
+          session.messages[streamAssistantIndex(session)]?.id !== action.messageId) return state;
       //
       // The compaction is deferred by one turn. The turn that just finished is
       // the one the reader is most likely to open, and trading its events for
@@ -1475,6 +1807,29 @@ function reducer(state: ProviderState, action: Action): ProviderState {
         },
       };
     }
+    case "RESTORE_BRANCH_VIEW": {
+      const session = state.sessions[action.key];
+      if (state.selectedKey !== action.key || session?.sessionId !== action.key ||
+          session.sessionUnavailable) return state;
+      const messages = new Map(session.messages.map(message => [message.id, message]));
+      const valid = Object.entries(action.branches).filter(([parent, id]) => {
+        const child = messages.get(id);
+        return child && Number.isSafeInteger(id) && id > 0 &&
+          String(child.parentMessageId ?? null) === parent;
+      });
+      if (!valid.length) return state;
+      return {
+        ...state,
+        sessions: {
+          ...state.sessions,
+          [action.key]: {
+            ...session,
+            branchViewRestored: true,
+            selectedBranches: { ...session.selectedBranches, ...Object.fromEntries(valid) },
+          },
+        },
+      };
+    }
     case "SET_SELECTED_BRANCH": {
       const session = state.sessions[action.key];
       if (!session) return state;
@@ -1484,6 +1839,7 @@ function reducer(state: ProviderState, action: Action): ProviderState {
           ...state.sessions,
           [action.key]: {
             ...session,
+            storedBranches: action.storedBranches ?? session.storedBranches,
             selectedBranches: {
               ...session.selectedBranches,
               [action.parentKey]: action.childId,
@@ -1629,8 +1985,16 @@ const POST_DONE_TITLE_REFRESH_MS = 5_000;
 // (about 5.5 s in total) before the stored partial is refetched.
 const CANCEL_REFETCH_DELAYS_MS = [0, 300, 700, 1500, 3000];
 
+export type CompanionRouteReady = { pathname: string; rawWorkspace: string; sessionKey: string };
+
 interface ChatContextValue {
+  selectedSessionKey: string | null;
+  companionRouteReady: CompanionRouteReady | null;
+  registerCompanionRouteReady: (route: CompanionRouteReady) => () => void;
   state: ChatState;
+  companionBinding: CompanionBinding | null;
+  submitCompanionText: (input: CompanionStart) => Promise<StartDisposition>;
+  cancelCompanionTurn: (bound: CompanionBinding) => Promise<CancelDisposition>;
   setTools: (tools: string[]) => void;
   setCapability: (cap: string | null) => void;
   setKBs: (kbs: string[]) => void;
@@ -1654,7 +2018,7 @@ interface ChatContextValue {
     questionNotebookReferences?: QuestionNotebookReferencePayload,
     persona?: string,
     memoryReferences?: MemoryReferencePayload,
-  ) => void;
+  ) => Promise<boolean>;
   cancelStreamingTurn: () => void;
   /**
    * Deliver the user's reply for a turn that is paused on an
@@ -1696,6 +2060,8 @@ interface ChatContextValue {
   retryFailedSubmission: (messageId: number) => Promise<boolean>;
   /** Switch which sibling is currently visible at a branch point. */
   switchBranch: (parentMessageId: number | null, childId: number) => void;
+  /** Open the saved message ancestry in this browser's current conversation. */
+  restoreBranchView: (sessionId: string, branches: Record<string, number>) => void;
   renameSessionTitle: (title: string) => Promise<void>;
   newSession: (configuration?: SessionConfiguration) => string;
   /** Apply route-owned preferences to an explicit loaded session (or the
@@ -1953,19 +2319,29 @@ export function ChatStateAdapterProvider({
 }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const stateRef = useRef(initialState);
+  const [routePublisher, setRoutePublisher] = useState<{ route: CompanionRouteReady } | null>(null);
+  const registerCompanionRouteReady = useCallback((route: CompanionRouteReady) => {
+    const owner = { route: { ...route } };
+    setRoutePublisher(owner);
+    return () => setRoutePublisher(current => current === owner ? null : current);
+  }, []);
   const runtimeGeneration = useRef(0);
-  const runnersRef = useRef<
-    Map<
-      string,
-      {
-        key: string;
-        client: UnifiedTurnClient;
-        replyCommand?: { fingerprint: string; commandId: string };
-      }
-    >
-  >(new Map());
+  const runnersRef = useRef(new Map<string, SessionRunner>());
+  // DONE relinquishes the write slot. Its socket can still receive the title
+  // until its original deadline, even after a successor takes the session key.
+  const titleTails = useRef(new Map<SessionRunner, number>());
+  const disconnectRunners = useCallback(() => {
+    for (const timer of titleTails.current.values()) window.clearTimeout(timer);
+    const sockets = new Set([...runnersRef.current.values(), ...titleTails.current.keys()]);
+    for (const runner of sockets) runner.client.disconnect();
+    titleTails.current.clear();
+    runnersRef.current.clear();
+  }, []);
+  const startSlots = useRef(new Map<string, symbol>());
+  const navigationEpoch = useRef(0);
+  const selectingSessions = useRef(new Set<symbol>());
   const draftCounterRef = useRef(0);
-  const retryTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const retryTimersRef = useRef(new Map<ReturnType<typeof setTimeout>, () => void>());
   // Tracks in-flight regenerate requests so we can restore the popped
   // assistant message if the server rejects the request (e.g. ``regenerate_busy``
   // or ``nothing_to_regenerate``). Keyed by session entry key.
@@ -1987,11 +2363,7 @@ export function ChatStateAdapterProvider({
   // ``loadSession`` in source order) can trigger a server refresh after
   // a turn finishes without taking a stale closure of ``loadSession``.
   const loadSessionRef = useRef<
-    | ((
-        sessionId: string,
-        options?: { revalidate?: boolean },
-      ) => Promise<MessageItem[] | undefined>)
-    | null
+    ((sessionId: string, options?: { revalidate?: boolean }) => Promise<MessageItem[] | undefined>) | null
   >(null);
   const principalRef = useRef(recoveryPrincipal());
   const principalResolvedRef = useRef(principalRef.current !== null);
@@ -2005,9 +2377,10 @@ export function ChatStateAdapterProvider({
       if (principal !== null) principalResolvedRef.current = true;
       if (!firstResolution) {
         runtimeGeneration.current += 1;
-        runnersRef.current.forEach(({ client }) => client.disconnect());
-        runnersRef.current.clear();
-        retryTimersRef.current.forEach(clearTimeout);
+        disconnectRunners();
+        retryTimersRef.current.forEach(retire => retire());
+        startSlots.current.clear();
+        selectingSessions.current.clear();
         retryTimersRef.current.clear();
         traceRequestsRef.current.forEach((controller) => controller.abort());
         traceRequestsRef.current.clear();
@@ -2027,10 +2400,13 @@ export function ChatStateAdapterProvider({
     window.addEventListener(RECOVERY_PRINCIPAL_CHANGED, onPrincipalChanged);
     onPrincipalChanged();
     return () => window.removeEventListener(RECOVERY_PRINCIPAL_CHANGED, onPrincipalChanged);
-  }, []);
+  }, [disconnectRunners]);
 
   useLayoutEffect(() => {
     stateRef.current = state;
+    for (const key of startSlots.current.keys()) {
+      if (!state.sessions[key] || state.sessions[key].isStreaming) startSlots.current.delete(key);
+    }
   }, [state]);
 
   useEffect(() => {
@@ -2056,14 +2432,14 @@ export function ChatStateAdapterProvider({
   useEffect(
     () => () => {
       runtimeGeneration.current += 1;
-      runnersRef.current.forEach(({ client }) => client.disconnect());
-      runnersRef.current.clear();
-      retryTimersRef.current.forEach((id) => clearTimeout(id));
+      disconnectRunners();
+      retryTimersRef.current.forEach(retire => retire());
+      startSlots.current.clear();
       retryTimersRef.current.clear();
       traceRequestsRef.current.forEach((controller) => controller.abort());
       traceRequestsRef.current.clear();
     },
-    [],
+    [disconnectRunners],
   );
 
   const makeDraftKey = useCallback(() => {
@@ -2072,7 +2448,11 @@ export function ChatStateAdapterProvider({
   }, []);
 
   const hydrateMessages = useCallback(
-    (messages: SessionMessage[]): MessageItem[] => {
+    (messages: SessionMessage[], active?: { turnId: string; assistantId: unknown }): MessageItem[] => {
+      const ownsActiveReply = (message: SessionMessage) => Boolean(active && message.role === "assistant" &&
+        (message.trace?.turn_id ? message.trace.turn_id === active.turnId :
+          (active.assistantId != null && message.id === active.assistantId) ||
+          message.events?.some(event => event.turn_id === active.turnId)));
       return messages
         .filter((message) => message.role !== "system")
         // A row with no text, no attachments and no events has nothing to
@@ -2080,14 +2460,13 @@ export function ChatStateAdapterProvider({
         // a message, so a conversation holding only such a row shows neither
         // a transcript nor the surface's own empty state: the reading
         // companion went blank, the chat page lost its opening suggestions.
-        // A turn interrupted before its first token leaves exactly this
-        // behind. A streaming assistant message is not affected: it is built
-        // locally as events arrive, never hydrated from the server.
+        // An explicitly identified active assistant is the live replay
+        // destination, including in the interval before its first token.
         .filter(
           (message) =>
             normalizeMessageContent(message.content as unknown).trim() !== "" ||
             (message.attachments?.length ?? 0) > 0 ||
-            (Array.isArray(message.events) && message.events.length > 0),
+            (Array.isArray(message.events) && message.events.length > 0) || ownsActiveReply(message),
         )
         .map((message) => {
           const raw = normalizeMessageContent(message.content as unknown);
@@ -2108,8 +2487,9 @@ export function ChatStateAdapterProvider({
                 : raw,
             ...(message.role === "assistant"
               ? {
-                  // Unit spans index the raw stored text, not the display text.
-                  rawContent: raw,
+                  // Settled lesson spans use raw text. An active replay without
+                  // a cursor must accumulate fresh text without appending to its saved preview.
+                  ...(!ownsActiveReply(message) || traceCursor(message.trace) ? { rawContent: raw } : {}),
                   ...(message.metadata?.lesson_units &&
                   typeof message.metadata.lesson_units === "object"
                     ? { lessonUnits: message.metadata.lesson_units as LessonUnitsMeta }
@@ -2127,7 +2507,8 @@ export function ChatStateAdapterProvider({
             capability: message.capability || "",
             events: Array.isArray(message.events) ? message.events : [],
             attachments,
-            trace: message.trace,
+            trace: active && ownsActiveReply(message) && !message.trace?.turn_id
+              ? { ...message.trace, turn_id: active.turnId } : message.trace,
             parentMessageId:
               message.parent_message_id === undefined
                 ? null
@@ -2157,6 +2538,14 @@ export function ChatStateAdapterProvider({
     (runnerKey: string, event: StreamEvent) => {
       const runner = runnersRef.current.get(runnerKey);
       const effectiveKey = runner?.key || runnerKey;
+      const tracked = runner?.companion;
+      if (tracked) {
+        const bound = tracked.binding;
+        const pending = pendingSubmissionIdsRef.current.get(effectiveKey);
+        if (!pending || pending.submissionId !== bound.submissionId ||
+            tracked.writtenGeneration === null || bound.principal !== recoveryPrincipal() ||
+            !matchesCompanionEvent(bound, event)) return;
+      }
       // Reading tools ask the reader to act (scroll to a locator, show a mark
       // they just made) by tagging their result metadata. Re-broadcast it as a
       // DOM event so the reader pane can listen without the chat knowing it
@@ -2171,6 +2560,15 @@ export function ChatStateAdapterProvider({
           (event.metadata as { turn_id?: string } | undefined)?.turn_id ||
           event.turn_id ||
           null;
+        if (tracked) {
+          if (!sessionId || !turnId ||
+              (event.session_id && event.session_id !== sessionId) ||
+              (event.turn_id && event.turn_id !== turnId) ||
+              (tracked.binding.sessionId && tracked.binding.sessionId !== sessionId) ||
+              (tracked.binding.turnId && tracked.binding.turnId !== turnId) ||
+              (effectiveKey !== sessionId && runnersRef.current.has(sessionId))) return;
+          tracked.binding = { ...tracked.binding, sessionId, sessionKey: sessionId, turnId, phase: "running" };
+        }
         if (sessionId) {
           const pendingSubmission = pendingSubmissionIdsRef.current.get(effectiveKey);
           const draftSession = stateRef.current.sessions[effectiveKey];
@@ -2199,6 +2597,7 @@ export function ChatStateAdapterProvider({
           }
           dispatch({
             type: "BIND_SERVER_SESSION",
+            submissionId: pendingSubmission?.submissionId,
             key: effectiveKey,
             sessionId,
             turnId,
@@ -2260,6 +2659,17 @@ export function ChatStateAdapterProvider({
           (event.metadata as { status?: string } | undefined)?.status ||
             "completed",
         );
+        if (tracked || runner?.recoveryTurnId) dispatch({ type: "STREAM_EVENT", key: effectiveKey, event });
+        if (tracked) {
+          const positiveId = (value: unknown) =>
+            typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
+          tracked.binding = { ...tracked.binding,
+            phase: status === "completed" || status === "cancelled" ? status : "failed",
+            userMessageId: positiveId(event.metadata?.user_message_id),
+            assistantMessageId: positiveId(event.metadata?.assistant_message_id) };
+          dispatch({ type: "UPDATE_COMPANION", key: effectiveKey, binding: tracked.binding });
+        }
+        startSlots.current.delete(effectiveKey);
         // DONE identifies a persisted user row. Clear only this submission;
         // earlier failed sends in the same conversation remain recoverable.
         const pendingSubmission = pendingSubmissionIdsRef.current.get(effectiveKey);
@@ -2282,7 +2692,6 @@ export function ChatStateAdapterProvider({
         });
         pendingRegenerateRef.current.delete(effectiveKey);
         pendingResendRef.current.delete(effectiveKey);
-        const runner = runnersRef.current.get(effectiveKey);
         // Hold the WS open briefly so post-turn ``session_meta`` events
         // (e.g. the LLM-generated title for the first user/assistant
         // pair) can still reach us. The backend generates the title
@@ -2290,10 +2699,12 @@ export function ChatStateAdapterProvider({
         // the title model can take a couple of seconds — disconnecting
         // synchronously on ``done`` would race that publish.
         if (runner) {
-          runnersRef.current.delete(effectiveKey);
-          window.setTimeout(() => {
+          runner.finished = { turnId: event.turn_id };
+          titleTails.current.set(runner, window.setTimeout(() => {
+            titleTails.current.delete(runner);
+            if (runnersRef.current.get(effectiveKey) === runner) runnersRef.current.delete(effectiveKey);
             runner.client.disconnect();
-          }, POST_DONE_DISCONNECT_DELAY_MS);
+          }, POST_DONE_DISCONNECT_DELAY_MS));
         }
         // Pick up a title written after this point — see
         // POST_DONE_TITLE_REFRESH_MS.
@@ -2348,7 +2759,7 @@ export function ChatStateAdapterProvider({
           const finishedSession = stateRef.current.sessions[effectiveKey];
           const sessionId = finishedSession?.sessionId;
           if (sessionId) {
-            loadSessionRef.current?.(sessionId).catch(() => {
+            loadSessionRef.current?.(sessionId, tracked || runner?.recoveryTurnId ? { revalidate: true } : undefined).catch(() => {
               /* non-fatal — local state remains usable */
             });
           }
@@ -2370,6 +2781,12 @@ export function ChatStateAdapterProvider({
         dispatch({ type: "STREAM_EVENT", key: effectiveKey, event });
       }
       if (terminalError) {
+        if (tracked) {
+          tracked.binding = { ...tracked.binding, phase: "failed" };
+          dispatch({ type: "UPDATE_COMPANION", key: effectiveKey, binding: tracked.binding });
+          if (runner) runner.companion = undefined;
+        }
+        startSlots.current.delete(effectiveKey);
         // Pre-flight regenerate rejections never mutate server state, so we
         // roll back the optimistic POP_LAST_ASSISTANT/STREAM_START placeholder
         // to keep the transcript in sync with the server.
@@ -2414,29 +2831,42 @@ export function ChatStateAdapterProvider({
   );
 
   const ensureRunner = useCallback(
-    (key: string) => {
+    (key: string, target?: CompanionTarget, initialTurnId?: string | null, checkpoint?: unknown[]) => {
       const existing = runnersRef.current.get(key);
-      if (existing) {
+      if (existing && !existing.finished) {
         const session = stateRef.current.sessions[key];
-        if (session) {
+        if (session && !existing.recoveryTurnId && (!existing.companion || existing.companion.binding.turnId === session.activeTurnId)) {
           existing.client.setResumeState(session.activeTurnId, session.lastSeq);
         }
         if (!existing.client.connected) existing.client.connect();
         return existing;
       }
       const generation = runtimeGeneration.current;
-      const record: {
-        key: string;
-        client: UnifiedTurnClient;
-        replyCommand?: { fingerprint: string; commandId: string };
-      } = {
+      const workspace = activeWorkspaceId();
+      const principal = recoveryPrincipal();
+      const matchesTitleTail = (event: StreamEvent) =>
+        titleTails.current.has(record) && principal === recoveryPrincipal() && workspace === activeWorkspaceId() &&
+        event.session_id === record.key && !!record.finished?.turnId &&
+        event.turn_id === record.finished.turnId &&
+        (!event.metadata?.session_id || event.metadata.session_id === record.key);
+      const record: SessionRunner = {
+        recoveryTurnId: initialTurnId ?? undefined,
+        ...(target ? { scope: { principal: target.principal, rawWorkspace: target.rawWorkspace, workspace: target.workspace } } : {}),
         key,
         client: new UnifiedTurnClient(
           (event) => {
-            if (generation === runtimeGeneration.current) handleRunnerEvent(record.key, event);
+            if (generation !== runtimeGeneration.current) return;
+            if (record.finished) {
+              const title = event.metadata?.title;
+              if (event.type === "session_meta" && matchesTitleTail(event) && typeof title === "string" && title.trim()) {
+                dispatch({ type: "SET_SESSION_TITLE", key: record.key, title: title.trim() });
+              }
+              return;
+            }
+            if (runnersRef.current.get(record.key) === record) handleRunnerEvent(record.key, event);
           },
           () => {
-            if (generation !== runtimeGeneration.current) return;
+            if (generation !== runtimeGeneration.current || runnersRef.current.get(record.key) !== record) return;
             const session = stateRef.current.sessions[record.key];
             if (session?.isStreaming) {
               if (
@@ -2447,7 +2877,13 @@ export function ChatStateAdapterProvider({
               ) {
                 return;
               }
-              dispatch({
+              const tracked = record.companion;
+              if (tracked && tracked.writtenGeneration === null) return;
+              if (tracked) {
+                tracked.binding = { ...tracked.binding, phase: "unknown" };
+                dispatch({ type: "UPDATE_COMPANION", key: record.key, binding: tracked.binding });
+              }
+              if (!tracked) dispatch({
                 type: "STREAM_END",
                 key: record.key,
                 status: "failed",
@@ -2467,11 +2903,63 @@ export function ChatStateAdapterProvider({
               );
             }
           },
+          {
+            scope: target,
+            acceptsStream: event => {
+              if (generation !== runtimeGeneration.current) return false;
+              if (record.finished) {
+                // Consume the old turn's ordered suffix on its own cursor.
+                // Only its addressed title may reach shared session state.
+                return event.type !== "active_turn_info" && matchesTitleTail(event);
+              }
+              if (runnersRef.current.get(record.key) !== record) return false;
+              if (record.recoveryTurnId) {
+                if (event.turn_id !== record.recoveryTurnId) return false;
+                if (event.type === "active_turn_info") return true;
+                if (event.session_id && event.session_id !== record.key) return false;
+                if (event.type === "session" && (
+                  (event.metadata?.turn_id && event.metadata.turn_id !== record.recoveryTurnId) ||
+                  (event.metadata?.session_id && event.metadata.session_id !== record.key))) return false;
+              }
+              const tracked = record.companion;
+              if (!tracked) return true;
+              const bound = tracked.binding;
+              if (tracked.writtenGeneration === null || bound.principal !== recoveryPrincipal() ||
+                  bound.rawWorkspace !== activeWorkspaceId() ||
+                  pendingSubmissionIdsRef.current.get(record.key)?.submissionId !== bound.submissionId) return false;
+              if (event.type === "active_turn_info") return !!bound.turnId && event.turn_id === bound.turnId;
+              if (!bound.turnId && tracked.writtenGeneration !== record.client.openGeneration) return false;
+              if (event.source === "transport" && event.type === "error" && bound.turnId &&
+                  event.turn_id !== bound.turnId) return false;
+              return matchesCompanionEvent(bound, event);
+            },
+            onGenerationLost: target ? () => {
+              const tracked = record.companion;
+              if (generation !== runtimeGeneration.current || runnersRef.current.get(record.key) !== record ||
+                  !tracked || tracked.writtenGeneration === null || tracked.binding.turnId) return;
+              tracked.binding = { ...tracked.binding, phase: "unknown" };
+              dispatch({ type: "UPDATE_COMPANION", key: record.key, binding: tracked.binding });
+              // Recovery can read an existing session. An unbound first draft
+              // has no native destination to subscribe to until BIND is seen.
+              if (tracked.binding.sessionId) {
+                void loadSessionRef.current?.(tracked.binding.sessionId, { revalidate: true }).catch(() => {});
+              }
+            } : undefined,
+          },
         ),
       };
       runnersRef.current.set(key, record);
       const session = stateRef.current.sessions[key];
-      if (session?.activeTurnId) {
+      if (initialTurnId) {
+        const prefix = Array.isArray(checkpoint) && checkpoint.length
+          ? decodeTurnCheckpoint(checkpoint, key, initialTurnId) : [];
+        if (prefix.length) {
+          for (const event of prefix) handleRunnerEvent(key, event);
+          record.client.setResumeState(initialTurnId, prefix.length);
+        } else {
+          record.client.send({ type: "subscribe_turn", turn_id: initialTurnId, after_seq: 0 });
+        }
+      } else if (!existing?.finished && initialTurnId !== null && session?.activeTurnId) {
         record.client.setResumeState(session.activeTurnId, session.lastSeq);
       }
       record.client.connect();
@@ -2481,16 +2969,27 @@ export function ChatStateAdapterProvider({
   );
 
   const sendThroughRunner = useCallback(
-    function dispatchToRunner(
+    async function dispatchToRunner(
       key: string,
       msg: ChatMessage | ClientCommand,
-      options: { awaitAck?: boolean; attempt?: number } = {},
+      options: { awaitAck?: boolean; attempt?: number; owner?: SessionRunner;
+        guarded?: { runner: SessionRunner; current: () => boolean };
+      } = {},
     ): Promise<boolean> {
       const attempt = options.attempt ?? 0;
-      if (attempt > 0 && !stateRef.current.sessions[key]?.isStreaming) {
+      if (options.owner && runnersRef.current.get(key) !== options.owner) return false;
+      if (options.guarded && !options.guarded.current()) return Promise.resolve(false);
+      if (!options.guarded && attempt > 0 && !stateRef.current.sessions[key]?.isStreaming) {
         return Promise.resolve(false);
       }
-      const runner = ensureRunner(key);
+      const previous = runnersRef.current.get(key);
+      const newTurn = msg.type === "start_turn" || msg.type === "message" || msg.type === "regenerate";
+      const replaceReadOwner = !options.guarded && newTurn && previous?.recoveryTurnId;
+      if (replaceReadOwner && !previous.finished) {
+        runnersRef.current.delete(key);
+        previous.client.disconnect();
+      }
+      const runner = options.guarded?.runner ?? ensureRunner(key, undefined, replaceReadOwner ? null : undefined);
       // The transport owns reconnection and queues durable replies. Local
       // connection retries must not end this already-running turn (#1648).
       if (options.awaitAck) {
@@ -2498,6 +2997,11 @@ export function ChatStateAdapterProvider({
       }
       if (!runner.client.connected) {
         if (attempt >= SUBMIT_CONNECT_RETRY_LIMIT) {
+          if (options.guarded) return Promise.resolve(false);
+          if ("client_submission_id" in msg &&
+              pendingSubmissionIdsRef.current.get(key)?.submissionId === msg.client_submission_id) {
+            pendingSubmissionIdsRef.current.delete(key);
+          }
           console.error("WebSocket failed to connect after retries");
           dispatch({
             type: "STREAM_END",
@@ -2529,11 +3033,21 @@ export function ChatStateAdapterProvider({
           const timerId = setTimeout(() => {
             retryTimersRef.current.delete(timerId);
             resolve(
-              dispatchToRunner(key, msg, { ...options, attempt: attempt + 1 }),
+              dispatchToRunner(key, msg, { ...options, owner: runner, attempt: attempt + 1 }),
             );
           }, SUBMIT_CONNECT_RETRY_INTERVAL_MS);
-          retryTimersRef.current.add(timerId);
+          retryTimersRef.current.set(timerId, () => { clearTimeout(timerId); resolve(false); });
         });
+      }
+      if (options.guarded) {
+        const guard = options.guarded.current;
+        const written = runner.client.sendIfOpen(msg, () => {
+          if (!guard() || !runner.companion) return false;
+          runner.companion.writtenGeneration = runner.client.openGeneration;
+          return true;
+        });
+        if (!written && runner.companion) runner.companion.writtenGeneration = null;
+        return written;
       }
       runner.client.send(msg);
       return Promise.resolve(true);
@@ -2550,6 +3064,7 @@ export function ChatStateAdapterProvider({
   const showCachedSession = useCallback((sessionId: string) => {
     const cached = stateRef.current.sessions[sessionId];
     if (!cached?.messages.length) return false;
+    if (stateRef.current.selectedKey !== sessionId) navigationEpoch.current++;
     dispatch({ type: "SELECT_SESSION", key: sessionId });
     return true;
   }, []);
@@ -2660,18 +3175,85 @@ export function ChatStateAdapterProvider({
     [],
   );
 
-  const loadSession = useCallback(
+  const readSession = useCallback(
     async (
       sessionId: string,
-      options?: { signal?: AbortSignal; revalidate?: boolean },
+      options?: { signal?: AbortSignal; revalidate?: boolean; observing?: () => boolean },
     ) => {
       const generation = runtimeGeneration.current;
-      const session = await getSession(sessionId, options?.signal);
+      const recovering = runnersRef.current.get(sessionId);
+      const recoveryBinding = recovering?.companion?.binding;
+      const wasFinished = recovering?.finished;
+      const cachedBinding = !recovering?.scope ? stateRef.current.sessions[sessionId]?.companionBinding : undefined;
+      const priorBinding = recoveryBinding ?? cachedBinding;
+      const session = await getSession(sessionId, options?.signal,
+        !recovering && !options?.revalidate && !options?.observing);
       if (options?.signal?.aborted || generation !== runtimeGeneration.current) return;
       const key = session.session_id || session.id;
+      const liveOwner = runnersRef.current.get(key);
+      if (options?.observing && (key !== sessionId || !options.observing() ||
+          liveOwner !== recovering || startSlots.current.has(key) ||
+          pendingSubmissionIdsRef.current.has(key) || liveOwner?.client.hasPendingCommands)) return;
+      if (cachedBinding && (key !== sessionId || recovering !== liveOwner ||
+          stateRef.current.sessions[key]?.companionBinding !== cachedBinding ||
+          recoveryPrincipal() !== cachedBinding.principal || activeWorkspaceId() !== cachedBinding.rawWorkspace)) return;
+      // A delayed read belongs to the runner/submission it observed at request
+      // time. A reducer-only guard would still let it subscribe a successor.
+      if ((recovering?.scope || liveOwner?.scope) && (key !== sessionId ||
+          liveOwner !== recovering || liveOwner?.companion?.binding !== recoveryBinding ||
+          liveOwner?.finished !== wasFinished || liveOwner?.scope?.principal !== recoveryPrincipal() ||
+          liveOwner?.scope?.rawWorkspace !== activeWorkspaceId())) return;
+      if ((recovering?.recoveryTurnId || liveOwner?.recoveryTurnId) &&
+          (liveOwner !== recovering || liveOwner?.finished !== wasFinished || key !== sessionId)) return;
       const activeTurn = Array.isArray(session.active_turns)
         ? session.active_turns[0]
         : undefined;
+      const activeTurnId = activeTurn?.turn_id || activeTurn?.id || "";
+      if (activeTurn && (!activeTurnId || (activeTurn.session_id && activeTurn.session_id !== key))) return;
+      // A lagging summary cannot reopen the same recovery subscription
+      // after its own DONE. Later reads can still supply the missing rows.
+      if (options?.revalidate && wasFinished && activeTurnId && activeTurnId === recovering?.recoveryTurnId) return;
+      const previousTurn = priorBinding?.turnId ?? recovering?.recoveryTurnId;
+      if (activeTurnId && (priorBinding || previousTurn) && activeTurnId !== previousTurn) {
+        if (options?.revalidate && recovering && !wasFinished) return;
+        // The decision comes from the verified active ID, even after the
+        // earlier runner retired and only the selected snapshot remains.
+        if (recovering && !recovering.finished) {
+          runnersRef.current.delete(key);
+          recovering.client.disconnect();
+        }
+        if (priorBinding && pendingSubmissionIdsRef.current.get(key)?.submissionId === priorBinding.submissionId) {
+          pendingSubmissionIdsRef.current.delete(key);
+        }
+      }
+      let recoveredMessages: MessageItem[] | undefined;
+      if (recoveryBinding?.phase === "unknown" && recovering && !activeTurn) {
+        if (runnersRef.current.get(sessionId) !== recovering ||
+            recovering.companion?.binding !== recoveryBinding || key !== sessionId) return;
+        const users = (session.messages ?? []).filter(row => row.role === "user" &&
+          row.metadata?.client_submission_id === recoveryBinding.submissionId);
+        const replies = (session.messages ?? []).filter(row => row.role === "assistant" &&
+          row.parent_message_id === users[0]?.id && row.trace?.turn_id &&
+          (!recoveryBinding.turnId || row.trace.turn_id === recoveryBinding.turnId));
+        if (users.length !== 1 || replies.length !== 1) return;
+        const reply = replies[0];
+        const turnId = reply.trace!.turn_id!;
+        const terminal = reply.events?.find(event => event.type === "done" && event.turn_id === turnId);
+        const status = terminal?.metadata?.status;
+        const proof: CompanionBinding = {
+          ...recoveryBinding, turnId, userMessageId: users[0].id, assistantMessageId: reply.id,
+          phase: status === "completed" || status === "cancelled" || status === "failed" ? status : "unknown",
+        };
+        recovering.companion.binding = proof;
+        dispatch({ type: "UPDATE_COMPANION", key, binding: proof });
+        recoveredMessages = hydrateMessages(session.messages ?? []);
+        if (proof.phase !== "unknown" || hasNewerSelectedTurn(recoveredMessages,
+            normalizeSelectedBranches(session.preferences?.selected_branches), proof)) {
+          pendingSubmissionIdsRef.current.delete(key);
+          runnersRef.current.delete(key);
+          recovering.client.disconnect();
+        }
+      }
       if (options?.revalidate) {
         // Background refresh of a session already on screen. Drop the whole
         // snapshot — data *and* the re-subscribe below — once a turn is live
@@ -2679,10 +3261,26 @@ export function ChatStateAdapterProvider({
         // re-subscribing from ``after_seq: 0`` would replay them on top of
         // what we have, and the snapshot predates the turn anyway.
         const local = stateRef.current.sessions[key];
-        if (!local || local.isStreaming || local.status === "running") return;
+        if (!local || ((local.isStreaming || local.status === "running") && recoveryBinding?.phase !== "unknown")) return;
+      }
+      if (options?.observing && activeTurnId && liveOwner && !wasFinished &&
+          !liveOwner.recoveryTurnId && !liveOwner.companion) {
+        // A rejected local start can leave an idle writer socket. Give the
+        // discovered turn its own replay cursor, preserving the retained send.
+        runnersRef.current.delete(key);
+        liveOwner.client.disconnect();
       }
       traceCacheRef.current.clear();
-      const messages = hydrateMessages(session.messages ?? []);
+      const ownerTurn = !liveOwner?.finished ? liveOwner?.recoveryTurnId : undefined;
+      const historyTurn = activeTurnId || ownerTurn;
+      const cachedSession = stateRef.current.sessions[key];
+      const cachedAssistant = ownerTurn && cachedSession?.recoveryTurnId === ownerTurn
+        ? cachedSession.messages[streamAssistantIndex(cachedSession)] : undefined;
+      const messages = recoveredMessages ?? hydrateMessages(session.messages ?? [], historyTurn ? {
+        turnId: historyTurn,
+        assistantId: (activeTurn && "assistant_message_id" in activeTurn ? activeTurn.assistant_message_id : undefined) ??
+          (historyTurn === ownerTurn ? cachedAssistant?.id : undefined),
+      } : undefined);
       const loadedWorkspaceMode = normalizeWorkspaceMode(
         session.preferences?.workspace_mode,
         session.preferences?.capability,
@@ -2697,10 +3295,11 @@ export function ChatStateAdapterProvider({
       // (crash, restart) would otherwise open the conversation into a
       // permanent "answering" state: Stop instead of Send, with no stream to
       // stop and no way back except starting a new conversation.
+      const storedStatus = activeTurn?.status ?? session.status ?? (activeTurn ? "running" : "idle");
+      const latestActivity = Math.max(Number(session.updated_at) || 0, Number(activeTurn?.updated_at) || 0);
       const loadedStatus = resolveLoadedRunStatus(
-        (session.status as SessionRuntimeStatus | undefined) ||
-          (activeTurn ? "running" : "idle"),
-        Number(session.updated_at) > 0 ? Number(session.updated_at) * 1000 : 0,
+        storedStatus === "queued" ? "running" : storedStatus,
+        latestActivity * 1_000,
         Date.now(),
         readStoredChatResponseTimeout() * 1000,
       );
@@ -2747,10 +3346,16 @@ export function ChatStateAdapterProvider({
           restoredStatus = "failed";
         }
       }
+      const ownerAtLoad = runnersRef.current.get(key);
+      const startRecovery = activeTurnId && (!ownerAtLoad || ownerAtLoad.finished) &&
+        (loadedStatus === "running" || loadedStatus === "waiting_input");
       dispatch({
         type: options?.revalidate ? "REVALIDATE_SESSION" : "LOAD_SESSION",
+        recoveryTurnId: startRecovery ? activeTurnId : !ownerAtLoad?.finished ? ownerAtLoad?.recoveryTurnId : undefined,
         key,
         sessionId: key,
+        serverActivity: { updated_at: session.updated_at, active_turn_id: activeTurnId || null },
+        preserveBranchView: !!options?.observing,
         title: session.title || "",
         messages: restoredMessages,
         activeTurnId: activeTurn?.turn_id || activeTurn?.id || null,
@@ -2805,8 +3410,26 @@ export function ChatStateAdapterProvider({
           session.preferences?.selected_branches,
         ),
       });
-      const activeTurnId = activeTurn?.turn_id || activeTurn?.id || "";
-      if (activeTurnId && loadedStatus === "running") {
+      if (startRecovery) {
+        // Every new read owner starts with this response's ID. A cached
+        // unanswered card must never seed the successor's first socket.
+        if (loadedStatus === "waiting_input") resumedParkedTurnsRef.current.add(`${key}:${activeTurnId}`);
+        ensureRunner(key, undefined, activeTurnId,
+          loadedStatus === "running" ? activeTurn?.checkpoint_events : undefined);
+      } else if (activeTurnId && recovering && !wasFinished && activeTurnId === recoveryBinding?.turnId &&
+          (loadedStatus === "running" || loadedStatus === "waiting_input")) {
+        const stillOwned = () => runtimeGeneration.current === generation &&
+          runnersRef.current.get(key) === recovering && recovering.companion?.binding === recoveryBinding &&
+          !recovering.finished && recoveryBinding.principal === recoveryPrincipal() &&
+          recoveryBinding.rawWorkspace === activeWorkspaceId();
+        if (stillOwned()) {
+          // A closed qualified socket resumes this exact cursor on open. Do
+          // not queue a later subscription against whichever runner owns key.
+          recovering.client.setResumeState(activeTurnId, 0);
+          recovering.client.connect();
+          recovering.client.sendIfOpen({ type: "subscribe_turn", turn_id: activeTurnId, after_seq: 0 }, stillOwned);
+        }
+      } else if (activeTurnId && loadedStatus === "running") {
         // Reached on a revalidate too, when the turn is live on the server but
         // not in this tab (started in another tab, or our socket dropped) —
         // that is exactly the case that still needs a subscribe. A turn we
@@ -2817,7 +3440,7 @@ export function ChatStateAdapterProvider({
           turn_id: activeTurnId,
           after_seq: 0,
         });
-      } else if (activeTurnId && String(session.status || "") === "waiting_input") {
+      } else if (activeTurnId && loadedStatus === "waiting_input") {
         // A parked turn still owns the conversation's lease, and its ask_user
         // card only lives in the live event stream: nothing about the pause is
         // persisted as a message until the turn settles. Without a
@@ -2843,9 +3466,106 @@ export function ChatStateAdapterProvider({
     [ensureRunner, hydrateMessages, sendThroughRunner],
   );
 
+  const loadSession = useCallback(async (sessionId: string, options?: {
+    signal?: AbortSignal; revalidate?: boolean;
+  }) => {
+    if (options?.revalidate) return readSession(sessionId, options);
+    const request = Symbol();
+    navigationEpoch.current++;
+    selectingSessions.current.add(request);
+    try {
+      return await readSession(sessionId, options);
+    } finally {
+      selectingSessions.current.delete(request);
+    }
+  }, [readSession]);
+
   useLayoutEffect(() => {
     loadSessionRef.current = loadSession;
   }, [loadSession]);
+
+  const selectedSessionId = state.selectedKey ? state.sessions[state.selectedKey]?.sessionId : null;
+  useEffect(() => {
+    const route = routePublisher?.route;
+    if (!route || !selectedSessionId || route.sessionKey !== selectedSessionId) return;
+    const sessionId = selectedSessionId;
+    const { pathname, rawWorkspace } = route;
+    let request: AbortController | null = null;
+    let disposed = false;
+
+    async function observe() {
+      const principal = recoveryPrincipal();
+      const generation = runtimeGeneration.current;
+      const current = () => !disposed && recoveryPrincipal() === principal &&
+        runtimeGeneration.current === generation && stateRef.current.selectedKey === sessionId &&
+        window.location.pathname === pathname && activeWorkspaceId() === rawWorkspace;
+      if (request || !principal || document.visibilityState === "hidden" || !current()) return;
+      const controller = new AbortController();
+      request = controller;
+      const deadline = window.setTimeout(() => controller.abort(), 8_000);
+      const observing = () => current() && !controller.signal.aborted;
+      try {
+        const activity = await getSessionActivity(sessionId, controller.signal);
+        if (!observing()) return;
+        const local = stateRef.current.sessions[sessionId];
+        if (!local) return;
+        const runner = runnersRef.current.get(sessionId);
+        if (!activity) {
+          if (local.sessionUnavailable) return;
+          runnersRef.current.delete(sessionId);
+          runner?.client.disconnect();
+          for (const [tail, timer] of titleTails.current) {
+            if (tail.key !== sessionId) continue;
+            window.clearTimeout(timer);
+            titleTails.current.delete(tail);
+            tail.client.disconnect();
+          }
+          for (const [key, trace] of traceRequestsRef.current) {
+            if (!key.startsWith(`${sessionId}:`)) continue;
+            trace.abort();
+            traceRequestsRef.current.delete(key);
+          }
+          traceCacheRef.current.clear();
+          startSlots.current.delete(sessionId);
+          pendingSubmissionIdsRef.current.delete(sessionId);
+          pendingRegenerateRef.current.delete(sessionId);
+          pendingResendRef.current.delete(sessionId);
+          dispatch({ type: "SESSION_UNAVAILABLE", key: sessionId });
+          return;
+        }
+        // Active local turns already have an ordered event stream. Polling
+        // only discovers new work and revalidates an idle transcript.
+        if (local.isStreaming || startSlots.current.has(sessionId) ||
+            (!runner?.finished && runner?.recoveryTurnId === activity.active_turn_id)) return;
+        const loaded = local.serverActivity;
+        if (loaded?.updated_at === activity.updated_at && loaded.active_turn_id === activity.active_turn_id) return;
+        await readSession(sessionId, { signal: controller.signal, revalidate: true, observing });
+      } catch {
+        // A network failure is not a permission change. The next visible
+        // check retries without discarding the transcript or local draft.
+      } finally {
+        window.clearTimeout(deadline);
+        request = null;
+      }
+    }
+
+    const visibilityChanged = () => {
+      if (document.visibilityState === "hidden") request?.abort();
+      else void observe();
+    };
+    const timer = window.setInterval(() => void observe(), 3_000);
+    window.addEventListener("focus", observe);
+    window.addEventListener("online", observe);
+    document.addEventListener("visibilitychange", visibilityChanged);
+    return () => {
+      disposed = true;
+      request?.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", observe);
+      window.removeEventListener("online", observe);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+    };
+  }, [readSession, routePublisher, selectedSessionId]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -2944,7 +3664,7 @@ export function ChatStateAdapterProvider({
     return () => clearInterval(timer);
   }, [sendThroughRunner]);
 
-  const sendMessage = useCallback(
+  const invokeSendMessage = useCallback(
     async (
       content: string,
       attachments?: OutgoingAttachment[],
@@ -2955,6 +3675,8 @@ export function ChatStateAdapterProvider({
       questionNotebookReferences?: QuestionNotebookReferencePayload,
       persona?: string,
       memoryReferences?: MemoryReferencePayload,
+      companion?: { input: CompanionStart; binding: CompanionBinding; runner: SessionRunner;
+        current: () => boolean },
     ) => {
       const generation = runtimeGeneration.current;
       const msgAttachments = attachments?.map((a) => ({
@@ -2966,6 +3688,10 @@ export function ChatStateAdapterProvider({
       }));
       const currentState = stateRef.current;
       let key = currentState.selectedKey;
+      if (companion && (key !== companion.binding.originalKey || !key ||
+          !companion.input.current() || !matchesDestination(companion.binding, currentState.sessions[key]))) {
+        return false;
+      }
       if (!key) {
         key = makeDraftKey();
         dispatch({ type: "NEW_SESSION", key });
@@ -2996,7 +3722,7 @@ export function ChatStateAdapterProvider({
         replaySnapshot?.enabledTools ?? session.enabledTools;
       const effectiveKnowledgeBases =
         replaySnapshot?.knowledgeBases ?? session.knowledgeBases;
-      const effectiveLLMSelection =
+      const effectiveLLMSelection = companion ? companion.input.selection :
         exactReplay ? (replaySnapshot?.llmSelection ?? null) :
         replaySnapshot && "llmSelection" in replaySnapshot
           ? (replaySnapshot.llmSelection ?? null)
@@ -3108,7 +3834,7 @@ export function ChatStateAdapterProvider({
         content,
         capability: effectiveCapability,
         workspaceMode: effectiveWorkspaceMode,
-        workspaceId: session.workspaceId ?? null,
+        workspaceId: companion ? companion.binding.workspace : session.workspaceId ?? null,
         courseId: session.courseId.trim() || null,
         replyLanguageOverride: session.replyLanguageOverride ?? null,
         enabledTools: [...effectiveTools],
@@ -3184,7 +3910,7 @@ export function ChatStateAdapterProvider({
       // separately further down: only persisted (positive) ids or an
       // explicit ``null`` (root edit) are sent — optimistic negative ids
       // would be meaningless to the server.
-      const visible = buildVisiblePath(
+      const visible = buildChatVisiblePath(
         session.messages,
         session.selectedBranches,
       ).messages;
@@ -3204,13 +3930,22 @@ export function ChatStateAdapterProvider({
         !options?.masteryAnswer &&
         !options?.masterySkip &&
         (content.trim() !== "" || Boolean(effectiveAttachments?.length));
-      const submissionId = options?.retrySubmissionId ??
+      const submissionId = companion?.binding.submissionId ?? options?.retrySubmissionId ??
         (trackNewSubmission ? randomUuid() : undefined);
       const persistSubmission = Boolean(submissionId) &&
         (trackNewSubmission || Boolean(options?.retrySubmissionId));
       const replacesSubmissionId = options?.replacesSubmissionId ?? replaySnapshot?.replacesSubmissionId;
       if (replacesSubmissionId && !(await supportsSubmissionReplacement())) return false;
       if (generation !== runtimeGeneration.current) return false;
+      if (options?.onAdmission) {
+        if (!submissionId || currentState.selectedKey !== key || stateRef.current.selectedKey !== key ||
+            !startSlots.current.has(key)) return false;
+        try {
+          if (!options.onAdmission(submissionId)) return false;
+        } catch {
+          return false;
+        }
+      }
       const showSubmission = () => {
         if (options?.displayUserMessage !== false) {
         dispatch({
@@ -3224,7 +3959,7 @@ export function ChatStateAdapterProvider({
           failedSubmissionId: submissionId,
         });
         }
-        dispatch({ type: "STREAM_START", key, startedAt: Date.now() / 1000 });
+        dispatch({ type: "STREAM_START", key, startedAt: Date.now() / 1000, companion: companion?.binding });
       };
       if (!replacesSubmissionId) showSubmission();
       // The server persists lesson mode with the turn; mirror it locally on this
@@ -3289,7 +4024,7 @@ export function ChatStateAdapterProvider({
         mcp: effectiveResources.mcp,
         sessionId: session.sessionId,
         // Existing sessions inherit server ownership; new drafts declare it once.
-        ...(!session.sessionId ? {
+        ...(companion ? { workspaceId: companion.binding.workspace } : !session.sessionId ? {
           workspaceId: exactReplay
             ? (replaySnapshot?.workspaceId ?? null)
             : (session.workspaceId ?? null),
@@ -3406,10 +4141,147 @@ export function ChatStateAdapterProvider({
           return false;
         }
       }
-      return sendThroughRunner(key, command);
+      return sendThroughRunner(key, command, companion ? {
+        guarded: { runner: companion.runner, current: companion.current },
+      } : undefined);
     },
     [makeDraftKey, sendThroughRunner, ensureRunner],
   );
+
+  const sendMessage = useCallback(async (...args: Parameters<ChatContextValue["sendMessage"]>) => {
+    const key = stateRef.current.selectedKey;
+    if (!key) return args[5]?.onAdmission ? false : invokeSendMessage(...args);
+    const owner = runnersRef.current.get(key);
+    const session = stateRef.current.sessions[key];
+    if (startSlots.current.has(key) || session?.isStreaming || session?.sessionUnavailable ||
+        (session?.activeTurnId && owner?.recoveryTurnId === session.activeTurnId && !owner.finished) ||
+        (owner?.companion && !owner.finished)) return false;
+    const slot = Symbol();
+    startSlots.current.set(key, slot);
+    let sent = false;
+    try {
+      sent = await invokeSendMessage(...args);
+      return sent;
+    } finally {
+      if (startSlots.current.get(key) === slot && (!sent || stateRef.current.sessions[key]?.isStreaming)) {
+        startSlots.current.delete(key);
+      }
+    }
+  }, [invokeSendMessage]);
+
+  const submitCompanionText = useCallback(async (request: CompanionStart): Promise<StartDisposition> => {
+    const operationCurrent = request.current;
+    const input = { ...request, target: { ...request.target }, selection: { ...request.selection },
+      current: () => {
+        try { return operationCurrent() === true; } catch { return false; }
+      } };
+    const target = input.target;
+    const key = target.sessionKey;
+    const state = stateRef.current;
+    const session = state.sessions[key];
+    const tail = session && buildChatVisiblePath(session.messages, session.selectedBranches).messages.at(-1);
+    if (!input.current() || !input.text.trim() || !input.submissionId.trim() ||
+        !input.selection.model_id?.trim() || !input.selection.profile_id?.trim() ||
+        state.selectedKey !== key || !matchesDestination(target, session) ||
+        selectingSessions.current.size || !session || session.sessionUnavailable || session.workspaceMode ||
+        (session.activeCapability && session.activeCapability !== "chat") ||
+        session.isStreaming || session.activeTurnId || session.status === "running" ||
+        session.status === "failed" || session.status === "rejected" ||
+        tail?.failedSubmission || tail?.orphanedFailedTurn || hasPendingUserCard(tail?.events) ||
+        hasPendingAskUserInMessages(session.messages, session.activeTurnId) ||
+        startSlots.current.has(key) || pendingSubmissionIdsRef.current.has(key) ||
+        pendingRegenerateRef.current.has(key) || pendingResendRef.current.has(key) ||
+        resolvingResendRef.current.has(key) ||
+        Object.values(state.sessions).some(entry =>
+          entry.companionBinding?.submissionId === input.submissionId ||
+          entry.messages.some(row => row.failedSubmissionId === input.submissionId))) return "blocked";
+
+    const previous = runnersRef.current.get(key);
+    if (previous?.client.hasPendingCommands || (!previous?.finished &&
+        (previous?.companion?.writtenGeneration != null || previous?.replyCommand))) return "blocked";
+    const slot = Symbol();
+    startSlots.current.set(key, slot);
+    const generation = runtimeGeneration.current;
+    const epoch = navigationEpoch.current;
+    const binding: CompanionBinding = { ...target, originalKey: key,
+      submissionId: input.submissionId, turnId: null, assistantMessageId: null,
+      userMessageId: null, phase: "queued" };
+    let runner: SessionRunner | undefined;
+    let attempted = false;
+    let accepted = false;
+    try {
+      if (previous && !previous.finished && !matchesScope(previous.scope, target)) {
+        runnersRef.current.delete(key);
+        previous.client.disconnect();
+      }
+      runner = ensureRunner(key, target);
+      const tracked = { binding, writtenGeneration: null as number | null };
+      runner.companion = tracked;
+      const current = () => {
+        const live = stateRef.current;
+        const entry = live.sessions[key];
+        return input.current() && runtimeGeneration.current === generation &&
+          navigationEpoch.current === epoch && !selectingSessions.current.size &&
+          live.selectedKey === key && matchesDestination(target, entry) &&
+          !entry.workspaceMode && (!entry.activeCapability || entry.activeCapability === "chat") &&
+          runnersRef.current.get(key) === runner && runner?.companion === tracked &&
+          matchesScope(runner.scope, target) &&
+          pendingSubmissionIdsRef.current.get(key)?.submissionId === input.submissionId;
+      };
+      // The Coworker panel declares its surface so the server mounts no `cron` tool for it (OD-7).
+      accepted = await invokeSendMessage(input.text, undefined, { origin_surface: "coworker" }, undefined, undefined,
+        undefined, undefined, undefined, undefined, { input, binding, runner, current });
+      attempted = tracked.writtenGeneration !== null;
+      return accepted ? "locally_queued" : "not_sent";
+    } catch {
+      attempted = runner?.companion?.writtenGeneration != null;
+      return attempted ? "unknown" : "not_sent";
+    } finally {
+      if (startSlots.current.get(key) === slot && (!accepted || stateRef.current.sessions[key]?.isStreaming)) {
+        startSlots.current.delete(key);
+      }
+      const pending = pendingSubmissionIdsRef.current.get(key);
+      if (!accepted && runtimeGeneration.current === generation && pending?.submissionId === binding.submissionId &&
+          (!attempted || !runner?.companion?.binding.turnId)) {
+        const phase = attempted ? "unknown" : "failed";
+        if (runner?.companion) runner.companion.binding = { ...binding, phase };
+        dispatch({ type: "UPDATE_COMPANION", key, binding: { ...binding, phase } });
+        if (!attempted) {
+          dispatch({ type: "STREAM_END", key, status: "failed", submissionFailed: true });
+          pendingSubmissionIdsRef.current.delete(key);
+          if (runner && runnersRef.current.get(key) === runner) runner.companion = undefined;
+        }
+      }
+    }
+  }, [ensureRunner, invokeSendMessage]);
+
+  const cancelCompanionTurn = useCallback(async (bound: CompanionBinding): Promise<CancelDisposition> => {
+    const runner = runnersRef.current.get(bound.sessionKey);
+    const tracked = runner?.companion;
+    const epoch = navigationEpoch.current;
+    const current = () => {
+      const live = stateRef.current;
+      const entry = live.sessions[bound.sessionKey];
+      return navigationEpoch.current === epoch && !!runner && !!tracked && runner.companion === tracked &&
+        runnersRef.current.get(bound.sessionKey) === runner && matchesScope(runner.scope, bound) &&
+        live.selectedKey === bound.sessionKey && matchesDestination(bound, entry) &&
+        !!bound.sessionId && !!bound.turnId && entry.activeTurnId === bound.turnId &&
+        entry.companionBinding?.phase === "running" && tracked.binding.turnId === bound.turnId &&
+        tracked.binding.originalKey === bound.originalKey && tracked.binding.submissionId === bound.submissionId &&
+        pendingSubmissionIdsRef.current.get(bound.sessionKey)?.submissionId === bound.submissionId &&
+        tracked.writtenGeneration !== null && tracked.writtenGeneration === runner.client.openGeneration;
+    };
+    if (!bound.turnId || !runner || !current()) return "unavailable";
+    try {
+      const verdict = await runner.client.sendAwaitingAck({ type: "cancel_turn", turn_id: bound.turnId }, current);
+      // DONE, selection and runner replacement are independently observed. An
+      // ACK by itself never terminates the native projection.
+      if (!current()) return "unknown";
+      return verdict ? "acknowledged" : "refused";
+    } catch {
+      return "unknown";
+    }
+  }, []);
 
   const cancelStreamingTurn = useCallback(async () => {
     const generation = runtimeGeneration.current;
@@ -3420,6 +4292,14 @@ export function ChatStateAdapterProvider({
     if (!session) return;
     const turnId = session.activeTurnId;
     const runner = runnersRef.current.get(key);
+    if (runner?.companion && session.companionBinding) {
+      const outcome = await cancelCompanionTurn(session.companionBinding);
+      if (generation === runtimeGeneration.current && runnersRef.current.get(key) === runner &&
+          outcome !== "acknowledged") {
+        notify(i18n.t("Couldn't reach the server. Please check your connection and retry."), { tone: "error" });
+      }
+      return;
+    }
     if (runner) {
       if (turnId) {
         try {
@@ -3427,7 +4307,8 @@ export function ChatStateAdapterProvider({
             notify(i18n.t("Couldn't reach the server. Please check your connection and retry."), { tone: "error" });
             return;
           }
-          if (generation !== runtimeGeneration.current) return;
+          if (generation !== runtimeGeneration.current || runnersRef.current.get(key) !== runner ||
+              stateRef.current.sessions[key]?.activeTurnId !== turnId) return;
         } catch {
           notify(i18n.t("Couldn't reach the server. Please check your connection and retry."), { tone: "error" });
           return;
@@ -3472,7 +4353,7 @@ export function ChatStateAdapterProvider({
         });
       }
     }
-  }, []);
+  }, [cancelCompanionTurn]);
 
   const submitUserReply = useCallback(
     async (
@@ -3530,7 +4411,10 @@ export function ChatStateAdapterProvider({
     if (!key) return;
     const session = currentState.sessions[key];
     if (!session || !session.sessionId) return;
-    if (session.isStreaming) return;
+    const owner = runnersRef.current.get(key);
+    if (session.isStreaming || session.sessionUnavailable || startSlots.current.has(key) ||
+        (session.activeTurnId && owner?.recoveryTurnId === session.activeTurnId && !owner.finished) ||
+        (owner?.companion && !owner.finished)) return;
     const lastUser = [...session.messages]
       .reverse()
       .find((m) => m.role === "user");
@@ -3699,6 +4583,7 @@ export function ChatStateAdapterProvider({
       sessionKey: current.key,
       sessionId: current.sessionId,
       sessionTitle: current.sessionTitle,
+      sessionUnavailable: current.sessionUnavailable,
       enabledTools: current.enabledTools,
       activeCapability: current.activeCapability,
       workspaceMode: current.workspaceMode,
@@ -3706,6 +4591,7 @@ export function ChatStateAdapterProvider({
       llmSelection: current.llmSelection,
       masteryPathId: current.masteryPathId,
       masterySessionMode: current.masterySessionMode,
+      promotedDraft: current.promotedDraft,
       workspaceId: current.workspaceId,
       courseId: current.courseId,
       personaSelection: current.personaSelection,
@@ -3861,6 +4747,7 @@ export function ChatStateAdapterProvider({
   const newSession = useCallback(
     (configuration?: SessionConfiguration) => {
       const key = makeDraftKey();
+      navigationEpoch.current++;
       dispatch({ type: "NEW_SESSION", key, configuration });
       // The provider stays mounted while /chat pages come and go. Restore
       // unsent first turns every time a page creates a fresh draft, too.
@@ -4018,22 +4905,23 @@ export function ChatStateAdapterProvider({
       const key = currentState.selectedKey;
       if (!key) return;
       const session = currentState.sessions[key];
-      if (!session) return;
+      if (!session || session.sessionUnavailable) return;
+      navigationEpoch.current++;
       const parentKey =
         parentMessageId == null ? "null" : String(parentMessageId);
+      const sessionId = session.sessionId;
+      const nextSelections = sessionId && childId > 0 ? persistedBranchSelections({
+        ...(session.branchViewRestored ? session.storedBranches : session.selectedBranches),
+        [parentKey]: childId,
+      }) : undefined;
       dispatch({
         type: "SET_SELECTED_BRANCH",
         key,
         parentKey,
         childId,
+        storedBranches: nextSelections,
       });
-      const sessionId = session.sessionId;
-      if (!sessionId || childId < 0) return;
-      const nextSelections = persistedBranchSelections({
-        ...session.selectedBranches,
-        [parentKey]: childId,
-      });
-      if (Object.keys(nextSelections).length === 0) return;
+      if (!sessionId || !nextSelections || Object.keys(nextSelections).length === 0) return;
       // Fire-and-forget — local state is the source of truth for the UI;
       // the server copy only matters for reload-time hydration.
       updateBranchSelection(sessionId, nextSelections).catch((err) => {
@@ -4042,6 +4930,10 @@ export function ChatStateAdapterProvider({
     },
     [],
   );
+
+  const restoreBranchView = useCallback((sessionId: string, branches: Record<string, number>) => {
+    dispatch({ type: "RESTORE_BRANCH_VIEW", key: sessionId, branches });
+  }, []);
 
   const deleteTurn = useCallback(
     async (messageId: number) => {
@@ -4088,9 +4980,15 @@ export function ChatStateAdapterProvider({
   // token. The callbacks below are already stable via useCallback; the only
   // things that should change identity are derivedState, sessionStatuses,
   // and sidebarRefreshToken.
+  const selectedBinding = state.selectedKey ? state.sessions[state.selectedKey]?.companionBinding : undefined;
+  const companionBinding = selectedBinding && matchesDestination(selectedBinding, state.sessions[selectedBinding.sessionKey])
+    ? selectedBinding : null;
   const value = useMemo<ChatContextValue>(
     () => ({
       state: derivedState,
+      selectedSessionKey: state.selectedKey,
+      companionRouteReady: routePublisher?.route ?? null,
+      registerCompanionRouteReady,
       setTools,
       setCapability,
       setKBs,
@@ -4104,6 +5002,9 @@ export function ChatStateAdapterProvider({
       setReplyLanguageOverride,
       setLessonMode,
       sendMessage,
+      companionBinding,
+      submitCompanionText,
+      cancelCompanionTurn,
       cancelStreamingTurn,
       submitUserReply,
       regenerateLastMessage,
@@ -4113,6 +5014,7 @@ export function ChatStateAdapterProvider({
       retryFailedSubmission,
       editMessage,
       switchBranch,
+      restoreBranchView,
       renameSessionTitle,
       newSession,
       configureSession,
@@ -4126,6 +5028,9 @@ export function ChatStateAdapterProvider({
     }),
     [
       derivedState,
+      state.selectedKey,
+      routePublisher,
+      registerCompanionRouteReady,
       setTools,
       setCapability,
       setKBs,
@@ -4139,6 +5044,9 @@ export function ChatStateAdapterProvider({
       setReplyLanguageOverride,
       setLessonMode,
       sendMessage,
+      companionBinding,
+      submitCompanionText,
+      cancelCompanionTurn,
       cancelStreamingTurn,
       submitUserReply,
       regenerateLastMessage,
@@ -4148,6 +5056,7 @@ export function ChatStateAdapterProvider({
       retryFailedSubmission,
       editMessage,
       switchBranch,
+      restoreBranchView,
       renameSessionTitle,
       newSession,
       configureSession,

@@ -2,6 +2,9 @@
 
 ## Overview
 
+An empty library presents draft creation, template and Word import in the empty state.
+A populated library presents those actions in the page header.
+
 Document workspace with versioned local drafts, grouped undo/redo, selection edit cancellation, synchronized editor/preview scrolling and persisted split preferences.
 
 ## Key files
@@ -36,6 +39,7 @@ Observed direct importers: `web/app/(workspace)/co-writer/[docId]/page.tsx`.
 
 ## Invariants
 
+- The draft header wraps its action controls as the workspace narrows. The title and Rename control keep their own room alongside the back button. The editor and preview retain their split and independent controls.
 - `[web/features/co-writer/model/editor-state.ts:replaceSelectedText]` returns null unless the full snapshot, range bounds and selected text still match.
 - `[web/features/co-writer/model/editor-state.ts:applyEditorEdit]` ignores unchanged content, starts one undo entry per edit group, defaults to 50 retained entries and clears redo on new edits.
 - `[web/features/co-writer/model/editor-state.ts:shouldCommitAutosave]` accepts only the current request revision.

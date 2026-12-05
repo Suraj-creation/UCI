@@ -2,9 +2,14 @@
 
 import Markdown from '@/components/common/MarkdownRenderer'
 import { practiceMarkdown } from '@/lib/practice-content'
+import { PracticeRoutineControls } from '@/features/study-review/PracticeRoutineControls'
+import { PracticeBriefControls } from '@/features/study-review/StudyBriefControls'
 import { randomUuid } from '@/lib/random-uuid'
+import { activeWorkspaceId } from '@/lib/workspace-scope'
 import { WorkspaceLabel } from '../LibraryWorkspace'
+import { PracticeAnswerField } from './PracticeAnswerField'
 import { useEffect, useRef, useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react'
 import {
@@ -12,6 +17,7 @@ import {
   getPracticeQuestion,
   PracticeRequestError,
   savePracticeReview,
+  type PracticeLastReview,
   type PracticeQuestion,
   type PracticeRef,
   type PracticeRating,
@@ -125,6 +131,26 @@ export function PracticeSession({
   )
 }
 
+/**
+ * Label the newest review when it was a later check after a guided review. The wording never calls
+ * the check unaided: the reference stays retrievable (ARCHITECTURE.md 5.4). A prose item was
+ * rated by the learner, an objective one graded by Practice.
+ */
+function checkCaption(last: PracticeLastReview | null | undefined, t: TFunction, language: string) {
+  if (last?.origin?.kind !== 'guided_check') return null
+  const caption = last.self_report
+    ? t('practice.lastReview.prose')
+    : t('practice.lastReview.objective')
+  const delay = last.origin.delay_s
+  if (typeof delay !== 'number' || !Number.isFinite(delay) || delay < 0) return caption
+
+  const hours = Math.floor(delay / 3600)
+  const elapsed = hours < 48
+    ? t('practice.lastReview.hours', { hours })
+    : new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(Math.floor(hours / 24))
+  return caption + ' · ' + t('practice.lastReview.elapsed', { elapsed })
+}
+
 function PracticeTurn({
   id,
   workspaceId,
@@ -140,7 +166,7 @@ function PracticeTurn({
   onSkip: () => void
   onBusy: (busy: boolean) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [question, setQuestion] = useState<PracticeQuestion | null>(null)
   const [answer, setAnswer] = useState('')
   const [revealed, setRevealed] = useState(false)
@@ -225,9 +251,9 @@ function PracticeTurn({
     setReload(value => value + 1)
   }
   const entry = question?.entry
+  const lastReviewCaption = checkCaption(question?.state.last_review, t, i18n.language)
   const multi =
     entry?.question_type === 'multi_choice' || entry?.question_type === 'multiple_select'
-  const choices = Object.entries(entry?.options || {})
   return (
     <div className="rounded-2xl border border-border bg-card p-5 sm:p-8">
       {error && (
@@ -262,6 +288,11 @@ function PracticeTurn({
               </span>
             ))}
           </div>
+          {lastReviewCaption && (
+            <p className="mb-3 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              {lastReviewCaption}
+            </p>
+          )}
           <div className="text-base leading-relaxed">
             <Markdown
               content={practiceMarkdown(entry.question)}
@@ -269,60 +300,14 @@ function PracticeTurn({
               className="[overflow-wrap:anywhere] [&_pre]:max-w-full [&_pre]:overflow-x-auto"
             />
           </div>
-          {multi && (
-            <p className="mt-3 text-xs text-muted-foreground">{t('Select all correct answers')}</p>
-          )}
-          {choices.length > 0 ? (
-            <fieldset disabled={revealed || busy} className="mt-6 grid gap-2">
-              <legend className="sr-only">{t('Your answer')}</legend>
-              {choices.map(([key, text]) => {
-                const selected = multi ? answer.split(',').includes(key) : answer === key
-                return (
-                  <label
-                    key={key}
-                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${selected ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/40'}`}
-                  >
-                    <input
-                      type={multi ? 'checkbox' : 'radio'}
-                      name={`practice-${id}`}
-                      checked={selected}
-                      value={key}
-                      onChange={() =>
-                        setAnswer(
-                          multi
-                            ? (selected
-                                ? answer.split(',').filter(value => value !== key)
-                                : [...answer.split(',').filter(Boolean), key]
-                              )
-                                .sort()
-                                .join(',')
-                            : key
-                        )
-                      }
-                      className="mt-1 accent-primary"
-                    />
-                    <span className="font-semibold">{key}</span>
-                    <div className="min-w-0">
-                      <Markdown content={practiceMarkdown(text)} allowHtml={false} />
-                    </div>
-                  </label>
-                )
-              })}
-            </fieldset>
-          ) : (
-            <label className="mt-6 block text-sm font-medium">
-              {t('Your answer')}
-              <textarea
-                value={answer}
-                onChange={event => setAnswer(event.target.value)}
-                disabled={revealed || busy}
-                maxLength={20000}
-                rows={5}
-                placeholder={t('Try recalling the answer before revealing it.')}
-                className="mt-2 block w-full resize-y rounded-xl border border-border bg-background p-3 font-normal outline-none focus:border-primary"
-              />
-            </label>
-          )}
+          <PracticeAnswerField
+            id={id}
+            multi={multi}
+            options={entry.options}
+            answer={answer}
+            onChange={setAnswer}
+            disabled={revealed || busy}
+          />
           {!revealed ? (
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button
@@ -433,6 +418,8 @@ function PracticeTurn({
               )}
             </div>
           )}
+          <PracticeRoutineControls entryId={entry.id} workspace={workspaceId ?? activeWorkspaceId()} />
+          <PracticeBriefControls entryId={entry.id} workspace={workspaceId ?? activeWorkspaceId()} />
         </>
       )}
     </div>

@@ -103,6 +103,9 @@ RUN pip install --upgrade pip && \
 # ============================================
 FROM python:3.11-slim AS production
 
+ARG RELEASE_REPOSITORY=Suraj-creation/UCI
+RUN printf '%s\n' "$RELEASE_REPOSITORY" > /etc/deeptutor-release-repository
+
 # Labels
 LABEL maintainer="AVEN Team" \
       description="AVEN: A lifelong pursuit of understanding."

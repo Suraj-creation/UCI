@@ -4,6 +4,11 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { SidebarShell } from "@/components/sidebar/SidebarShell";
 
+// Prefetch behavior is independent of the lifecycle feature's rollout.
+vi.mock("@/features/responsibilities/useAvailability", () => ({
+  useAvailability: () => ({ qualified: null, status: "off", retry: vi.fn() }),
+}));
+
 const fixture = vi.hoisted(() => ({
   collapsed: false,
   push: vi.fn(),
@@ -13,10 +18,10 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock("@/hooks/useAuthStatus", () => ({
   useAuthStatus: () => ({
-    enabled: false,
-    authenticated: false,
+    enabled: true,
+    authenticated: true,
     isAdmin: false,
-    userId: null,
+    userId: "alice",
     statusAvailable: true,
     loading: false,
     learningPolicy: null,
@@ -39,6 +44,7 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/chat",
+  useSearchParams: () => new URLSearchParams("dt_workspace=ws_test"),
   useRouter: () => ({ push: fixture.push }),
 }));
 vi.mock("next/image", () => ({ default: () => null }));
@@ -64,7 +70,9 @@ vi.mock("@/hooks/useChatWorkspaces", () => ({
   useChatWorkspaces: () => ({ workspaces: [], error: "" }),
 }));
 vi.mock("@/lib/app-update", () => ({
-  fetchAppUpdateStatus: vi.fn(() => Promise.resolve({ current_version: "1.0" })),
+  fetchAppUpdateStatus: vi.fn(() =>
+    Promise.resolve({ current_version: "1.0" })
+  ),
   subscribeAppUpdateStatus: vi.fn(() => () => undefined),
 }));
 
@@ -73,6 +81,11 @@ function expectSidebarLinksToDisablePrefetch() {
     ...document.querySelectorAll<HTMLAnchorElement>("a[data-prefetch]"),
   ];
   expect(links.length).toBeGreaterThan(0);
+  expect(
+    links.some(link =>
+      link.getAttribute("href")?.startsWith("/responsibilities")
+    )
+  ).toBe(false);
   for (const link of links) {
     expect(link).toHaveAttribute("data-prefetch", "false");
   }

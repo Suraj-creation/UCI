@@ -241,6 +241,7 @@ PROVIDER_CAPABILITIES: dict[str, dict[str, object]] = {
     },
     "llama_cpp": {
         "supports_response_format": True,  # llama.cpp server supports JSON grammar
+        "supports_json_schema": True,
         "supports_streaming": True,
         "supports_tools": False,
         "supports_vision": False,

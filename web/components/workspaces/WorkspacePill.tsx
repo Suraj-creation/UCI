@@ -7,6 +7,7 @@ import { Check, ChevronDown, Folder, FolderOpen, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useLingerExpand } from "@/hooks/use-linger-expand";
+import type { WorkspaceCatalogStatus } from "@/hooks/useChatWorkspaces";
 import ToolbarLabel from "@/components/chat/home/ToolbarLabel";
 import { saveWorkspace, type ChatWorkspaceRegistration } from "@/lib/workspaces-api";
 
@@ -30,6 +31,7 @@ export function WorkspacePill({
   readOnly = false,
   collapsible = false,
   error = "",
+  catalogStatus = "ready",
   label: pickerLabel = "Conversation workspace",
 }: {
   workspaces: ChatWorkspaceRegistration[];
@@ -40,6 +42,7 @@ export function WorkspacePill({
   /** Freeze the binding as a label: this conversation already has messages. */
   readOnly?: boolean;
   error?: string;
+  catalogStatus?: WorkspaceCatalogStatus;
   label?: string;
 }) {
   const { t } = useTranslation();
@@ -89,7 +92,8 @@ export function WorkspacePill({
   const label = active
     ? active.display_name
     : workspaceId
-      ? t("Workspace unavailable")
+      ? t(catalogStatus === "loading" ? "responsibilities.checkingWorkspaceAccess" :
+        catalogStatus === "unknown" ? "responsibilities.accessCheckFailed" : "Workspace unavailable")
       : t("Default workspace");
 
   if (readOnly) {

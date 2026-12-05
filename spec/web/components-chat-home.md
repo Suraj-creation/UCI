@@ -253,11 +253,28 @@ Observed direct importers: `web/components/common/PickerHeader.tsx`, `web/compon
 - No application import/build/test, dependency installation, runtime user-data or secret read was performed. Test filenames elsewhere establish layout only, not behavioral coverage.
 
 
+
+## Ordinary editor admission, November 13, 2026
+
+The workspace composer captures its input handle, edit revision, mounted owner and current attachment selection when the user clicks Send or presses Enter. Its keyboard and button paths both wait for the native selected-key admission callback before consuming that editor. Typing, dictation, imperative prefills and restoration advance the edit revision, including an edit back to the same text. Workspace compares its captured session, turn/card and resource selections after asynchronous preparation. A blocked, stale or uncertain submission preserves the current editor. An acknowledged answer may clear only that original unchanged editor. Synchronous standalone composers retain their existing send behavior.
+
+The managed composer restores using the existing draft store and a receipt for the exact account/location. The editor retries transient account status failures and observes the newly confirmed principal. A workspace switch preserves unsaved input while the account is unconfirmed. When the same account returns, the current input keeps the stored draft it already represents exactly once. A pending merge can invalidate an earlier click. When the same editor survives, a skipped or unconfirmed send shows feedback and retains the draft for review. Failed restoration preserves the unread original for a guarded merge on workspace switch. A native draft promotion carries its original local key through BIND. Conditional cleanup may preserve the original saved record when route, ownership, record or editor lifetime changes before the store transaction.
+
+
+The managed editor retains an in-flight draft cleanup across BIND only for the original key and the exact submission ID consumed by its local claim. A later submission that promotes the same draft retires that cleanup. When an owned put or delete commits, the same lifetime advances its receipt only from the observed predecessor. Typing during transaction completion can refuse the older workspace switch while a fresh switch saves the newer text against the committed revision.
+
+
+If another submission promotes the original draft, the surviving ordinary editor compares its newly observed receipt with the receipt already represented in that same input handle. A matching receipt preserves the user's current text and attachments exactly once, including edits and removals. Only the portion never restored is merged on a later explicit save. Consuming the original editor retires that evidence. A different observed revision preserves the new stored record as unread.
+
+
+An editor save can pass its transaction comparison before another submission promotes the draft, then commit after the old lifetime retires. The surviving editor independently reads the store. It can use the predecessor's read-only completion result only for the same staged revision, handle, owner and unconsumed editor, preserving any truly unread portion. Aborts and a replacement revision provide no such match. This does not authorize the retired lifetime to clear, restore or save again.
+
 ## I4 explicit Quiet start and displayed-unit evidence
 
-`ChatComposer` has an optional separate `onSendQuietLesson` action. It uses the
-existing versioned draft acceptance path and clears only an accepted unchanged
-draft. The existing graduation-cap action retains ordinary lesson semantics.
+`ChatComposer` has separate actions for Step by step, Quiet and Interactive.
+These actions use the same editor claim as ordinary chat in the main workspace
+and consume the original unchanged draft at native admission.
+Send becomes available once the editor has a resolved session key and principal.
 `quietMode` hides capture and disables the recorder hook, including stale
 permission results, without acquiring permission.
 

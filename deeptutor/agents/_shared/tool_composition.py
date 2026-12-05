@@ -142,6 +142,53 @@ def admin_enabled_optional_tools() -> list[str]:
     return out
 
 
+#: The only ``origin_surface`` a turn may declare (OD-7). Anything else is ignored.
+COWORKER_SURFACE = "coworker"
+
+
+@dataclass(frozen=True)
+class OwnerToolPolicy:
+    """What the turn's recorded owner and surface allow (OD-7, FIRST_SLICE.md T11).
+
+    Built from metadata the executor wrote at admission, never from the ambient user context:
+    ``get_current_user()`` falls back to the local admin when nothing is bound, so a missing
+    record must fail closed. :meth:`unknown` is that failure: it suppresses ``cron``.
+    """
+
+    learning_policy: bool
+    origin_surface: str = ""
+    known: bool = True
+
+    @classmethod
+    def unknown(cls) -> "OwnerToolPolicy":
+        return cls(learning_policy=True, known=False)
+
+    @classmethod
+    def standard(cls, origin_surface: str = "") -> "OwnerToolPolicy":
+        """A verified owner without a learning policy (an ordinary adult account)."""
+        return cls(
+            learning_policy=False,
+            origin_surface=COWORKER_SURFACE if origin_surface == COWORKER_SURFACE else "",
+        )
+
+    @classmethod
+    def from_metadata(cls, metadata: Any) -> "OwnerToolPolicy":
+        meta = metadata if isinstance(metadata, dict) else {}
+        flag = meta.get("learning_policy")
+        if type(flag) is not bool:
+            return cls.unknown()
+        return cls(
+            learning_policy=flag,
+            origin_surface=COWORKER_SURFACE
+            if meta.get("origin_surface") == COWORKER_SURFACE
+            else "",
+        )
+
+    @property
+    def cron_allowed(self) -> bool:
+        return self.known and not self.learning_policy and self.origin_surface != COWORKER_SURFACE
+
+
 @dataclass(frozen=True)
 class ToolMountFlags:
     """Per-turn flags that drive the auto-mount policy.
@@ -177,6 +224,7 @@ def compose_enabled_tools(
     requested_tools: list[str] | None,
     optional_whitelist: list[str],
     mount_flags: ToolMountFlags,
+    owner_policy: OwnerToolPolicy,
     capability_owned: Iterable[str] = (),
     exclusive: bool = False,
     builtin_whitelist: set[str] | None = None,
@@ -228,9 +276,15 @@ def compose_enabled_tools(
     ``write_memory`` in favour of the partner variants). Both apply in the
     ``exclusive`` branch too.
 
+    ``owner_policy`` is required: ``cron`` is removed from the result, however it got there,
+    when the turn owner has a learning policy, the turn came from the Coworker surface, or the
+    policy is :meth:`OwnerToolPolicy.unknown` (OD-7).
+
     The result is ordered and deduplicated. ``optional_whitelist`` is still
     expected to exclude ``AUTO_MOUNTED_TOOLS`` via :func:`default_optional_tools`.
     """
+    if not owner_policy.cron_allowed:
+        suppressed = [*suppressed, "cron"]
     if exclusive:
         owned = [str(name) for name in capability_owned if str(name).strip()]
         # The KB built-ins are the ones that coexist with an exclusive knowledge
@@ -384,6 +438,8 @@ def partner_can_record_questions() -> bool:
 
 __all__ = [
     "AUTO_MOUNTED_TOOLS",
+    "COWORKER_SURFACE",
+    "OwnerToolPolicy",
     "ToolMountFlags",
     "WORKSPACE_BASELINE_TOOLS",
     "admin_enabled_optional_tools",

@@ -398,6 +398,8 @@ def _stream_event(raw: Any, *, source: str) -> StreamEvent:
 
 def _clean_env() -> dict[str, str]:
     keep = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR")
+    if os.name == "nt":
+        keep += ("SystemRoot",)
     return {key: os.environ[key] for key in keep if key in os.environ}
 
 

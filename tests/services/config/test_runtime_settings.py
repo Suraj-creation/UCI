@@ -754,3 +754,25 @@ def test_compute_ws_max_size_floor_and_inflation() -> None:
     derived = compute_ws_max_size(total)
     assert derived > (total * 4) // 3
     assert derived == (total * 4) // 3 + 8 * 1024 * 1024
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        (
+            {"mode": "evaluation", "profile": "evaluation-v1"},
+            {"mode": "evaluation", "profile": "evaluation-v1"},
+        ),
+        (
+            {"mode": "inspection", "profile": "evaluation-v1"},
+            {"mode": "inspection", "profile": "evaluation-v1"},
+        ),
+        ({"mode": "bogus"}, {"mode": "invalid", "profile": None}),
+        ({"mode": "evaluation"}, {"mode": "invalid", "profile": None}),
+    ],
+)
+def test_responsibility_profile_is_explicit_and_restart_preserved(tmp_path, value, expected):
+    service = RuntimeSettingsService(tmp_path)
+    assert service.load_system()["responsibility_lifecycle"] == {"mode": "off", "profile": None}
+    service.save_system({"responsibility_lifecycle": value})
+    assert service.load_system()["responsibility_lifecycle"] == expected

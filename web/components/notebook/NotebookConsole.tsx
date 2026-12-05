@@ -28,6 +28,7 @@ import {
   type NotebookSummary,
 } from "@/lib/notebook-api";
 import { notebookRoute } from "@/lib/resource-routes";
+import { scopedUrl } from "@/lib/workspace-scope";
 
 const SWATCHES = [
   "#6366F1",
@@ -92,6 +93,8 @@ export default function NotebookConsole({
   // visible resource without a click. Keep the address bar canonical too.
   useEffect(() => {
     if (!selectedId || selectedId === initialNotebookId) return;
+    // On phones the collection URL is the notebook picker; an ID opens the reader.
+    if (!initialNotebookId && window.matchMedia?.("(max-width: 767px)").matches) return;
     router.replace(notebookRoute(selectedId, courseId));
   }, [courseId, initialNotebookId, router, selectedId]);
 
@@ -251,7 +254,7 @@ export default function NotebookConsole({
   return (
     <div className="flex h-full min-h-0 bg-[var(--background)]">
       {/* ── Notebook rail ─────────────────────────────────── */}
-      <aside className="flex w-[250px] shrink-0 flex-col border-r border-[var(--border)]">
+      <aside className={`${initialNotebookId && scopedNotebooks.length ? "hidden md:flex" : "flex"} w-full min-w-0 shrink-0 flex-col md:w-[250px] md:border-r md:border-[var(--border)]`}>
         <div className="flex flex-col gap-2.5 px-3 pb-2.5 pt-3">
           <Link
             href="/space"
@@ -266,7 +269,7 @@ export default function NotebookConsole({
           </Link>
 
           <div className="flex items-center justify-between">
-            <h1 className="flex items-center gap-1.5 font-serif text-[15px] font-semibold tracking-tight text-[var(--foreground)]">
+            <h1 className="flex items-center gap-2 font-serif text-[25px] font-semibold tracking-tight text-[var(--foreground)] md:text-[15px]">
               <NotebookPen size={14} strokeWidth={1.7} />
               {t("Notebooks")}
               <span className="rounded-full bg-[var(--muted)] px-1.5 py-0.5 text-[10px] font-normal tabular-nums text-[var(--muted-foreground)]">
@@ -279,9 +282,10 @@ export default function NotebookConsole({
                 onClick={() => setCreating((v) => !v)}
                 aria-label={t("New notebook")}
                 aria-expanded={creating}
-                className="rounded-md p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--muted)] md:min-h-0 md:p-1.5"
               >
                 <Plus size={15} />
+                <span className="md:hidden">{t("New notebook")}</span>
               </button>
             </Tooltip>
           </div>
@@ -364,7 +368,13 @@ export default function NotebookConsole({
           )}
         </div>
 
-        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        {(banner || library.error) && (
+          <div role="alert" className="mx-3 my-2 rounded-lg border border-destructive/30 p-3 text-sm md:hidden">
+            {banner || library.error}
+            {library.error && <button className="ml-2 min-h-11 underline" onClick={() => void library.reload()}>{t("Retry")}</button>}
+          </div>
+        )}
+        <nav aria-label={t("Notebooks")} className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           {visibleNotebooks.map((notebook) => {
             const active = selectedId === notebook.id;
             if (editingNotebookId === notebook.id) {
@@ -464,12 +474,12 @@ export default function NotebookConsole({
                     router.push(notebookRoute(notebook.id, courseId));
                   }}
                   aria-current={active ? "true" : undefined}
-                  className="flex min-w-0 flex-1 items-start gap-2 text-left focus-visible:outline-none"
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring md:min-h-0"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
                       <span
-                        className={`min-w-0 flex-1 truncate text-[12.5px] ${active ? "font-semibold text-[var(--foreground)]" : "font-medium text-[var(--foreground)]/85"}`}
+                        className={`min-w-0 flex-1 truncate text-[15px] md:text-[12.5px] ${active ? "font-semibold text-[var(--foreground)]" : "font-medium text-[var(--foreground)]/85"}`}
                       >
                         {notebook.name}
                       </span>
@@ -485,7 +495,7 @@ export default function NotebookConsole({
                       )}
                     </span>
                     {notebook.description && (
-                      <span className="mt-0.5 block truncate text-[11px] text-[var(--muted-foreground)]">
+                      <span className="mt-0.5 block truncate text-[13px] text-[var(--muted-foreground)] md:text-[11px]">
                         {notebook.description}
                       </span>
                     )}
@@ -496,7 +506,7 @@ export default function NotebookConsole({
                     type="button"
                     aria-label={t("Edit notebook")}
                     onClick={() => beginNotebookEdit(notebook)}
-                    className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] opacity-60 transition-[background-color,color,opacity,transform] duration-150 active:scale-[0.97] hover:bg-[var(--muted)] hover:text-[var(--foreground)] hover:opacity-100 focus-visible:bg-[var(--muted)] focus-visible:text-[var(--foreground)] focus-visible:opacity-100 focus-visible:outline-none"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring md:mt-0.5 md:h-7 md:w-7"
                   >
                     <Pencil size={12} />
                   </button>
@@ -518,7 +528,10 @@ export default function NotebookConsole({
       </aside>
 
       {/* ── Records ───────────────────────────────────────── */}
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className={`${initialNotebookId && scopedNotebooks.length ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
+        <Link href={notebookRoute(null, courseId)} className="inline-flex min-h-11 w-fit shrink-0 items-center gap-2 px-4 text-sm font-medium text-[var(--foreground)] focus-visible:outline-ring md:hidden">
+          <ArrowLeft size={16} aria-hidden /> {t("Notebooks")}
+        </Link>
         {banner && (
           <div
             role="alert"
@@ -662,6 +675,11 @@ export default function NotebookConsole({
                           "Save something to it from a chat, research run, or Co-Writer document.",
                         )
                   }
+                  action={!recordQuery && (
+                    <Link href={scopedUrl("/chat")} className="mt-1 inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-ring">
+                      {t("continue.openChat")}
+                    </Link>
+                  )}
                 />
               )}
             </div>
@@ -711,7 +729,7 @@ function HeaderAction({
         type="button"
         onClick={onClick}
         aria-label={label}
-        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--muted-foreground)] transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 ${
+        className={`inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--muted-foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:h-7 md:w-7 ${
           tone === "danger"
             ? "hover:bg-[var(--destructive)]/10 hover:text-[var(--destructive)]"
             : "hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
