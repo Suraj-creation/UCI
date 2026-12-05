@@ -28,6 +28,37 @@ STUDY_REVIEW_PROMPT = "What are the inputs and outputs of photosynthesis?"
 STUDY_REVIEW_REPLY = (
     "Photosynthesis uses light energy to turn carbon dioxide and water into glucose and oxygen."
 )
+# Research connection browser fixture. The reply has two lesson sections and a closing "Next:"
+# line, so Step by step and Quiet have units to show and narrate. The queries are the exact
+# normalized text each mode sends to the fixture arXiv client; the client answers only these.
+RESEARCH_REPLY = (
+    "On a real road network the travel time of a road changes with the time of day, so the cost "
+    "of reaching a junction depends on when you arrive.\n\n"
+    "A textbook graph gives every edge one fixed weight, so one shortest path can be computed "
+    "once and reused.\n\n"
+    "Next: how live traffic updates change the estimate."
+)
+RESEARCH_MODES = ("chat", "lesson", "quiet", "interactive")
+RESEARCH_PROMPTS = dict(
+    chat="Why does a road network with changing travel times behave differently from a textbook graph?",
+    lesson="Teach me step by step why changing travel times make route planning harder.",
+    quiet="Explain quietly how live traffic changes a shortest route.",
+    interactive="Walk me through why predicted traffic and live traffic need different handling.",
+)
+RESEARCH_QUERIES = dict(
+    chat="time dependent A* potentials road routing",
+    lesson="time dependent route planning with predicted and live traffic",
+    quiet="A* potentials with live traffic updates",
+    interactive="predicted and live traffic shortest paths on road networks",
+)
+RESEARCH_GOAL = "Explain how the time of arrival changes the distance estimate."
+# The ready scenarios read the real record; the lesson query ends partial with one checked claim
+# and one rejected irrelevant claim (research_connection_fixture.DRAFTS / VERDICTS).
+RESEARCH_SCENARIOS = dict(
+    chat="ready", lesson="two_claims_one_supported", quiet="ready", interactive="ready"
+)
+RESEARCH_EXPECTED = dict(chat="ready", lesson="partial", quiet="ready", interactive="ready")
+RESEARCH_RELEASE = "research-connection-release"
 # Slice 2 handoff fixture: the two registered synthetic planner workers.
 HANDOFF_WORKERS = ("w_alpha", "w_beta")
 U2_WORKERS = {"w_u2-" + stage: stage for stage in ("learning", "access", "synthesis", "challenge")}
@@ -67,6 +98,7 @@ def bootstrap(
     native_check=False,
     native_check_layout=False,
     classroom=False,
+    research_connection=False,
 ):
     from deeptutor.multi_user.context import user_from_token_payload
     from deeptutor.multi_user.paths import user_context
@@ -145,7 +177,7 @@ def bootstrap(
                     )
     if mode == "companion":
         fixture["companion"] = seed_companion(accounts[1]["uid"])
-    if study_review or offer_review:
+    if study_review or offer_review or research_connection:
         start = datetime.now(UTC)
         duration = timedelta(days=2) if offer_review else timedelta(hours=2)
         private_file(
@@ -160,6 +192,8 @@ def bootstrap(
                 # native-check audit and the crash cuts with them on (reminders visible).
                 native_check=native_check,
                 due_notices="visible" if native_check else "shadow",
+                # The research flag is a pilot-profile field, off unless this fixture asks for it.
+                **(dict(research_enabled=True) if research_connection else {}),
                 members=[
                     dict(
                         account_id=accounts[1]["uid"],
@@ -174,6 +208,8 @@ def bootstrap(
         fixture["study_review"] = dict(
             workspace=workspaces[0], prompt=STUDY_REVIEW_PROMPT, reply=STUDY_REVIEW_REPLY
         )
+    if research_connection:
+        fixture["research_connection"] = seed_research_connection(accounts, workspaces[0])
     if learning_offers or offer_review:
         from tests.responsibility.learning_offers_fixture import (
             pilot_configuration,
@@ -863,6 +899,239 @@ def study_review_completion(home, observations):
     return complete
 
 
+def seed_research_connection(accounts, workspace):
+    """The research browser fixture's data, and a dummy speech selection for Quiet narration.
+
+    The selection only lets the real narration route resolve a configuration: the server swaps
+    its adapter for a silent in-process leaf, so nothing is ever sent to the loopback address.
+    Alice is enrolled in the pilot file (research flag on); bob stays outside it.
+    """
+    from deeptutor.multi_user.paths import get_admin_path_service
+    from deeptutor.services.config.model_catalog import ModelCatalogService
+    from tests.responsibility.research_connection_fixture import (
+        READY_ARXIV_ID,
+        READY_SUPPORTED_QUOTE,
+    )
+
+    def add_speech(catalog):
+        catalog["services"]["tts"] = {
+            "active_profile_id": "research-media",
+            "active_model_id": "research-media-model",
+            "profiles": [
+                {
+                    "id": "research-media",
+                    "name": "Silent fixture speech",
+                    "binding": "custom",
+                    "base_url": "http://127.0.0.1:9/fixture-audio",
+                    "api_key": "",
+                    "models": [
+                        {
+                            "id": "research-media-model",
+                            "model": "silent-pcm",
+                            "voice": "fixture",
+                            "response_format": "wav",
+                        }
+                    ],
+                }
+            ],
+        }
+
+    ModelCatalogService.get_instance(
+        get_admin_path_service().get_settings_file("model_catalog")
+    ).update(add_speech)
+    print("Seeded the research connection fixture (pilot flag on, silent speech leaf)")
+    return dict(
+        workspace=workspace,
+        outsider=accounts[2],
+        prompts=RESEARCH_PROMPTS,
+        reply=RESEARCH_REPLY,
+        queries=RESEARCH_QUERIES,
+        goal=RESEARCH_GOAL,
+        scenarios=RESEARCH_SCENARIOS,
+        expected=RESEARCH_EXPECTED,
+        quote=READY_SUPPORTED_QUOTE,
+        arxiv_ids=[READY_ARXIV_ID],
+        expected_stages=sorted(
+            f"{mode}:{stage}" for mode in RESEARCH_MODES for stage in ("search", "draft", "verify")
+        ),
+    )
+
+
+class ResearchObservations(StudyReviewObservations):
+    """Counts and stage labels only; never a query, claim, title or message text."""
+
+    def __init__(self):
+        super().__init__()
+        self.research_stages = []
+        self.research_searches = 0
+        self.tts_requests = 0
+        self.narration_calls = 0
+        self.research_patch_restored = None
+        self.research_status = {}
+
+    def research_stage(self, value):
+        with self.lock:
+            self.research_stages.append(value)
+            if value.endswith(":search"):
+                self.research_searches += 1
+
+    def count(self, name):
+        with self.lock:
+            setattr(self, name, getattr(self, name) + 1)
+
+    def snapshot(self):
+        snapshot = super().snapshot()
+        with self.lock:
+            return dict(
+                snapshot,
+                research_searches=self.research_searches,
+                research_stages=list(self.research_stages),
+                tts_requests=self.tts_requests,
+                narration_calls=self.narration_calls,
+                research_patch_restored=self.research_patch_restored,
+                **self.research_status,
+            )
+
+
+def research_client(observations, queries=RESEARCH_QUERIES):
+    """The arXiv leaf: no network. It answers only the fixture's exact normalized queries."""
+    from deeptutor.services.research.primitives import ResearchError, parse_feed
+    from tests.responsibility.research_connection_fixture import ATOM_FEEDS
+
+    labels = {query: label for label, query in queries.items()}
+
+    class Client:
+        async def search(self, query, limit=3):
+            label = labels.get(query)
+            if label is None or limit != 3:
+                observations.research_stage("invalid_search")
+                raise ResearchError("The research fixture received an unexpected query")
+            observations.research_stage(f"{label}:search")
+            return parse_feed(ATOM_FEEDS["ready"])
+
+    return Client()
+
+
+def research_completion(observations, queries=RESEARCH_QUERIES):
+    """Replace only the provider leaf of both research stages (draft, then verification)."""
+    from deeptutor.app import research_connection as research
+    from deeptutor.services.llm.factory import CompletionReceipt
+    from tests.responsibility.research_connection_fixture import DRAFTS, USAGE, VERDICTS
+
+    labels = {query: label for label, query in queries.items()}
+
+    async def complete(_engine, selection, content, instructions, schema=None):
+        try:
+            payload = json.loads(content)
+            verifying = "candidate" in payload
+            label = labels[payload["query"]]
+            if (
+                selection != COMPANION_PAIR
+                or payload["task"] != research.RESEARCH_KIND
+                or payload["depth"] not in ("overview", "methods")
+                or not payload["evidence"]
+                or instructions
+                != (research.VERIFY_INSTRUCTIONS if verifying else research.DRAFT_INSTRUCTIONS)
+                or schema
+                != (
+                    research.ResearchVerdicts if verifying else research.ResearchDraft
+                ).model_json_schema()
+            ):
+                raise ValueError
+            scenario = RESEARCH_SCENARIOS[label]
+            answer = (VERDICTS if verifying else DRAFTS)[scenario]
+        except (TypeError, KeyError, ValueError):
+            observations.research_stage("invalid_payload")
+            raise RuntimeError("The research fixture received an unexpected payload") from None
+        observations.research_stage(f"{label}:{'verify' if verifying else 'draft'}")
+        return CompletionReceipt(
+            content=json.dumps(answer, ensure_ascii=False),
+            finish_reason="stop",
+            usage=dict(USAGE),
+        )
+
+    return complete
+
+
+def gate_research_claims(ledger, home):
+    """No work is claimed until the audit writes `<home>/research-connection-release`.
+
+    The learner's browser is closed first, so no search or model call can start while it is open.
+    """
+    claim = ledger.claim
+
+    def gated(*args, **kwargs):
+        if not (home / RESEARCH_RELEASE).is_file():
+            return None
+        return claim(*args, **kwargs)
+
+    ledger.claim = gated
+
+
+class ResearchPatches:
+    """Scoped test-only leaves for Quiet: the narration model and the speech adapter.
+
+    Both are the ports the real routes already call. Neither sends anything: the speech leaf
+    returns silent PCM, and both are counted. Restored on exit.
+    """
+
+    restored = None
+
+    def __init__(self, observations):
+        self.observations = observations
+
+    def narration(self, **_kwargs):
+        from deeptutor.services.llm.factory import CompletionReceipt
+        from deeptutor.services.llm.metrics import CallMeasurement
+
+        async def complete(**kwargs):
+            self.observations.count("narration_calls")
+            receipt = CompletionReceipt(
+                content="Travel times change during the day. The cost of a road depends on when "
+                "you arrive. This scripted narration tests transport, not teaching quality.",
+                finish_reason="stop",
+                usage={"prompt_tokens": 100, "completion_tokens": 30, "total_tokens": 130},
+            )
+            CallMeasurement(model="research-narration", provider="fixture").finish(receipt)
+            return receipt
+
+        return complete
+
+    def __enter__(self):
+        import io
+        import math
+        import wave
+
+        from deeptutor.services.voice.adapters import TTS_ADAPTERS
+        from deeptutor.services.voice.base import BaseTTSAdapter
+
+        observations = self.observations
+
+        class SilentPCMAdapter(BaseTTSAdapter):
+            async def synthesize(self, text, config):
+                observations.count("tts_requests")
+                seconds = max(20, len(text) / 100 + 0.1)
+                target = io.BytesIO()
+                with wave.open(target, "wb") as audio:
+                    audio.setnchannels(1)
+                    audio.setsampwidth(2)
+                    audio.setframerate(24000)
+                    audio.writeframes(b"\0\0" * math.ceil(seconds * 24000))
+                return target.getvalue(), "audio/wav"
+
+        self.adapters = TTS_ADAPTERS
+        self.saved = TTS_ADAPTERS.get("openai_compat")
+        self.leaf = TTS_ADAPTERS["openai_compat"] = SilentPCMAdapter()
+        return self
+
+    def __exit__(self, *exc):
+        if self.saved is None:
+            self.adapters.pop("openai_compat", None)
+        else:
+            self.adapters["openai_compat"] = self.saved
+        self.restored = self.adapters.get("openai_compat") is self.saved
+
+
 def deny_outbound(observations):
     """Refuse and count every non-loopback connection attempt of this process."""
     import ipaddress
@@ -1433,6 +1702,7 @@ def make_app(
     learning_offers=False,
     offer_review=False,
     native_check=False,
+    research_connection=False,
 ):
     import sqlite3
 
@@ -1457,8 +1727,10 @@ def make_app(
 
     system = load_system_settings()
     with_offers = learning_offers or offer_review
-    with_reviews = study_review or offer_review
-    if with_offers:
+    with_reviews = study_review or offer_review or research_connection
+    # The research fixture runs the production container (canonical store, bound writer scope).
+    with_container = with_offers or research_connection
+    if with_container:
         from deeptutor.app.container import ApplicationContainer
 
         container = ApplicationContainer.build()
@@ -1554,12 +1826,28 @@ def make_app(
         from deeptutor.app.service import TurnApplicationService
         from deeptutor.runtime.coordination import MemoryCoordinator
 
-        coordinator = container.coordinator if with_offers else MemoryCoordinator()
-        store_provider = container.store_provider if with_offers else StoreProvider()
+        coordinator = container.coordinator if with_container else MemoryCoordinator()
+        store_provider = container.store_provider if with_container else StoreProvider()
         engine = CompanionEngine(
-            observations, STUDY_REVIEW_REPLY if study_review else COMPANION_REPLY
+            observations,
+            RESEARCH_REPLY
+            if research_connection
+            else STUDY_REVIEW_REPLY
+            if study_review
+            else COMPANION_REPLY,
         )
-        registry = RuntimeRegistry(coordinator, "companion-eval", turn_engine=engine)
+        registry_class = RuntimeRegistry
+        research_patches = None
+        if research_connection:
+            research_patches = ResearchPatches(observations)
+
+            class registry_class(RuntimeRegistry):  # noqa: N801
+                def get(self, store):
+                    runtime = super().get(store)
+                    runtime.narration_completion = research_patches.narration()
+                    return runtime
+
+        registry = registry_class(coordinator, "companion-eval", turn_engine=engine)
         container.turns = TurnApplicationService(store_provider, registry, coordinator)
         container.coordinator = coordinator
         if with_reviews:
@@ -1582,6 +1870,12 @@ def make_app(
                     COMPANION_PAIR,
                     layout_questions=fixture.get("native_check_layout", False),
                 )
+            elif research_connection:
+                # The only injection: production wires no research client. The completion leaf
+                # replaces the provider port that both research stages already call.
+                review_workspace = fixture["research_connection"]["workspace"]
+                container.study_reviews.research_client = research_client(observations)
+                completion = research_completion(observations)
             else:
                 review_workspace = fixture["study_review"]["workspace"]
                 container.study_reviews = StudyReviewService(
@@ -1608,6 +1902,8 @@ def make_app(
             if patches:
                 patches.__enter__()
                 set_application_container(container)
+                if research_connection:
+                    research_patches.__enter__()
             if handoff:
                 for name, method in worker_methods.items():
                     setattr(SQLiteLedger, name, slowed(method))
@@ -1684,6 +1980,8 @@ def make_app(
                 with scope:
                     reviews.assert_model(COMPANION_PAIR)
                     ledger = reviews.ledger()
+                    if research_connection:
+                        gate_research_claims(ledger, home)
                     if offer_review:
                         ledger._guided_clock = guided_review_clock(
                             home, review_account, review_workspace, scoped=not native_check
@@ -1762,6 +2060,12 @@ def make_app(
                         set_application_container(None)
                         patches.__exit__(None, None, None)
                         observations.patches_restored = patches.restored
+                        if research_connection:
+                            research_patches.__exit__(None, None, None)
+                            observations.research_patch_restored = (
+                                research_patches.restored is True
+                                and observations.review_patch_restored is True
+                            )
                         summary = home / "companion-fixture-summary.json"
                         summary.write_text(json.dumps(observations.snapshot()), encoding="utf-8")
                 if closed:  # as before: reported only when the owner really closed
@@ -1850,7 +2154,19 @@ def make_app(
                         snapshot["review_count"] = len(
                             ledger.list(review_account, review_workspace)
                         )
+                    if research_connection:
+                        research_rows = ledger.list(
+                            review_account, review_workspace, kind="research"
+                        )
                 snapshot["ready_reviews"] = sum(row["status"] == "ready" for row in rows)
+                if research_connection:
+                    # Counts by status only: never a query, title or result.
+                    statuses = {}
+                    for row in research_rows:
+                        statuses[row["status"]] = statuses.get(row["status"], 0) + 1
+                    snapshot["research_ready"] = statuses.get("ready", 0)
+                    snapshot["research_partial"] = statuses.get("partial", 0)
+                    snapshot["research_statuses"] = statuses
             return snapshot
     else:
         # The tracking preview needs the same reads as the real workspace
@@ -1948,6 +2264,7 @@ async def serve(
     learning_offers=False,
     offer_review=False,
     native_check=False,
+    research_connection=False,
 ):
     import uvicorn
 
@@ -1957,7 +2274,11 @@ async def serve(
     profile_cleanup = None
     if mode == "companion":
         observations = (
-            StudyReviewObservations() if study_review or offer_review else CompanionObservations()
+            ResearchObservations()
+            if research_connection
+            else StudyReviewObservations()
+            if study_review or offer_review
+            else CompanionObservations()
         )
         deny_outbound(observations)
     elif handoff:
@@ -1984,6 +2305,7 @@ async def serve(
             learning_offers=learning_offers,
             offer_review=offer_review,
             native_check=native_check,
+            research_connection=research_connection,
         )
     elif handoff:
         app = make_app(
@@ -2058,6 +2380,9 @@ if __name__ == "__main__":
     parser.add_argument("--native-check-layout", action="store_true")
     # Seeded conversations only; the served routers are the ordinary companion set.
     parser.add_argument("--history-search", action="store_true")
+    # Research connection: the production container (canonical store, research flag on) with
+    # fixture leaves for arXiv, both model stages and Quiet speech. Companion mode only.
+    parser.add_argument("--research-connection", action="store_true")
     # Slice 2: a version 2 store (registration before the first start) and its listener.
     parser.add_argument("--handoff", action="store_true")
     parser.add_argument("--listener-port", type=int)
@@ -2088,6 +2413,14 @@ if __name__ == "__main__":
         args.mode != "companion" or args.study_review or args.learning_offers or args.offer_review
     ):
         parser.error("--history-search applies to the companion mode and runs on its own")
+    if args.research_connection and (
+        args.mode != "companion"
+        or args.study_review
+        or args.learning_offers
+        or args.offer_review
+        or args.history_search
+    ):
+        parser.error("--research-connection is its own companion-mode fixture")
     if args.n8:
         args.n7 = True
     if args.n7:
@@ -2136,6 +2469,7 @@ if __name__ == "__main__":
                 history_search=args.history_search,
                 native_check=args.native_check,
                 native_check_layout=args.native_check_layout,
+                research_connection=args.research_connection,
             )
     elif args.handoff:
         asyncio.run(
@@ -2161,5 +2495,6 @@ if __name__ == "__main__":
                 learning_offers=args.learning_offers,
                 offer_review=args.offer_review,
                 native_check=args.native_check,
+                research_connection=args.research_connection,
             )
         )

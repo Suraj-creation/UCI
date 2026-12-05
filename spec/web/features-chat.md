@@ -130,6 +130,16 @@ ancestral branch in the current browser. The current branch stays visible
 during background refresh, and only an explicit branch switch persists a new
 branch choice.
 
+### Strict research return
+
+A research connection result links back with `/chat/<session>?research_question=<Q>&research_branch=<B>&dt_workspace=<ws>`, built by `researchReturnHref` from the item's approved origin only (positive integer ids, the same workspace, a non-empty conversation id; otherwise there is no link). The parameters are deliberately not `message`, `study_message` or `branch`, so the Continue anchor effect above never sees them and stays unchanged. `researchReturnAnchor` ignores a link whose ids are missing, zero, negative or fractional, and the page then behaves as it did before.
+
+Once the route is ready and the transcript has rendered, `ChatWorkspace` asks `planResearchReturn` for one of three outcomes. **Focus:** the approved answer `B` is on the visible path, the question `Q` is a real learner question on `B`'s chain (never a lesson Continue turn), so focus and scroll go to `[data-chat-message-id="Q"]`, which carries `data-research-return="question"` for a visible focus ring, and a screen-reader line reads "Returned to your original question." **Restore:** `B` is not visible but is a saved assistant reply whose chain contains `Q`, so the browser applies that one branch locally with `restoreBranchView` (at most once per visit, never persisted) and judges the result on the next render. **Unavailable:** the question or the answer is missing, `B` is not a reply, or `Q` is not on `B`'s chain. The page then shows "Original question or branch unavailable" and, only when the conversation is the one being viewed, **Open the conversation**; it never falls back to the question's own path, never picks another branch and never keeps a half-restored view.
+
+Following the link sends no request of its own: the ask-hint read is skipped for that page visit, and no model call, playback, speech, microphone or Quiet or Interactive start or stop occurs. The scoped authorization that governs the conversation is unchanged.
+
+**Entry points.** The reply action **Find a research connection** (`data-research-action="reply"`) is passed to `ChatMessageList` as `onFindResearch` only when the pilot flag, write access and a saved route are present, nothing is streaming and Quiet or Interactive is not active; it is shown on a settled saved reply in Chat and in the first Step by step stretch, and hidden on a lesson Continue stretch, a failed, cancelled or unsaved reply, and for a learner without write access. While Quiet or Interactive is active the transcript has no action; one button with the same label (`data-research-action="audio"`) sits beside the player and opens the same inline review for the latest settled reply. Opening that review starts no playback and changes no listening state. The review and its recovery region are mounted under their own React key, next to the study-review region.
+
 ### Command boundary
 
 All commands carry `protocol_version: "2.0"`. Builders live in `[web/contracts/parse/turn-command.ts:buildStartTurn]`; exact generated shapes live in `[web/contracts/generated/turn-protocol.ts:ClientCommand]`.

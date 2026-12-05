@@ -1,6 +1,7 @@
 import type { PracticeRating } from '@/lib/practice-api'
 import { browserStorage, withSessionStorage } from '@/shared/storage'
 import type { OfferReviewAdmission, ReviewAdmission, ReviewScope, ReviewTarget } from './model'
+import type { ResearchAdmission } from './research'
 
 function key(scope: ReviewScope, sessionId: string) {
   return 'deeptutor.study-review.v1.' + encodeURIComponent(JSON.stringify([scope.principal, scope.workspace, sessionId]))
@@ -60,6 +61,39 @@ export function forgetPendingOfferReview(scope: ReviewScope, offerId: string, co
     withSessionStorage(storage => storage.removeItem(offerKey(scope, offerId)))
   } catch {
     // Retaining the same identifier still lets the owner check the original receipt.
+  }
+}
+
+function researchKey(scope: ReviewScope, sessionId: string) {
+  return 'deeptutor.research-connection.v1.' + encodeURIComponent(JSON.stringify([scope.principal, scope.workspace, sessionId]))
+}
+
+/** The one saved admission whose answer was lost. It holds only what the preview already showed. */
+export function readPendingResearch(scope: ReviewScope, sessionId: string): ResearchAdmission | null {
+  try {
+    const raw = withSessionStorage(storage => storage.getItem(researchKey(scope, sessionId)))
+    const command = raw && JSON.parse(raw) as ResearchAdmission
+    if (!command || command.session_id !== sessionId || typeof command.command_id !== 'string' ||
+      !/^[0-9a-f-]{32,36}$/i.test(command.command_id) || !/^[0-9a-f]{64}$/.test(command.proposal_digest) ||
+      typeof command.public_query !== 'string' || !command.public_query || typeof command.goal !== 'string' ||
+      (command.depth !== 'overview' && command.depth !== 'methods') ||
+      !Number.isSafeInteger(command.answer_message_id) || command.answer_message_id <= 0) return null
+    return command
+  } catch {
+    return null
+  }
+}
+
+export function rememberPendingResearch(scope: ReviewScope, command: ResearchAdmission) {
+  withSessionStorage(storage => storage.setItem(researchKey(scope, command.session_id), JSON.stringify(command)))
+}
+
+export function forgetPendingResearch(scope: ReviewScope, command: ResearchAdmission) {
+  if (readPendingResearch(scope, command.session_id)?.command_id !== command.command_id) return
+  try {
+    withSessionStorage(storage => storage.removeItem(researchKey(scope, command.session_id)))
+  } catch {
+    // The receipt remains checkable with the original identifier.
   }
 }
 

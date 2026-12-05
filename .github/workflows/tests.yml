@@ -29,6 +29,7 @@ on:
     branches:
       - main
       - dev
+      - work
     paths:
       - "deeptutor/**"
       - "deeptutor_cli/**"
@@ -44,6 +45,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/requirements/contract-constraints.txt
 
 concurrency:
   group: tests-${{ github.event.pull_request.number || github.run_id }}
@@ -243,7 +247,7 @@ jobs:
       matrix:
         phase: >-
           ${{ fromJSON(inputs.study_review_linux && '["study-review-browser"]' ||
-          '["learning-offers-browser","offer-review-browser"]') }}
+          '["learning-offers-browser","offer-review-browser","research-connection-browser"]') }}
 
     steps:
       - name: Checkout code
@@ -292,6 +296,16 @@ jobs:
             tests/responsibility/test_classroom_worksheet.py tests/responsibility/test_course_feed_http.py \
             tests/responsibility/test_managed_study_brief.py tests/responsibility/test_workspace_specialist.py \
             tests/responsibility/test_study_calendar.py --junitxml "$RUNNER_TEMP/scoped-learning.xml"
+
+      - name: Verify research connection admission and execution on Linux
+        if: matrix.phase == 'research-connection-browser'
+        env:
+          DEEPTUTOR_HOME: ${{ runner.temp }}/research-connection-tests
+        run: |
+          mkdir "$DEEPTUTOR_HOME"
+          python -m pytest -q --confcutdir=tests/responsibility --require-qualified-storage \
+            tests/responsibility/test_research_connection_admission.py \
+            tests/responsibility/test_research_connection_execution.py --junitxml "$RUNNER_TEMP/research-connection.xml"
 
       - name: Run the packaged browser audit with its owned fixture
         if: ${{ !cancelled() && steps.install-python.outcome == 'success' && steps.install-frontend.outcome == 'success' }}
@@ -379,6 +393,7 @@ jobs:
           name: ${{ inputs.study_review_linux && 'study-review-linux-evidence' || format('{0}-linux-evidence', matrix.phase) }}
           path: |
             ${{ runner.temp }}/scoped-learning.xml
+            ${{ runner.temp }}/research-connection.xml
             ${{ runner.temp }}/linux-process-tree.xml
             ${{ runner.temp }}/aven-browser-evidence-*
             ${{ runner.temp }}/live-study-review.xml
@@ -493,8 +508,18 @@ jobs:
           New-Item -ItemType Directory -Force -Path $env:DEEPTUTOR_HOME | Out-Null
           python -m pytest -q --confcutdir=tests/responsibility --require-qualified-storage tests/responsibility/test_computer_sandbox.py tests/responsibility/test_paired_notes.py
 
+      - name: Verify research connection admission and execution on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          DEEPTUTOR_HOME: ${{ runner.temp }}/research-connection-tests
+        run: |
+          New-Item -ItemType Directory -Path $env:DEEPTUTOR_HOME | Out-Null
+          python -m pytest -q --confcutdir=tests/responsibility --require-qualified-storage tests/responsibility/test_research_connection_admission.py tests/responsibility/test_research_connection_execution.py
+
   python-tests:
-    name: Python Tests (Python ${{ matrix.python-version }})
+    name: Python Tests (Python ${{ matrix.python-version }}, ${{ matrix.suite }})
     timeout-minutes: 45
     runs-on: ubuntu-latest
     needs: import-check
@@ -512,6 +537,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+        suite: [application, responsibility]
 
     steps:
       - name: Checkout code
@@ -526,7 +552,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('requirements/server.txt', 'requirements/cli.txt', 'requirements/partners.txt', 'pyproject.toml') }}
+          key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('requirements/server.txt', 'requirements/cli.txt', 'requirements/partners.txt', 'requirements/contract-constraints.txt', 'pyproject.toml') }}
           restore-keys: |
             ${{ runner.os }}-pip-${{ matrix.python-version }}-
 
@@ -561,11 +587,20 @@ jobs:
           YAML
           cp tests/fixtures/ci_model_catalog.json "$DEEPTUTOR_HOME/data/user/settings/model_catalog.json"
 
+      - name: Check committed schemas with the pinned contract generator
+        run: python scripts/export_frontend_contracts.py --check
+
       - name: Run Python tests
+        shell: bash
         run: |
-          echo "🧪 Running Python tests on Python ${{ matrix.python-version }}"
-          python -m pytest -q tests deeptutor/learning/tests
+          case "$CI_TEST_SUITE" in
+            responsibility) targets=(tests/responsibility) ;;
+            application) targets=(--ignore=tests/responsibility tests deeptutor/learning/tests) ;;
+            *) exit 2 ;;
+          esac
+          python -m pytest -q --durations=15 "${targets[@]}"
         env:
+          CI_TEST_SUITE: ${{ matrix.suite }}
           PYTHONPATH: ${{ github.workspace }}
           DEEPTUTOR_TEST_REDIS_URL: redis://127.0.0.1:6379/0
 

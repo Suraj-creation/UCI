@@ -121,3 +121,11 @@ on the qualified native AMD64 Windows client. The available local Windows host
 is build 26300, and the repository reported zero self-hosted Actions runners
 during this release check. Hosted Windows Server CI covers other Windows
 tests. S6.1 handback and second-session receipt recovery are still pending.
+
+### December 4 release decision
+
+The owner approved merging the complete `work` history after the current
+CI and integration checks pass, with S6.1 disabled in production and
+explicitly unqualified. The sealed Windows evaluation remains a separate
+qualification. Enabling production computer handback requires a new release
+decision and successful evidence from the named host and browser.

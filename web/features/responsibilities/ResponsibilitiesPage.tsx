@@ -13,6 +13,7 @@ import { WorkspaceScopeLabel } from '@/components/workspaces/WorkspaceScopeLabel
 import { useAuthStatus, type AuthStatusState } from '@/hooks/useAuthStatus'
 import { useLearningOffers } from '@/features/learning-offers/useLearningOffers'
 import { offerReviewTarget, reviewTarget, type ReviewScope } from '@/features/study-review/model'
+import { researchConnectionTarget } from '@/features/study-review/research'
 import { useStudyReviewAvailability, useStudyReviewScope } from '@/features/study-review/useStudyReview'
 import { takeResponsibilityDraft, type ResponsibilityDraftReference } from '@/lib/responsibility-draft'
 import { scopedUrl } from '@/lib/workspace-scope'
@@ -38,6 +39,7 @@ const LearningOffersPage = dynamic(() => import('@/features/learning-offers/Lear
 const StudyReviewInboxPage = dynamic(() => import('@/features/study-review/StudyReviewInbox').then(module => module.StudyReviewInboxPage))
 const StudyReviewResultPage = dynamic(() => import('@/features/study-review/StudyReviewResultPage'))
 const GuidedReviewPage = dynamic(() => import('@/features/study-review/GuidedReviewPage'))
+const ResearchConnectionResult = dynamic(() => import('@/features/study-review/ResearchConnectionResult'))
 const detailViews = ['overview', 'activity', 'outputs', 'tools'] as const
 type DetailView = (typeof detailViews)[number] | 'computer'
 const viewNames = {
@@ -715,7 +717,11 @@ export default function ResponsibilitiesPage() {
   const scope = useStudyReviewScope(workspace, auth)
   const target = reviewTarget(query)
   const guided = query.get('guided') === '1'
-  const resultAccess = useStudyReviewAvailability(workspace, auth, target !== null && !guided)
+  const researchTarget = researchConnectionTarget(query)
+  const resultAccess = useStudyReviewAvailability(workspace, auth, (target !== null && !guided) || researchTarget !== null)
+  if (query.has('research_connection')) return <ResearchConnectionResult key={JSON.stringify([researchTarget, workspace, scope?.principal])}
+    scope={scope} target={researchTarget} workspace={workspace} checking={auth.loading}
+    canWrite={resultAccess?.canPrepare === true && resultAccess.researchEnabled === true} />
   if (query.has('study_review')) {
     if (guided) return <GuidedReviewPage key={JSON.stringify([target, workspace, scope?.principal])}
       scope={scope} target={target} workspace={workspace} checking={auth.loading} />

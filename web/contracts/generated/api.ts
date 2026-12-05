@@ -11143,6 +11143,95 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/study-reviews/research-connections": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** List Research */
+    readonly get: operations["list_research_api_study_reviews_research_connections_get"];
+    readonly put?: never;
+    /** Admit Research */
+    readonly post: operations["admit_research_api_study_reviews_research_connections_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-reviews/research-connections/{work_id}": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Research Detail */
+    readonly get: operations["research_detail_api_study_reviews_research_connections__work_id__get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-reviews/research-connections/{work_id}/stop": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /** Stop Research */
+    readonly post: operations["stop_research_api_study_reviews_research_connections__work_id__stop_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-reviews/research-connections/commands/{command_id}": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Recover Research Command */
+    readonly get: operations["recover_research_command_api_study_reviews_research_connections_commands__command_id__get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/study-reviews/research-connections/preview": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Preview Research
+     * @description The exact proposal a learner would approve. Nothing is written, searched or inferred.
+     */
+    readonly post: operations["preview_research_api_study_reviews_research_connections_preview_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/study-reviews/routine": {
     readonly parameters: {
       readonly query?: never;
@@ -12539,6 +12628,66 @@ export interface components {
       readonly filename: string;
       /** Source Revision */
       readonly source_revision: string;
+    };
+    /** _ResearchAdmission */
+    readonly _ResearchAdmission: {
+      /** Answer Message Id */
+      readonly answer_message_id: number;
+      /**
+       * Command Id
+       * Format: uuid
+       */
+      readonly command_id: string;
+      /**
+       * Depth
+       * @enum {string}
+       */
+      readonly depth: "overview" | "methods";
+      /**
+       * Goal
+       * @default
+       */
+      readonly goal: string;
+      /** Proposal Digest */
+      readonly proposal_digest: string;
+      /** Public Query */
+      readonly public_query: string;
+      /** Session Id */
+      readonly session_id: string;
+    };
+    /**
+     * _ResearchOrigin
+     * @description A settled reply and the public request the learner reviewed.
+     *
+     *     Only the reply is named. The question, branch and learning mode come from storage.
+     */
+    readonly _ResearchOrigin: {
+      /** Answer Message Id */
+      readonly answer_message_id: number;
+      /**
+       * Depth
+       * @enum {string}
+       */
+      readonly depth: "overview" | "methods";
+      /**
+       * Goal
+       * @default
+       */
+      readonly goal: string;
+      /** Public Query */
+      readonly public_query: string;
+      /** Session Id */
+      readonly session_id: string;
+    };
+    /** _ResearchStop */
+    readonly _ResearchStop: {
+      /**
+       * Command Id
+       * Format: uuid
+       */
+      readonly command_id: string;
+      /** Revision */
+      readonly revision: number;
     };
     /** _RoutineAction */
     readonly _RoutineAction: {
@@ -20307,6 +20456,295 @@ export interface components {
       /** Request Id */
       readonly request_id: string;
     };
+    /** ResearchClaim */
+    readonly ResearchClaim: {
+      /**
+       * Claim Id
+       * @enum {string}
+       */
+      readonly claim_id: "C1" | "C2";
+      /**
+       * Evidence Scope
+       * @constant
+       */
+      readonly evidence_scope: "abstract";
+      /** Limitation */
+      readonly limitation: string;
+      readonly locator: components["schemas"]["ResearchLocator"];
+      /** Quote */
+      readonly quote: string;
+      /**
+       * Source Id
+       * @enum {string}
+       */
+      readonly source_id: "S1" | "S2" | "S3";
+      /** Text */
+      readonly text: string;
+    };
+    /** ResearchConnectionDetail */
+    readonly ResearchConnectionDetail: {
+      /** Created At */
+      readonly created_at: number;
+      /** Deadline At */
+      readonly deadline_at: number;
+      /** Expires At */
+      readonly expires_at: number;
+      /** Id */
+      readonly id: string;
+      readonly origin: components["schemas"]["ResearchConnectionOrigin"] | null;
+      /**
+       * Phase
+       * @enum {string}
+       */
+      readonly phase:
+        "queued" | "reading" | "drafting" | "verifying" | "verified";
+      /** Reason */
+      readonly reason: string;
+      readonly request:
+        components["schemas"]["ResearchConnectionRequest"] | null;
+      readonly result: components["schemas"]["ResearchConnectionResult"] | null;
+      /** Revision */
+      readonly revision: number;
+      /** Source Title */
+      readonly source_title: string | null;
+      /** Source Withdrawn */
+      readonly source_withdrawn: boolean;
+      /**
+       * Status
+       * @enum {string}
+       */
+      readonly status:
+        | "queued"
+        | "working"
+        | "stopping"
+        | "stop_not_confirmed"
+        | "ready"
+        | "partial"
+        | "failed"
+        | "blocked"
+        | "cancelled";
+      /** Updated At */
+      readonly updated_at: number;
+    };
+    /** ResearchConnectionItem */
+    readonly ResearchConnectionItem: {
+      /** Created At */
+      readonly created_at: number;
+      /** Deadline At */
+      readonly deadline_at: number;
+      /** Expires At */
+      readonly expires_at: number;
+      /** Id */
+      readonly id: string;
+      readonly origin: components["schemas"]["ResearchConnectionOrigin"] | null;
+      /**
+       * Phase
+       * @enum {string}
+       */
+      readonly phase:
+        "queued" | "reading" | "drafting" | "verifying" | "verified";
+      /** Reason */
+      readonly reason: string;
+      readonly request:
+        components["schemas"]["ResearchConnectionRequest"] | null;
+      /** Revision */
+      readonly revision: number;
+      /** Source Title */
+      readonly source_title: string | null;
+      /** Source Withdrawn */
+      readonly source_withdrawn: boolean;
+      /**
+       * Status
+       * @enum {string}
+       */
+      readonly status:
+        | "queued"
+        | "working"
+        | "stopping"
+        | "stop_not_confirmed"
+        | "ready"
+        | "partial"
+        | "failed"
+        | "blocked"
+        | "cancelled";
+      /** Updated At */
+      readonly updated_at: number;
+    };
+    /** ResearchConnectionList */
+    readonly ResearchConnectionList: {
+      /** Items */
+      readonly items: readonly components["schemas"]["ResearchConnectionItem"][];
+    };
+    /** ResearchConnectionOrigin */
+    readonly ResearchConnectionOrigin: {
+      /** Answer Message Id */
+      readonly answer_message_id: number;
+      /** Branch Id */
+      readonly branch_id: number;
+      /**
+       * Mode
+       * @enum {string}
+       */
+      readonly mode: "chat" | "lesson" | "quiet" | "interactive";
+      /** Older Source */
+      readonly older_source: boolean;
+      /** Question Message Id */
+      readonly question_message_id: number;
+      /** Session Id */
+      readonly session_id: string;
+      /** Source Digest */
+      readonly source_digest: string;
+      /** Workspace Id */
+      readonly workspace_id: string;
+    };
+    /** ResearchConnectionPreview */
+    readonly ResearchConnectionPreview: {
+      /** Destinations */
+      readonly destinations: readonly components["schemas"]["ResearchDestination"][];
+      readonly limits: components["schemas"]["ResearchLimits"];
+      readonly origin: components["schemas"]["ResearchConnectionOrigin"];
+      /** Proposal Digest */
+      readonly proposal_digest: string;
+      readonly request: components["schemas"]["ResearchConnectionRequest"];
+      /** Source Title */
+      readonly source_title: string;
+    };
+    /** ResearchConnectionRequest */
+    readonly ResearchConnectionRequest: {
+      /**
+       * Depth
+       * @enum {string}
+       */
+      readonly depth: "overview" | "methods";
+      /** Goal */
+      readonly goal: string;
+      /** Public Query */
+      readonly public_query: string;
+    };
+    /**
+     * ResearchConnectionResult
+     * @description The checked result as a learner reads it. Usage and abstracts are never included.
+     */
+    readonly ResearchConnectionResult: {
+      /** Claims */
+      readonly claims: readonly components["schemas"]["ResearchClaim"][];
+      readonly origin: components["schemas"]["ResearchResultOrigin"];
+      /**
+       * Reason
+       * @enum {string}
+       */
+      readonly reason:
+        | ""
+        | "no_evidence"
+        | "source_unavailable"
+        | "evidence_conflict"
+        | "insufficient_support";
+      /** Revision */
+      readonly revision: number;
+      /** Sources */
+      readonly sources: readonly components["schemas"]["ResearchSource"][];
+      /**
+       * Status
+       * @enum {string}
+       */
+      readonly status: "ready" | "partial";
+      /**
+       * Version
+       * @constant
+       */
+      readonly version: 1;
+      /** Work Id */
+      readonly work_id: string;
+    };
+    /** ResearchDestination */
+    readonly ResearchDestination: {
+      /** Host */
+      readonly host: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      readonly kind: "arxiv" | "model";
+      /** Model */
+      readonly model: string;
+      /** Provider */
+      readonly provider: string;
+      /** Sends */
+      readonly sends: readonly string[];
+    };
+    /** ResearchLimits */
+    readonly ResearchLimits: {
+      /** Arxiv Queries Per Attempt */
+      readonly arxiv_queries_per_attempt: number;
+      /** Deadline Seconds */
+      readonly deadline_seconds: number;
+      /** Max Abstract Chars */
+      readonly max_abstract_chars: number;
+      /** Max Attempts */
+      readonly max_attempts: number;
+      /** Max Evidence Bytes */
+      readonly max_evidence_bytes: number;
+      /** Max Output Tokens Per Dispatch */
+      readonly max_output_tokens_per_dispatch: number;
+      /** Max Papers */
+      readonly max_papers: number;
+      /** Model Dispatches */
+      readonly model_dispatches: number;
+      /** Retention Days */
+      readonly retention_days: number;
+    };
+    /** ResearchLocator */
+    readonly ResearchLocator: {
+      /** End */
+      readonly end: number;
+      /** Start */
+      readonly start: number;
+      /**
+       * Unit
+       * @constant
+       */
+      readonly unit: "unicode_code_point";
+    };
+    /** ResearchResultOrigin */
+    readonly ResearchResultOrigin: {
+      /** Answer Message Id */
+      readonly answer_message_id: number;
+      /** Branch Id */
+      readonly branch_id: number;
+      /**
+       * Mode
+       * @enum {string}
+       */
+      readonly mode: "chat" | "lesson" | "quiet" | "interactive";
+      /** Question Message Id */
+      readonly question_message_id: number;
+      /** Session Id */
+      readonly session_id: string;
+      /** Source Digest */
+      readonly source_digest: string;
+      /** Workspace Id */
+      readonly workspace_id: string;
+    };
+    /** ResearchSource */
+    readonly ResearchSource: {
+      /** Abstract Digest */
+      readonly abstract_digest: string;
+      /** Canonical Url */
+      readonly canonical_url: string;
+      /** Fetched At */
+      readonly fetched_at: string;
+      /** Published At */
+      readonly published_at: string;
+      /**
+       * Source Id
+       * @enum {string}
+       */
+      readonly source_id: "S1" | "S2" | "S3";
+      /** Title */
+      readonly title: string;
+      /** Versioned Arxiv Id */
+      readonly versioned_arxiv_id: string;
+    };
     /** ResolveRequest */
     readonly ResolveRequest: {
       /**
@@ -23314,6 +23752,10 @@ export type SchemaNoticeStop = components["schemas"]["_NoticeStop"];
 export type SchemaOwnerAction = components["schemas"]["_OwnerAction"];
 export type SchemaProposalAdmission =
   components["schemas"]["_ProposalAdmission"];
+export type SchemaResearchAdmission =
+  components["schemas"]["_ResearchAdmission"];
+export type SchemaResearchOrigin = components["schemas"]["_ResearchOrigin"];
+export type SchemaResearchStop = components["schemas"]["_ResearchStop"];
 export type SchemaRoutineAction = components["schemas"]["_RoutineAction"];
 export type SchemaRoutineConfigure = components["schemas"]["_RoutineConfigure"];
 export type SchemaRoutineSource = components["schemas"]["_RoutineSource"];
@@ -23941,6 +24383,28 @@ export type SchemaRenamePathRequest =
 export type SchemaRenameTagRequest = components["schemas"]["RenameTagRequest"];
 export type SchemaRenewReview = components["schemas"]["RenewReview"];
 export type SchemaRequestIntent = components["schemas"]["RequestIntent"];
+export type SchemaResearchClaim = components["schemas"]["ResearchClaim"];
+export type SchemaResearchConnectionDetail =
+  components["schemas"]["ResearchConnectionDetail"];
+export type SchemaResearchConnectionItem =
+  components["schemas"]["ResearchConnectionItem"];
+export type SchemaResearchConnectionList =
+  components["schemas"]["ResearchConnectionList"];
+export type SchemaResearchConnectionOrigin =
+  components["schemas"]["ResearchConnectionOrigin"];
+export type SchemaResearchConnectionPreview =
+  components["schemas"]["ResearchConnectionPreview"];
+export type SchemaResearchConnectionRequest =
+  components["schemas"]["ResearchConnectionRequest"];
+export type SchemaResearchConnectionResult =
+  components["schemas"]["ResearchConnectionResult"];
+export type SchemaResearchDestination =
+  components["schemas"]["ResearchDestination"];
+export type SchemaResearchLimits = components["schemas"]["ResearchLimits"];
+export type SchemaResearchLocator = components["schemas"]["ResearchLocator"];
+export type SchemaResearchResultOrigin =
+  components["schemas"]["ResearchResultOrigin"];
+export type SchemaResearchSource = components["schemas"]["ResearchSource"];
 export type SchemaResolveRequest = components["schemas"]["ResolveRequest"];
 export type SchemaResponsibilityAccountingView =
   components["schemas"]["ResponsibilityAccountingView"];
@@ -50804,6 +51268,226 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly list_research_api_study_reviews_research_connections_get: {
+    readonly parameters: {
+      readonly query?: {
+        readonly session_id?: string | null;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResearchConnectionList"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly admit_research_api_study_reviews_research_connections_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["_ResearchAdmission"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 201: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResearchConnectionDetail"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly research_detail_api_study_reviews_research_connections__work_id__get: {
+    readonly parameters: {
+      readonly query: {
+        readonly revision: number;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly work_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResearchConnectionDetail"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly stop_research_api_study_reviews_research_connections__work_id__stop_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly work_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["_ResearchStop"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResearchConnectionItem"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly recover_research_command_api_study_reviews_research_connections_commands__command_id__get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly command_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResearchConnectionItem"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly preview_research_api_study_reviews_research_connections_preview_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["_ResearchOrigin"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["ResearchConnectionPreview"];
         };
       };
       /** @description Validation Error */

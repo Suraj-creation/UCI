@@ -35,6 +35,9 @@ async function json<T>(workspace: string, path: string, signal: AbortSignal, dat
   return (await fetchReview(workspace, path, signal, data)).json()
 }
 
+/** The scoped JSON call, shared with the research transport so that its parsers stay out of this module's chunk. */
+export { json as reviewJson }
+
 export type PracticeRoutine = {
   id: string
   revision: number
@@ -144,12 +147,14 @@ export type AvailabilityReason = '' | 'not_member' | 'unavailable' | 'auth_disab
   'unsupported_sqlite_runtime' | 'unsupported_storage' | 'store_incompatible' | 'store_busy'
 
 export async function reviewEnabled(workspace: string, signal: AbortSignal) {
-  const status = await json<{enabled: boolean; can_prepare?: boolean; specialist_enabled?: boolean; reason?: string}>(workspace, '/availability', signal)
+  const status = await json<{enabled: boolean; can_prepare?: boolean; specialist_enabled?: boolean; research_enabled?: boolean; reason?: string}>(workspace, '/availability', signal)
   // A learner only ever sees '', 'not_member' or 'unavailable'; the operator reasons reach an admin alone.
   return {
     enabled: status.enabled === true,
     canPrepare: status.enabled === true && status.can_prepare !== false,
     ...(status.specialist_enabled === true ? { specialistEnabled: true } : {}),
+    // Present only when every research gate passes; an absent key means no research entry anywhere.
+    ...(status.enabled === true && status.research_enabled === true ? { researchEnabled: true } : {}),
     reason: (typeof status.reason === 'string' ? status.reason : '') as AvailabilityReason,
   }
 }

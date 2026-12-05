@@ -17919,6 +17919,717 @@
         "title": "RequestIntent",
         "type": "object"
       },
+      "ResearchClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "enum": [
+              "C1",
+              "C2"
+            ],
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "evidence_scope": {
+            "const": "abstract",
+            "title": "Evidence Scope",
+            "type": "string"
+          },
+          "limitation": {
+            "title": "Limitation",
+            "type": "string"
+          },
+          "locator": {
+            "$ref": "#/components/schemas/ResearchLocator"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "source_id": {
+            "enum": [
+              "S1",
+              "S2",
+              "S3"
+            ],
+            "title": "Source Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "text",
+          "source_id",
+          "locator",
+          "quote",
+          "evidence_scope",
+          "limitation"
+        ],
+        "title": "ResearchClaim",
+        "type": "object"
+      },
+      "ResearchConnectionDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "deadline_at": {
+            "title": "Deadline At",
+            "type": "number"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchConnectionOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "enum": [
+              "queued",
+              "reading",
+              "drafting",
+              "verifying",
+              "verified"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchConnectionRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchConnectionResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Title"
+          },
+          "source_withdrawn": {
+            "title": "Source Withdrawn",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "working",
+              "stopping",
+              "stop_not_confirmed",
+              "ready",
+              "partial",
+              "failed",
+              "blocked",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "status",
+          "phase",
+          "reason",
+          "created_at",
+          "updated_at",
+          "expires_at",
+          "deadline_at",
+          "source_withdrawn",
+          "origin",
+          "request",
+          "source_title",
+          "result"
+        ],
+        "title": "ResearchConnectionDetail",
+        "type": "object"
+      },
+      "ResearchConnectionItem": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "deadline_at": {
+            "title": "Deadline At",
+            "type": "number"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchConnectionOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "enum": [
+              "queued",
+              "reading",
+              "drafting",
+              "verifying",
+              "verified"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchConnectionRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Title"
+          },
+          "source_withdrawn": {
+            "title": "Source Withdrawn",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "working",
+              "stopping",
+              "stop_not_confirmed",
+              "ready",
+              "partial",
+              "failed",
+              "blocked",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "status",
+          "phase",
+          "reason",
+          "created_at",
+          "updated_at",
+          "expires_at",
+          "deadline_at",
+          "source_withdrawn",
+          "origin",
+          "request",
+          "source_title"
+        ],
+        "title": "ResearchConnectionItem",
+        "type": "object"
+      },
+      "ResearchConnectionList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchConnectionItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ResearchConnectionList",
+        "type": "object"
+      },
+      "ResearchConnectionOrigin": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_message_id": {
+            "title": "Answer Message Id",
+            "type": "integer"
+          },
+          "branch_id": {
+            "title": "Branch Id",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "chat",
+              "lesson",
+              "quiet",
+              "interactive"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "older_source": {
+            "title": "Older Source",
+            "type": "boolean"
+          },
+          "question_message_id": {
+            "title": "Question Message Id",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "source_digest": {
+            "title": "Source Digest",
+            "type": "string"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "session_id",
+          "question_message_id",
+          "answer_message_id",
+          "branch_id",
+          "mode",
+          "source_digest",
+          "older_source"
+        ],
+        "title": "ResearchConnectionOrigin",
+        "type": "object"
+      },
+      "ResearchConnectionPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "destinations": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchDestination"
+            },
+            "title": "Destinations",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/ResearchLimits"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/ResearchConnectionOrigin"
+          },
+          "proposal_digest": {
+            "title": "Proposal Digest",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/ResearchConnectionRequest"
+          },
+          "source_title": {
+            "title": "Source Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "origin",
+          "source_title",
+          "request",
+          "destinations",
+          "limits",
+          "proposal_digest"
+        ],
+        "title": "ResearchConnectionPreview",
+        "type": "object"
+      },
+      "ResearchConnectionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "depth": {
+            "enum": [
+              "overview",
+              "methods"
+            ],
+            "title": "Depth",
+            "type": "string"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "public_query": {
+            "title": "Public Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_query",
+          "goal",
+          "depth"
+        ],
+        "title": "ResearchConnectionRequest",
+        "type": "object"
+      },
+      "ResearchConnectionResult": {
+        "additionalProperties": false,
+        "description": "The checked result as a learner reads it. Usage and abstracts are never included.",
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchClaim"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/ResearchResultOrigin"
+          },
+          "reason": {
+            "enum": [
+              "",
+              "no_evidence",
+              "source_unavailable",
+              "evidence_conflict",
+              "insufficient_support"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          },
+          "work_id": {
+            "title": "Work Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "work_id",
+          "revision",
+          "status",
+          "origin",
+          "claims",
+          "sources",
+          "reason"
+        ],
+        "title": "ResearchConnectionResult",
+        "type": "object"
+      },
+      "ResearchDestination": {
+        "additionalProperties": false,
+        "properties": {
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "arxiv",
+              "model"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "sends": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sends",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "host",
+          "provider",
+          "model",
+          "sends"
+        ],
+        "title": "ResearchDestination",
+        "type": "object"
+      },
+      "ResearchLimits": {
+        "additionalProperties": false,
+        "properties": {
+          "arxiv_queries_per_attempt": {
+            "title": "Arxiv Queries Per Attempt",
+            "type": "integer"
+          },
+          "deadline_seconds": {
+            "title": "Deadline Seconds",
+            "type": "integer"
+          },
+          "max_abstract_chars": {
+            "title": "Max Abstract Chars",
+            "type": "integer"
+          },
+          "max_attempts": {
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "max_evidence_bytes": {
+            "title": "Max Evidence Bytes",
+            "type": "integer"
+          },
+          "max_output_tokens_per_dispatch": {
+            "title": "Max Output Tokens Per Dispatch",
+            "type": "integer"
+          },
+          "max_papers": {
+            "title": "Max Papers",
+            "type": "integer"
+          },
+          "model_dispatches": {
+            "title": "Model Dispatches",
+            "type": "integer"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deadline_seconds",
+          "retention_days",
+          "max_attempts",
+          "arxiv_queries_per_attempt",
+          "max_papers",
+          "model_dispatches",
+          "max_output_tokens_per_dispatch",
+          "max_evidence_bytes",
+          "max_abstract_chars"
+        ],
+        "title": "ResearchLimits",
+        "type": "object"
+      },
+      "ResearchLocator": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "unit": {
+            "const": "unicode_code_point",
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "unit"
+        ],
+        "title": "ResearchLocator",
+        "type": "object"
+      },
+      "ResearchResultOrigin": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_message_id": {
+            "title": "Answer Message Id",
+            "type": "integer"
+          },
+          "branch_id": {
+            "title": "Branch Id",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "chat",
+              "lesson",
+              "quiet",
+              "interactive"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "question_message_id": {
+            "title": "Question Message Id",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "source_digest": {
+            "title": "Source Digest",
+            "type": "string"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "session_id",
+          "question_message_id",
+          "answer_message_id",
+          "branch_id",
+          "mode",
+          "source_digest"
+        ],
+        "title": "ResearchResultOrigin",
+        "type": "object"
+      },
+      "ResearchSource": {
+        "additionalProperties": false,
+        "properties": {
+          "abstract_digest": {
+            "title": "Abstract Digest",
+            "type": "string"
+          },
+          "canonical_url": {
+            "title": "Canonical Url",
+            "type": "string"
+          },
+          "fetched_at": {
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "source_id": {
+            "enum": [
+              "S1",
+              "S2",
+              "S3"
+            ],
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "versioned_arxiv_id": {
+            "title": "Versioned Arxiv Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "versioned_arxiv_id",
+          "canonical_url",
+          "title",
+          "published_at",
+          "fetched_at",
+          "abstract_digest"
+        ],
+        "title": "ResearchSource",
+        "type": "object"
+      },
       "ResolveRequest": {
         "properties": {
           "language": {
@@ -25665,6 +26376,127 @@
           "source_revision"
         ],
         "title": "_ProposalAdmission",
+        "type": "object"
+      },
+      "_ResearchAdmission": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_message_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Answer Message Id",
+            "type": "integer"
+          },
+          "command_id": {
+            "format": "uuid",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "depth": {
+            "enum": [
+              "overview",
+              "methods"
+            ],
+            "title": "Depth",
+            "type": "string"
+          },
+          "goal": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Goal",
+            "type": "string"
+          },
+          "proposal_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Proposal Digest",
+            "type": "string"
+          },
+          "public_query": {
+            "maxLength": 1000,
+            "title": "Public Query",
+            "type": "string"
+          },
+          "session_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "answer_message_id",
+          "public_query",
+          "depth",
+          "command_id",
+          "proposal_digest"
+        ],
+        "title": "_ResearchAdmission",
+        "type": "object"
+      },
+      "_ResearchOrigin": {
+        "additionalProperties": false,
+        "description": "A settled reply and the public request the learner reviewed.\n\nOnly the reply is named. The question, branch and learning mode come from storage.",
+        "properties": {
+          "answer_message_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Answer Message Id",
+            "type": "integer"
+          },
+          "depth": {
+            "enum": [
+              "overview",
+              "methods"
+            ],
+            "title": "Depth",
+            "type": "string"
+          },
+          "goal": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Goal",
+            "type": "string"
+          },
+          "public_query": {
+            "maxLength": 1000,
+            "title": "Public Query",
+            "type": "string"
+          },
+          "session_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "answer_message_id",
+          "public_query",
+          "depth"
+        ],
+        "title": "_ResearchOrigin",
+        "type": "object"
+      },
+      "_ResearchStop": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "format": "uuid",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "command_id"
+        ],
+        "title": "_ResearchStop",
         "type": "object"
       },
       "_RoutineAction": {
@@ -80005,6 +80837,484 @@
           }
         },
         "summary": "Preview Proposal",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/research-connections": {
+      "get": {
+        "operationId": "list_research_api_study_reviews_research_connections_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchConnectionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Research",
+        "tags": [
+          "study-reviews"
+        ]
+      },
+      "post": {
+        "operationId": "admit_research_api_study_reviews_research_connections_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_ResearchAdmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchConnectionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admit Research",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/research-connections/commands/{command_id}": {
+      "get": {
+        "operationId": "recover_research_command_api_study_reviews_research_connections_commands__command_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Command Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchConnectionItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recover Research Command",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/research-connections/preview": {
+      "post": {
+        "description": "The exact proposal a learner would approve. Nothing is written, searched or inferred.",
+        "operationId": "preview_research_api_study_reviews_research_connections_preview_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_ResearchOrigin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchConnectionPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Research",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/research-connections/{work_id}": {
+      "get": {
+        "operationId": "research_detail_api_study_reviews_research_connections__work_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "work_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Work Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Revision",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchConnectionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Research Detail",
+        "tags": [
+          "study-reviews"
+        ]
+      }
+    },
+    "/api/study-reviews/research-connections/{work_id}/stop": {
+      "post": {
+        "operationId": "stop_research_api_study_reviews_research_connections__work_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "work_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Work Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "dt_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dt Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_ResearchStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchConnectionItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Research",
         "tags": [
           "study-reviews"
         ]

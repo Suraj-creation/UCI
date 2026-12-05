@@ -101,6 +101,8 @@ export function useStudyReviewAvailability(workspace: string, auth?: AuthStatusS
   const enabled = view.kind === 'ready' && view.data.enabled
   const canPrepare = view.kind === 'ready' && view.data.canPrepare
   const specialistEnabled = view.kind === 'ready' && view.data.specialistEnabled === true
-  return useMemo(() => scope && enabled ? { ...scope, canPrepare, ...(specialistEnabled ? { specialistEnabled } : {}) } : null,
-    [scope, enabled, canPrepare, specialistEnabled])
+  const researchEnabled = view.kind === 'ready' && view.data.researchEnabled === true
+  return useMemo(() => scope && enabled ? {
+    ...scope, canPrepare, ...(specialistEnabled ? { specialistEnabled } : {}), ...(researchEnabled ? { researchEnabled } : {}),
+  } : null, [scope, enabled, canPrepare, specialistEnabled, researchEnabled])
 }

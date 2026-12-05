@@ -13,6 +13,13 @@ import { useComposerResources } from "@/hooks/useComposerResources";
 import { useWorkspaceBinding } from "@/hooks/useWorkspaceBinding";
 import { useStudyReviewAvailability } from "@/features/study-review/useStudyReview";
 import type { ReviewLaunch } from "@/features/study-review/ChatStudyReview";
+import {
+  focusResearchQuestion,
+  planResearchReturn,
+  researchPair,
+  researchReturnAnchor,
+  lastResearchReply,
+} from "@/features/study-review/research";
 import { branchAtMessage, messageAtReadingPosition, savedMessageId } from "@/features/continue/model";
 import KeepPlaceButton from "@/features/continue/KeepPlaceButton";
 import { useSearchParams } from "next/navigation";
@@ -82,11 +89,12 @@ import {
   GeogebraTabProvider,
   useGeogebraTabOpener,
 } from "@/context/GeogebraTabContext";
-import { BookmarkPlus, ChevronRight, Download, FolderOpen, PanelRight } from "lucide-react";
+import { BookmarkPlus, BookOpenCheck, ChevronRight, Download, FolderOpen, PanelRight } from "lucide-react";
 import Link from "next/link";
 import {
   useChatStateAdapter,
   type MessageAttachment,
+  type MessageItem,
   type MessageRequestSnapshot,
 } from "@/features/chat/ChatStateAdapter";
 import { useAppShell } from "@/context/AppShellContext";
@@ -297,6 +305,7 @@ function subscribeRecoveryPrincipal(listener: () => void) {
 }
 
 const ChatStudyReview = dynamic(() => import("@/features/study-review/ChatStudyReview"), { ssr: false });
+const ChatResearchConnection = dynamic(() => import("@/features/study-review/ChatResearchConnection"), { ssr: false });
 const ContinueCard = dynamic(() => import("@/features/continue/ContinueCard"), { ssr: false });
 const LearningOfferPreview = dynamic(() => import("@/features/learning-offers/LearningOfferPreview"), { ssr: false });
 
@@ -947,8 +956,11 @@ function AccountChatWorkspace() {
   useEffect(() => {
     setAskHint("");
   }, [state.sessionId]);
+  // Following a research return link starts no model call: the hint stays off for that page visit only.
+  const researchReturn = useMemo(() => researchReturnAnchor(searchParams), [searchParams]);
+  const researchReturning = researchReturn !== null;
   useEffect(() => {
-    if (state.isStreaming || !hasMessages || !state.sessionId) return;
+    if (state.isStreaming || !hasMessages || !state.sessionId || researchReturning) return;
     let cancelled = false;
     void fetchSessionAskHint(state.sessionId).then((hint) => {
       if (!cancelled) setAskHint(hint);
@@ -956,7 +968,7 @@ function AccountChatWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [state.isStreaming, hasMessages, state.sessionId, state.messages.length]);
+  }, [state.isStreaming, hasMessages, state.sessionId, state.messages.length, researchReturning]);
   // Time-of-day greeting: seeded once on mount from the user's local clock so
   // the heading stays stable while they're on the page. State (not useMemo)
   // because the random pick would otherwise mismatch SSR ↔ client hydration.
@@ -1423,6 +1435,29 @@ function AccountChatWorkspace() {
       setReviewLaunch({ sessionId: reviewSession, workspace: reviewWorkspace, branchId: reviewBranchId, messageId });
     }
   }, [reviewBranchId, reviewScope, reviewSession, reviewWorkspace]);
+  const researchScope = reviewScope?.researchEnabled ? reviewScope : null;
+  const [researchLaunch, setResearchLaunch] = useState<
+    { sessionId: string; workspace: string; answerMessageId: number; question: { id: number; text: string } } | null
+  >(null);
+  const closeResearch = useCallback(() => setResearchLaunch(null), []);
+  // Not gated on quiet.active: Quiet and Interactive have their own entry beside the player.
+  const canStartResearch = !!researchScope?.canPrepare && !!reviewSession && !state.isStreaming;
+  const settledResearchReply = useCallback((message: MessageItem) =>
+    !!message.content.trim() && !["failed", "cancelled", "rejected"].includes(message.turnStatus ?? "") &&
+    !message.events?.some(event => event.type === "error" && event.stage === "turn_terminal"), []);
+  const researchReply = useMemo(
+    () => canStartResearch ? lastResearchReply(state.messages, visibleMessageIds, settledResearchReply) : undefined,
+    [canStartResearch, settledResearchReply, state.messages, visibleMessageIds],
+  );
+  if (researchLaunch && (researchLaunch.sessionId !== sessionIdParam || researchLaunch.workspace !== reviewWorkspace)) setResearchLaunch(null);
+  const openResearch = useCallback((answerMessageId: number) => {
+    const pair = reviewSession && researchScope?.canPrepare
+      ? researchPair(state.messages, visibleMessageIds, answerMessageId, settledResearchReply) : undefined;
+    if (reviewSession && pair?.question.id !== undefined) {
+      setResearchLaunch({ sessionId: reviewSession, workspace: reviewWorkspace, answerMessageId,
+        question: { id: pair.question.id, text: pair.question.content } });
+    }
+  }, [researchScope, reviewSession, reviewWorkspace, settledResearchReply, state.messages, visibleMessageIds]);
   const continueAnchor = savedMessageId(searchParams.get("message"));
   const messageAnchor = continueAnchor ?? savedMessageId(searchParams.get("study_message"));
   const anchorBranch = savedMessageId(searchParams.get("branch"));
@@ -1455,6 +1490,43 @@ function AccountChatWorkspace() {
     node.scrollIntoView?.({ block: "start" });
   }, [anchorKey, anchorBranch, messageAnchor, messagesContainerRef, restoreBranchView, sessionIdParam, sessionLoading,
     shouldAutoScrollRef, state.messages, transcriptReady, visibleMessageIds]);
+
+  // Strict research return: the approved answer leaf must restore (at most once, locally) and show the original
+  // question, or the return is unavailable. It never falls back to the question's own path, and it sends no
+  // request and touches no audio, microphone or Quiet state.
+  const researchQuestion = researchReturn?.question ?? null;
+  const researchBranch = researchReturn?.branch ?? null;
+  const researchKey = routeReadyKey && researchQuestion && researchBranch
+    ? `${routeReadyKey}:research:${researchQuestion}:${researchBranch}` : null;
+  const researchAttempt = useRef<{ key: string; restored: boolean; done: boolean } | null>(null);
+  const [researchPlace, setResearchPlace] = useState<{ key: string; state: "focused" | "unavailable" } | null>(null);
+  const [researchRestores, setResearchRestores] = useState(0);
+  useEffect(() => {
+    if (!researchKey || !sessionIdParam || !researchQuestion || !researchBranch) { researchAttempt.current = null; return; }
+    if (!transcriptReady || sessionLoading) return;
+    if (researchAttempt.current?.key !== researchKey) researchAttempt.current = { key: researchKey, restored: false, done: false };
+    const attempt = researchAttempt.current;
+    if (attempt.done) return;
+    const anchor = { question: researchQuestion, branch: researchBranch };
+    const plan = planResearchReturn(state.messages, visibleMessageIds, anchor, attempt.restored);
+    if (plan.kind === "restore" && restoreBranchView) {
+      attempt.restored = true;
+      restoreBranchView(sessionIdParam, plan.branches);
+      // Judge the restored view on the next render, even if the restore changed nothing.
+      setResearchRestores(count => count + 1);
+      return;
+    }
+    attempt.done = true;
+    if (plan.kind === "focus") {
+      shouldAutoScrollRef.current = false;
+      if (focusResearchQuestion(messagesContainerRef.current, researchQuestion)) {
+        setResearchPlace({ key: researchKey, state: "focused" });
+        return;
+      }
+    }
+    setResearchPlace({ key: researchKey, state: "unavailable" });
+  }, [researchKey, researchQuestion, researchBranch, sessionIdParam, transcriptReady, sessionLoading, state.messages,
+    visibleMessageIds, restoreBranchView, messagesContainerRef, shouldAutoScrollRef, researchRestores]);
 
   const keepConversationPlace = () => {
     const messageId = messageAtReadingPosition(messagesContainerRef.current);
@@ -2953,6 +3025,16 @@ function AccountChatWorkspace() {
               {anchorKey && unavailablePlace === anchorKey && (
                 <p role="status" className="mx-auto w-full max-w-[960px] px-6 py-2 text-sm text-muted-foreground">{t("continue.placeChanged")}</p>
               )}
+              {researchKey && researchPlace?.key === researchKey && researchPlace.state === "focused" && (
+                <p role="status" className="sr-only">{t("researchConnection.returned")}</p>
+              )}
+              {researchKey && researchPlace?.key === researchKey && researchPlace.state === "unavailable" && (
+                <div className="mx-auto flex w-full max-w-[960px] flex-wrap items-center gap-x-3 px-6 py-2 text-sm text-muted-foreground">
+                  <p role="status">{t("researchConnection.placeUnavailable")}</p>
+                  {sessionIdParam && <Link href={scopedUrl("/chat/" + encodeURIComponent(sessionIdParam), reviewWorkspace || undefined)}
+                    className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">{t("researchConnection.openConversation")}</Link>}
+                </div>
+              )}
               {quiet.active ? (
                 <QuietLessonPlayer
                   snapshot={quiet.snapshot}
@@ -2970,6 +3052,14 @@ function AccountChatWorkspace() {
                     tools: state.enabledTools, attachments: [], knowledge_bases: state.knowledgeBases,
                     persona: state.personaSelection, llm_selection: state.llmSelection, language: state.language }} />
               ) : null}
+              {quiet.active && researchReply !== undefined && (
+                <div className="mx-auto flex w-full max-w-[960px] shrink-0 justify-end px-6">
+                  <button type="button" data-research-action="audio" onClick={() => openResearch(researchReply.answer)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <BookOpenCheck size={17} aria-hidden />{t("researchConnection.replyAction")}
+                  </button>
+                </div>
+              )}
               {state.sessionUnavailable ? (
                 <div className="mx-auto w-full max-w-[960px] flex-1 px-6 py-10">
                   <p role="status" className="text-sm text-muted-foreground">{t("continue.chatUnavailable")}</p>
@@ -3059,6 +3149,7 @@ function AccountChatWorkspace() {
                         onCopyAssistantMessage={copyAssistantMessage}
                         onRegenerateMessage={handleRegenerateMessage}
                         onPrepareReview={canStartReview ? openStudyReview : undefined}
+                        onFindResearch={canStartResearch && !quiet.active ? openResearch : undefined}
                         allowSourceChanges={!quiet.active}
                         canResendLastTurn={state.lastTurnFailed && !quiet.active}
                         onResendLastTurn={quiet.active ? undefined : handleResendMessage}
@@ -3109,6 +3200,11 @@ function AccountChatWorkspace() {
                         scope={reviewScope} sessionId={reviewSession} canPrepare={reviewScope.canPrepare}
                         launch={reviewLaunch?.sessionId === reviewSession && reviewLaunch.workspace === reviewWorkspace ? reviewLaunch : null}
                         close={closeReview} />}
+                      {researchScope && reviewSession && <ChatResearchConnection key={'research:' + researchScope.principal + ':' + reviewWorkspace + ':' + reviewSession}
+                        scope={researchScope} sessionId={reviewSession}
+                        launch={researchLaunch?.sessionId === reviewSession && researchLaunch.workspace === reviewWorkspace
+                          ? { answerMessageId: researchLaunch.answerMessageId, question: researchLaunch.question } : null}
+                        close={closeResearch} />}
                       <div
                         ref={messagesEndRef}
                         className="h-px w-full shrink-0"

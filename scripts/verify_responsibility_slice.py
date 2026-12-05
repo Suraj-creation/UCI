@@ -94,6 +94,7 @@ BROWSER_KEYS = [
     "DEEPTUTOR_EVAL_OFFER_REVIEW_BROWSER_TIMEOUT_SECONDS",
     "DEEPTUTOR_EVAL_NATIVE_CHECK_BROWSER_TIMEOUT_SECONDS",
     "DEEPTUTOR_EVAL_HISTORY_SEARCH_BROWSER_TIMEOUT_SECONDS",
+    "DEEPTUTOR_EVAL_RESEARCH_CONNECTION_BROWSER_TIMEOUT_SECONDS",
 ]
 # Turn protocol from origin/work f23fa3e7e before this AVEN integration.
 TURN_HASHES = {
@@ -1235,6 +1236,58 @@ class U2Controls:
         self.record("reaped")
 
 
+def research_connection_evidence(report, audit_lines, projects, fixture, result):
+    """Accept the research audit's printed evidence only when every required case is present.
+
+    The audit prints one `RESEARCH_CONNECTION {json}` line per journey step. Counters are deltas
+    over the open and the return: any non-zero microphone, playback, speech or research request
+    rejects the run. The phone is Playwright's Pixel 7 emulation, never a device.
+    """
+    lines = [
+        values
+        for top in report["suites"]
+        for name, values in audit_lines(top, "RESEARCH_CONNECTION ")
+        if name in projects
+    ]
+    for values in lines:
+        print("Research connection evidence", json.dumps(values), flush=True)
+    modes = ("chat", "lesson", "quiet", "interactive")
+    returns = [values for values in lines if "mode" in values and "return" in values]
+    cases = {values["case"] for values in lines if "case" in values}
+    expected = fixture["research_connection"]["expected"]
+    ok = (
+        all(
+            any(
+                values["mode"] == mode
+                and values["viewport"] == "desktop"
+                and values["return"] == "focused"
+                and values["status"] == expected[mode]
+                for values in returns
+            )
+            for mode in modes
+        )
+        and all(
+            counter == 0 for values in returns for counter in values.get("counters", {}).values()
+        )
+        and all(values.get("counters") for values in returns)
+        and any(values.get("input") == "keyboard" for values in returns)
+        and any(values.get("viewport") == "phone_emulation" for values in returns)
+        and {"lost_post", "unavailable", "outsider", "signed_out"} <= cases
+        and all(
+            values.get("denied") is True
+            for values in lines
+            if values.get("case") in {"outsider", "signed_out"}
+        )
+    )
+    if not ok:
+        raise RuntimeError(f"Research connection evidence rejected. Inspect {result}")
+    print(
+        "Research connection evidence accepted: four modes, keyboard, phone emulation, "
+        "recovery and denial",
+        flush=True,
+    )
+
+
 def browser(
     python,
     env,
@@ -1257,6 +1310,7 @@ def browser(
     packaged_browser=False,
     native_check=False,
     canonical_review=False,
+    research_connection=False,
 ):
     browser_cache = None
     packaged = packaged_browser or (companion and not companion_dev)
@@ -1290,8 +1344,28 @@ def browser(
     reject_dotenv()
     if env.get("PW_CHROMIUM_PATH") and not os.path.isfile(env["PW_CHROMIUM_PATH"]):
         raise RuntimeError("PW_CHROMIUM_PATH is not an existing browser executable")
+    if research_connection:
+        # The research fixture runs the production container on the canonical review store.
+        # Every lesson flag is explicit, so Quiet and Interactive never depend on a default.
+        env = dict(
+            env,
+            **{
+                f"DEEPTUTOR_LESSON_{name}": "1"
+                for name in (
+                    "EXPLORATIONS",
+                    "READER",
+                    "GENERATION",
+                    "SELECTION_ACTIONS",
+                    "EXPLAINER",
+                    "QUIET",
+                    "INTERACTIVE",
+                )
+            },
+        )
     # Only the explicit opt-in phase starts the separate companion fixture mode.
     fixture_args = ["--mode", "companion"] if companion else []
+    if research_connection:
+        fixture_args.append("--research-connection")
     if study_review:
         fixture_args.append("--study-review")
     if learning_offers:
@@ -1303,7 +1377,9 @@ def browser(
     if history_search:
         fixture_args.append("--history-search")
     projects = (
-        ("history-search-desktop", "history-search-mobile")
+        ("research-connection-browser",)
+        if research_connection
+        else ("history-search-desktop", "history-search-mobile")
         if history_search
         else ("canonical-study-review-browser",)
         if canonical_review
@@ -1372,7 +1448,7 @@ def browser(
             dict(
                 responsibility_lifecycle=(
                     dict(mode="off", profile=None)
-                    if canonical_review
+                    if canonical_review or research_connection
                     else dict(mode="evaluation", profile="evaluation-v1")
                 ),
                 version_check_enabled=False,
@@ -1385,7 +1461,7 @@ def browser(
     )
     (settings / "auth.json").write_text(json.dumps({"enabled": True, "cookie_secure": False}))
     run([python, APP, "bootstrap", *bootstrap_args], env)
-    if canonical_review:
+    if canonical_review or research_connection:
         run(
             [
                 python,
@@ -1480,7 +1556,11 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
                 python, home, evidence, signal_pattern="effects-start-n6-*"
             )
             stack.callback(occurrence_preparer.close)
-        expected_marker = original if canonical_review else {**original, "initialization": "ready"}
+        expected_marker = (
+            original
+            if canonical_review or research_connection
+            else {**original, "initialization": "ready"}
+        )
         if json.loads(marker.read_text()) != expected_marker:
             raise RuntimeError("Owner changed the declared profile or failed to initialize")
         (evidence / "profile-ready.json").write_bytes(marker.read_bytes())
@@ -1502,7 +1582,7 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
             # already uses local fallbacks when the mock table is empty.
             offline_fonts = home / "offline-fonts.cjs"
             responses = {}
-            if packaged or study_review:
+            if packaged or study_review or research_connection:
                 responses = {
                     "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap": "@font-face { font-family: 'Geist'; src: local('Arial'); }",
                     "https://fonts.googleapis.com/css2?family=Lora:wght@400..700&display=swap": "@font-face { font-family: 'Lora'; src: local('Georgia'); }",
@@ -1677,13 +1757,15 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
             for child in suite.get("suites", []):
                 yield from audit_lines(child, prefix)
 
-        if companion and not study_review and not offer_review:
+        if companion and not study_review and not offer_review and not research_connection:
             # Per-project counters the audit prints (never hidden): reloads, projection 503s, console errors.
             for top in report["suites"]:
                 for name, values in audit_lines(top, "COMPANION_COUNTS "):
                     print("Companion counters", name, json.dumps(values), flush=True)
         required_journeys = (
-            1 if continuity or study_review or learning_offers or offer_review else 2
+            1
+            if continuity or study_review or learning_offers or offer_review or research_connection
+            else 2
         )
         if (
             playwright.returncode
@@ -1725,6 +1807,8 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
                 "failed on open and was restored",
                 flush=True,
             )
+        if research_connection:
+            research_connection_evidence(report, audit_lines, projects, fixture, result)
         if controls:
             controls.verify()
         if occurrence_preparer:
@@ -1824,6 +1908,11 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
         if learning_offers or offer_review or history_search:
             # These audits read stored records only: no model turn may start.
             expected_turns = 0
+        if research_connection:
+            # Four home sends, one edited question and one lesson Continue after the return.
+            # Reopening, results, the return link and the research stages start no conversation
+            # turn: their model leaf is the work port.
+            expected_turns = 6
         if offer_review:
             # The native-check audit accepts only the Practice suggestion.
             review_stages = [
@@ -1851,6 +1940,13 @@ Path(sys.argv[2]).write_text(json.dumps(asdict(receipt)), encoding="utf-8")
             )
         ):
             raise RuntimeError(f"Companion fixture summary rejected. Inspect {evidence}")
+        if research_connection and (
+            summary["research_searches"] != 4
+            or summary["research_patch_restored"] is not True
+            or sorted(summary["research_stages"])
+            != fixture["research_connection"]["expected_stages"]
+        ):
+            raise RuntimeError(f"Research connection fixture summary rejected. Inspect {evidence}")
 
 
 HANDOFF_PHASES = ("handoff-model", "handoff-storage", "handoff-http", "handoff-process")
@@ -2062,6 +2158,7 @@ def main():
             "offer-review-browser",
             "native-check-browser",
             "canonical-study-review-browser",
+            "research-connection-browser",
             "history-search-browser",
             "handoff-browser",
             "accounting-browser",
@@ -2105,7 +2202,9 @@ def main():
         p.error("--companion-dev applies to companion-browser and study-review-browser")
     if a.packaged_browser and a.phase not in packaged_phases:
         p.error("--packaged-browser applies to " + ", ".join(packaged_phases))
-    if a.packaged_runtime and not (a.packaged_browser or a.phase == "n8-handoff-browser"):
+    if a.packaged_runtime and not (
+        a.packaged_browser or a.phase in ("n8-handoff-browser", "research-connection-browser")
+    ):
         p.error("--packaged-runtime requires a packaged browser phase")
     python = qualified_interpreter(a.qualified_python)
     if a.phase.startswith("n8-") and os.name != "nt":
@@ -2149,6 +2248,7 @@ def main():
             "offer-review-browser",
             "native-check-browser",
             "canonical-study-review-browser",
+            "research-connection-browser",
             "history-search-browser",
             "handoff-browser",
             "accounting-browser",
@@ -2263,6 +2363,8 @@ def main():
                 native_check=True,
                 canonical_review=True,
             )
+        elif a.phase == "research-connection-browser":
+            browser(python, env, home, companion=True, research_connection=True)
         elif a.phase == "history-search-browser":
             browser(python, env, home, companion=True, history_search=True)
         else:

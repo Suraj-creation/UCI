@@ -22,6 +22,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from deeptutor.app import managed_brief, workspace_specialist
+from deeptutor.app import research_connection as research
 from deeptutor.app.learning_offers import learning_source_href, recorded_age_refused
 from deeptutor.app.study_review_checks import CheckOp, NativeUnavailable, PracticeCheckPort
 from deeptutor.services.responsibility.access import DEFINITE_DENIALS, AccessError
@@ -231,6 +232,7 @@ class _Pilot(_Strict):
     brief_enabled: bool = False
     brief_worker: _BriefWorker | None = None
     specialist_enabled: bool = False
+    research_enabled: bool = False
     members: Annotated[list[_Member], Field(max_length=100)]
 
     def active(self) -> bool:
@@ -335,6 +337,7 @@ class StudyReviewService:
         native_record: Callable[[str], object] | None = None,
         port: PracticeCheckPort | None = None,
         key_wait_seconds: float = 5.0,
+        research_client=None,
     ) -> None:
         self._profile_path = home / "data" / "system" / "aven" / "study-review-pilot.json"
         self._database_path = self._profile_path.with_name("study-reviews-v1.sqlite3")
@@ -344,6 +347,9 @@ class StudyReviewService:
         self.access = access
         self.store_provider = store_provider
         self.engine = engine
+        # Research needs the profile flag and an injected client. The container injects none
+        # in this slice, so production performs no research search or model call.
+        self.research_client = research_client
         self._clock = clock
         self._age_refused = age_refused
         self._native_record = native_record
@@ -524,6 +530,22 @@ class StudyReviewService:
             profile, enabled=profile.specialist_enabled, capability="supports_workspace_proposals"
         )
 
+    def research_ledger(self, profile: _Pilot):
+        if self.research_client is None:
+            raise PilotUnavailable()
+        return self._feature_ledger(
+            profile,
+            enabled=profile.research_enabled,
+            capability="supports_research_connections",
+        )
+
+    async def research_origin(self, workspace_id: str, session_id: str, answer_message_id: int):
+        from deeptutor.app.study_review_source import resolve_research_origin
+
+        return await resolve_research_origin(
+            self.store_provider.get(), workspace_id, session_id, answer_message_id
+        )
+
     async def specialist_source(self, workspace: str, filename: str) -> dict:
         from deeptutor.app.study_review_source import StudySourceUnavailable
 
@@ -662,6 +684,34 @@ class StudyReviewService:
             raise PilotUnavailable() from exc
         if not resolved or any(resolved.get(key) != value for key, value in selection.items()):
             raise PilotUnavailable()
+
+    @staticmethod
+    def research_model_identity(selection: dict[str, str]) -> dict[str, str]:
+        """The provider, model and normalized endpoint that a pinned selection resolves to now.
+
+        `host` is what the learner is shown; `endpoint` (scheme, host, port and path, never
+        credentials, query or fragment) is what is pinned, digested and rechecked.
+        """
+        from urllib.parse import urlsplit
+
+        from deeptutor.services.model_selection.runtime import resolve_llm_config_for_selection
+        from deeptutor.services.session.turns.model_selection import resolve_turn_model_selection
+
+        try:
+            resolved = resolve_turn_model_selection(selection)
+            if not resolved or any(resolved.get(key) != value for key, value in selection.items()):
+                raise PilotUnavailable()
+            config = resolve_llm_config_for_selection(resolved)
+            return {
+                "provider": str(config.provider_name or config.binding or ""),
+                "model": str(config.model or ""),
+                "host": urlsplit(config.base_url or "").hostname or "",
+                "endpoint": research.normalize_endpoint(config.base_url or ""),
+            }
+        except PilotUnavailable:
+            raise
+        except Exception as exc:
+            raise PilotUnavailable() from exc
 
     def notify(self) -> None:
         self._wake.set()
@@ -1594,6 +1644,8 @@ class StudyReviewService:
                     raise PilotUnavailable()
                 if not self.routine_ledger(profile).routine_authorizes(owner, workspace, source):
                     raise PilotUnavailable()
+            if source.get("work_kind") == research.RESEARCH_KIND:
+                self.research_ledger(profile)
             if specialist:
                 self.specialist_ledger(profile)
             elif not placement:
@@ -1607,10 +1659,12 @@ class StudyReviewService:
             raise ReviewSourceChanged()
         return source["messages"]
 
-    async def _complete(self, record, payload, instructions, output_type):
+    async def _complete(
+        self, record, payload, instructions, output_type, *, timeout=_PROVIDER_SECONDS
+    ):
         if "brief_placement" in record["source"]:
             return await managed_brief.run_stage(record, payload, self.ledger(), self)
-        async with asyncio.timeout(_PROVIDER_SECONDS):
+        async with asyncio.timeout(timeout):
             return await self.engine.complete_private_study_review(
                 record["model"],
                 json.dumps(payload, ensure_ascii=False),
@@ -1705,12 +1759,23 @@ class StudyReviewService:
         )
         return done
 
-    def _reserve(self, ledger, record, lease, trace: dict, phase: str, stage: str) -> bool:
+    def _reserve(
+        self,
+        ledger,
+        record,
+        lease,
+        trace: dict,
+        phase: str,
+        stage: str,
+        *,
+        duplicate_reason: str | None = None,
+    ) -> bool:
         """Checkpoint and reserve one dispatch. A refusal finishes the attempt and returns False.
 
         The refusal reason comes from the reservation transaction itself (`lost`, `duplicate`,
         `budget_exhausted`, OD-17): only `budget_exhausted` is a budget failure; a stale lease
-        or a duplicate reservation ends as a fence and never logs `budget_exhausted`.
+        or a duplicate reservation ends as a fence and never logs `budget_exhausted`. A caller
+        that names a `duplicate_reason` ends a duplicate as that failure instead of a fence.
         """
         trace["stage"] = stage
         if not ledger.checkpoint(*lease, phase=phase):
@@ -1735,6 +1800,8 @@ class StudyReviewService:
                 },
             )
             self._finish(ledger, lease, trace, state="failed", reason="budget_exhausted")
+        elif outcome == "duplicate" and duplicate_reason:
+            self._finish(ledger, lease, trace, state="failed", reason=duplicate_reason)
         else:
             self._finish(ledger, lease, trace, state="blocked", reason="run_fenced")
         return False
@@ -1746,6 +1813,8 @@ class StudyReviewService:
         trace = {"stage": None, "reserved": 0, "settled": 0, "started": time.monotonic()}
         known_ended = True
         try:
+            if record["source"].get("work_kind") == research.RESEARCH_KIND:
+                return await self._research_body(record, ledger)
             if record["source"].get("work_kind") == workspace_specialist.WORK_KIND:
                 with self._current(record):
                     messages = await self._pinned_source(record)
@@ -1909,6 +1978,238 @@ class StudyReviewService:
                 reason="provider_unavailable",
                 retry=True,
             )
+
+    def _research_identity(self, record: dict) -> None:
+        """The pinned model must still resolve to the provider, model and host the learner saw."""
+        if self.research_model_identity(record["model"]) != record["source"]["model_identity"]:
+            raise PilotUnavailable()
+
+    async def _research_body(self, record: dict, ledger) -> None:
+        """One research connection: one arXiv search, a draft, a verification, then publish.
+
+        Access, the pinned source and the model identity are rechecked before the search, before
+        each model dispatch and before the result is written. A paid stage is reserved once per
+        revision, so a stage whose outcome was lost is never sent again. The conversation text
+        and title are never read into any outbound call: only the pinned query, goal and depth
+        and the captured public evidence leave the application.
+        """
+        from deeptutor.app.study_review_source import StudySourceUnavailable
+
+        lease = (record["id"], record["revision"], record["lease_id"])
+        trace = {"stage": None, "reserved": 0, "settled": 0, "started": time.monotonic()}
+        pin = record["source"]
+        deadline = record["created_at"] + research.DEADLINE_SECONDS
+        known_ended = True
+
+        def left() -> float:
+            remaining = deadline - self._clock()
+            if remaining <= 0:
+                raise research.ResearchDeadline()
+            return remaining
+
+        async def publish(evidence, claims, reason, *, draft=None, verification=None) -> None:
+            left()
+            with self._current(record):
+                await self._pinned_source(record)
+            left()  # the read above is the last await: a deadline passed during it ends the attempt
+            usage = {
+                "draft": draft or {},
+                "verification": verification or {},
+                "reserved_output_tokens": _STAGE_TOKENS
+                * len(ledger.research_stages(record["id"], record["revision"])),
+            }
+            result = research.build_result(record, evidence, claims, reason, usage)
+            with self._current(record):
+                self._research_identity(record)
+                left()
+                self._finish(
+                    ledger,
+                    lease,
+                    trace,
+                    state=result["status"],
+                    reason=result["reason"],
+                    result=result,
+                )
+
+        try:
+            left()
+            with self._current(record):
+                await self._pinned_source(record)
+                self._research_identity(record)
+            checkpoint = record["draft"]
+            if checkpoint is None:
+                if "draft" in ledger.research_stages(record["id"], record["revision"]):
+                    # An earlier lease sent the draft and its answer was lost. Do not search
+                    # again and do not resend it.
+                    self._finish(
+                        ledger, lease, trace, state="failed", reason="dispatch_outcome_unknown"
+                    )
+                    return
+                with self._current(record):
+                    if not ledger.checkpoint(*lease, phase="reading"):
+                        self._finish(ledger, lease, trace, state="blocked", reason="run_fenced")
+                        return
+                try:
+                    records = await research.search_once(
+                        self.research_client,
+                        pin["request"]["public_query"],
+                        timeout=min(research.SEARCH_SECONDS, left()),
+                    )
+                except research.ResearchError:
+                    left()
+                    await publish([], [], "source_unavailable")
+                    return
+                evidence = research.capture_evidence(records, fetched_at=self._clock())
+                if not evidence:
+                    await publish([], [], "no_evidence")
+                    return
+                left()
+                with self._current(record):
+                    await self._pinned_source(record)
+                with self._current(record):
+                    self._research_identity(record)
+                    if not self._reserve(
+                        ledger,
+                        record,
+                        lease,
+                        trace,
+                        "drafting",
+                        "draft",
+                        duplicate_reason="dispatch_outcome_unknown",
+                    ):
+                        return
+                    known_ended = False
+                    receipt = await self._complete(
+                        record,
+                        research.draft_payload(pin, evidence),
+                        research.DRAFT_INSTRUCTIONS,
+                        research.ResearchDraft,
+                        timeout=min(_PROVIDER_SECONDS, left()),
+                    )
+                    known_ended = True
+                    self._settle(ledger, lease, trace, "draft", receipt)
+                self._require_finished(receipt)
+                drafted = research.ResearchDraft.model_validate_json(receipt.content)
+                candidate, dropped = research.validate_claims(drafted, evidence)
+                draft_usage = receipt.usage
+                left()
+                if not candidate:
+                    await publish(evidence, [], "insufficient_support", draft=draft_usage)
+                    return
+                if not ledger.checkpoint(
+                    *lease,
+                    phase="verifying",
+                    draft={
+                        "evidence": evidence,
+                        "candidate": candidate,
+                        "dropped": dropped,
+                        "draft_usage": draft_usage,
+                    },
+                ):
+                    self._finish(ledger, lease, trace, state="blocked", reason="run_fenced")
+                    return
+            else:
+                evidence = checkpoint["evidence"]
+                candidate = checkpoint["candidate"]
+                dropped = checkpoint["dropped"]
+                draft_usage = checkpoint["draft_usage"]
+
+            if "verification" in ledger.research_stages(record["id"], record["revision"]):
+                self._finish(
+                    ledger, lease, trace, state="failed", reason="dispatch_outcome_unknown"
+                )
+                return
+            left()
+            with self._current(record):
+                await self._pinned_source(record)
+            with self._current(record):
+                self._research_identity(record)
+                if not self._reserve(
+                    ledger,
+                    record,
+                    lease,
+                    trace,
+                    "verifying",
+                    "verification",
+                    duplicate_reason="dispatch_outcome_unknown",
+                ):
+                    return
+                known_ended = False
+                receipt = await self._complete(
+                    record,
+                    research.verify_payload(pin, evidence, candidate),
+                    research.VERIFY_INSTRUCTIONS,
+                    research.ResearchVerdicts,
+                    timeout=min(_PROVIDER_SECONDS, left()),
+                )
+                known_ended = True
+                self._settle(ledger, lease, trace, "verification", receipt)
+            self._require_finished(receipt)
+            verdicts = research.check_verdicts(
+                research.ResearchVerdicts.model_validate_json(receipt.content), candidate
+            )
+            _, reason, claims = research.decide(candidate, dropped, verdicts)
+            await publish(evidence, claims, reason, draft=draft_usage, verification=receipt.usage)
+        except Exception as error:
+            if isinstance(error, research.ResearchDeadline) or self._clock() >= deadline:
+                self._finish(
+                    ledger,
+                    lease,
+                    trace,
+                    known_ended=known_ended,
+                    state="failed",
+                    reason="deadline_expired",
+                )
+            elif isinstance(
+                error,
+                (
+                    AccessError,
+                    PermissionError,
+                    PilotUnavailable,
+                    StudySourceUnavailable,
+                    ReviewSourceChanged,
+                ),
+            ):
+                withdrawn = isinstance(error, ReviewSourceChanged) or (
+                    isinstance(error, StudySourceUnavailable) and error.code == "withdrawn"
+                )
+                self._finish(
+                    ledger,
+                    lease,
+                    trace,
+                    known_ended=known_ended,
+                    withdrawn=withdrawn,
+                    state="blocked",
+                    reason="access_changed",
+                )
+            elif isinstance(
+                error, (research.ResearchOutputInvalid, ReviewOutputInvalid, ValidationError)
+            ):
+                # The stage cannot be resent, so a bad answer is final.
+                self._finish(
+                    ledger,
+                    lease,
+                    trace,
+                    known_ended=known_ended,
+                    state="failed",
+                    reason="verification_failed",
+                )
+            elif not known_ended:
+                # The dispatch may have reached the provider. Its reservation stays held.
+                self._finish(
+                    ledger,
+                    lease,
+                    trace,
+                    known_ended=False,
+                    state="failed",
+                    reason="dispatch_outcome_unknown",
+                )
+            else:
+                # Nothing paid is outstanding: a later attempt reads again, and the per-revision
+                # reservation check stops it from resending a stage that was already sent.
+                self._finish(
+                    ledger, lease, trace, state="failed", reason="provider_unavailable", retry=True
+                )
 
     @staticmethod
     def _settle(ledger, lease, trace: dict, stage: str, receipt) -> None:

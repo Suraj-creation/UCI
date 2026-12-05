@@ -24,6 +24,7 @@ from pydantic import (
 from deeptutor.api.routers.auth import require_admin, require_auth
 from deeptutor.api.routers.responsibilities import _capture, _container
 from deeptutor.app import managed_brief, workspace_specialist
+from deeptutor.app import research_connection as research
 from deeptutor.app.learning_offer_signals import OfferSourceUnavailable
 from deeptutor.app.learning_offers import LearningOffersUnavailable, learning_source_href
 from deeptutor.app.study_review import (
@@ -43,6 +44,7 @@ from deeptutor.services.responsibility.config import ProfileError
 from deeptutor.services.responsibility.owner import OwnerError
 from deeptutor.services.responsibility.study_review_checks import Window
 from deeptutor.services.responsibility.study_review_errors import (
+    StudyReviewCapacity,
     StudyReviewConflict,
     StudyReviewNotFound,
     StudyReviewUnavailable,
@@ -82,6 +84,42 @@ class _Selection(_Request):
         if len(set(values)) != len(values):
             raise ValueError("Select each message once.")
         return values
+
+
+class _ResearchOrigin(_Request):
+    """A settled reply and the public request the learner reviewed.
+
+    Only the reply is named. The question, branch and learning mode come from storage.
+    """
+
+    session_id: _SessionId
+    answer_message_id: _MessageId
+    public_query: Annotated[str, StringConstraints(max_length=1000)]
+    goal: Annotated[str, StringConstraints(max_length=2000)] = ""
+    depth: Literal["overview", "methods"]
+
+    @field_validator("public_query")
+    @classmethod
+    def normalized_query(cls, value):
+        return research.normalize_query(value)
+
+    @field_validator("goal")
+    @classmethod
+    def normalized_goal(cls, value):
+        return research.normalize_goal(value)
+
+    def request(self) -> dict:
+        return {"public_query": self.public_query, "goal": self.goal, "depth": self.depth}
+
+
+class _ResearchAdmission(_ResearchOrigin):
+    command_id: UUID
+    proposal_digest: _SourceDigest
+
+
+class _ResearchStop(_Request):
+    revision: Annotated[int, Field(strict=True, ge=1, le=_MAX_SQLITE_INTEGER)]
+    command_id: UUID
 
 
 class _Admission(_Selection):
@@ -392,6 +430,13 @@ def _ledger(service):
         raise ProfileError("store_incompatible") from exc
 
 
+@contextmanager
+def _research(request: Request, payload, *, write=False):
+    """`_actor` plus the research gate: the flag, an injected client and a capable store."""
+    with _actor(request, payload, write=write) as (service, proof, profile, member):
+        yield service, proof, profile, member, service.research_ledger(profile)
+
+
 async def _selected(service, workspace: str, selection: _Selection) -> dict:
     try:
         return await service.source(
@@ -412,6 +457,37 @@ def _offer_changed() -> HTTPException:
             "message": "This suggestion changed. Open the current suggestion.",
         },
         headers=_CACHE_HEADERS,
+    )
+
+
+def _proposal_changed() -> HTTPException:
+    return HTTPException(
+        409,
+        {
+            "code": "proposal_changed",
+            "message": "This research request changed. Review it again.",
+        },
+        headers=_CACHE_HEADERS,
+    )
+
+
+def _research_capacity_reached() -> HTTPException:
+    return HTTPException(
+        409,
+        {
+            "code": "capacity_reached",
+            "message": (
+                "You already have 3 research connections in progress. "
+                "Stop one or wait for one to finish, then try again."
+            ),
+        },
+        headers=_CACHE_HEADERS,
+    )
+
+
+def _origin_changed() -> HTTPException:
+    return HTTPException(
+        409, {"code": "source_changed", "message": _SOURCE_CHANGED}, headers=_CACHE_HEADERS
     )
 
 
@@ -542,6 +618,12 @@ async def availability(request: Request, payload=Depends(require_auth)):
                 and getattr(ledger, "supports_workspace_proposals", False) is True
             ):
                 status["specialist_enabled"] = True
+            if proof.workspace_id is not None:
+                try:
+                    service.research_ledger(profile)
+                    status["research_enabled"] = True
+                except (PilotUnavailable, ProfileError, OwnerError, StudyReviewUnavailable):
+                    pass  # absent means unavailable; the rest of the status is unaffected
             return status
     except HTTPException:
         return {"enabled": False, "can_prepare": False, "reason": "not_member"}
@@ -953,6 +1035,44 @@ def _review_unavailable() -> HTTPException:
     )
 
 
+def _require_research_retention(ledger, proof, work_id, revision, *, receipt=False):
+    retention = ledger.retention(
+        proof.principal_id, proof.workspace_id, work_id, revision, kind="research"
+    )
+    if retention is None:
+        if receipt:
+            raise _receipt_missing()
+        raise StudyReviewNotFound()
+    if retention.state != "live":
+        if receipt:
+            raise HTTPException(
+                410,
+                {
+                    "code": "receipt_expired",
+                    "message": "The request was saved, but its research connection has expired.",
+                },
+                headers=_CACHE_HEADERS,
+            )
+        raise StudyReviewNotFound()
+
+
+async def _research_projection(
+    service, ledger, proof, record, *, detail=False, receipt=False, stopped=False
+):
+    try:
+        current = await service.projection_source(record)
+    except StudySourceUnavailable:
+        if not stopped:
+            raise
+        current = None  # A committed stop remains readable when its source is unavailable.
+    with service.actor(proof) as (profile, _):
+        service.research_ledger(profile)
+        _require_research_retention(
+            ledger, proof, record["id"], record["revision"], receipt=receipt
+        )
+        return research.project(record, current, detail=detail)
+
+
 _CHECK_RECEIPTS = ("guided:", "notice:", "check_open:", "check_open_uncounted:")
 
 
@@ -985,6 +1105,198 @@ async def recover_command(request: Request, command_id: UUID, payload=Depends(re
         if source_failure is not None:
             raise source_failure
         return item
+
+
+@router.post(
+    "/research-connections/preview",
+    response_model=research.ResearchConnectionPreview,
+    dependencies=[Depends(_private)],
+)
+async def preview_research(
+    request: Request, selection: _ResearchOrigin, payload=Depends(require_auth)
+):
+    """The exact proposal a learner would approve. Nothing is written, searched or inferred."""
+    with _research(request, payload) as (service, proof, _, _, _):
+        origin = await service.research_origin(
+            proof.workspace_id, selection.session_id, selection.answer_message_id
+        )
+        with service.actor(proof) as (profile, member):
+            service.research_ledger(profile)
+            return research.proposal(
+                proof.workspace_id,
+                origin,
+                selection.request(),
+                selection=member.selection(),
+                model_identity=service.research_model_identity(member.selection()),
+                profile_days=profile.retention_days,
+            )
+
+
+@router.post(
+    "/research-connections",
+    status_code=201,
+    response_model=research.ResearchConnectionDetail,
+    dependencies=[Depends(_private)],
+)
+async def admit_research(
+    request: Request, admission: _ResearchAdmission, payload=Depends(require_auth)
+):
+    with _research(request, payload, write=True) as (service, proof, profile, member, ledger):
+        owner, workspace = proof.principal_id, proof.workspace_id
+        command_id = str(admission.command_id)
+        requested = admission.request()
+        receipt = ledger.receipt(owner, workspace, command_id, kind="research")
+        if receipt:
+            # Recover the original admission before reading any source: a later edit of the
+            # conversation cannot break a retry of the command that already committed.
+            record = ledger.get(
+                owner, workspace, receipt["id"], receipt["revision"], kind="research"
+            )
+            if not record:
+                _require_research_retention(
+                    ledger, proof, receipt["id"], receipt["revision"], receipt=True
+                )
+                raise _receipt_missing()
+            pinned = record["source"]
+            if (
+                receipt["action"] != "research:admit"
+                or admission.session_id != pinned["session_id"]
+                or admission.answer_message_id != pinned["message_ids"][1]
+                or requested != pinned["request"]
+                or admission.proposal_digest != pinned["proposal_digest"]
+            ):
+                raise StudyReviewConflict()
+            return await _research_projection(
+                service, ledger, proof, record, detail=True, receipt=True
+            )
+        try:
+            origin = await service.research_origin(
+                workspace, admission.session_id, admission.answer_message_id
+            )
+        except StudySourceUnavailable as exc:
+            raise _origin_changed() from exc
+        identity = service.research_model_identity(member.selection())
+        proposal = research.proposal(
+            workspace,
+            origin,
+            requested,
+            selection=member.selection(),
+            model_identity=identity,
+            profile_days=profile.retention_days,
+        )
+        if proposal["proposal_digest"] != admission.proposal_digest:
+            raise _proposal_changed()
+        with service.actor(proof, write=True) as (current, current_member):
+            if current_member.selection() != member.selection():
+                raise StudyReviewConflict()
+            if research.retention_days(current.retention_days) != research.retention_days(
+                profile.retention_days
+            ):
+                raise _proposal_changed()
+            service.research_ledger(current)
+            service.assert_model(current_member.selection())
+            try:
+                record = ledger.admit_research(
+                    owner,
+                    workspace,
+                    command_id,
+                    research.research_pin(origin, requested, identity, proposal["proposal_digest"]),
+                    current_member.selection(),
+                    retention_seconds=research.retention_days(current.retention_days) * 86400,
+                )
+            except StudyReviewCapacity as exc:
+                raise _research_capacity_reached() from exc
+        service.notify()
+        return research.project(record, origin, detail=True)
+
+
+@router.get(
+    "/research-connections",
+    response_model=research.ResearchConnectionList,
+    dependencies=[Depends(_private)],
+)
+async def list_research(
+    request: Request, session_id: _SessionId | None = None, payload=Depends(require_auth)
+):
+    with _research(request, payload) as (service, proof, _, _, ledger):
+        items = []
+        for record in ledger.list(
+            proof.principal_id, proof.workspace_id, session_id=session_id, kind="research"
+        ):
+            try:
+                current = await service.projection_source(record)
+            except StudySourceUnavailable:
+                continue
+            items.append(research.project(record, current))
+        with service.actor(proof) as (profile, _):
+            service.research_ledger(profile)
+            live = ledger.live_revisions(
+                proof.principal_id,
+                proof.workspace_id,
+                ((item["id"], item["revision"]) for item in items),
+            )
+            return {"items": [item for item in items if (item["id"], item["revision"]) in live]}
+
+
+@router.get(
+    "/research-connections/commands/{command_id}",
+    response_model=research.ResearchConnectionItem,
+    dependencies=[Depends(_private)],
+)
+async def recover_research_command(
+    request: Request, command_id: UUID, payload=Depends(require_auth)
+):
+    with _research(request, payload) as (service, proof, _, _, ledger):
+        owner, workspace = proof.principal_id, proof.workspace_id
+        receipt = ledger.receipt(owner, workspace, str(command_id), kind="research")
+        if not receipt:
+            raise _receipt_missing()
+        target = receipt["id"], receipt["revision"]
+        record = ledger.get(owner, workspace, *target, kind="research")
+        if not record:
+            _require_research_retention(ledger, proof, *target, receipt=True)
+            raise _receipt_missing()
+        return await _research_projection(service, ledger, proof, record, receipt=True)
+
+
+@router.get(
+    "/research-connections/{work_id}",
+    response_model=research.ResearchConnectionDetail,
+    dependencies=[Depends(_private)],
+)
+async def research_detail(
+    request: Request,
+    work_id: UUID,
+    revision: Annotated[int, Query(ge=1, le=_MAX_SQLITE_INTEGER)],
+    payload=Depends(require_auth),
+):
+    with _research(request, payload) as (service, proof, _, _, ledger):
+        target = (proof.principal_id, proof.workspace_id, str(work_id), revision)
+        record = ledger.get(*target, kind="research")
+        if record is None:
+            raise StudyReviewNotFound()
+        return await _research_projection(service, ledger, proof, record, detail=True)
+
+
+@router.post(
+    "/research-connections/{work_id}/stop",
+    response_model=research.ResearchConnectionItem,
+    dependencies=[Depends(_private)],
+)
+async def stop_research(
+    request: Request, work_id: UUID, body: _ResearchStop, payload=Depends(require_auth)
+):
+    with _research(request, payload, write=True) as (service, proof, _, _, ledger):
+        record = ledger.stop_research(
+            proof.principal_id,
+            proof.workspace_id,
+            str(work_id),
+            body.revision,
+            str(body.command_id),
+        )
+        return await _research_projection(
+            service, ledger, proof, record, receipt=True, stopped=True
+        )
 
 
 def _source_busy(service, proof) -> HTTPException:

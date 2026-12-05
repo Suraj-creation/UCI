@@ -1960,6 +1960,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   onCopyAssistantMessage,
   onRegenerateMessage,
   onPrepareReview,
+  onFindResearch,
   canResendLastTurn = false,
   onResendLastTurn,
   onConfirmOutline,
@@ -1996,6 +1997,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   onCopyAssistantMessage: CopyHandler;
   onRegenerateMessage: () => void;
   onPrepareReview?: (messageId: number) => void;
+  /** Offered on a settled, persisted reply that answers a learner question (not a lesson Continue stretch). */
+  onFindResearch?: (messageId: number) => void;
   allowSourceChanges?: boolean;
   /** True when the last turn failed (not cancelled) and streaming has
    *  stopped. Drives the Resend affordance on the trailing assistant. */
@@ -2521,6 +2524,14 @@ export const ChatMessageList = memo(function ChatMessageList({
                         <button type="button" onClick={() => onPrepareReview(msg.id!)}
                           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                           {t("studyReview.replyPicker")}
+                        </button>
+                    )}
+                    {onFindResearch && showActions && !terminalError && !stopped && typeof msg.id === "number" &&
+                      Number.isSafeInteger(msg.id) && msg.id > 0 && pairedUserMessage && !pairedUserMessage.lessonContinue &&
+                      typeof pairedUserMessage.id === "number" && pairedUserMessage.id > 0 && (
+                        <button type="button" data-research-action="reply" onClick={() => onFindResearch(msg.id!)}
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          {t("researchConnection.replyAction")}
                         </button>
                     )}
                     {showResend && (
