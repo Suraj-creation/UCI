@@ -39,7 +39,7 @@ it("parks the first drawer before opening it, focuses Close, and keeps its heade
   act(() => vi.advanceTimersToNextFrame());
   expect(drawer).toHaveAttribute("aria-hidden", "false");
 
-  const close = screen.getByRole("button", { name: "Close", exact: true });
+  const close = screen.getByRole("button", { name: "Close" });
   expect(close).toHaveFocus();
   fireEvent.keyDown(close, { key: "Escape" });
   expect(onClose).toHaveBeenCalledOnce();
