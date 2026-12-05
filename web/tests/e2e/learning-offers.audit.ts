@@ -138,8 +138,8 @@ test('scoped study suggestions hand off to real learning records and follow the 
     const settings = page.getByRole('button', { name: 'Offer settings', exact: true })
     await settings.click()
     await page.getByRole('button', { name: 'Turn on suggestions', exact: true }).click()
-    await expect.poll(async () => titles(await snapshot(page.request))).toEqual([mastery[0].title, practice[0].title])
     await expect(settings).toHaveAttribute('aria-expanded', 'false')
+    await expect.poll(async () => titles(await snapshot(page.request))).toEqual([mastery[0].title, practice[0].title])
     const projection = await snapshot(page.request)
     firstMastery = projection.items[0]
     firstPractice = projection.items[1]
@@ -265,6 +265,7 @@ test('scoped study suggestions hand off to real learning records and follow the 
       await page.getByRole('button', { name: 'Offer settings', exact: true }).click()
       await page.getByRole('combobox', { name: /daily.*(?:cap|limit)|suggestions per day/i }).selectOption('3')
       await page.getByRole('button', { name: 'Save preferences', exact: true }).click()
+      await expect(page.getByRole('button', { name: 'Offer settings', exact: true })).toHaveAttribute('aria-expanded', 'false')
       await expect.poll(async () => titles(await snapshot(page.request))).toEqual([mastery[1].title])
       const extra = (await snapshot(page.request)).items[0]
       await disclosure(card(page, extra.id), 'Manage suggestion').click()

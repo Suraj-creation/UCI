@@ -160,6 +160,7 @@ test('prepare exact private reviews from both native study suggestion sources', 
       await expect(phone.locator('html')).not.toHaveClass(/\btheme-glass\b/)
       await phone.getByRole('button', { name: 'Offer settings', exact: true }).tap()
       await phone.getByRole('button', { name: 'Turn on suggestions', exact: true }).tap()
+      await expect(phone.getByRole('button', { name: 'Offer settings', exact: true })).toHaveAttribute('aria-expanded', 'false')
       await expect.poll(async () => (await offerProjection(phone.request)).items.map(item => item.kind)).toEqual(kinds)
       for (const offer of (await offerProjection(phone.request)).items) {
         expect(offer).toMatchObject({ title: native[offer.kind].label, status: 'available' })
