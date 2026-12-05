@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import logging
 import os
 from pathlib import Path
+import sys
 import tempfile
 import threading
 import time
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, Iterator, TypeVar
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +87,29 @@ def read_text(path: Path, *, max_retries: int = 5) -> str:
     )
 
 
+@contextmanager
+def exclusive_file_lock(path: Path) -> Iterator[None]:
+    """Hold an OS lock on a stable sidecar while its data file can be replaced."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as handle:
+        handle.seek(0)
+        if sys.platform == "win32":
+            import msvcrt
+
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if sys.platform == "win32":
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
     """Write *payload* as UTF-8 JSON without exposing a partial target file."""
     path = Path(path)
@@ -130,4 +155,4 @@ def atomic_write_text(path: Path, text: str) -> None:
             temporary_path.unlink(missing_ok=True)
 
 
-__all__ = ["atomic_write_json", "atomic_write_text", "read_text"]
+__all__ = ["atomic_write_json", "atomic_write_text", "exclusive_file_lock", "read_text"]

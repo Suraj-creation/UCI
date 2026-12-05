@@ -514,7 +514,7 @@ The local reader suite passed 131 tests. The focused source-binding run passed 1
 
 The production chat routes measured 1,010 KB against the 1,020 KB budget. The rebuilt browser showed both evidence cards in the live Chat without changing its bookmark. Step by step, Quiet and Interactive each completed a typed teaching turn with a verified page and a visible receipt. This verifies the reader action in each mode. The live check did not use a microphone.
 
-A separate Quiet playback check completed its narration at 8.465 s after Resume and started the speech request at 8.500 s. While the request was pending, a fresh capability check took 2.029 s, past the two-second deadline. The app stopped the speech request and displayed its Retry message. The browser never started audio. Quiet's visible book evidence passed in the typed turn, and live playback remains open.
+A separate Quiet playback check completed its narration at 8.465 s after Resume and started the speech request at 8.500 s. While the request was pending, a fresh capability check took 2.029 s, past the two-second deadline. The app stopped the speech request and displayed its Retry message. The browser never started audio. Quiet's visible book evidence passed in the typed turn. Playback was still unverified at that stage.
 
 ### Quiet playback validation, 2026-12-05
 
@@ -522,4 +522,12 @@ The subsequent live test used installed Chrome and the authored Quiet session. E
 
 The previous Base64 validator exhausted Chrome's regex stack on a generated 20 MiB WAV. The bounded validator accepted all 20,971,520 bytes and rejected malformed Base64. A separate verified one-second WAV started in Chrome through the normal speech playback module, advanced to 1.000 s, and reported natural end and whole coverage. The browser was muted. The focused narration, playback, failure, and policy suites passed 49 tests in each checkout.
 
-The saved live probe recorded response timing and presence flags, which leave the precise cause of that attempt's `audio_invalid` unconfirmed. Automatic approval review blocked the follow-up diagnostic before launch because the narration payload and configured external voice destination lacked authorization. The browser checks above used locally generated WAV only.
+The saved live probe recorded response timing and presence flags, which leave the precise cause of that attempt's `audio_invalid` unconfirmed. Automatic approval review blocked the proposed follow-up before launch because the narration payload and configured external voice destination lacked authorization at that stage. The offline browser checks used locally generated WAV.
+
+### Authorized Memory playback
+
+The user authorized one speech request for the generated Memory lesson. In the rebuilt live app, a fresh Quiet chat used only `memory_textbook.pdf`. The probe verified the file, selected lesson unit, and completed narration against that conversation before forwarding the one speech POST.
+
+The POST returned HTTP 200 in 40.410 s with a 4,137,644-byte WAV. The receipt revisions, prepared script proof, audio MIME type, and audio digest matched. Installed Chrome played the verified WAV to its natural end at 86.200 s. The player showed Completed and the checkpoint held one whole-playback proof. Chrome was muted and the probe recorded zero microphone requests. Every policy check returned HTTP 200, with a maximum of 206 ms during speech preparation and playback.
+
+An offline check using the live response length and padding reproduced the old regex stack failure at 5,516,860 Base64 characters. The live result and size-only check are recorded in the primary checkout's `.tmp/dec05-memory-live-playback.json` and `.tmp/dec05-memory-offline-size-check.json`. Both retain metadata only.

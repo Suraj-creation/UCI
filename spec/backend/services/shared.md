@@ -126,6 +126,7 @@ The following selectors identify implementation owners. Signatures retain source
 - `read_text(path: Path, *, max_retries: int=5) -> str` — [deeptutor/services/file_io.py:read_text]. Read a UTF-8 file written by the atomic helpers below.
 - `atomic_write_json(path: Path, payload: dict[str, Any]) -> None` — [deeptutor/services/file_io.py:atomic_write_json]. Write *payload* as UTF-8 JSON without exposing a partial target file.
 - `atomic_write_text(path: Path, text: str) -> None` — [deeptutor/services/file_io.py:atomic_write_text]. Write UTF-8 text with a same-directory atomic replacement.
+- `exclusive_file_lock(path: Path)` holds a Windows byte-range lock or a Unix advisory lock on the supplied sidecar file for the context's lifetime. This keeps the lock on a stable file while callers replace their data file. [deeptutor/services/file_io.py:exclusive_file_lock]
 - `GenerationProviderError` (RuntimeError) — [deeptutor/services/generation_http.py:GenerationProviderError]. Raised when an image/video provider request fails or is misconfigured.
 - `decode_base64_media(payload: str, action: str) -> bytes` — [deeptutor/services/generation_http.py:decode_base64_media]. Decode an inline provider result and reject malformed/empty media.
 - `build_auth_headers(auth_style: str, api_key: str) -> dict[str, str]` — [deeptutor/services/generation_http.py:build_auth_headers]. Map an ``auth_style`` + key onto request headers.

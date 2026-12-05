@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+import subprocess
+import sys
 import threading
 import time
 from typing import Any
@@ -220,6 +222,14 @@ def test_store_file_name_is_sanitised(home) -> None:
     assert store.path("unified_123-abc").name == "unified_123-abc.jsonl"
 
 
+def test_reading_an_untouched_session_creates_no_files(tmp_path: Path) -> None:
+    root = tmp_path / "receipts"
+    store = ReceiptStore(root)
+    assert not store.exists("untouched")
+    assert store.rows("untouched") == []
+    assert not root.exists()
+
+
 def test_concurrent_writes_are_all_kept(home) -> None:
     store = ReceiptStore()
     errors: list[BaseException] = []
@@ -238,6 +248,79 @@ def test_concurrent_writes_are_all_kept(home) -> None:
         thread.join()
     assert errors == []
     assert len(store.rows("s1")) == 40
+
+
+def test_path_aliases_share_the_receipt_mutex(tmp_path: Path) -> None:
+    if sys.platform == "win32":
+        alias_root = Path("\\\\?\\" + str(tmp_path.resolve()))
+    else:
+        child = tmp_path / "child"
+        child.mkdir()
+        alias_root = child / ".."
+    path = ReceiptStore(tmp_path).path("aliased")
+    alias = ReceiptStore(alias_root).path("aliased")
+    assert str(alias) != str(path)
+    with receipts._lock_for(path):
+        alias_lock = receipts._lock_for(alias)
+        acquired = alias_lock.acquire(blocking=False)
+        if acquired:
+            alias_lock.release()
+    assert not acquired
+
+
+def test_append_and_compaction_hold_the_same_interprocess_lock(tmp_path: Path, monkeypatch) -> None:
+    store = ReceiptStore(tmp_path)
+    store.record("shared", target_id=A, surface="peek", state="drawn", turn_id="turn")
+    read_rows, write_rows = receipts._read_rows, receipts._write_rows
+
+    def assert_locked(path):
+        probe = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                """
+import errno
+import sys
+
+with open(sys.argv[1], "a+b") as handle:
+    handle.seek(0)
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        if error.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+            sys.exit(0)
+        raise
+    sys.exit(1)
+""",
+                str(path.with_name(path.name + ".lock")),
+            ],
+            check=False,
+            capture_output=True,
+            timeout=10,
+        )
+        assert probe.returncode == 0, probe.stderr.decode(errors="replace")
+
+    def checked_read(path):
+        assert_locked(path)
+        return read_rows(path)
+
+    def checked_replace(path, rows):
+        assert_locked(path)
+        write_rows(path, rows)
+
+    monkeypatch.setattr(receipts, "_read_rows", checked_read)
+    monkeypatch.setattr(receipts, "_write_rows", checked_replace)
+    store.record("shared", target_id=A, surface="peek", state="visible", turn_id="turn")
+    store.record("shared", target_id=B, surface="panel", state="drawn", turn_id="turn")
+    assert [(row["target_id"], row["state"]) for row in store.rows("shared")] == [
+        (A, "visible"),
+        (B, "drawn"),
+    ]
 
 
 def test_a_growing_file_is_compacted_on_write(home) -> None:

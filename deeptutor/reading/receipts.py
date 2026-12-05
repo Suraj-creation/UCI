@@ -10,9 +10,9 @@ of its two verified passages. No receipt means "unconfirmed", never
 "failed" and never "shown" (spec/egm/living_document_visible_control_milestone.md).
 
 Storage is one append-only JSON-lines file per session under the reading
-store's user directory (``<reading root>/_receipts/<session>.jsonl``), written
-under a process lock: the peek and the panel may post at the same moment, and a
-read-modify-write would lose one of them. Receipts are not turn events
+store's user directory (``<reading root>/_receipts/<session>.jsonl``). A
+canonical path mutex and an OS lock on a stable sidecar serialize appends and
+compaction across threads and processes. Receipts are not turn events
 (appending after DONE breaks "DONE is last" for replay clients) and not a
 session-store method (two store implementations would need it).
 
@@ -51,8 +51,10 @@ from dataclasses import dataclass
 import hashlib
 import json
 import logging
+import os
 from pathlib import Path
 import re
+import sys
 import threading
 import time
 from typing import Any, AsyncIterator, Iterable
@@ -60,6 +62,7 @@ from typing import Any, AsyncIterator, Iterable
 # The id grammar lives with the resolver; re-exported here for receipt callers.
 from deeptutor.reading.anchors import Target, parse_target
 from deeptutor.reading.service import display_pdf_metadata_title
+from deeptutor.services.file_io import exclusive_file_lock
 
 logger = logging.getLogger(__name__)
 
@@ -207,7 +210,7 @@ class ReceiptStore:
         row = validate_receipt(target_id=target_id, surface=surface, state=state, turn_id=turn_id)
         row["at"] = float(now if now is not None else time.time())
         path = self.path(session_id)
-        with _lock_for(path):
+        with _lock_for(path), exclusive_file_lock(path.with_name(f"{path.name}.lock")):
             rows = _read_rows(path)
             keys = {_key(existing) for existing in rows}
             if _key(row) not in keys and len(keys) >= MAX_KEYS:
@@ -217,7 +220,6 @@ class ReceiptStore:
             if len(rows) >= COMPACT_MIN_ROWS and len(rows) >= 2 * len(compacted):
                 _write_rows(path, compacted)
             else:
-                path.parent.mkdir(parents=True, exist_ok=True)
                 with path.open("a", encoding="utf-8") as handle:
                     handle.write(json.dumps(row, separators=(",", ":")) + "\n")
         return row
@@ -227,7 +229,7 @@ class ReceiptStore:
         path = self.path(session_id)
         if not path.is_file():
             return []
-        with _lock_for(path):
+        with _lock_for(path), exclusive_file_lock(path.with_name(f"{path.name}.lock")):
             rows = _read_rows(path)
             compacted = compact(rows)
             if len(compacted) < len(rows):
@@ -236,8 +238,13 @@ class ReceiptStore:
 
 
 def _lock_for(path: Path) -> threading.Lock:
+    key = os.path.normcase(str(path.parent.resolve() / path.name))
+    if sys.platform == "win32":
+        # A cold path lookup can expose either spelling of the same file.
+        unc = "\\\\?\\unc\\"
+        key = "\\\\" + key[len(unc) :] if key.startswith(unc) else key.removeprefix("\\\\?\\")
     with _locks_guard:
-        return _locks.setdefault(str(path), threading.Lock())
+        return _locks.setdefault(key, threading.Lock())
 
 
 def _read_rows(path: Path) -> list[dict[str, Any]]:

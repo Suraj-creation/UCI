@@ -42,7 +42,7 @@ The configured `gpt-4.1-mini` model passed all five synthetic two-book cases. It
 
 The three-repeat matrix on `gpt-4.1-mini` passed 13 of 15 runs. Two `S3_cite_both` answers omitted the links even though the passages verified. The other four cases each passed all three repeats, with 9 of 9 turns finding the requested source and 3 of 3 exclusion turns honoring the learner’s choice. [Three-repeat source report](../../.tmp/dec05-live-sources-final.json)
 
-After the comparison citation repair, `S3_cite_both` passed all three targeted reruns on the same model, with six correctly qualified links and zero wrong-page citations. Verification on a second model and live audio verification remain pending. [S3 citation rerun](../../.tmp/dec05-live-sources-verified-links.json)
+After the comparison citation repair, `S3_cite_both` passed all three targeted reruns on the same model, with six correctly qualified links and zero wrong-page citations. Verification on a second model remains pending. One separately authorized speech request verified Quiet playback and a whole-playback checkpoint for the generated single-source Memory lesson. [S3 citation rerun](../../.tmp/dec05-live-sources-verified-links.json), [Quiet playback verification](living_document_visible_control_milestone.md#authorized-memory-playback)
 
 ### Local archive checks
 
@@ -57,6 +57,8 @@ The local `document_renderer_ready` candidate starts at `b802e84f8`. It combines
 The candidate build used a physical dependency directory. Its packaged server passed the Continue reading browser case and a comparison retest with both exact marks, two panel receipts and restoration of the previous reading position. The first comparison smoke had timed out waiting for a mark that was visible in its failure screenshot. The retest used the existing reader paint deadline and kept the 50% visibility check. The candidate passed all 1,671 Node tests, the API and architecture checks, translation parity and the strict locale audit. The feature reader and related backend suite passed 1,038 tests with three skipped. These runs cover different scopes.
 
 The full candidate component suite recorded 2,420 passes and three failures in the reader remount fixture. Its mock omitted the account-revision subscription used by main. After restoring the real subscription in the mock, the three remount tests passed together. No component test was skipped to obtain that rerun.
+
+The final integrated backend run passed 1,053 tests with three skips. A prior run lost one of 40 simultaneous receipts on Windows. Normalizing equivalent Windows paths and locking the receipt file across processes fixed the race. Each checkout retained all 4,000 writes across 100 threaded runs. Each also retained all 80 expected keys in a four-process compaction check.
 
 ## December 4 baseline from upstream slice S0
 
