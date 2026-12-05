@@ -462,15 +462,14 @@ test('Research connection survives a closed browser and returns to the exact que
     const pages: Record<Mode, Page> = {
       chat: home1, lesson: await desktop.newPage(), quiet: home2, interactive: await desktop.newPage(),
     }
-    const admissionDiagnostics = new Map<Mode, { policyReads: string[]; notices: string[] }>()
     for (const mode of MODES) {
       await test.step(`Settle a question in ${LABEL[mode]}`, async () => {
         const page = pages[mode]
         const frames: string[] = []
+        const snapshots: string[] = []
         const policyReads: string[] = []
         const notices: string[] = []
         const policyStart = new WeakMap<object, number>()
-        admissionDiagnostics.set(mode, { policyReads, notices })
         page.on('request', request => {
           if (new URL(request.url()).pathname === '/api/sessions/capabilities') policyStart.set(request, Date.now())
         })
@@ -481,6 +480,16 @@ test('Research connection survives a closed browser and returns to the exact que
         page.on('requestfailed', request => {
           const started = policyStart.get(request)
           if (started !== undefined) policyReads.push(`${request.failure()?.errorText} ${Date.now() - started}ms`)
+        })
+        page.on('response', async response => {
+          if (response.request().method() !== 'GET' || response.status() !== 200 ||
+              !/^\/api\/sessions\/[^/]+$/.test(new URL(response.url()).pathname)) return
+          try {
+            const session = await response.json()
+            if (typeof session.status === 'string' && Array.isArray(session.active_turns)) {
+              snapshots.push(`${session.status}/active=${Boolean(session.active_turn_id)}/turns=${session.active_turns.length}`)
+            }
+          } catch { /* Navigation can cancel body delivery. */ }
         })
         await page.exposeFunction('__rcNotice', (message: string) => notices.push(message))
         await page.addInitScript(() => {
@@ -497,33 +506,56 @@ test('Research connection survives a closed browser and returns to the exact que
           const record = (direction: string, payload: string | Buffer) => {
             try {
               const event = JSON.parse(String(payload))
-              frames.push([direction, event.type, event.error_code ?? event.metadata?.error_code].filter(Boolean).join('/'))
+              const done = event.type === 'done' ? event.metadata ?? {} : null
+              frames.push([direction, event.type, event.seq, event.turn_id, event.stage,
+                event.protocol_version, done ? typeof event.timestamp : undefined,
+                done?.status, done?.synthesized,
+                done ? `user=${done.user_message_id > 0}/assistant=${done.assistant_message_id > 0}` : undefined,
+                event.error_code ?? event.metadata?.error_code].filter(value => value !== undefined).join('/'))
             } catch { /* Only v2 events are diagnostic. */ }
           }
           socket.on('framesent', frame => record('send', frame.payload))
           socket.on('framereceived', frame => record('receive', frame.payload))
         })
         try {
+          const audio = mode === 'quiet' || mode === 'interactive'
+          const seen = mode === 'quiet' ? seenPhone : seenDesktop
+          const from = seen.events.length
+          const beforeAudio = audio ? await observe() : null
           settled[mode] = await sendInMode(page, mode, rc.prompts[mode], workspace)
+          if (beforeAudio) {
+            await test.step(`Play and pause the ${LABEL[mode]} explanation`, async () => {
+              const player = page.getByRole('group', { name: LABEL[mode] + ' lesson', exact: true })
+              const interrupted = player.getByText(
+                'Connection interrupted. Retry to recheck lesson access and resume audio.', { exact: true },
+              )
+              const plays = () => browserCounts(seen, from).play
+              await expect.poll(async () => plays() > 0 || await interrupted.isVisible()).toBe(true)
+              if (plays() === 0) await player.getByRole('button', { name: 'Retry', exact: true }).click({ timeout: 30_000 })
+              await expect.poll(plays).toBeGreaterThan(0)
+              await player.getByRole('button', { name: 'Pause', exact: true }).click({ timeout: 30_000 })
+              await expect(player.getByRole('status')).toHaveText('Paused')
+              const afterAudio = await observe()
+              expect(afterAudio.tts_requests).toBeGreaterThan(beforeAudio.tts_requests)
+              expect(afterAudio.narration_calls).toBeGreaterThan(beforeAudio.narration_calls)
+            })
+          }
         } catch (failure) {
           await capture(page, `unsettled-${mode}`)
           const controls = await page.locator('main').ariaSnapshot()
           const visibility = await page.evaluate(() => document.visibilityState)
-          throw new Error(`${String(failure)}\nChat URL: ${new URL(page.url()).pathname} (${visibility})\nNative frames: ${frames.join(', ')}\nCapability reads: ${policyReads.join(', ')}\nNotices: ${notices.join(' | ')}\nChat controls: ${controls}`)
+          const facts = await observe()
+          const path = new URL(page.url()).pathname
+          const sid = /^\/chat\/([^/]+)$/.exec(path)?.[1]
+          const activity = sid ? await read(page.context().request, scoped(`/api/sessions/${sid}/activity`, workspace)) : null
+          throw new Error(`${String(failure)}\nChat URL: ${path} (${visibility})\nNative frames: ${frames.join(', ')}\nSession snapshots: ${snapshots.join(', ')}\nActivity: ${JSON.stringify(activity)}\nCapability reads: ${policyReads.join(', ')}\nNarration ${facts.narration_calls}, TTS ${facts.tts_requests}\nNotices: ${notices.join(' | ')}\nChat controls: ${controls}`)
         }
       })
     }
     await test.step('Quiet and Interactive narration really played in the original browsers', async () => {
-      try {
-        await expect.poll(() => browserCounts(seenPhone, 0).play).toBeGreaterThan(0)
-        await expect.poll(() => browserCounts(seenDesktop, 0).play).toBeGreaterThan(0)
-        await expect.poll(async () => (await observe()).tts_requests).toBeGreaterThan(1)
-      } catch (failure) {
-        const facts = await observe()
-        const quiet = await pages.quiet.locator('main').ariaSnapshot()
-        const interactive = await pages.interactive.locator('main').ariaSnapshot()
-        throw new Error(`${String(failure)}\nNarration ${facts.narration_calls}, TTS ${facts.tts_requests}\nPolicy and feedback: ${JSON.stringify(Object.fromEntries(admissionDiagnostics))}\nQuiet: ${quiet}\nInteractive: ${interactive}`)
-      }
+      expect(browserCounts(seenPhone, 0).play).toBeGreaterThan(0)
+      expect(browserCounts(seenDesktop, 0).play).toBeGreaterThan(0)
+      expect((await observe()).tts_requests).toBeGreaterThan(1)
       expect(browserCounts(seenDesktop, 0).mic + browserCounts(seenPhone, 0).mic).toBe(0)
     })
     await test.step('Chat: a lost reply is recovered with the same command', async () => {

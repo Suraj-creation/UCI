@@ -70,6 +70,7 @@ def account_read_request() -> Iterator[None]:
         setup.active = False
         _read_request_setup.reset(token)
 
+
 _legacy_migration_lock = threading.Lock()
 _legacy_migration_done = False
 
