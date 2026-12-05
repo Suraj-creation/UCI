@@ -11,6 +11,7 @@ type PreparedVoiceThread = { status: "resolved_existing" | "resolved_absent"; ta
 export function createInteractiveQuestionRouter(options: {
   prepare(selection: SelectionTutorContext, language: string): Promise<PreparedVoiceThread>;
   hydrate(context: QuizFollowupTabContext, current: () => boolean): Promise<void>;
+  canUseDocument?(materialId: string | null | undefined): Promise<boolean>;
   retainCaptured(question: RecognizedVoiceQuestion, context: QuizFollowupTabContext, request: StartTurnMessage, guard: Guard): VoiceQuestionRetention;
   reveal(tabId: string): void;
 }) {
@@ -23,6 +24,10 @@ export function createInteractiveQuestionRouter(options: {
       if (!current() || !("context" in result)) return { accepted: false };
       prepared = result;
       if (prepared.status === "resolved_existing") await options.hydrate(prepared.context, current);
+      if (!current()) return { accepted: false };
+      if (options.canUseDocument && !await options.canUseDocument(question.capture.requestTemplate.reading_material_id)) {
+        return { accepted: false };
+      }
       if (!current()) return { accepted: false };
     } catch { return { accepted: false }; }
     const request: StartTurnMessage = { ...question.capture.requestTemplate, type: "start_turn", content: question.text,

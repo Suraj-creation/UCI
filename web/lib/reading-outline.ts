@@ -198,6 +198,28 @@ export function filterOutlineNodes(
   return nodes.map(visit).filter((row): row is OutlineNode => row !== null);
 }
 
+/**
+ * The outline rows worth listing. A PDF without bookmarks of its own gets rows
+ * guessed from its text; those are not offered as a table of contents.
+ */
+export function listedOutline(
+  rows: OutlineRow[],
+  renderMode: string | undefined,
+): OutlineRow[] {
+  return renderMode === "pdf" ? rows.filter((row) => !row.synthesised) : rows;
+}
+
+/** The row the reader is inside: the last one that starts at or before the page. */
+export function currentOutlineRow(
+  rows: OutlineRow[],
+  locator: number,
+): OutlineRow | null {
+  return rows.reduce<OutlineRow | null>(
+    (active, row) => (row.locator <= locator && (!active || active.locator <= row.locator) ? row : active),
+    null,
+  );
+}
+
 export function buildOutlineTree(rows: OutlineRow[]): OutlineNode[] {
   const roots: OutlineNode[] = [];
   const stack: { level: number; node: OutlineNode }[] = [];

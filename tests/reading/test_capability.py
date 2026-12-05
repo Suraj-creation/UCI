@@ -19,6 +19,7 @@ from deeptutor.capabilities.reading import (
     VIEWPORT_KEY,
     ReadingCapability,
 )
+from deeptutor.capabilities.reading.capability import MODE_KEY
 from deeptutor.capabilities.reading.tools import (
     MaterialOutlineTool,
     ReaderAnnotateTool,
@@ -90,6 +91,9 @@ def _context(material_id: str = "", **metadata) -> UnifiedContext:
     meta = dict(metadata)
     if material_id:
         meta[MATERIAL_ID_KEY] = material_id
+        # These are reader-mode turns. A material with no mode and no reading
+        # workspace is plain chat, which gets the chat-context behaviour.
+        meta.setdefault(MODE_KEY, True)
     return UnifiedContext(
         session_id="s1",
         user_message=meta.pop("user_message", "what is attention?"),
@@ -125,7 +129,7 @@ def test_reading_turns_do_not_activate_the_explore_context_pre_pass() -> None:
 
 def test_capability_owns_reading_and_workspace_navigation_tools() -> None:
     assert ReadingCapability().owned_tools == READING_TOOL_NAMES
-    assert len(READING_TOOL_NAMES) == 8
+    assert len(READING_TOOL_NAMES) == 10
     assert READING_TOOL_NAMES[:2] == ("reading_list_tabs", "reading_switch_tab")
     # Additive, not exclusive: chat keeps its own surface on a reading turn.
     assert getattr(ReadingCapability(), "exclusive_tools", False) is False

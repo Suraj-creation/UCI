@@ -31,6 +31,8 @@ import { docIconFor, formatBytes, isSvgFilename } from "@/lib/doc-attachments";
 import type { MessageAttachment } from "@/features/chat/ChatStateAdapter";
 import { listSessions, type SessionSummary } from "@/lib/session-api";
 import { listNotebooks, type NotebookSummary } from "@/lib/notebook-api";
+import { EvidenceList, useActivityEvidence } from "./ActivityEvidence";
+import type { ReaderGotoPayload } from "@/lib/reading-reader-action";
 import { bookApi } from "@/lib/book-api";
 import type { Book } from "@/lib/book-types";
 import Tooltip from "@/shared/ui/Tooltip";
@@ -198,15 +200,23 @@ export function ActivityBody({
   open,
   onOpenAttachment,
   configSection,
+  evidenceSessionId,
+  streaming = false,
+  onOpenEvidence,
 }: {
   activity: SessionActivity;
   open: boolean;
   onOpenAttachment: (a: MessageAttachment) => void;
   configSection?: ReactNode;
+  evidenceSessionId?: string | null;
+  streaming?: boolean;
+  onOpenEvidence?: (peek: ReaderGotoPayload) => void;
 }) {
   const { t } = useTranslation();
   const { tools, knowledgeBases, space, attachments, artifacts } = activity;
   const { sessions, notebooks, books } = useResolvedTitles(activity, open);
+  const evidence = useActivityEvidence(open ? evidenceSessionId ?? null : null, streaming);
+  const showEvidence = open && evidenceSessionId && onOpenEvidence && (evidence.rows.length > 0 || evidence.error);
 
   const spaceSubsections: ReactNode[] = [];
   if (space.historySessionIds.length > 0) {
@@ -299,7 +309,7 @@ export function ActivityBody({
     );
   }
 
-  if (activity.isEmpty && !configSection) {
+  if (activity.isEmpty && !configSection && !showEvidence) {
     return (
       <section>
         <h2 className={ACTIVITY_LABEL}>{t("Session activity")}</h2>
@@ -322,7 +332,7 @@ export function ActivityBody({
 
   return (
     <div className="space-y-5">
-      {!activity.isEmpty ? (
+      {!activity.isEmpty || showEvidence ? (
         <section>
         <h2 className={ACTIVITY_LABEL}>{t("Session activity")}</h2>
         <div className={`${ACTIVITY_TILE} divide-y divide-[color-mix(in_srgb,var(--border)_55%,transparent)] overflow-hidden`}>
@@ -343,6 +353,18 @@ export function ActivityBody({
             </ul>
           </SectionCard>
         ) : null}
+
+        {showEvidence && (
+          <SectionCard icon={BookOpen} title={t("Evidence in this conversation")} count={evidence.rows.length}>
+            {evidence.error && (
+              <p role="status" className="px-3.5 pb-2 text-[12px]">
+                {t("Could not load evidence.")}{" "}
+                <button type="button" className="underline" onClick={evidence.retry}>{t("Retry")}</button>
+              </p>
+            )}
+            <EvidenceList key={evidence.scope} rows={evidence.rows} onOpen={onOpenEvidence} />
+          </SectionCard>
+        )}
 
         {knowledgeBases.length > 0 ? (
           <SectionCard

@@ -86,15 +86,16 @@ def _lang(language: str | None) -> str:
     return "zh" if str(language or "en").lower().startswith("zh") else "en"
 
 
-def available_selection_actions() -> list[str]:
+def available_selection_actions(*, flags: dict[str, bool] | None = None) -> list[str]:
     """Action ids the server accepts now: the flag needs explorations too.
 
     Without explorations there is no anchor, no depth limit and no thread
     reuse, so every action would open a new, unbounded thread.
     """
-    from deeptutor.services.config.runtime_settings import lesson_flags
+    if flags is None:
+        from deeptutor.services.config.runtime_settings import lesson_flags
 
-    flags = lesson_flags()
+        flags = lesson_flags()
     if not (flags.get("selection_actions") and flags.get("explorations")):
         return []
     return list(SELECTION_ACTIONS)

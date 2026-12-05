@@ -10,7 +10,10 @@ Layering, bottom-up — each layer depends only on the ones above it in this lis
 
 * :mod:`.models` — dataclasses and errors. No I/O, no imports from siblings.
 * :mod:`.extract` — file → units. The only module that knows about formats.
-* :mod:`.search` — pure locator-addressed matching over ``(locator, text)``.
+* :mod:`.structure` — what a passage is (statement, heading, worked example,
+  contents …) and which section holds it; derived data persisted per revision.
+* :mod:`.search` — pure locator-addressed matching over ``(locator, text)``,
+  ranked by passage kind.
 * :mod:`.store` — durable per-material layout, atomic writes, annotations.
 * :mod:`.service` — the composition callers use (read / search / outline /
   quote verification).
@@ -60,32 +63,52 @@ from deeptutor.reading.models import (
     UnitKind,
     UnitReference,
 )
+from deeptutor.reading.page_labels import LabelRun, PageLabels
 from deeptutor.reading.search import SearchResult, search_units
 from deeptutor.reading.service import (
+    PrintedPage,
     QuoteCheck,
     RenderedUnits,
+    display_title,
+    locator_phrase,
     material_summary,
+    outline_for,
+    page_labels,
     parse_locators,
     render_outline,
     render_units,
+    resolve_printed_page,
     search_material,
+    text_extractable,
     unit_timestamps,
     verify_quote,
 )
 from deeptutor.reading.store import ReadingStore, content_hash
+from deeptutor.reading.structure import (
+    KIND_LABELS,
+    SectionSpan,
+    contents_pages,
+    passage_kind,
+    section_of,
+    sections_between,
+)
 
 __all__ = [
     "ANNOTATION_COLORS",
+    "KIND_LABELS",
     "Annotation",
     "AnnotationKind",
     "ExportFormat",
     "ExportResult",
     "Extraction",
     "IngestionStatus",
+    "LabelRun",
     "MaterialRecord",
     "MaterialManifest",
     "MaterialNotFound",
     "OutlineEntry",
+    "PageLabels",
+    "PrintedPage",
     "QuoteCheck",
     "ReadingError",
     "ReadingCatalogStore",
@@ -98,6 +121,7 @@ __all__ = [
     "RenderedUnits",
     "SearchHit",
     "SearchResult",
+    "SectionSpan",
     "SourceKind",
     "RenderMode",
     "TextPositionSelector",
@@ -108,18 +132,28 @@ __all__ = [
     "WorkspaceRecord",
     "WorkspaceTab",
     "content_hash",
+    "contents_pages",
     "create_epub_pairing",
     "delete_epub_pairing",
+    "display_title",
     "export_material",
     "extract_material",
     "list_epub_pairings",
+    "locator_phrase",
     "material_summary",
+    "outline_for",
+    "page_labels",
     "parse_locators",
+    "passage_kind",
     "render_outline",
+    "resolve_printed_page",
     "recommend_epub_candidates",
     "render_units",
     "unit_timestamps",
     "search_material",
     "search_units",
+    "section_of",
+    "sections_between",
+    "text_extractable",
     "verify_quote",
 ]

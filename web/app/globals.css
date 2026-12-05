@@ -1074,6 +1074,12 @@ body[data-picker-open] .dt-breathing-text {
       min(var(--viewer-width, 520px), 92vw) + var(--viewer-inset)
     );
   }
+  /* The document workspace when the window cannot fit it beside a usable
+     chat: it covers the chat shell as a sheet, so nothing is squeezed. */
+  html[data-viewer-sheet="true"]
+    .chat-preview-shell[data-preview-open="false"][data-viewer-open="true"] {
+    padding-right: 0;
+  }
 }
 
 /* ----- Session viewer panel ----------------------------------------------
@@ -1177,6 +1183,31 @@ body[data-picker-open] .dt-breathing-text {
   );
   --min-font-size-inv: calc(1 / var(--min-font-size));
 }
+/* A rotated page: pdf.js tags the layer with `data-main-rotation` and sizes it
+   inline at the page's UNROTATED width and height (from `--total-scale-factor`
+   and `round(..., var(--scale-round-x/y))`), expecting these transforms to
+   turn it onto the rendered page (copied from pdf_viewer.css, which the app
+   does not load). Without them the selectable text sits sideways. The
+   rounding steps are defined here because pdf.js's stylesheet normally does:
+   unset, the inline width/height are invalid and the layer would fall back to
+   the rotated box. `inset` is pinned top/left so the explicit size is not
+   fought by the right/bottom edges. */
+.textLayer[data-main-rotation="90"],
+.textLayer[data-main-rotation="180"],
+.textLayer[data-main-rotation="270"] {
+  inset: 0 auto auto 0;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+.textLayer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.textLayer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.textLayer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
 .textLayer span,
 .textLayer br {
   color: transparent;
@@ -1233,9 +1264,39 @@ body[data-picker-open] .dt-breathing-text {
   }
 }
 
+/* Agent emphasis other than the highlight: same blue "the assistant is
+   pointing here" ink as the flash, so none of them reads as a saved mark
+   (those use the annotation palette and a solid colour underline). */
+.dt-reader-flash-underline {
+  border-bottom: 3px solid rgb(37 99 235 / 0.85);
+  box-shadow: 0 2px 0 0 rgb(96 165 250 / 0.35);
+  animation: dt-reader-flash-in 0.9s ease-out;
+}
+.dt-reader-flash-outline {
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px rgb(37 99 235 / 0.8),
+    0 0 0 6px rgb(96 165 250 / 0.18);
+  animation: dt-reader-flash-in 0.9s ease-out;
+}
+@keyframes dt-reader-flash-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dt-reader-flash-underline,
+  .dt-reader-flash-outline {
+    animation: none;
+  }
+}
+
 /* Citation chips in assistant prose. Styled by href prefix so the reading
    feature adds no props to the shared Markdown renderer. */
-a[href^="#dt-locator-"] {
+a:is([href^="#dt-locator-"], [href^="#dt-evidence-"]) {
   display: inline-flex;
   align-items: center;
   border-radius: 5px;
@@ -1252,7 +1313,7 @@ a[href^="#dt-locator-"] {
     background 120ms ease-out,
     color 120ms ease-out;
 }
-a[href^="#dt-locator-"]:hover {
+a:is([href^="#dt-locator-"], [href^="#dt-evidence-"]):hover {
   background: color-mix(in srgb, var(--primary) 22%, transparent);
 }
 

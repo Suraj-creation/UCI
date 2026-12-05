@@ -28,7 +28,7 @@ import {
   preloadChatMessageList,
 } from "@/features/chat/messages/LazyChatMessageList";
 import { ChatViewerBridges } from "@/components/chat/home/ChatViewerBridges";
-import { buildSessionActivity } from "@/components/chat/home/SessionActivityPanel";
+import { buildSessionActivity } from "@/lib/session-activity";
 import { TurnNavigator } from "@/components/chat/home/TurnNavigator";
 import SessionViewerPanel, {
   type SessionViewerPanelHandle,

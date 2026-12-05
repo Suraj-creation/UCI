@@ -117,7 +117,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 
 `[deeptutor/runtime/home.py:get_runtime_home]` resolves explicit argument, then DEEPTUTOR_HOME, then current working directory. `[deeptutor/runtime/home.py:get_runtime_data_root]` appends `data`; it does not read project-root .env. `validate_runtime_home` rejects the checkout’s data and data/user directories as home values to prevent nested data roots. Callers own invoking that validator.
 
-`[deeptutor/runtime/isolated_worker.py:run_in_isolated_process]` wraps fixed importable worker tasks using a `python -m` subprocess and private temporary envelopes, with timeout/cancellation cleanup. `[deeptutor/runtime/worker_process.py:main]` is the private process entry point. The launcher’s start/stop/update process behavior is separate from durable turn ownership.
+`[deeptutor/runtime/isolated_worker.py:run_in_isolated_process]` wraps fixed importable worker tasks using a `python -m` subprocess and private temporary envelopes, with timeout/cancellation cleanup. It waits for the subprocess off the event loop and supports the Windows selector loop used for Uvicorn reload and multiple workers. `[deeptutor/runtime/worker_process.py:main]` is the private process entry point. The launcher’s start/stop/update process behavior is separate from durable turn ownership.
 
 ### Adapter admission scope
 

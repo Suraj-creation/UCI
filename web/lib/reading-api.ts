@@ -70,6 +70,7 @@ export interface OutlineRow {
 }
 
 export interface MaterialDetail extends MaterialInfo {
+  text_extractable?: boolean;
   outline: OutlineRow[];
   outline_text: string;
   unit_refs: UnitReference[];
@@ -262,6 +263,23 @@ export async function getMaterial(materialId: string): Promise<MaterialDetail> {
   return unwrap(
     await apiFetch(apiUrl(`${BASE}/materials/${materialId}`), {
       cache: "no-store",
+    }),
+  );
+}
+
+/** Open a chat PDF attachment as a reading material (idempotent). */
+export async function materialFromAttachment(
+  sessionId: string,
+  attachmentId: string,
+): Promise<MaterialDetail> {
+  return unwrap(
+    await apiFetch(apiUrl(`${BASE}/materials/from-attachment`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        session_id: sessionId,
+        attachment_id: attachmentId,
+      }),
     }),
   );
 }
@@ -497,8 +515,9 @@ export async function listReadingQuizRewards(
 }
 
 /** URL of the original bytes. Served with Range support so pdf.js can stream. */
-export function rawMaterialUrl(materialId: string): string {
-  return apiUrl(`${BASE}/materials/${materialId}/raw`);
+export function rawMaterialUrl(materialId: string, revision?: number): string {
+  const query = revision ? `?revision=${revision}` : "";
+  return apiUrl(`${BASE}/materials/${materialId}/raw${query}`);
 }
 
 export function renderMaterialUrl(materialId: string): string {

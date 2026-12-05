@@ -25,6 +25,17 @@ import {
   setReadingViewport,
 } from "@/lib/reading-turn-state";
 
+export const READING_REVISION_MISMATCH = "reading-revision-mismatch";
+
+export interface ReadingViewportUpdate {
+  locator?: number;
+  selection?: string;
+  selectionLocator?: number;
+  timeSeconds?: number | null;
+}
+
+export type ReadingViewportReporter = (material: MaterialDetail, next: ReadingViewportUpdate) => void;
+
 /**
  * The open document and its annotations, owned above the chat page.
  *
@@ -50,6 +61,7 @@ export interface ReadingContextValue {
   error: string | null;
   openMaterial: (
     candidate: MaterialDetail | MaterialInfo | string,
+    expectedRevision?: number,
   ) => Promise<boolean>;
   closeMaterial: () => void;
   /** Insert or update an annotation, optimistically. */
@@ -64,11 +76,7 @@ export interface ReadingContextValue {
   dismissError: () => void;
   setError: (message: string) => void;
   /** Report scroll position / selection. Does not trigger a render. */
-  reportViewport: (next: {
-    locator?: number;
-    selection?: string;
-    timeSeconds?: number | null;
-  }) => void;
+  reportViewport: (next: ReadingViewportUpdate) => void;
 }
 
 const noop = () => {};
@@ -88,7 +96,10 @@ const ReadingContext = createContext<ReadingContextValue>({
   reportViewport: noop,
 });
 
-export function ReadingProvider({ children }: { children: ReactNode }) {
+export function ReadingProvider({ children, onViewport }: {
+  children: ReactNode;
+  onViewport?: ReadingViewportReporter;
+}) {
   const [material, setMaterial] = useState<MaterialDetail | null>(null);
   const [annotations, setAnnotations] = useState<AnnotationItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -105,17 +116,23 @@ export function ReadingProvider({ children }: { children: ReactNode }) {
   // reads when it sends. One effect rather than writes scattered through the
   // mutators, so the two can never disagree.
   useEffect(() => {
+    if (onViewport) return;
     setReadingMaterial(
       material?.material_id ?? null,
       material?.revision ?? null,
     );
-  }, [material]);
+  }, [material, onViewport]);
 
   const openMaterial = useCallback(
-    async (candidate: MaterialDetail | MaterialInfo | string) => {
+    async (candidate: MaterialDetail | MaterialInfo | string, expectedRevision?: number) => {
       const token = ++openTokenRef.current;
       setLoading(true);
       setErrorState(null);
+      if (expectedRevision !== undefined) {
+        annotationScopeRef.current += 1;
+        setMaterial(null);
+        setAnnotations([]);
+      }
       try {
         const detail =
           typeof candidate === "string"
@@ -124,6 +141,10 @@ export function ReadingProvider({ children }: { children: ReactNode }) {
               ? (candidate as MaterialDetail)
               : await getMaterial(candidate.material_id);
         if (token !== openTokenRef.current) return false;
+        if (expectedRevision !== undefined && detail.revision !== expectedRevision) {
+          setErrorState(READING_REVISION_MISMATCH);
+          return false;
+        }
         const marks = await listAnnotations(detail.material_id);
         if (token !== openTokenRef.current) return false;
         annotationScopeRef.current += 1;
@@ -152,8 +173,8 @@ export function ReadingProvider({ children }: { children: ReactNode }) {
     setMaterial(null);
     setAnnotations([]);
     setErrorState(null);
-    setReadingViewport({ locator: 0, selection: "" });
-  }, []);
+    if (!onViewport) setReadingViewport({ locator: 0, selection: "" });
+  }, [onViewport]);
 
   const saveMark = useCallback(
     async (draft: AnnotationDraft, optimistic: AnnotationItem) => {
@@ -213,12 +234,11 @@ export function ReadingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reportViewport = useCallback(
-    (next: {
-      locator?: number;
-      selection?: string;
-      timeSeconds?: number | null;
-    }) => setReadingViewport(next),
-    [],
+    (next: ReadingViewportUpdate) => {
+      if (!onViewport) setReadingViewport(next);
+      else if (material) onViewport(material, next);
+    },
+    [material, onViewport],
   );
 
   const dismissError = useCallback(() => setErrorState(null), []);

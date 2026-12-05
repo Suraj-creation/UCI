@@ -9,18 +9,20 @@ from pydantic import ValidationError
 from deeptutor.services.session.learning_experience import LearningExperienceCheckpoint
 
 
-def audio_policy_enabled(store: Any, mode: str) -> bool:
-    """Fresh availability policy over the one guarded teaching foundation.
-
-    Availability is not acoustic qualification. The owner's 2026-11-02 local
-    availability amendment enables explicit use while S-VOICE remains unmeasured.
-    """
-    from deeptutor.services.config.runtime_settings import lesson_flags
-
+def audio_policy_enabled(
+    store: Any,
+    mode: str,
+    *,
+    flags: dict[str, bool] | None = None,
+) -> bool:
+    """Check audio-mode availability against a fresh settings read or a request snapshot."""
     try:
         if mode not in ("quiet", "interactive"):
             return False
-        flags = lesson_flags()
+        if flags is None:
+            from deeptutor.services.config.runtime_settings import lesson_flags
+
+            flags = lesson_flags()
         return all(
             flags.get(key) is True
             for key in (
@@ -76,13 +78,16 @@ async def _root(store: Any, session: dict[str, Any], payload: dict[str, Any] | N
     # Called after the preparer resolves the selection against stored content.
     # For a first child turn its immutable anchor has not been committed yet.
     context = (payload or {}).get("selection_tutor_context") or {}
-    if not root_id and context.get("parent_session_id"):
+    if context.get("parent_session_id"):
         parent = await store.get_session(context["parent_session_id"])
         if not parent or not _in_scope(parent):
             return None
-        root_id = ((parent.get("preferences") or {}).get("exploration_anchor") or {}).get(
+        proposed_root_id = ((parent.get("preferences") or {}).get("exploration_anchor") or {}).get(
             "root_session_id"
         ) or parent["id"]
+        if root_id and root_id != proposed_root_id:
+            return None
+        root_id = proposed_root_id
     root = await store.get_session(root_id) if root_id and root_id != session["id"] else session
     return root if root and _in_scope(root) else None
 

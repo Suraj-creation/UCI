@@ -150,6 +150,12 @@ function rangeFrom(
 export function findQuoteRange(
   segments: string[],
   quote: string,
+  /**
+   * `prefix: false` turns off the last-resort prefix match. Use it when the
+   * quote was verified upstream: marking only the head of a passage the agent
+   * was told is fully marked would misreport what the reader shows.
+   */
+  { prefix = true }: { prefix?: boolean } = {},
 ): QuoteRange | null {
   const needleRaw = (quote || "").trim();
   if (!needleRaw || !segments.length) return null;
@@ -183,6 +189,7 @@ export function findQuoteRange(
   // past where the document stops matching. Binary search works because prefix
   // matching is monotonic: if a prefix of length L is present, so is every
   // shorter one.
+  if (!prefix) return null;
   for (const joinWithSpace of [true, false]) {
     const haystack = project(segments, { soften: true, joinWithSpace });
     const needle = projectQuote(needleRaw, { soften: true, joinWithSpace });
@@ -306,12 +313,14 @@ export function collectTextNodes(container: Element): Text[] {
 export function domRangeForQuote(
   container: Element,
   quote: string,
+  options: { prefix?: boolean } = {},
 ): Range | null {
   const nodes = collectTextNodes(container);
   if (!nodes.length) return null;
   const found = findQuoteRange(
     nodes.map((node) => node.textContent ?? ""),
     quote,
+    options,
   );
   if (!found) return null;
 

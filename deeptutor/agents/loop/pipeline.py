@@ -23,6 +23,7 @@ silently takes a tool away. A loop that wants a narrower surface overrides
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -87,9 +88,11 @@ from deeptutor.services.llm import (
     supports_tools,  # noqa: F401  (re-exported for tests)
 )
 from deeptutor.services.llm.context_window import resolve_effective_context_window
+from deeptutor.services.llm.request_trace import trace_provider_request
 from deeptutor.services.prompt import get_prompt_manager, normalize_language
 from deeptutor.services.prompt.lookup import prompt_text as _prompt_text
 from deeptutor.tools.builtin import PARTNER_BUILTIN_TOOL_NAMES
+from deeptutor.utils.json_parser import parse_json_response
 
 logger = logging.getLogger(__name__)
 
@@ -429,8 +432,125 @@ class AgenticLoopPipeline:
             enabled_tools=enabled_tools if use_native_tools else [],
             tool_schemas=tool_schemas,
         )
+        self._capability_loop_starting(context)
         self.last_result = await loop.run()
+        await self._capability_post_loop(context, stream)
         return self.last_result
+
+    def _capability_loop_starting(self, context: UnifiedContext) -> None:
+        """Optional, like ``post_loop``: ``loop_starting`` runs just before the loop.
+
+        A hook gets the same forced single-function caller ``post_loop`` gets, so
+        it can start a call that does not depend on the answer and have its reply
+        by the time the loop finishes. The hook must not block: it may start a
+        task, never await one. A failing hook is logged and never fails the turn.
+        """
+        for cap in self._active_loop_capabilities(context):
+            hook = getattr(cap, "loop_starting", None)
+            if not callable(hook):
+                continue
+            try:
+                hook(
+                    context,
+                    call_function=lambda messages, schema: self._forced_function_call(
+                        context, messages, schema, kind="loop_start"
+                    ),
+                )
+            except Exception:
+                logger.warning(
+                    "loop_starting hook of %s failed", getattr(cap, "name", "?"), exc_info=True
+                )
+
+    async def _capability_post_loop(self, context: UnifiedContext, stream: StreamBus) -> None:
+        """Optional, like ``pre_loop``: ``post_loop`` runs after the loop returns.
+
+        A hook gets the loop's result, a forced single-function provider call and
+        a dispatcher that runs a tool exactly as the loop does (augmented kwargs,
+        tool_call/tool_result events on this turn's bus). Its events therefore
+        land before DONE and are persisted with the message. A failing hook is
+        logged and never fails the turn.
+        """
+        for cap in self._active_loop_capabilities(context):
+            hook = getattr(cap, "post_loop", None)
+            if not callable(hook):
+                continue
+            try:
+                await hook(
+                    context,
+                    stream,
+                    result=self.last_result or {},
+                    call_function=lambda messages, schema: self._forced_function_call(
+                        context, messages, schema
+                    ),
+                    dispatch_tool=lambda name, args: self._dispatch_post_loop_tool(
+                        context, stream, name, args
+                    ),
+                )
+            except Exception:
+                logger.warning(
+                    "post_loop hook of %s failed", getattr(cap, "name", "?"), exc_info=True
+                )
+
+    async def _forced_function_call(
+        self,
+        context: UnifiedContext,
+        messages: list[dict[str, Any]],
+        schema: dict[str, Any],
+        *,
+        max_tokens: int = 400,
+        kind: str = "post_loop",
+    ) -> dict[str, Any] | None:
+        """One non-streamed call with ``tool_choice`` pinned to ``schema``; its arguments.
+
+        ``kind`` labels the trace (``<kind>_<function>``): when in the turn it ran.
+        """
+        if not self._can_use_native_tool_calling():
+            return None
+        name = str((schema.get("function") or {}).get("name") or "")
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+            **self._completion_kwargs(max_tokens=max_tokens),
+            "tools": [schema],
+            "tool_choice": {"type": "function", "function": {"name": name}},
+        }
+        trace_provider_request(
+            kind=f"{kind}_{name}",
+            request=kwargs,
+            turn_id=str((context.metadata or {}).get("turn_id") or ""),
+            session_id=context.session_id,
+        )
+        response = await self._build_openai_client().chat.completions.create(**kwargs)
+        choices = getattr(response, "choices", None) or []
+        message = getattr(choices[0], "message", None) if choices else None
+        for call in getattr(message, "tool_calls", None) or []:
+            function = getattr(call, "function", None)
+            if getattr(function, "name", "") == name:
+                parsed = parse_json_response(
+                    getattr(function, "arguments", "") or "{}", logger_instance=logger, fallback={}
+                )
+                return parsed if isinstance(parsed, dict) else None
+        return None
+
+    async def _dispatch_post_loop_tool(
+        self,
+        context: UnifiedContext,
+        stream: StreamBus,
+        tool_name: str,
+        tool_args: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Run one tool as the loop would; return its result metadata."""
+        call_id = f"post-loop-{tool_name}-{len(context.extension('post_loop'))}"
+        context.extension("post_loop")[call_id] = tool_name
+        outcome = await self._dispatch_tool_calls(
+            tool_calls=[{"id": call_id, "name": tool_name, "arguments": json.dumps(tool_args)}],
+            context=context,
+            stream=stream,
+            iteration_index=len(context.extension("post_loop")) + 1000,
+            stage=self.event_stage,
+        )
+        return dict(outcome.tool_metadata_by_id.get(call_id) or {})
 
     # ---- prompt assembly -------------------------------------------------
 
@@ -853,10 +973,16 @@ class AgenticLoopPipeline:
         return any_exclusive_capability_active(context)
 
     def _capability_owned_tools(self, context: UnifiedContext) -> tuple[str, ...]:
-        """The active capabilities' own tools — added on top of chat's full surface."""
+        """The active capabilities' own tools — added on top of chat's full surface.
+
+        Optional, like ``pre_loop``: ``owned_tools_for(context)`` narrows the
+        static ``owned_tools`` for this turn (a tool that can only fail here is
+        a tool the model may still pick).
+        """
         names: list[str] = []
         for cap in self._active_loop_capabilities(context):
-            names.extend(cap.owned_tools)
+            narrow = getattr(cap, "owned_tools_for", None)
+            names.extend(narrow(context) if callable(narrow) else cap.owned_tools)
         return tuple(names)
 
     def _capability_rebinding_tools(self, context: UnifiedContext) -> frozenset[str]:
@@ -939,13 +1065,42 @@ class AgenticLoopPipeline:
         This is a protocol guard, not a content generator: capabilities return
         a short instruction only when their own state proves that required tool
         work remains. A guard failure must not sink the learner's answer.
+
+        A guard marked ``finish_instruction_advisory`` asks for a better finish
+        but has a safety net of its own, so it must never cost a turn: the loop
+        allows one redirect and fails the turn on a second. Advisory guards are
+        therefore asked only when no other guard has work, and not at all once
+        any instruction was returned this turn, nor for an empty finish. They can
+        cause the one redirect, never the rejection, and never take the redirect
+        a hard guard needed.
         """
-        for cap in self._active_loop_capabilities(context):
-            hook = getattr(cap, "finish_instruction", None)
-            if not callable(hook):
-                continue
+        guards = [
+            cap
+            for cap in self._active_loop_capabilities(context)
+            if callable(getattr(cap, "finish_instruction", None))
+        ]
+        hard = [
+            cap for cap in guards if getattr(cap, "finish_instruction_advisory", False) is not True
+        ]
+        advisory = [cap for cap in guards if cap not in hard]
+        state = context.extension("finish_guard")
+        content = self._first_finish_instruction(context, final_text, hard)
+        # An empty finish is the forced finish asking about state; any text
+        # there fails the turn, so advisory guards are not asked at all.
+        answered = bool(str(final_text or "").strip())
+        if not content and advisory and answered and not state.get("returned"):
+            content = self._first_finish_instruction(context, final_text, advisory)
+        if content:
+            state["returned"] = True
+        return content
+
+    @staticmethod
+    def _first_finish_instruction(
+        context: UnifiedContext, final_text: str, guards: list[Any]
+    ) -> str:
+        for cap in guards:
             try:
-                instruction = hook(context, final_text)
+                instruction = cap.finish_instruction(context, final_text)
             except Exception:
                 logger.warning(
                     "finish guard failed for capability %s",
@@ -1218,7 +1373,39 @@ class AgenticLoopPipeline:
             too_many_tool_calls_message=too_many,
             tool_error_message_factory=tool_error_message_factory(self._t),
             trace_id_prefix=f"{self.event_source}-loop",
+            result_note=lambda tn, ta, res: self._capability_tool_result_note(context, tn, ta, res),
         )
+
+    async def _capability_tool_result_note(
+        self,
+        context: UnifiedContext,
+        tool_name: str,
+        tool_args: dict[str, Any],
+        result: dict[str, Any],
+    ) -> str | None:
+        """Optional, like ``post_loop``: ``tool_result_note`` adds to a tool's result.
+
+        A capability may know something a tool cannot: a chat-attached document
+        is a binary file to ``workspace_search``, so the model's first search
+        comes back empty although the document has the answer. The hook returns
+        text to append to the result the model reads (or ``None``). It must not
+        raise; one that does is logged and the result is left unchanged.
+        """
+        notes: list[str] = []
+        for cap in self._active_loop_capabilities(context):
+            hook = getattr(cap, "tool_result_note", None)
+            if not callable(hook):
+                continue
+            try:
+                note = await hook(tool_name, tool_args, result, context)
+            except Exception:
+                logger.warning(
+                    "tool_result_note hook of %s failed", getattr(cap, "name", "?"), exc_info=True
+                )
+                continue
+            if note:
+                notes.append(str(note))
+        return "\n\n".join(notes) or None
 
     async def _notify_pause_hooks(
         self,

@@ -27,6 +27,8 @@ import {
   READER_TURN_END_EVENT,
   type ReaderActionPayload,
 } from "@/lib/reading-reader-action";
+import { anchorFrom } from "@/lib/reading-anchor";
+import { labelFor, runsOfMaterial } from "@/lib/reading-page-labels";
 import { citationTargetFromHref } from "@/lib/reading-citations";
 import {
   fetchExport,
@@ -37,12 +39,15 @@ import {
   type AnnotationItem,
   type MaterialDetail,
   type ReadingBookmark,
+  type UnitKind,
 } from "@/lib/reading-api";
 import { AnnotationList } from "./AnnotationList";
+import { GuidedReaderNavigation } from "./GuidedReaderNavigation";
 import { AnnotationPopover, type PopoverAiAction } from "./AnnotationPopover";
 import { passagePrompts } from "@/lib/reading-passage-prompts";
 import {
   PdfDocumentView,
+  type DrawReport,
   type JumpRequest,
   type SelectionPayload,
 } from "./PdfDocumentView";
@@ -85,6 +90,14 @@ const EpubDocumentView = dynamic(
 
 /** Event the reader dispatches to prefill the composer from a selection. */
 export const READER_ASK_EVENT = "dt:reader-ask";
+
+/** A question about the selection: the passage, where it is, and any words to send with it. */
+export interface ReaderAskDetail {
+  quote: string;
+  locator: number;
+  unit: UnitKind;
+  prompt?: string;
+}
 const AUTO_JUMP_KEY = "dt.reader.autoJump";
 
 function locationEntry(
@@ -140,6 +153,8 @@ export interface ReaderPaneProps {
    * clicked while the header counted up (#1447).
    */
   onLocatorChange?: (locator: number) => void;
+  /** Visible page after user input in a guided reader. */
+  onUserPosition?: (material: MaterialDetail, locator: number) => void;
   /**
    * Whether the pane shows its own annotation column beside the document.
    * The workspace turns it off and lists notes in its navigator instead: a
@@ -147,6 +162,36 @@ export interface ReaderPaneProps {
    * the narrowest thing on screen.
    */
   ownAnnotationList?: boolean;
+  /**
+   * Chat's guided mode (living document). The host owns agent navigation:
+   * it passes each agent target as `externalJump` only while `follow` is on,
+   * so this pane does not act on `dt:reader-action` jumps itself, does not use
+   * the Reading workspace's persisted auto-jump preference, and reports the
+   * user taking over the view through `onUserNavigate`.
+   */
+  guided?: {
+    /** The material the host's `externalJump` belongs to. */
+    materialId: string;
+    follow: boolean;
+    /**
+     * The latest agent target held while the user is not following: its page
+     * as the user reads it (printed label, else the PDF page), how many
+     * targets were held, and the unit when it is not a page. The Follow pill
+     * then reads "Found on p. N · Show (n)"; Show applies it.
+     */
+    held?: { page: string; count: number; unit?: UnitKind } | null;
+    onFollowChange: (next: boolean) => void;
+    onUserNavigate: (historyMaterialId?: string) => void;
+    onHistorySource?: (material: MaterialDetail, locator: number) => void;
+  };
+  /** The PDF view's paint reports for the jump's mark (chat draw receipts). */
+  onDraw?: (report: DrawReport) => void;
+  /**
+   * A host that takes "Ask about this" itself (the chat's document panel).
+   * When given, it is called instead of dispatching `dt:reader-ask`, so the
+   * Reading workspace's window listener never handles the same question too.
+   */
+  onAsk?: (detail: ReaderAskDetail) => void;
 }
 
 /**
@@ -178,7 +223,11 @@ export function ReaderPane({
   bookmarks = [],
   onToggleBookmark,
   onLocatorChange,
+  onUserPosition,
   ownAnnotationList = true,
+  guided,
+  onDraw,
+  onAsk,
 }: ReaderPaneProps) {
   const { t, i18n } = useTranslation();
   // Document + annotations live in the provider (workspace layout), so they
@@ -202,6 +251,7 @@ export function ReaderPane({
     null,
   );
   const [selection, setSelection] = useState<SelectionPayload | null>(null);
+  const selectionMaterial = useRef<MaterialDetail | null>(null);
   // Whether the annotation popover is showing, kept apart from whether there
   // IS a selection. They used to be the same flag, and the popover dismisses
   // itself on a document-level, capture-phase `pointerdown` — so pressing a
@@ -215,9 +265,10 @@ export function ReaderPane({
 
   /** One place to open a selection, so the popover cannot drift out of step. */
   const openSelection = useCallback((payload: SelectionPayload | null) => {
+    selectionMaterial.current = material;
     setSelection(payload);
     setPopoverOpen(payload !== null);
-  }, []);
+  }, [material]);
 
   /** Drop the selection entirely — it is stale, not merely unfocused. */
   const clearSelection = useCallback(() => {
@@ -230,7 +281,7 @@ export function ReaderPane({
   // a layout bug rather than an affordance. An explicit true/false means the
   // user decided, and that wins from then on.
   const [annotationPanel, setAnnotationPanel] = useState<boolean | null>(null);
-  const [autoJump, setAutoJump] = useState(true);
+  const [storedAutoJump, setAutoJump] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [currentLocator, setCurrentLocator] = useState(1);
   const [epubPosition, setEpubPosition] = useState<{
@@ -313,12 +364,26 @@ export function ReaderPane({
     mode: "push" | "replay";
     materialId: string;
     locator: number;
+    historyFrom?: string;
   } | null>(null);
   const historyRestoreAttemptRef = useRef<{
     sessionId: string | null;
   } | null>(null);
   const externalJumpNonceRef = useRef(0);
+  /** Whether guided mode has a target waiting; read by the resume effect. */
+  const guidedTargetRef = useRef(false);
+  useEffect(() => {
+    guidedTargetRef.current = Boolean(guided && externalJump);
+  });
   const positionSaveTimerRef = useRef<number | null>(null);
+  /**
+   * Guided mode: the material whose latest move the user made themselves
+   * (scroll, keys, zoom, Back/Forward, a citation, Previous/Next), or null
+   * after an agent jump. Only such moves are the user's reading position; the
+   * agent never writes it. Keyed by material, so a newly opened document's
+   * first report (page 1, before its jump lands) is never taken for one.
+   */
+  const userMoveRef = useRef<string | null>(null);
   /** Materials whose stored position has already been honoured. */
   const resumedMaterialRef = useRef("");
   const headingJumpNonceRef = useRef(0);
@@ -335,7 +400,7 @@ export function ReaderPane({
     }
   }, []);
 
-  const toggleAutoJump = useCallback(() => {
+  const toggleStoredAutoJump = useCallback(() => {
     setAutoJump((current) => {
       const next = !current;
       try {
@@ -346,6 +411,18 @@ export function ReaderPane({
       return next;
     });
   }, []);
+
+  // In guided mode the host's follow flag stands in for the stored toggle.
+  const guidedFollow = guided?.follow;
+  const onGuidedFollowChange = guided?.onFollowChange;
+  const autoJump = guided ? Boolean(guidedFollow) : storedAutoJump;
+  const toggleAutoJump = useCallback(() => {
+    if (onGuidedFollowChange) onGuidedFollowChange(!guidedFollow);
+    else toggleStoredAutoJump();
+  }, [guidedFollow, onGuidedFollowChange, toggleStoredAutoJump]);
+  const isGuided = Boolean(guided);
+  const guidedMaterialId = guided?.materialId ?? null;
+  const guidedHistorySource = guided?.onHistorySource;
 
   // -- viewport reporting --------------------------------------------------
 
@@ -359,7 +436,16 @@ export function ReaderPane({
       // CFI it needs to land inside a reflowed page — so leaving that alone
       // is the difference between resuming a paragraph and resuming a
       // chapter; the media stage does the same with a timestamp.
-      if (material && material.render_mode !== "epub") {
+      //
+      // In chat (guided) the agent moves this view too, and a page it showed
+      // is not where the user got to: only the user's own moves are saved. A
+      // skipped move leaves a pending save of the user's last page alone.
+      if (
+        material &&
+        material.render_mode !== "epub" &&
+        (!isGuided || userMoveRef.current === material.material_id)
+      ) {
+        if (isGuided && material.material_id === guidedMaterialId) onUserPosition?.(material, locator);
         const materialId = material.material_id;
         const total = material.unit_count;
         if (positionSaveTimerRef.current) {
@@ -392,19 +478,61 @@ export function ReaderPane({
         });
       }
     },
-    [historyReady, material, onLocatorChange, reportViewport],
+    [historyReady, isGuided, guidedMaterialId, material, onLocatorChange, onUserPosition, reportViewport],
   );
 
+  /** The user moved the open document themselves (guided bookkeeping). */
+  const markUserMove = useCallback(
+    (materialId?: string | null) => {
+      userMoveRef.current = materialId ?? material?.material_id ?? null;
+    },
+    [material?.material_id],
+  );
+  // The PDF view's own input (wheel, keys, scrollbar, zoom buttons): also the
+  // user taking the view over from the agent.
+  const guidedUserNavigate = guided?.onUserNavigate;
+  const handleUserNavigate = useCallback(() => {
+    markUserMove();
+    if (material && material.material_id === guidedMaterialId) onUserPosition?.(material, currentLocator);
+    guidedUserNavigate?.();
+  }, [guidedUserNavigate, markUserMove, material, guidedMaterialId, currentLocator, onUserPosition]);
+  // Previous / Next in the text view: the user's page, without changing who
+  // follows whom there.
+  const handleTextUserNavigate = useCallback(() => markUserMove(), [markUserMove]);
+
   useEffect(() => {
-    reportViewport({ selection: selection?.quote ?? "" });
-  }, [selection, reportViewport]);
+    const selected = selectionMaterial.current === material ? selection : null;
+    reportViewport(selected ? { selection: selected.quote, selectionLocator: selected.locator } : { selection: "" });
+  }, [material, selection, reportViewport]);
 
   // -- reader actions from the assistant -----------------------------------
 
   const requestJump = useCallback(
-    (locator: number, quote?: string, targetMaterialId?: string) => {
+    (
+      locator: number,
+      quote?: string,
+      targetMaterialId?: string,
+      presentation?: Pick<
+        JumpRequest,
+        "emphasis" | "zoom" | "verified" | "rects" | "continuation" | "targetId"
+      >,
+    ) => {
       nonceRef.current += 1;
-      setJump({ locator, quote, nonce: nonceRef.current });
+      setJump({
+        locator,
+        quote,
+        nonce: nonceRef.current,
+        ...(presentation?.emphasis ? { emphasis: presentation.emphasis } : {}),
+        ...(presentation?.zoom ? { zoom: presentation.zoom } : {}),
+        ...(presentation?.verified !== undefined
+          ? { verified: presentation.verified }
+          : {}),
+        ...(presentation?.rects ? { rects: presentation.rects } : {}),
+        ...(presentation?.continuation
+          ? { continuation: presentation.continuation }
+          : {}),
+        ...(presentation?.targetId ? { targetId: presentation.targetId } : {}),
+      });
       jumpMaterialIdRef.current =
         targetMaterialId ?? material?.material_id ?? null;
     },
@@ -435,6 +563,7 @@ export function ReaderPane({
           mode,
           materialId: entry.materialId,
           locator: entry.locator,
+          ...(mode === "replay" && guidedMaterialId ? { historyFrom: guidedMaterialId } : {}),
         };
         const opened = await openMaterial(candidate ?? entry.materialId);
         if (navigationNonce !== navigationNonceRef.current) return false;
@@ -457,7 +586,7 @@ export function ReaderPane({
       requestJump(entry.locator, undefined, entry.materialId);
       return true;
     },
-    [material?.material_id, openMaterial, requestJump],
+    [guidedMaterialId, material?.material_id, openMaterial, requestJump],
   );
 
   const selectHistoryEntry = useCallback(
@@ -467,9 +596,13 @@ export function ReaderPane({
       if (!entry) return;
       setLocationHistory(next);
       setShowHistory(false);
+      markUserMove(entry.materialId);
+      // The user's own navigation: in chat it stops following the agent, as a
+      // scroll does, so the agent's next target does not move them on.
+      guidedUserNavigate?.(entry.materialId);
       void openHistoryEntry(entry, "replay");
     },
-    [locationHistory, openHistoryEntry],
+    [guidedUserNavigate, locationHistory, markUserMove, openHistoryEntry],
   );
 
   const stepHistory = useCallback(
@@ -479,9 +612,11 @@ export function ReaderPane({
       const entry = next.entries[next.index];
       if (!entry) return;
       setLocationHistory(next);
+      markUserMove(entry.materialId);
+      guidedUserNavigate?.(entry.materialId);
       void openHistoryEntry(entry, "replay");
     },
-    [locationHistory, openHistoryEntry],
+    [guidedUserNavigate, locationHistory, markUserMove, openHistoryEntry],
   );
 
   useEffect(() => {
@@ -520,6 +655,9 @@ export function ReaderPane({
     if (pending?.materialId === material.material_id) {
       pendingNavigationRef.current = null;
       setCurrentLocator(pending.locator);
+      if (pending.historyFrom === guidedMaterialId && guidedMaterialId !== material.material_id) {
+        guidedHistorySource?.(material, pending.locator);
+      }
       if (pending.mode === "push") {
         setLocationHistory((current) =>
           pushReadingLocation(
@@ -536,6 +674,8 @@ export function ReaderPane({
     setLocationHistory((current) =>
       pushReadingLocation(current, locationEntry(material, 1)),
     );
+    // A change to the host's source after opening must not reset the jump.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyReady, material]);
 
   // -- resume where the reader left off ------------------------------------
@@ -554,13 +694,23 @@ export function ReaderPane({
     if (!materialId || material?.render_mode === "epub") return;
     if (resumedMaterialRef.current === materialId) return;
     if (pendingNavigationRef.current) return;
+    // The agent (or the peek the user expanded) named a place: it outranks
+    // where the reader last stopped.
+    if (guidedTargetRef.current) return;
     // Claimed before awaiting: this render is not the last one before the
     // request comes back.
     resumedMaterialRef.current = materialId;
     let cancelled = false;
     void getReadingPosition(materialId)
       .then((position) => {
-        if (cancelled || position.locator <= 1) return;
+        // Re-checked on arrival: an agent target that came in while the
+        // position was loading must not be overridden by it.
+        if (
+          cancelled || guidedTargetRef.current || position.locator <= 1 ||
+          (isGuided && userMoveRef.current === materialId)
+        ) {
+          return;
+        }
         requestJump(position.locator);
       })
       .catch(() => {
@@ -569,7 +719,7 @@ export function ReaderPane({
     return () => {
       cancelled = true;
     };
-  }, [material?.material_id, material?.render_mode, requestJump]);
+  }, [isGuided, material?.material_id, material?.render_mode, requestJump]);
 
   useEffect(
     () => () => {
@@ -632,10 +782,34 @@ export function ReaderPane({
   useEffect(() => {
     if (!externalJump) return;
     if (externalJumpNonceRef.current === externalJump.nonce) return;
+    // Guided: hold the target until its material is open and the mount-time
+    // effects (history restore, "new material lands on page 1") have run,
+    // or they would wipe it.
+    if (
+      isGuided &&
+      (loadingMaterial ||
+        !historyReady ||
+        !material ||
+        material.material_id !== guidedMaterialId)
+    ) {
+      return;
+    }
     externalJumpNonceRef.current = externalJump.nonce;
+    // The agent's (or a peek's) target: what it shows is not the user's
+    // reading position until the user moves on from it.
+    if (isGuided) userMoveRef.current = null;
     rememberExplicitLocation(externalJump.locator);
-    requestJump(externalJump.locator, externalJump.quote);
-  }, [externalJump, rememberExplicitLocation, requestJump]);
+    requestJump(externalJump.locator, externalJump.quote, undefined, externalJump);
+  }, [
+    externalJump,
+    rememberExplicitLocation,
+    requestJump,
+    isGuided,
+    loadingMaterial,
+    historyReady,
+    material,
+    guidedMaterialId,
+  ]);
 
   useEffect(() => {
     headingLocatorRef.current = currentLocator;
@@ -663,17 +837,33 @@ export function ReaderPane({
           mergeMark(incoming);
         }
       }
-      if (!autoJump) return;
+      // Guided: the host turns agent gotos into `externalJump`.
+      if (isGuided || !autoJump) return;
       const locator = Number(detail.locator ?? 0);
       if (locator >= 1) {
         rememberExplicitLocation(locator);
-        requestJump(locator, detail.quote || undefined);
+        const anchor = anchorFrom(detail.anchor);
+        requestJump(
+          locator,
+          detail.quote || undefined,
+          undefined,
+          anchor
+            ? { rects: anchor.rects, continuation: anchor.continuation }
+            : undefined,
+        );
       }
     };
     window.addEventListener(READER_ACTION_EVENT, onReaderAction);
     return () =>
       window.removeEventListener(READER_ACTION_EVENT, onReaderAction);
-  }, [material, autoJump, requestJump, mergeMark, rememberExplicitLocation]);
+  }, [
+    material,
+    autoJump,
+    isGuided,
+    requestJump,
+    mergeMark,
+    rememberExplicitLocation,
+  ]);
 
   /**
    * Follow the answer when the model did not move the reader itself.
@@ -690,7 +880,7 @@ export function ReaderPane({
   useEffect(() => {
     const onTurnEnd = (event: Event) => {
       const moved = (event as CustomEvent<{ moved?: boolean }>).detail?.moved;
-      if (moved || !autoJump || !material) return;
+      if (moved || !autoJump || !material || isGuided) return;
       // One frame later: the final answer is still being committed to the DOM
       // as the turn closes.
       const timer = window.setTimeout(() => {
@@ -705,7 +895,7 @@ export function ReaderPane({
     };
     window.addEventListener(READER_TURN_END_EVENT, onTurnEnd);
     return () => window.removeEventListener(READER_TURN_END_EVENT, onTurnEnd);
-  }, [autoJump, material, navigateCitation]);
+  }, [autoJump, isGuided, material, navigateCitation]);
 
   /**
    * Citation clicks in assistant prose, intercepted in the CAPTURE phase.
@@ -731,11 +921,12 @@ export function ReaderPane({
       if (!citation) return;
       event.preventDefault();
       event.stopPropagation();
+      markUserMove(citation.materialId);
       void navigateCitation(anchor?.getAttribute("href"));
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, [navigateCitation]);
+  }, [markUserMove, navigateCitation]);
 
   // -- annotations ---------------------------------------------------------
 
@@ -790,20 +981,18 @@ export function ReaderPane({
   const askAboutSelection = useCallback(
     (prompt?: string) => {
       if (!selection || !material) return;
-      window.dispatchEvent(
-        new CustomEvent(READER_ASK_EVENT, {
-          detail: {
-            quote: selectionText,
-            locator: selection.locator,
-            unit: material.unit,
-            ...(prompt ? { prompt } : {}),
-          },
-        }),
-      );
+      const detail: ReaderAskDetail = {
+        quote: selectionText,
+        locator: selection.locator,
+        unit: material.unit,
+        ...(prompt ? { prompt } : {}),
+      };
+      if (onAsk) onAsk(detail);
+      else window.dispatchEvent(new CustomEvent(READER_ASK_EVENT, { detail }));
       clearSelection();
       window.getSelection()?.removeAllRanges();
     },
-    [selection, selectionText, material, clearSelection],
+    [selection, selectionText, material, clearSelection, onAsk],
   );
 
   // Inside a workspace the selection's AI actions sit on the popover, next to
@@ -878,6 +1067,9 @@ export function ReaderPane({
 
   const showAnnotations = annotationPanel ?? annotations.length > 0;
   const unitWord = material ? t(unitLabel(material.unit)) : "";
+  const pageLabelRuns = useMemo(() => runsOfMaterial(material), [material]);
+  const printedLabel =
+    material?.unit === "page" ? labelFor(pageLabelRuns, currentLocator) : "";
   const isEpub = material?.render_mode === "epub";
   const currentUnitTitle = isEpub
     ? material?.unit_refs.find((row) => row.locator === currentLocator)?.title
@@ -964,7 +1156,8 @@ export function ReaderPane({
 
   return (
     <div className="relative flex h-full min-w-0 flex-col border-r border-[var(--border)] bg-[var(--background)]">
-      <header className="flex h-11 shrink-0 items-center gap-1 border-b border-[var(--border)] px-2.5">
+      <header className="shrink-0 border-b border-[var(--border)]">
+        <div className="flex h-11 items-center gap-1 px-2.5">
         <FileText
           size={14}
           className="hidden shrink-0 text-[var(--muted-foreground)] md:block"
@@ -1028,6 +1221,23 @@ export function ReaderPane({
                   </span>
                   {epubProgress !== null && <span>{` · ${epubProgress}%`}</span>}
                 </>
+              ) : printedLabel ? (
+                <>
+                  <span className="sr-only">
+                    {t("Page {{label}}, PDF page {{n}} of {{total}}", {
+                      label: printedLabel,
+                      n: currentLocator,
+                      total: material.unit_count,
+                    })}
+                  </span>
+                  <span aria-hidden>
+                    {t("p. {{label}} · {{n}} / {{total}}", {
+                      label: printedLabel,
+                      n: currentLocator,
+                      total: material.unit_count,
+                    })}
+                  </span>
+                </>
               ) : (
                 t("{{unit}} {{n}} / {{total}}", {
                   unit: unitWord,
@@ -1066,6 +1276,20 @@ export function ReaderPane({
               />
             )}
           </>
+        )}
+        </div>
+        {guided && material?.material_id === guided.materialId && !loadingMaterial && (
+          <GuidedReaderNavigation
+            key={material.material_id}
+            material={material}
+            visibleLocator={currentLocator}
+            runs={pageLabelRuns}
+            onNavigate={(locator) => {
+              handleUserNavigate();
+              rememberExplicitLocation(locator);
+              requestJump(locator);
+            }}
+          />
         )}
       </header>
 
@@ -1194,7 +1418,9 @@ export function ReaderPane({
         </div>
       )}
 
-      {material && (
+      {/* Not in chat's guided reader: its actions need the reading model and
+          sit exactly where the sliding panel lands under a moving pointer. */}
+      {material && !guided && (
         <ReadingExtensionBar
           materialId={material.material_id}
           locator={currentLocator}
@@ -1257,6 +1483,8 @@ export function ReaderPane({
                 setActiveAnnotationId(annotation.annotation_id)
               }
               onVisibleLocatorChange={handleVisibleLocator}
+              onUserNavigate={guided ? handleUserNavigate : undefined}
+              onDraw={onDraw}
             />
           ) : (
             <TextUnitView
@@ -1276,9 +1504,58 @@ export function ReaderPane({
               onHeadingsChange={onHeadingsChange}
               onActiveHeadingChange={onActiveHeadingChange}
               headingJump={headingJump}
+              onUserNavigate={guided ? handleTextUserNavigate : undefined}
             />
           )}
         </div>
+
+        {guided && !guided.follow && material && (
+          // The user took the view over; this hands it back to the agent.
+          // With a target held meanwhile it is the suggestion (F2 rule 2):
+          // where it was found and how many, and Show goes there (Back, in
+          // the header, returns to where the user was).
+          <div className="absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2">
+            {(() => {
+              const held = guided.held;
+              const pill = (
+                <button
+                  type="button"
+                  data-follow-pill=""
+                  data-held-count={held ? held.count : undefined}
+                  data-held-page={held ? held.page : undefined}
+                  onClick={() => guided.onFollowChange(true)}
+                  className="inline-flex min-h-9 min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--background)] px-3 text-[12px] font-medium text-[var(--foreground)] shadow-md transition hover:bg-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+                >
+                  <Crosshair size={13} className="shrink-0 text-[var(--primary)]" />
+                  <span className="truncate">
+                    {!held
+                      ? t("Follow")
+                      : held.unit
+                        ? t("Found: {{unit}} {{page}} · Show ({{count}})", {
+                            unit: t(unitLabel(held.unit)),
+                            page: held.page,
+                            count: held.count,
+                          })
+                        : t("Found on p. {{page}} · Show ({{count}})", {
+                            page: held.page,
+                            count: held.count,
+                          })}
+                  </span>
+                </button>
+              );
+              return held ? (
+                <Tooltip
+                  label={t("{{count}} passages found while you were reading", { count: held.count })}
+                  className="min-w-0 max-w-full"
+                >
+                  {pill}
+                </Tooltip>
+              ) : (
+                pill
+              );
+            })()}
+          </div>
+        )}
 
         {material && ownAnnotationList && showAnnotations && (
           <aside className="hidden w-[248px] shrink-0 border-l border-[var(--border)] bg-[var(--background)] lg:block">

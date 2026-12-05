@@ -28,7 +28,7 @@ This contract owns 15 eligible files, including nested modules/assets listed bel
 
 ## Interface
 
-- web/components/chat/preview/FilePreviewDrawer.tsx: `[web/components/chat/preview/FilePreviewDrawer.tsx:FilePreviewDrawer]` (default export) — `FilePreviewDrawer({ open, source, onClose, }: FilePreviewDrawerProps)`.
+- web/components/chat/preview/FilePreviewDrawer.tsx: `[web/components/chat/preview/FilePreviewDrawer.tsx:FilePreviewDrawer]` (default export) — `FilePreviewDrawer({ open, source, onClose, onReady }: FilePreviewDrawerProps)`. Optional `onReady` fires after the parked shell can paint.
 - web/components/chat/preview/previewerFor.ts: `[web/components/chat/preview/previewerFor.ts:PreviewKind]`; `[web/components/chat/preview/previewerFor.ts:FilePreviewSource]`; `[web/components/chat/preview/previewerFor.ts:previewKindFor]` — `previewKindFor(source: FilePreviewSource): PreviewKind`; `[web/components/chat/preview/previewerFor.ts:resolveSourceUrl]` — `resolveSourceUrl(source: FilePreviewSource, apiUrl: (path: string) => string): string | null`.
 - web/components/chat/preview/previewers/DocxPreview.tsx: `[web/components/chat/preview/previewers/DocxPreview.tsx:DocxPreview]` (default export) — `DocxPreview({ url }: { url: string })`.
 - web/components/chat/preview/previewers/FallbackPreview.tsx: `[web/components/chat/preview/previewers/FallbackPreview.tsx:FallbackPreview]` (default export) — `FallbackPreview({ filename, url, reason, }: { filename: string; url: string | null; reason?: "legacy" | "unsupported"; })`.
@@ -69,10 +69,12 @@ Observed direct importers: `web/components/chat/home/MasterySourcePresentation.t
 
 ## Side Effects
 
+- Chat loads the drawer on the first pending-attachment preview request. The host waits for the closed shell and opens it in the same render that resizes the chat column. Escape can clear an opening request, and the loaded drawer continues to focus Close and handle Escape while visible. The shell stays mounted after first use and retains its header and preview during the 300 ms exit.
+
 - Preview hooks fetch through apiFetch with AbortController, hold loading/ready/error state, abort on URL change/unmount, and binary preview optionally creates/revokes Blob URLs. Browser image/video/document renderers load the resolved URLs.
 
 
-- `web/components/chat/preview/FilePreviewDrawer.tsx`: explicit calls to `setTimeout`, `document.addEventListener`, `document.removeEventListener`, `fetch`, `apiFetch`, `router.push`.
+- `web/components/chat/preview/FilePreviewDrawer.tsx`: explicit calls to `setTimeout`, `requestAnimationFrame`, `cancelAnimationFrame`, `document.addEventListener`, `document.removeEventListener`, `fetch`, `apiFetch`, `router.push`.
 - `web/components/chat/preview/previewers/DocxPreview.tsx`: explicit calls to `cancelAnimationFrame`, `requestAnimationFrame`.
 - `web/components/chat/preview/previewers/OfficePdfPreview.tsx`: explicit calls to `apiFetch`, `URL.createObjectURL`, `URL.revokeObjectURL`.
 - `web/components/chat/preview/previewers/useBinarySource.ts`: explicit calls to `apiFetch`, `URL.createObjectURL`, `URL.revokeObjectURL`.

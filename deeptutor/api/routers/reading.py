@@ -48,8 +48,12 @@ from deeptutor.reading import (
     ReadingStore,
     ReadingUpgradeConflict,
     SourceKind,
+    display_title,
     export_material,
+    outline_for,
+    page_labels,
     render_outline,
+    text_extractable,
 )
 from deeptutor.reading.captions import caption_material_media, captions_enabled
 from deeptutor.reading.ingestion import (
@@ -234,6 +238,13 @@ class MaterialDetail(MaterialInfo):
     outline: list[dict[str, Any]] = Field(default_factory=list)
     outline_text: str = ""
     unit_refs: list[dict[str, Any]] = Field(default_factory=list)
+    # Printed page numbers: locators ``first..last`` are printed ``locator + offset``.
+    # A display alias only; every other field still speaks in locators.
+    page_label_runs: list[list[int]] = Field(default_factory=list)
+    # False for an image-only material (a scan stored as marker-only pages
+    # before scans were refused at ingest): nothing in it can be searched,
+    # read or quoted, and OCR is not supported.
+    text_extractable: bool = True
 
 
 class UnitText(BaseModel):
@@ -1085,14 +1096,14 @@ async def upload_material(
             service = ReadingIngestionService(store, _catalog())
             record = await service.queue_media(tmp_path, filename=filename)
             background_tasks.add_task(service.process_media, record.material_id)
-            return _detail(store, store.manifest(record.material_id))
+            return await asyncio.to_thread(_detail_for, store, record.material_id)
         else:
-            manifest = store.ingest(tmp_path, filename=filename)
+            manifest = await asyncio.to_thread(store.ingest, tmp_path, filename=filename)
             catalog = _catalog()
             if reuse or catalog.get_material(manifest.material_id) is None:
                 catalog.register_manifest(manifest)
                 _schedule_media_captions(background_tasks, store, manifest.material_id)
-                return _detail(store, manifest)
+                return await asyncio.to_thread(_detail, store, manifest)
             # A separate material over the same extracted content: the bytes
             # are stored once, while annotations and reading position are kept
             # apart because the user asked for a second, independent copy.
@@ -1107,7 +1118,7 @@ async def upload_material(
                 status=IngestionStatus.READY,
             )
             _schedule_media_captions(background_tasks, store, record.material_id)
-            return _detail(store, store.manifest(record.material_id))
+            return await asyncio.to_thread(_detail_for, store, record.material_id)
     except HTTPException:
         raise
     except Exception as exc:
@@ -1116,12 +1127,188 @@ async def upload_material(
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+class AttachmentMaterialRequest(BaseModel):
+    session_id: str = Field(min_length=1, max_length=200)
+    attachment_id: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/materials/from-attachment", response_model=MaterialDetail)
+async def material_from_attachment(
+    body: AttachmentMaterialRequest, background_tasks: BackgroundTasks
+) -> MaterialDetail:
+    """Open a PDF chat attachment as a reading material (idempotent)."""
+    from deeptutor.reading.attachments import ingest_chat_attachment
+
+    try:
+        manifest = await ingest_chat_attachment(body.session_id, body.attachment_id)
+        store = _store()
+        _schedule_media_captions(background_tasks, store, manifest.material_id)
+        return await asyncio.to_thread(_detail, store, manifest)
+    except Exception as exc:
+        raise _http_error(exc) from exc
+
+
+class ReceiptRequest(BaseModel):
+    """One draw receipt from the browser (living document, milestone 2)."""
+
+    session_id: str = Field(min_length=1, max_length=200)
+    turn_id: str | None = Field(default=None, max_length=200)
+    target_id: str = Field(min_length=1, max_length=300)
+    surface: Literal["peek", "panel"]
+    state: Literal["drawn", "visible", "held", "hidden", "failed", "off_page"]
+
+
+class ReceiptRow(BaseModel):
+    turn_id: str | None
+    target_id: str
+    surface: str
+    state: str
+    ever_visible: bool
+    updated_at: float
+
+
+async def _owned_session(session_id: str) -> None:
+    """404 unless the session belongs to the caller (the session store is per user)."""
+    from deeptutor.services.session import get_session_store
+
+    if await get_session_store().get_session(session_id) is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+
+@router.post("/receipts", status_code=204)
+async def record_receipt(body: ReceiptRequest) -> Response:
+    """Store what the browser drew for a reader action; validated on read.
+
+    Checks only ownership, the enums and the bounds: the turn's events are
+    persisted after the stream, so the target may not be stored yet. Works
+    after the turn has ended, which is when most receipts arrive.
+    """
+    from deeptutor.reading.receipts import ReceiptError, ReceiptStore
+
+    await _owned_session(body.session_id)
+    try:
+        await asyncio.to_thread(
+            ReceiptStore().record,
+            body.session_id,
+            target_id=body.target_id,
+            surface=body.surface,
+            state=body.state,
+            turn_id=body.turn_id or "",
+        )
+    except ReceiptError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return Response(status_code=204)
+
+
+class ActivityEvidenceEvent(BaseModel):
+    target_id: str
+    title: str
+    locator: int
+    excerpt: str
+    document_kind: str
+    page_label: str
+    passage_kind: str
+    section: str
+    follow_through: bool
+    timestamp: float
+
+
+class ActivityEvidence(BaseModel):
+    events: list[ActivityEvidenceEvent]
+    receipts: list[ReceiptRow]
+
+
+@router.get("/receipts", response_model=list[ReceiptRow] | ActivityEvidence)
+async def list_receipts(
+    session_id: str = Query(min_length=1, max_length=200),
+    view: Literal["activity"] | None = None,
+) -> list[ReceiptRow] | ActivityEvidence:
+    """The session's receipts per (turn, target, surface), validated against its turns."""
+    from deeptutor.reading.receipts import activity_evidence, session_receipts
+    from deeptutor.services.session import get_session_store
+
+    await _owned_session(session_id)
+    if view == "activity":
+        return ActivityEvidence(**await activity_evidence(get_session_store(), session_id))
+    rows = await session_receipts(get_session_store(), session_id)
+    return [ReceiptRow(**row) for row in rows]
+
+
+class AnchorSection(BaseModel):
+    title: str
+    level: int
+    locator: int
+    offset: int
+    end_locator: int
+
+
+class AnchorInfo(BaseModel):
+    """What an evidence id names (milestone 2, criterion 11).
+
+    ``revision`` is the material's current revision and ``id_revision`` the
+    one the id names. ``stale``: they differ. The current revision's text,
+    rects, page label and section are then left out; ``text`` is the id
+    revision's when that revision is retained (web snapshots), and
+    ``same_text_in_current``/``current_id`` say whether the range still holds
+    it. ``continuation`` is always null: the id names only the first unit's range.
+    """
+
+    evidence_id: str
+    status: Literal["current", "stale"]
+    reason: str = ""
+    material_id: str
+    title: str = ""
+    revision: int
+    id_revision: int
+    unit: str
+    locator: int
+    page_label: str = ""
+    anchored: bool
+    start: int | None = None
+    end: int | None = None
+    text: str = ""
+    rects: list[list[float]] = Field(default_factory=list)
+    continuation: dict[str, Any] | None = None
+    section: AnchorSection | None = None
+    revision_retained: bool | None = None
+    same_text_in_current: bool | None = None
+    current_id: str | None = None
+
+
+@router.get("/anchors/{evidence_id}", response_model=AnchorInfo)
+async def resolve_evidence_anchor(evidence_id: str) -> AnchorInfo:
+    """Resolve ``material_id@revision#locator[:start-end]`` to its passage.
+
+    The id is one path segment. ``@`` and ``:`` are legal there; ``#`` must be
+    sent as ``%23`` (encode the whole id), or the client keeps the range as a
+    URL fragment and the server never sees it. 404 for anything that names no
+    passage (not an id, an unknown material, a revision or range it never
+    had); 403 when the material is not assigned to the caller, checked before
+    the material is looked up.
+    """
+    from deeptutor.reading.anchors import ID_GRAMMAR, parse_target, resolve_anchor
+
+    target = parse_target(evidence_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail=f"Not an evidence id; expected {ID_GRAMMAR}.")
+    try:
+        assert_learning_material(target.material_id)
+        resolution = await asyncio.to_thread(resolve_anchor, _store(), evidence_id)
+    except Exception as exc:
+        raise _http_error(exc) from exc
+    if resolution.status == "not_found":
+        raise HTTPException(status_code=404, detail=resolution.reason)
+    return AnchorInfo(**resolution.to_dict())
+
+
 @router.get("/materials/{material_id}", response_model=MaterialDetail)
 async def get_material(material_id: str) -> MaterialDetail:
     store = _store()
     try:
         assert_learning_material(material_id)
-        return _detail(store, store.manifest(material_id))
+        # Off the event loop: the first call after a restart derives the
+        # outline and printed page numbers of a whole book.
+        return await asyncio.to_thread(_detail_for, store, material_id)
     except Exception as exc:
         raise _http_error(exc) from exc
 
@@ -1267,6 +1454,7 @@ async def list_material_revisions(material_id: str) -> list[dict[str, Any]]:
     """Prior immutable snapshots retained when a URL is cleaned/refetched."""
     store = _store()
     try:
+        assert_learning_material(material_id)
         return [row.to_dict() for row in store.revisions(material_id)]
     except Exception as exc:
         raise _http_error(exc) from exc
@@ -1279,6 +1467,7 @@ async def list_material_revisions(material_id: str) -> list[dict[str, Any]]:
 async def get_revision_unit(material_id: str, revision: int, locator: int) -> UnitText:
     store = _store()
     try:
+        assert_learning_material(material_id)
         manifest = next(
             (row for row in store.revisions(material_id) if row.revision == revision),
             None,
@@ -1295,9 +1484,11 @@ async def get_revision_unit(material_id: str, revision: int, locator: int) -> Un
 
 
 @router.get("/materials/{material_id}/raw")
-async def get_raw(material_id: str) -> FileResponse:
+async def get_raw(
+    material_id: str, revision: int | None = Query(default=None, ge=1)
+) -> FileResponse:
     """The original bytes, for the faithful viewer. Serves Range requests."""
-    return _material_file_response(material_id, browser_ready=False)
+    return _material_file_response(material_id, browser_ready=False, revision=revision)
 
 
 @router.get("/materials/{material_id}/render")
@@ -1306,7 +1497,9 @@ async def get_render(material_id: str) -> FileResponse:
     return _material_file_response(material_id, browser_ready=True)
 
 
-def _material_file_response(material_id: str, *, browser_ready: bool) -> FileResponse:
+def _material_file_response(
+    material_id: str, *, browser_ready: bool, revision: int | None = None
+) -> FileResponse:
     store = _store()
     try:
         assert_learning_material(material_id)
@@ -1314,6 +1507,8 @@ def _material_file_response(material_id: str, *, browser_ready: bool) -> FileRes
         path = store.render_path(material_id) if browser_ready else store.raw_path(material_id)
     except Exception as exc:
         raise _http_error(exc) from exc
+    if revision is not None and revision != manifest.revision:
+        raise HTTPException(status_code=409, detail="This document has changed.")
     if path is None or not path.is_file():
         raise HTTPException(
             status_code=404,
@@ -1545,16 +1740,27 @@ def _info(store: ReadingStore, manifest: Any) -> MaterialInfo:
 
 
 def _detail(store: ReadingStore, manifest: Any) -> MaterialDetail:
-    outline = store.outline(manifest.material_id)
+    # The same outline the tools show: a PDF without bookmarks gets one derived
+    # from its headings, so the reader's contents and the model's agree.
+    outline = outline_for(store, manifest.material_id)
+    runs = page_labels(store, manifest.material_id).runs
     return MaterialDetail(
         **manifest.to_dict()
         | {
+            "title": display_title(manifest) if manifest.title else "",
             "annotation_count": len(store.annotations(manifest.material_id)),
             "outline": [entry.to_dict() for entry in outline],
             "outline_text": render_outline(store, manifest.material_id),
             "unit_refs": [entry.to_dict() for entry in store.unit_references(manifest.material_id)],
+            "page_label_runs": [[run.first, run.last, run.offset] for run in runs],
+            "text_extractable": text_extractable(store, manifest.material_id),
         }
     )
+
+
+def _detail_for(store: ReadingStore, material_id: str) -> MaterialDetail:
+    """``_detail`` of a stored material, manifest read in the same worker call."""
+    return _detail(store, store.manifest(material_id))
 
 
 def _annotation_info(row: Annotation) -> AnnotationInfo:

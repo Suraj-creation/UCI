@@ -54,6 +54,8 @@ export default defineConfig({
         "**/e2e/history-search.audit.ts",
         "**/e2e/native-check.audit.ts",
         "**/e2e/research-connection.audit.ts",
+        "**/e2e/living-document-receipts.audit.ts",
+        "**/e2e/living-document-sources.audit.ts",
       ],
       use: { ...devices["Desktop Chrome"], ...browserLaunch },
     },
@@ -257,6 +259,15 @@ export default defineConfig({
       name: "figure-journeys",
       testMatch: "**/e2e/figure-journeys.audit.ts",
       use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Drawn/visible receipts harness on the scripted reader model:
+      // node scripts/e2e-fixture-stack.mjs --living-document. Runs on the
+      // installed Google Chrome (Playwright's own Chromium build is not cached).
+      name: "living-document",
+      testMatch: ["**/e2e/living-document-receipts.audit.ts", "**/e2e/living-document-sources.audit.ts"],
+      retries: 0,
+      use: { ...devices["Desktop Chrome"], channel: "chrome", viewport: { width: 1600, height: 1000 }, actionTimeout: 15_000, screenshot: "only-on-failure" },
     },
     {
       name: "critical-turns",

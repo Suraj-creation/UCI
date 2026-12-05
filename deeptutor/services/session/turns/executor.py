@@ -6,6 +6,8 @@ import asyncio
 from collections.abc import Callable
 import contextlib
 from contextvars import Token
+from dataclasses import replace
+from itertools import chain
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -28,6 +30,7 @@ from .._turn_runtime_shared import (
     _build_question_bank_context,
     _clip_text,
     _count_branch_user_turns,
+    _current_reading_revision,
     _extract_followup_question_context,
     _extract_memory_references,
     _extract_selection_tutor_context,
@@ -40,6 +43,8 @@ from .._turn_runtime_shared import (
     _reading_material_id,
     _reading_material_revision,
     _reading_references,
+    _reading_source_from_branch,
+    _reading_source_from_reply,
     _reading_viewport,
     _reading_viewport_image_attachments,
     _reading_workspace_id,
@@ -76,6 +81,19 @@ def _owner_has_learning_policy() -> bool:
         return current_learning_policy() is not None
     except Exception:
         return True
+
+
+async def _drop_bound_material_sources(inventory: Any, session_id: str, material_id: str) -> None:
+    """Living document: a PDF bound as the turn's reading material belongs to the
+    reading tools. Listed as an attached source too, it woke the explore_context
+    pre-pass, which answered ahead of the loop and told it not to reopen the
+    file, so explicit "show me" requests ended without reader_goto."""
+    if not material_id:
+        return
+    from deeptutor.reading.attachments import material_attachment_ids
+
+    ids = await material_attachment_ids(session_id, material_id)
+    inventory.discard({f"at-{attachment_id}" for attachment_id in ids})
 
 
 class TurnExecutor:
@@ -283,11 +301,27 @@ class TurnExecutor:
             selection_tutor_context = _extract_selection_tutor_context(
                 {"selection_tutor_context": payload.get("selection_tutor_context")}
             )
+            tutor_reading_source = None
             if selection_tutor_context:
+                from deeptutor.services.config.runtime_settings import lesson_flags
+
                 selection_tutor_context = await _resolve_selection_tutor_context(
                     self.store,
                     selection_tutor_context,
+                    include_reading_source=(
+                        payload.get("_learning_mode") in {"quiet", "interactive"}
+                        and not selection_tutor_context.get("action")
+                        and bool(lesson_flags().get("living_document"))
+                    ),
                 )
+                tutor_reading_source = selection_tutor_context.pop("reading_source", None)
+                payload = {**payload, "reading_workspace_id": ""}
+                if tutor_reading_source is None:
+                    payload.update(
+                        reading_material_id="",
+                        reading_material_revision=None,
+                        reading_viewport=None,
+                    )
             persist_user_message = bool(payload.get("persist_user_message", True))
             is_regenerate = bool(payload.get("regenerate", False))
             raw_user_content = str(payload.get("content", "") or "")
@@ -310,6 +344,36 @@ class TurnExecutor:
                     branch_parent_explicit = False
             else:
                 branch_parent_id = None
+            # Resolve Continue once, before looking for the stretch's document.
+            lesson_continue = payload.get("lesson_continue") or None
+            lesson_summary: dict[str, Any] | None = None
+            if lesson_continue and persist_user_message and not is_regenerate:
+                from deeptutor.services.session.explorations import continue_follows_stretch
+
+                stretch_id = lesson_continue.get("stretch_message_id")
+                if not continue_follows_stretch(
+                    stretch_id,
+                    pinned_parent=branch_parent_id,
+                    pinned=branch_parent_explicit,
+                    stored_messages=(
+                        [] if branch_parent_explicit else await self.store.get_messages(session_id)
+                    ),
+                ):
+                    logger.info(
+                        "lesson.continue rejected stretch=%s (not the latest reply)", stretch_id
+                    )
+                    lesson_continue = None
+                    payload = {**payload, "lesson_continue": None}
+            if lesson_continue:
+                from deeptutor.capabilities.lesson.summary import build_exploration_summary
+
+                try:
+                    lesson_summary = await build_exploration_summary(
+                        self.store, session_id, lesson_continue["stretch_message_id"]
+                    )
+                except Exception:
+                    logger.warning("lesson summary not built", exc_info=True)
+
             notebook_references = payload.get("notebook_references", []) or []
             history_references = payload.get("history_references", []) or []
             partner_group_references = _partner_group_references(
@@ -383,13 +447,15 @@ class TurnExecutor:
                         exc,
                     )
 
-            from deeptutor.utils.document_extractor import extract_documents_from_records
+            from deeptutor.utils.document_extractor import extract_documents_from_records_isolated
 
             # Keep the built-in extractor as a graceful fallback, then replace
             # every PDF's result with the configured parser output. Running the
             # configured parser regardless of a native text layer is what lets
             # OCR/layout engines see scanned pages and figures.
-            document_texts, attachment_records = extract_documents_from_records(attachment_records)
+            document_texts, attachment_records = await extract_documents_from_records_isolated(
+                attachment_records
+            )
             pdf_records = [
                 record
                 for record in attachment_records
@@ -437,6 +503,136 @@ class TurnExecutor:
                 document_texts=document_texts,
                 on_progress=_attachment_progress,
             )
+
+            # An explicit reader wins. Continue and audio follow-ups otherwise
+            # use the saved reply's document before looking for a session PDF.
+            from deeptutor.services.config.runtime_settings import lesson_flags
+
+            reading_bound_from_attachment = False
+            chat_pdf_sources = None
+            material_id = _reading_material_id(payload.get("reading_material_id"))
+            explicit_material = bool(material_id)
+            replay_sources = payload.get("_replay_reading_sources")
+            fresh_pdf_ids = frozenset(
+                str(record["id"])
+                for record in attachment_records
+                if record.get("id") and str(record.get("filename") or "").lower().endswith(".pdf")
+            )
+            living_document = bool(lesson_flags().get("living_document"))
+            multi_source_chat = (
+                living_document
+                and not workspace_mode
+                and not selection_tutor_context
+                and (capability_name or "") in {"", "chat"}
+                and not _reading_workspace_id(payload.get("reading_workspace_id"))
+            )
+            refused_inheritance = False
+            if (
+                (capability_name or "") in {"", "chat"}
+                and workspace_mode != WORKSPACE_MODE_READING
+                and not material_id
+                and not _reading_workspace_id(payload.get("reading_workspace_id"))
+            ):
+                from deeptutor.multi_user.learning_access import learning_material_allowed
+                from deeptutor.reading.attachments import bind_session_pdf
+
+                inherited = tutor_reading_source or {}
+                if (
+                    not selection_tutor_context
+                    and living_document
+                    and not fresh_pdf_ids
+                    and replay_sources is None
+                ):
+                    if lesson_continue:
+                        stretch_id = lesson_continue["stretch_message_id"]
+                        path = await self.store.get_messages_for_context(session_id, stretch_id)
+                        inherited = _reading_source_from_reply(path, stretch_id)
+                    elif not workspace_mode:
+                        inherited = await _reading_source_from_branch(
+                            self.store,
+                            session_id,
+                            parent_id=branch_parent_id,
+                            parent_explicit=branch_parent_explicit,
+                        )
+                if source_id := inherited.get("reading_material_id"):
+                    refused_inheritance = True
+                    if learning_material_allowed(source_id):
+                        revision = await _current_reading_revision(source_id)
+                        if revision is not None and inherited.get("reading_material_revision") in (
+                            None,
+                            revision,
+                        ):
+                            payload = {
+                                **payload,
+                                "reading_material_id": source_id,
+                                "reading_material_revision": revision,
+                            }
+                            refused_inheritance = False
+                elif not selection_tutor_context and not multi_source_chat:
+                    if bound_id := await bind_session_pdf(session_id):
+                        payload = {**payload, "reading_material_id": bound_id}
+                        reading_bound_from_attachment = True
+
+            material_id = _reading_material_id(payload.get("reading_material_id"))
+            if (
+                material_id
+                and not workspace_mode
+                and replay_sources is None
+                and (capability_name or "") in {"", "chat"}
+            ):
+                expected = _reading_material_revision(payload.get("reading_material_revision"))
+                revision = await _current_reading_revision(material_id)
+                if expected is not None and expected != revision:
+                    raise RuntimeError(
+                        "The reading material changed. Reopen it before asking about this page."
+                    )
+                if revision is not None:
+                    payload = {**payload, "reading_material_revision": revision}
+
+            if multi_source_chat:
+                from deeptutor.reading.attachments import bind_session_pdf_sources
+
+                session = await self.store.get_session(session_id)
+                preferences = (session or {}).get("preferences") or {}
+                registry = preferences.get("document_sources")
+                chat_pdf_sources = await bind_session_pdf_sources(
+                    session_id,
+                    stored=registry,
+                    material_id=material_id,
+                    revision=_reading_material_revision(payload.get("reading_material_revision")),
+                    explicit=explicit_material or refused_inheritance,
+                    fresh_attachment_ids=fresh_pdf_ids,
+                    replay_snapshot=replay_sources,
+                    inclusions=preferences.get("document_source_inclusions"),
+                    pinned_handle=preferences.get("document_source_pin"),
+                )
+                if chat_pdf_sources is not None:
+                    if (
+                        chat_pdf_sources.registry != registry
+                        and chat_pdf_sources.registry["sources"]
+                    ):
+                        await self.store.update_session_preferences(
+                            session_id, {"document_sources": chat_pdf_sources.registry}
+                        )
+                    if chat_pdf_sources.snapshot is not None:
+                        sources = chat_pdf_sources.snapshot
+                        default = next(
+                            (
+                                row
+                                for row in sources["sources"]
+                                if row["handle"] == sources["default"]
+                            ),
+                            {},
+                        )
+                        payload = {
+                            **payload,
+                            "_reading_sources": sources,
+                            "reading_material_id": default.get("material_id", ""),
+                            "reading_material_revision": default.get("revision"),
+                        }
+                        if default.get("material_id") != material_id and material_id:
+                            payload["reading_viewport"] = None
+                        reading_bound_from_attachment = chat_pdf_sources.default_from_attachment
 
             # Immersive reading: the page the user is currently looking at
             # rides along as image attachments, so a vision model sees what
@@ -488,6 +684,16 @@ class TurnExecutor:
                         exc,
                     )
 
+            from deeptutor.reading.attachments import is_reader_owned_attachment
+
+            suppressed_ids = (
+                chat_pdf_sources.suppressed_attachment_ids if chat_pdf_sources else frozenset()
+            )
+            model_attachment_records = [
+                record
+                for record in attachment_records
+                if not is_reader_owned_attachment(record, suppressed_ids)
+            ]
             attachments = [
                 Attachment(
                     type=r.get("type", "file"),
@@ -498,7 +704,7 @@ class TurnExecutor:
                     id=r.get("id", ""),
                     extracted_text=r.get("extracted_text", ""),
                 )
-                for r in attachment_records
+                for r in model_attachment_records
             ]
             # DB persistence copy: drop base64 unconditionally now that the
             # original bytes live in the attachment store. Image attachments
@@ -511,6 +717,28 @@ class TurnExecutor:
                 }
                 for r in attachment_records
             ]
+
+            workspace_documents = chat_pdf_sources.workspace_documents if chat_pdf_sources else None
+            previous_messages = None
+            if workspace_documents is not None and suppressed_ids:
+                previous_messages = await self.store.get_messages(session_id)
+                historical_attachments = (
+                    record
+                    for message in previous_messages
+                    if message.get("role") == "user"
+                    for record in (message.get("attachments") or ())
+                )
+                # Workspace tools can otherwise reopen a stored illustration by its own ID.
+                workspace_documents = replace(
+                    workspace_documents,
+                    attachment_ids=workspace_documents.attachment_ids
+                    | {
+                        str(record["id"])
+                        for record in chain(attachment_records, historical_attachments)
+                        if isinstance(record, dict)
+                        and is_reader_owned_attachment(record, suppressed_ids)
+                    },
+                )
 
             # Images attached in earlier turns of this conversation stay
             # readable (#1438): re-attach them (URL-only; the multimodal layer
@@ -531,6 +759,8 @@ class TurnExecutor:
                     exclude_urls={
                         str(r.get("url") or "") for r in attachment_records if r.get("url")
                     },
+                    suppressed_attachment_ids=suppressed_ids,
+                    messages=previous_messages,
                 )
                 attachments.extend(
                     Attachment(
@@ -670,7 +900,7 @@ class TurnExecutor:
                     session_id=session_id,
                     leaf_message_id=branch_parent_id,
                     current_turn_ordinal=current_turn_ordinal,
-                    fresh_attachment_records=attachment_records,
+                    fresh_attachment_records=model_attachment_records,
                     fresh_notebook_records=resolved_notebook_records,
                     fresh_book_context_text=book_context,
                     fresh_book_references=book_references,
@@ -680,6 +910,16 @@ class TurnExecutor:
                     fresh_reading_references=reading_references,
                     language=str(payload.get("language", "en") or "en"),
                 )
+                if chat_pdf_sources is not None:
+                    inventory.discard(
+                        {f"at-{item}" for item in chat_pdf_sources.suppressed_attachment_ids}
+                    )
+                else:
+                    await _drop_bound_material_sources(
+                        inventory,
+                        session_id,
+                        _reading_material_id(payload.get("reading_material_id")),
+                    )
                 source_manifest_text, source_index = render_manifest(inventory)
                 effective_user_message = raw_user_content
             else:
@@ -889,41 +1129,6 @@ class TurnExecutor:
             # SQLite returns integer rowids; PocketBase returns its string
             # record ids. Both are opaque to this layer — they only flow into
             # ``parent_message_id`` chaining and the DONE reconcile metadata.
-            # Continue (design TP4.4): the exploration summary is context for
-            # this one turn and an audit record on the Continue row, never
-            # history. The preparer already dropped it if generation is off.
-            lesson_continue = payload.get("lesson_continue") or None
-            lesson_summary: dict[str, Any] | None = None
-            if lesson_continue and persist_user_message and not is_regenerate:
-                # A Continue must follow the stretch it names: the pinned branch
-                # parent, or else the latest message the store appends to. A
-                # stale one (another reply came after it) is an ordinary turn.
-                from deeptutor.services.session.explorations import continue_follows_stretch
-
-                stretch_id = lesson_continue.get("stretch_message_id")
-                follows = continue_follows_stretch(
-                    stretch_id,
-                    pinned_parent=branch_parent_id if branch_parent_explicit else None,
-                    pinned=branch_parent_explicit,
-                    stored_messages=(
-                        [] if branch_parent_explicit else await self.store.get_messages(session_id)
-                    ),
-                )
-                if not follows:
-                    logger.info(
-                        "lesson.continue rejected stretch=%s (not the latest reply)", stretch_id
-                    )
-                    lesson_continue = None
-            if lesson_continue:
-                from deeptutor.capabilities.lesson.summary import build_exploration_summary
-
-                try:
-                    lesson_summary = await build_exploration_summary(
-                        self.store, session_id, lesson_continue["stretch_message_id"]
-                    )
-                except Exception:
-                    logger.warning("lesson summary not built", exc_info=True)
-
             new_user_message_id: int | str | None = None
             if persist_user_message:
                 # Pass parent explicitly only when the FE pinned it (covers
@@ -1000,6 +1205,7 @@ class TurnExecutor:
                 skills_manifest=skills_manifest,
                 source_manifest=source_manifest_text,
                 runtime=TurnRuntimeContext(
+                    workspace_documents=workspace_documents,
                     model_history=getattr(history_result, "model_history", None),
                     previous_model_turn=getattr(history_result, "previous_model_turn", None),
                     turn_id=turn_id,
@@ -1072,6 +1278,12 @@ class TurnExecutor:
                     ),
                     "reading_workspace_id": _reading_workspace_id(
                         payload.get("reading_workspace_id")
+                    ),
+                    "reading_bound_from_attachment": reading_bound_from_attachment,
+                    **(
+                        {"reading_sources": payload["_reading_sources"]}
+                        if "_reading_sources" in payload
+                        else {}
                     ),
                     "immersive_reading_mode": workspace_mode == WORKSPACE_MODE_READING,
                     "reading_viewport": _reading_viewport(payload.get("reading_viewport")),

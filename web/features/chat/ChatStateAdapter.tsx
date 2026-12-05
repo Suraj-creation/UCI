@@ -1,6 +1,8 @@
 "use client";
 
-import { supportsSubmissionReplacement } from "@/lib/session-api";
+import { supportsSubmissionReplacement, type SavedDocument } from "@/lib/session-api";
+import { validSavedDocument, validSavedDocuments } from "@/lib/reading-checkpoint-value";
+import { pendingDocumentBookmarks, pendingDocumentCheckpoint, saveDocumentCheckpoint } from "@/lib/document-checkpoint";
 
 import { activeWorkspaceId } from "@/lib/workspace-scope";
 import {
@@ -92,11 +94,12 @@ import {
 } from "@/lib/stream";
 import { hasPendingAskUserInMessages, hasPendingUserCard, pendingAskUserKeyInMessages } from "@/lib/ask-user-state";
 import { notify } from "@/lib/notifications";
-import { forwardReaderAction } from "@/lib/reading-reader-action";
+import { forwardReaderAction, type ReaderActionPayload } from "@/lib/reading-reader-action";
 import {
   normalizeReadingMaterialId,
   normalizeReadingMaterialRevision,
   readingTurnFields,
+  type ChatDocumentContext,
 } from "@/lib/reading-turn-state";
 import {
   decideIdleTurnRecovery,
@@ -125,6 +128,8 @@ interface OutgoingAttachment {
   base64?: string;
   filename?: string;
   mime_type?: string;
+  /** Storage id; minted at send when absent (the wire accepts it). */
+  id?: string;
 }
 
 interface NotebookReferencePayload {
@@ -289,6 +294,7 @@ export interface SendMessageOptions {
   lessonStart?: boolean;
   learningMode?: "quiet" | "interactive";
   explanationIntent?: import("@/contracts/generated/turn-protocol").StartTurnCommand["explanation_intent"];
+  documentContext?: ChatDocumentContext;
 }
 
 /** Per-conversation narrowing of the workspace's skill and MCP selections.
@@ -346,6 +352,9 @@ export interface ChatState {
   /** Per-conversation lesson opt-in (`preferences.lesson_mode`). */
   lessonMode?: boolean;
   learningExperience?: unknown;
+  savedDocument?: SavedDocument | null;
+  savedDocuments?: Record<string, SavedDocument>;
+  hasDocumentSources?: boolean;
   /** Edit-branching: keyed by stringified parent_message_id (or "null"
    *  for the root). Empty means "default to latest sibling everywhere". */
   selectedBranches: Record<string, number>;
@@ -511,6 +520,7 @@ interface SessionEntry extends Omit<ChatState, "sessionKey"> {
   storedBranches?: Record<string, number>;
   branchViewRestored?: boolean;
   key: string;
+  savedDocumentChangeCount?: number;
   status: SessionRuntimeStatus;
   /** Runtime status underneath locally restored unsent messages. */
   submissionBaseStatus: SessionRuntimeStatus;
@@ -557,6 +567,10 @@ interface SessionSnapshot {
   replyLanguageOverride?: string | null;
   lessonMode?: boolean;
   learningExperience?: unknown;
+  savedDocument?: SavedDocument | null;
+  savedDocuments?: Record<string, SavedDocument>;
+  hasDocumentSources?: boolean;
+  savedDocumentChangeCount?: number;
   selectedBranches?: Record<string, number>;
 }
 
@@ -577,6 +591,7 @@ type Action =
   | { type: "SET_RESOURCE_SELECTION"; selection: ResourceSelection }
   | { type: "SET_LANGUAGE"; lang: string }
   | { type: "SET_REPLY_LANGUAGE_OVERRIDE"; key: string; language: string | null }
+  | { type: "SET_SAVED_DOCUMENT"; key: string; value: SavedDocument | null }
   | { type: "SET_LESSON_MODE"; key: string; enabled: boolean }
   | {
       type: "ADD_USER_MSG";
@@ -978,6 +993,21 @@ function reducer(state: ProviderState, action: Action): ProviderState {
             language: action.language ?? readStoredResponseLanguage(),
           },
         },
+      };
+    }
+    case "SET_SAVED_DOCUMENT": {
+      const session = state.sessions[action.key];
+      if (!session) return state;
+      return {
+        ...state,
+        sessions: { ...state.sessions, [action.key]: {
+          ...session,
+          savedDocument: action.value,
+          savedDocuments: action.value
+            ? { ...session.savedDocuments, [action.value.material_id]: action.value }
+            : session.savedDocuments,
+          savedDocumentChangeCount: (session.savedDocumentChangeCount ?? 0) + 1,
+        } },
       };
     }
     case "SET_LESSON_MODE": {
@@ -1632,6 +1662,12 @@ function reducer(state: ProviderState, action: Action): ProviderState {
               action.lessonMode !== undefined
                 ? action.lessonMode
                 : existing.lessonMode,
+            savedDocument: action.savedDocumentChangeCount === existing.savedDocumentChangeCount
+              ? action.savedDocument : existing.savedDocument,
+            savedDocuments: action.savedDocumentChangeCount === existing.savedDocumentChangeCount
+              ? action.savedDocuments
+              : { ...action.savedDocuments, ...existing.savedDocuments },
+            hasDocumentSources: action.hasDocumentSources ?? existing.hasDocumentSources,
             learningExperience: action.learningExperience ?? existing.learningExperience,
             selectedBranches,
             updatedAt: Date.now(),
@@ -2008,6 +2044,8 @@ interface ChatContextValue {
   setLanguage: (lang: string) => void;
   setReplyLanguageOverride: (language: string | null) => Promise<void>;
   setLessonMode: (enabled: boolean) => Promise<void>;
+  saveReadingPlace: (sessionId: string, value: SavedDocument | null) => Promise<void>;
+  takeReaderActions: (sessionId: string) => ReaderActionPayload[];
   sendMessage: (
     content: string,
     attachments?: OutgoingAttachment[],
@@ -2277,6 +2315,21 @@ function hydrateRequestSnapshot(
     if (readingMaterialRevision) {
       snapshot.readingMaterialRevision = readingMaterialRevision;
     }
+    const viewport = asRecord(stored.readingViewport ?? stored.reading_viewport);
+    if (viewport) {
+      const { locator, selection, time_seconds: time } = viewport;
+      snapshot.readingTurnFields = {
+        reading_material_id: readingMaterialId,
+        ...(readingMaterialRevision ? { reading_material_revision: readingMaterialRevision } : {}),
+        ...(typeof stored.readingWorkspaceId === "string" && stored.readingWorkspaceId
+          ? { reading_workspace_id: stored.readingWorkspaceId } : {}),
+        reading_viewport: {
+          ...(typeof locator === "number" && Number.isSafeInteger(locator) && locator >= 0 ? { locator } : {}),
+          ...(typeof selection === "string" && selection ? { selection } : {}),
+          ...(typeof time === "number" && Number.isFinite(time) && time >= 0 ? { time_seconds: time } : {}),
+        },
+      };
+    }
   }
   if (timedMediaId) snapshot.timedMediaId = timedMediaId;
   if (readingSelection) snapshot.readingSelection = readingSelection;
@@ -2314,11 +2367,37 @@ function asReadingSelection(
 
 export function ChatStateAdapterProvider({
   children,
+  readerRoute,
 }: {
   children: React.ReactNode;
+  readerRoute?: string | null;
 }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const stateRef = useRef(initialState);
+  // The provider survives the draft-to-session navigation. Other route changes
+  // end the visit and discard any action the old reader never accepted.
+  const readerRouteRef = useRef(readerRoute);
+  const parkedReader = useRef<{ sessionId: string; turnId: string; actions: ReaderActionPayload[] } | undefined>(undefined);
+  useLayoutEffect(() => {
+    const previous = readerRouteRef.current;
+    readerRouteRef.current = readerRoute;
+    const parked = parkedReader.current;
+    if (parked && previous !== readerRoute &&
+        !(previous === "/chat" && readerRoute === `/chat/${parked.sessionId}`)) {
+      parkedReader.current = undefined;
+    }
+  }, [readerRoute]);
+  const takeReaderActions = useCallback((sessionId: string) => {
+    const parked = parkedReader.current;
+    if (!parked || parked.sessionId !== sessionId) return [];
+    const session = stateRef.current.sessions[sessionId];
+    const tail = session?.messages.at(-1);
+    const turnId = session?.activeTurnId ?? (tail?.role === "assistant"
+      ? tail.trace?.turn_id ?? tail.events?.at(-1)?.turn_id : null);
+    if (turnId !== parked.turnId) return [];
+    parkedReader.current = undefined;
+    return parked.actions;
+  }, []);
   const [routePublisher, setRoutePublisher] = useState<{ route: CompanionRouteReady } | null>(null);
   const registerCompanionRouteReady = useCallback((route: CompanionRouteReady) => {
     const owner = { route: { ...route } };
@@ -2357,6 +2436,10 @@ export function ChatStateAdapterProvider({
   // stream (no assistant row is persisted until the turn settles), so opening
   // the conversation must replay that stream or the card is unreachable.
   const resumedParkedTurnsRef = useRef<Set<string>>(new Set());
+  /** Draft key -> server session id, for events that beat the re-key commit. */
+  const movedKeysRef = useRef<Map<string, string>>(new Map());
+  /** When a reload re-subscribed to a session's live turn (epoch seconds). */
+  const resubscribedAtRef = useRef<Map<string, number>>(new Map());
   const traceCacheRef = useRef<TraceCache>(new TraceCache());
   const traceRequestsRef = useRef<Map<string, AbortController>>(new Map());
   // Forward-declared so ``handleRunnerEvent`` (created above
@@ -2377,6 +2460,7 @@ export function ChatStateAdapterProvider({
       if (principal !== null) principalResolvedRef.current = true;
       if (!firstResolution) {
         runtimeGeneration.current += 1;
+        parkedReader.current = undefined;
         disconnectRunners();
         retryTimersRef.current.forEach(retire => retire());
         startSlots.current.clear();
@@ -2530,6 +2614,8 @@ export function ChatStateAdapterProvider({
     const runner = runnersRef.current.get(oldKey);
     if (!runner) return;
     runnersRef.current.delete(oldKey);
+    // Until the re-keyed state commits, the screen still names the old key.
+    movedKeysRef.current.set(oldKey, newKey);
     runner.key = newKey;
     runnersRef.current.set(newKey, runner);
   }, []);
@@ -2550,7 +2636,32 @@ export function ChatStateAdapterProvider({
       // they just made) by tagging their result metadata. Re-broadcast it as a
       // DOM event so the reader pane can listen without the chat knowing it
       // exists — the same pattern the visualize prompt bridge uses.
-      forwardReaderAction(event);
+      // Not live for this screen: another conversation's turn, or a turn's
+      // earlier events replayed by a reload's re-subscribe (seconds, server
+      // clock; a second of slack). The chat's document stage only follows
+      // live, on-screen actions, so loading a conversation moves nothing.
+      const replayedBefore = resubscribedAtRef.current.get(effectiveKey);
+      const selectedKey = stateRef.current.selectedKey;
+      const unhandledReaderAction = forwardReaderAction(
+        event,
+        (!selectedKey ||
+          selectedKey === effectiveKey ||
+          movedKeysRef.current.get(selectedKey) === effectiveKey) &&
+          !(replayedBefore && (event.timestamp || 0) < replayedBefore - 1),
+      );
+      if (unhandledReaderAction && unhandledReaderAction.reader_action !== "switch_tab" &&
+          event.session_id && event.turn_id) {
+        const { session_id: sessionId, turn_id: turnId } = event;
+        const route = readerRouteRef.current;
+        if (route === "/chat" || route === `/chat/${sessionId}`) {
+          const previous = parkedReader.current;
+          if (previous?.sessionId === sessionId && previous.turnId === turnId) {
+            previous.actions.push(unhandledReaderAction);
+          } else {
+            parkedReader.current = { sessionId, turnId, actions: [unhandledReaderAction] };
+          }
+        }
+      }
       if (event.type === "session") {
         const sessionId =
           (event.metadata as { session_id?: string } | undefined)?.session_id ||
@@ -3186,6 +3297,9 @@ export function ChatStateAdapterProvider({
       const wasFinished = recovering?.finished;
       const cachedBinding = !recovering?.scope ? stateRef.current.sessions[sessionId]?.companionBinding : undefined;
       const priorBinding = recoveryBinding ?? cachedBinding;
+      const savedDocumentChangeCount = stateRef.current.sessions[sessionId]?.savedDocumentChangeCount;
+      const pendingDocumentAtLoad = pendingDocumentCheckpoint(sessionId);
+      const pendingBooksAtLoad = pendingDocumentBookmarks(sessionId);
       const session = await getSession(sessionId, options?.signal,
         !recovering && !options?.revalidate && !options?.observing);
       if (options?.signal?.aborted || generation !== runtimeGeneration.current) return;
@@ -3349,6 +3463,9 @@ export function ChatStateAdapterProvider({
       const ownerAtLoad = runnersRef.current.get(key);
       const startRecovery = activeTurnId && (!ownerAtLoad || ownerAtLoad.finished) &&
         (loadedStatus === "running" || loadedStatus === "waiting_input");
+      const pendingDocument = pendingDocumentCheckpoint(key);
+      const queuedDocument = pendingDocument === undefined ? pendingDocumentAtLoad : pendingDocument;
+      const legacyDocument = validSavedDocument(session.preferences?.document_session);
       dispatch({
         type: options?.revalidate ? "REVALIDATE_SESSION" : "LOAD_SESSION",
         recoveryTurnId: startRecovery ? activeTurnId : !ownerAtLoad?.finished ? ownerAtLoad?.recoveryTurnId : undefined,
@@ -3406,6 +3523,16 @@ export function ChatStateAdapterProvider({
         replyLanguageOverride,
         lessonMode: session.preferences?.lesson_mode === true,
         learningExperience: session.preferences?.learning_experience,
+        savedDocument: queuedDocument === undefined ? legacyDocument : queuedDocument,
+        savedDocuments: {
+          ...(legacyDocument ? { [legacyDocument.material_id]: legacyDocument } : {}),
+          ...validSavedDocuments(session.preferences?.document_sessions),
+          ...pendingBooksAtLoad,
+          ...pendingDocumentBookmarks(key),
+        },
+        hasDocumentSources: Array.isArray(session.preferences?.document_sources?.sources) &&
+          session.preferences.document_sources.sources.length > 0,
+        savedDocumentChangeCount,
         selectedBranches: normalizeSelectedBranches(
           session.preferences?.selected_branches,
         ),
@@ -3435,6 +3562,7 @@ export function ChatStateAdapterProvider({
         // that is exactly the case that still needs a subscribe. A turn we
         // just judged stale is not one of them: subscribing would open a
         // socket for a turn that will never speak again.
+        resubscribedAtRef.current.set(key, Date.now() / 1000);
         sendThroughRunner(key, {
           type: "subscribe_turn",
           turn_id: activeTurnId,
@@ -3454,6 +3582,7 @@ export function ChatStateAdapterProvider({
         const resumeKey = `${key}:${activeTurnId}`;
         if (!resumedParkedTurnsRef.current.has(resumeKey)) {
           resumedParkedTurnsRef.current.add(resumeKey);
+          resubscribedAtRef.current.set(key, Date.now() / 1000);
           ensureRunner(key).client.send({
             type: "subscribe_turn",
             turn_id: activeTurnId,
@@ -3685,6 +3814,10 @@ export function ChatStateAdapterProvider({
         base64: a.base64,
         url: a.url,
         mime_type: a.mime_type,
+        // Minted here, not by the server, so the message on screen knows the
+        // id its file is stored under (`{id}_{filename}`) from the moment it
+        // is sent: "Open in document view" needs it before any reload.
+        id: a.id || randomUuid().replace(/-/g, "").slice(0, 12),
       }));
       const currentState = stateRef.current;
       let key = currentState.selectedKey;
@@ -3763,6 +3896,7 @@ export function ChatStateAdapterProvider({
           base64: a.base64,
           url: a.url,
           mime_type: a.mime_type,
+          ...(a.id ? { id: a.id } : {}),
         })) ?? (exactReplay ? undefined : msgAttachments);
       const effectiveConfig = exactReplay ? replaySnapshot?.config : config ?? replaySnapshot?.config;
       const effectiveNotebookReferences =
@@ -3775,7 +3909,14 @@ export function ChatStateAdapterProvider({
         exactReplay ? replaySnapshot?.questionNotebookReferences :
         replaySnapshot?.questionNotebookReferences ??
         questionNotebookReferences;
-      const liveReadingFields = exactReplay ? {} : readingTurnFields(effectiveWorkspaceMode);
+      const chatCapability = (effectiveCapability || "chat") === "chat";
+      const documentContext = options?.documentContext;
+      const liveReadingFields = exactReplay ? {} : {
+        ...(!effectiveWorkspaceMode && chatCapability && documentContext?.sessionId === session.sessionId
+          ? documentContext?.fields : undefined),
+        ...readingTurnFields(effectiveWorkspaceMode,
+          chatCapability && !lessonStart && !lessonContinue && !learningMode ? session.sessionId : null),
+      };
       const replaySelection = replaySnapshot?.readingSelection;
       const effectiveReadingTurnFields = exactReplay
         ? (replaySnapshot?.readingTurnFields ?? (replaySnapshot?.readingMaterialId
@@ -4603,6 +4744,9 @@ export function ChatStateAdapterProvider({
       replyLanguageOverride: current.replyLanguageOverride,
       lessonMode: current.lessonMode,
       learningExperience: current.learningExperience,
+      savedDocument: current.savedDocument,
+      savedDocuments: current.savedDocuments,
+      hasDocumentSources: current.hasDocumentSources,
       selectedBranches: current.selectedBranches,
       lastTurnFailed: isFailedTurnVisible(
         current.messages,
@@ -4712,6 +4856,14 @@ export function ChatStateAdapterProvider({
       key,
       language: isResponseLanguage(saved) ? saved : null,
     });
+  }, []);
+
+  const saveReadingPlace = useCallback(async (sessionId: string, value: SavedDocument | null) => {
+    const current = stateRef.current;
+    const key = current.selectedKey;
+    if (!key || current.sessions[key]?.sessionId !== sessionId) return;
+    dispatch({ type: "SET_SAVED_DOCUMENT", key, value });
+    await saveDocumentCheckpoint(sessionId, value);
   }, []);
 
   const setLessonMode = useCallback(async (enabled: boolean) => {
@@ -5001,6 +5153,8 @@ export function ChatStateAdapterProvider({
       setLanguage,
       setReplyLanguageOverride,
       setLessonMode,
+      saveReadingPlace,
+      takeReaderActions,
       sendMessage,
       companionBinding,
       submitCompanionText,
@@ -5043,6 +5197,8 @@ export function ChatStateAdapterProvider({
       setLanguage,
       setReplyLanguageOverride,
       setLessonMode,
+      saveReadingPlace,
+      takeReaderActions,
       sendMessage,
       companionBinding,
       submitCompanionText,

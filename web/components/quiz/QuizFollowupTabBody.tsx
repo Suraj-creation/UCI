@@ -22,9 +22,11 @@ import {
   useRef,
   useState,
 } from "react";
+import dynamic from "next/dynamic";
 import { CornerUpLeft, GraduationCap, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import LessonUnits from "@/components/chat/home/LessonUnits";
+import AssistantResponse from "@/components/common/AssistantResponse";
 import MarkdownRenderer from "@/components/common/MarkdownRenderer";
 import FollowupChatComposer from "@/components/quiz/FollowupChatComposer";
 import {
@@ -42,6 +44,7 @@ import {
   useQuizFollowupController,
 } from "@/context/QuizFollowupContext";
 import { apiUrl } from "@/lib/api";
+import type { ReaderGotoPayload } from "@/lib/reading-reader-action";
 import {
   LESSON_UNITS_CONTRACT,
   type LessonUnit,
@@ -55,6 +58,8 @@ import {
 
 /** Server limit on nested explorations; the chain ends here (TP3.3). */
 const MAX_EXPLORATION_DEPTH = 3;
+const DocumentPeek = dynamic(() => import("@/components/chat/home/DocumentPeek"), { ssr: false });
+const DocumentComparison = dynamic(() => import("@/components/chat/home/DocumentComparison"), { ssr: false });
 
 const clipQuote = (quote: string, max = 40) => {
   const chars = Array.from(quote.replace(/\s+/g, " ").trim());
@@ -76,6 +81,7 @@ interface QuizFollowupTabBodyProps {
   onOpenNested?: (selection: SelectionTutorContext) => void;
   /** Go back to the parent tutor tab, when it is still open. */
   onBack?: () => void;
+  onOpenDocument?: (peek: ReaderGotoPayload, presentation: "focused" | "workspace") => void;
 }
 
 export default function QuizFollowupTabBody({
@@ -83,11 +89,13 @@ export default function QuizFollowupTabBody({
   lessonReader = false,
   onOpenNested,
   onBack,
+  onOpenDocument,
 }: QuizFollowupTabBodyProps) {
   const { t } = useTranslation();
   const controller = useQuizFollowupController();
   const thread = useFollowupThread(context.questionKey);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const prefillInputRef = useRef<((draft: string) => void) | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const shouldFollowRef = useRef(true);
 
@@ -472,6 +480,8 @@ export default function QuizFollowupTabBody({
                     index={index}
                     isStreaming={isStreamingThis}
                     lessonReader={lessonReader}
+                    onOpenDocument={onOpenDocument}
+                    onQuestionEvidence={!readOnly ? (draft) => prefillInputRef.current?.(draft) : undefined}
                     onExploreUnit={
                       canNest
                         ? (unit, text) =>
@@ -523,7 +533,7 @@ export default function QuizFollowupTabBody({
           QuizFollowupController and keep its own state pool. */}
       {!readOnly && (
         <div className="shrink-0 border-t border-[var(--border)]/50 bg-[var(--card)] px-4 pt-3">
-          <FollowupChatComposer context={context} />
+          <FollowupChatComposer context={context} prefillInputRef={prefillInputRef} />
         </div>
       )}
     </div>
@@ -543,6 +553,8 @@ export function AssistantThreadMessage({
   index,
   isStreaming,
   lessonReader,
+  onOpenDocument,
+  onQuestionEvidence,
   onExploreUnit,
   onSubmitUserReply,
 }: {
@@ -550,6 +562,8 @@ export function AssistantThreadMessage({
   index: number;
   isStreaming: boolean;
   lessonReader: boolean;
+  onOpenDocument?: QuizFollowupTabBodyProps["onOpenDocument"];
+  onQuestionEvidence?: (draft: string) => void;
   /** Set only while this thread may still nest (below the depth limit). */
   onExploreUnit?: (unit: LessonUnit, text: string) => void;
   onSubmitUserReply: (reply: {
@@ -561,8 +575,9 @@ export function AssistantThreadMessage({
     () =>
       extractMessageSegments(message.events, message.content, {
         streaming: isStreaming,
+        documentPeeks: Boolean(onOpenDocument),
       }),
-    [message.events, message.content, isStreaming],
+    [message.events, message.content, isStreaming, onOpenDocument],
   );
   const { t } = useTranslation();
   const hasInlineAskUser = segments.some((s) => s.kind === "ask_user");
@@ -578,19 +593,29 @@ export function AssistantThreadMessage({
   // short-circuits to a pure pass-through in that case.
   const smoothedContent = useSmoothStreamText(message.content, isStreaming);
   const persisted = Number.isInteger(message.id) && (message.id as number) > 0;
+  const citationProps = { events: message.events, turnId: message.turnId, onOpenDocument };
+  const className = "text-[13px] leading-[1.6] text-[var(--foreground)]";
+  const renderAnswer = (content: string) => onOpenDocument ? (
+    <AssistantResponse content={content} className={className} variant="compact" {...citationProps} />
+  ) : <MarkdownRenderer content={content} variant="compact" />;
 
   return (
     <div className="learning-content flex flex-col gap-1.5" data-tutor-message-index={index}>
       <TraceFlow events={headerTraceEvents} isStreaming={isStreaming} />
+      {onOpenDocument && segments.map(segment => segment.kind === "document_peek" ? (
+        <DocumentPeek key={segment.key} event={segment.event} locator={segment.locator} onOpen={onOpenDocument} />
+      ) : segment.kind === "document_comparison" && (!message.turnId || segment.event.turn_id === message.turnId) ? (
+        <DocumentComparison key={segment.key} event={segment.event} onQuestion={onQuestionEvidence} />
+      ) : null)}
       {hasInlineAskUser ? (
         segments.map((seg) =>
           seg.kind === "text" ? (
             seg.text ? (
               <div
                 key={seg.key}
-                className="text-[13px] leading-[1.6] text-[var(--foreground)]"
+                className={className}
               >
-                <MarkdownRenderer content={seg.text} variant="compact" />
+                {renderAnswer(seg.text)}
               </div>
             ) : null
           ) : seg.kind === "trace" ? (
@@ -615,13 +640,14 @@ export function AssistantThreadMessage({
           content={message.content}
           lessonUnits={message.lessonUnits}
           streaming={false}
-          className="text-[13px] leading-[1.6] text-[var(--foreground)]"
+          className={className}
           onExplore={onExploreUnit}
           exploreDisabledReason={persisted ? undefined : t("Available when this part finishes")}
+          {...citationProps}
         />
       ) : smoothedContent ? (
-        <div className="text-[13px] leading-[1.6] text-[var(--foreground)]">
-          <MarkdownRenderer content={smoothedContent} variant="compact" />
+        <div className={className}>
+          {renderAnswer(smoothedContent)}
         </div>
       ) : null}
       {/* Status row pinned to the bottom of the assistant output. */}

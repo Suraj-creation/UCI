@@ -25,6 +25,13 @@ def test_sync_worker_returns_a_pickled_result() -> None:
     assert run_in_isolated_process_sync("operator:add", 20, 22, timeout=5) == 42
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows Uvicorn reload and worker loop")
+def test_async_worker_supports_windows_selector_loop() -> None:
+    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+        result = runner.run(run_in_isolated_process("operator:add", 20, 22, timeout=5))
+    assert result == 42
+
+
 @pytest.mark.asyncio
 async def test_async_worker_preserves_remote_error_details() -> None:
     with pytest.raises(IsolatedWorkerError) as raised:

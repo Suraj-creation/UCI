@@ -6672,6 +6672,33 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/reading/anchors/{evidence_id}": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /**
+     * Resolve Evidence Anchor
+     * @description Resolve ``material_id@revision#locator[:start-end]`` to its passage.
+     *
+     *     The id is one path segment. ``@`` and ``:`` are legal there; ``#`` must be
+     *     sent as ``%23`` (encode the whole id), or the client keeps the range as a
+     *     URL fragment and the server never sees it. 404 for anything that names no
+     *     passage (not an id, an unknown material, a revision or range it never
+     *     had); 403 when the material is not assigned to the caller, checked before
+     *     the material is looked up.
+     */
+    readonly get: operations["resolve_evidence_anchor_api_reading_anchors__evidence_id__get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/reading/epub-pairings": {
     readonly parameters: {
       readonly query?: never;
@@ -7270,6 +7297,54 @@ export interface paths {
     readonly get: operations["get_unit_api_reading_materials__material_id__units__locator__get"];
     readonly put?: never;
     readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/reading/materials/from-attachment": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    /**
+     * Material From Attachment
+     * @description Open a PDF chat attachment as a reading material (idempotent).
+     */
+    readonly post: operations["material_from_attachment_api_reading_materials_from_attachment_post"];
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/reading/receipts": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /**
+     * List Receipts
+     * @description The session's receipts per (turn, target, surface), validated against its turns.
+     */
+    readonly get: operations["list_receipts_api_reading_receipts_get"];
+    readonly put?: never;
+    /**
+     * Record Receipt
+     * @description Store what the browser drew for a reader action; validated on read.
+     *
+     *     Checks only ownership, the enums and the bounds: the turn's events are
+     *     persisted after the stream, so the target may not be stored yet. Works
+     *     after the turn has ended, which is when most receipts arrive.
+     */
+    readonly post: operations["record_receipt_api_reading_receipts_post"];
     readonly delete?: never;
     readonly options?: never;
     readonly head?: never;
@@ -8222,6 +8297,63 @@ export interface paths {
     readonly options?: never;
     readonly head?: never;
     readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/sessions/{session_id}/document-session": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    /**
+     * Update Document Session
+     * @description Store, or clear, where the user left the conversation's document.
+     *
+     *     Kept in the session preferences blob under ``document_session``, like the
+     *     branch selection, so it comes back with the session on any device.
+     */
+    readonly put: operations["update_document_session_api_sessions__session_id__document_session_put"];
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/sessions/{session_id}/document-sources": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Get Document Sources */
+    readonly get: operations["get_document_sources_api_sessions__session_id__document_sources_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/sessions/{session_id}/document-sources/{handle}": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly get?: never;
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    /** Update Document Source */
+    readonly patch: operations["update_document_source_api_sessions__session_id__document_sources__handle__patch"];
     readonly trace?: never;
   };
   readonly "/api/sessions/{session_id}/explorations": {
@@ -12919,6 +13051,36 @@ export interface components {
       /** Profile Id */
       readonly profile_id: string;
     };
+    /** ActivityEvidence */
+    readonly ActivityEvidence: {
+      /** Events */
+      readonly events: readonly components["schemas"]["ActivityEvidenceEvent"][];
+      /** Receipts */
+      readonly receipts: readonly components["schemas"]["ReceiptRow"][];
+    };
+    /** ActivityEvidenceEvent */
+    readonly ActivityEvidenceEvent: {
+      /** Document Kind */
+      readonly document_kind: string;
+      /** Excerpt */
+      readonly excerpt: string;
+      /** Follow Through */
+      readonly follow_through: boolean;
+      /** Locator */
+      readonly locator: number;
+      /** Page Label */
+      readonly page_label: string;
+      /** Passage Kind */
+      readonly passage_kind: string;
+      /** Section */
+      readonly section: string;
+      /** Target Id */
+      readonly target_id: string;
+      /** Timestamp */
+      readonly timestamp: number;
+      /** Title */
+      readonly title: string;
+    };
     /** AddGitHubSourceRequest */
     readonly AddGitHubSourceRequest: {
       /**
@@ -13036,6 +13198,88 @@ export interface components {
       /** Request Id */
       readonly request_id: string;
       readonly scope: components["schemas"]["ScopeInput"];
+    };
+    /**
+     * AnchorInfo
+     * @description What an evidence id names (milestone 2, criterion 11).
+     *
+     *     ``revision`` is the material's current revision and ``id_revision`` the
+     *     one the id names. ``stale``: they differ. The current revision's text,
+     *     rects, page label and section are then left out; ``text`` is the id
+     *     revision's when that revision is retained (web snapshots), and
+     *     ``same_text_in_current``/``current_id`` say whether the range still holds
+     *     it. ``continuation`` is always null: the id names only the first unit's range.
+     */
+    readonly AnchorInfo: {
+      /** Anchored */
+      readonly anchored: boolean;
+      /** Continuation */
+      readonly continuation?: {
+        readonly [key: string]: unknown;
+      } | null;
+      /** Current Id */
+      readonly current_id?: string | null;
+      /** End */
+      readonly end?: number | null;
+      /** Evidence Id */
+      readonly evidence_id: string;
+      /** Id Revision */
+      readonly id_revision: number;
+      /** Locator */
+      readonly locator: number;
+      /** Material Id */
+      readonly material_id: string;
+      /**
+       * Page Label
+       * @default
+       */
+      readonly page_label: string;
+      /**
+       * Reason
+       * @default
+       */
+      readonly reason: string;
+      /** Rects */
+      readonly rects?: readonly (readonly number[])[];
+      /** Revision */
+      readonly revision: number;
+      /** Revision Retained */
+      readonly revision_retained?: boolean | null;
+      /** Same Text In Current */
+      readonly same_text_in_current?: boolean | null;
+      readonly section?: components["schemas"]["AnchorSection"] | null;
+      /** Start */
+      readonly start?: number | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      readonly status: "current" | "stale";
+      /**
+       * Text
+       * @default
+       */
+      readonly text: string;
+      /**
+       * Title
+       * @default
+       */
+      readonly title: string;
+      /** Unit */
+      readonly unit: string;
+    };
+    /** AnchorSection */
+    readonly AnchorSection: {
+      /** End Locator */
+      readonly end_locator: number;
+      /** Level */
+      readonly level: number;
+      /** Locator */
+      readonly locator: number;
+      /** Offset */
+      readonly offset: number;
+      /** Title */
+      readonly title: string;
     };
     /** AnnotationInfo */
     readonly AnnotationInfo: {
@@ -13372,6 +13616,13 @@ export interface components {
       readonly label: string;
       /** Ref Id */
       readonly ref_id: string;
+    };
+    /** AttachmentMaterialRequest */
+    readonly AttachmentMaterialRequest: {
+      /** Attachment Id */
+      readonly attachment_id: string;
+      /** Session Id */
+      readonly session_id: string;
     };
     /** AttemptUsage */
     readonly AttemptUsage: {
@@ -15801,6 +16052,68 @@ export interface components {
       /** Updated At */
       readonly updated_at: number;
     };
+    /**
+     * DocumentSessionRequest
+     * @description ``document`` null clears what was stored (the user closed the document).
+     */
+    readonly DocumentSessionRequest: {
+      /** Bookmarks */
+      readonly bookmarks?: readonly components["schemas"]["DocumentSessionState"][];
+      readonly document?: components["schemas"]["DocumentSessionState"] | null;
+    };
+    /**
+     * DocumentSessionState
+     * @description Where the user left the chat's document (living document, continuity).
+     *
+     *     Only user-owned state: the page the user read to and the size they chose,
+     *     never an agent jump. The web restores it as a chip on reopening the
+     *     conversation and never opens the document by itself.
+     */
+    readonly DocumentSessionState: {
+      /** Locator */
+      readonly locator: number;
+      /** Material Id */
+      readonly material_id: string;
+      /**
+       * Presentation
+       * @default focused
+       * @enum {string}
+       */
+      readonly presentation: "focused" | "workspace" | "minimized";
+      /** Revision */
+      readonly revision: number;
+    };
+    /** DocumentSource */
+    readonly DocumentSource: {
+      /** Active */
+      readonly active: boolean;
+      /** Attachment Id */
+      readonly attachment_id: string | null;
+      /** Handle */
+      readonly handle: string;
+      /** Included */
+      readonly included: boolean;
+      /** Material Id */
+      readonly material_id: string;
+      /** Pinned */
+      readonly pinned: boolean;
+      /** Revision */
+      readonly revision: number | null;
+      /** Title */
+      readonly title: string;
+    };
+    /** DocumentSourceIndex */
+    readonly DocumentSourceIndex: {
+      /** Sources */
+      readonly sources: readonly components["schemas"]["DocumentSource"][];
+    };
+    /** DocumentSourcePatch */
+    readonly DocumentSourcePatch: {
+      /** Included */
+      readonly included?: boolean | null;
+      /** Pinned */
+      readonly pinned?: boolean | null;
+    };
     /** DocumentSummaryResponse */
     readonly DocumentSummaryResponse: {
       /** Created At */
@@ -17837,6 +18150,11 @@ export interface components {
        */
       readonly interactive: boolean;
       /**
+       * Living Document
+       * @default true
+       */
+      readonly living_document: boolean;
+      /**
        * Quiet
        * @default false
        */
@@ -18351,6 +18669,8 @@ export interface components {
        * @default
        */
       readonly outline_text: string;
+      /** Page Label Runs */
+      readonly page_label_runs?: readonly (readonly number[])[];
       /**
        * Render Mode
        * @default text
@@ -18372,6 +18692,11 @@ export interface components {
        * @default
        */
       readonly source_url: string;
+      /**
+       * Text Extractable
+       * @default true
+       */
+      readonly text_extractable: boolean;
       /**
        * Title
        * @default
@@ -20289,6 +20614,44 @@ export interface components {
     readonly RecallResult: {
       /** Memories */
       readonly memories: readonly components["schemas"]["MemoryRecord"][];
+    };
+    /**
+     * ReceiptRequest
+     * @description One draw receipt from the browser (living document, milestone 2).
+     */
+    readonly ReceiptRequest: {
+      /** Session Id */
+      readonly session_id: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      readonly state:
+        "drawn" | "visible" | "held" | "hidden" | "failed" | "off_page";
+      /**
+       * Surface
+       * @enum {string}
+       */
+      readonly surface: "peek" | "panel";
+      /** Target Id */
+      readonly target_id: string;
+      /** Turn Id */
+      readonly turn_id?: string | null;
+    };
+    /** ReceiptRow */
+    readonly ReceiptRow: {
+      /** Ever Visible */
+      readonly ever_visible: boolean;
+      /** State */
+      readonly state: string;
+      /** Surface */
+      readonly surface: string;
+      /** Target Id */
+      readonly target_id: string;
+      /** Turn Id */
+      readonly turn_id: string | null;
+      /** Updated At */
+      readonly updated_at: number;
     };
     /** RegenerateBlockRequest */
     readonly RegenerateBlockRequest: {
@@ -23773,6 +24136,9 @@ export type SchemaActionPayload = components["schemas"]["ActionPayload"];
 export type SchemaActionView = components["schemas"]["ActionView"];
 export type SchemaActiveModelUpdate =
   components["schemas"]["ActiveModelUpdate"];
+export type SchemaActivityEvidence = components["schemas"]["ActivityEvidence"];
+export type SchemaActivityEvidenceEvent =
+  components["schemas"]["ActivityEvidenceEvent"];
 export type SchemaAddGitHubSourceRequest =
   components["schemas"]["AddGitHubSourceRequest"];
 export type SchemaAddRecordRequest = components["schemas"]["AddRecordRequest"];
@@ -23783,6 +24149,8 @@ export type SchemaAdminBatchDeleteRequest =
 export type SchemaAdminCreateUserRequest =
   components["schemas"]["AdminCreateUserRequest"];
 export type SchemaAdmit = components["schemas"]["Admit"];
+export type SchemaAnchorInfo = components["schemas"]["AnchorInfo"];
+export type SchemaAnchorSection = components["schemas"]["AnchorSection"];
 export type SchemaAnnotationInfo = components["schemas"]["AnnotationInfo"];
 export type SchemaAnnotationPayload =
   components["schemas"]["AnnotationPayload"];
@@ -23801,6 +24169,8 @@ export type SchemaAssetAddRequest = components["schemas"]["AssetAddRequest"];
 export type SchemaAssetSpec = components["schemas"]["AssetSpec"];
 export type SchemaAttachCourseResourceRequest =
   components["schemas"]["AttachCourseResourceRequest"];
+export type SchemaAttachmentMaterialRequest =
+  components["schemas"]["AttachmentMaterialRequest"];
 export type SchemaAttemptUsage = components["schemas"]["AttemptUsage"];
 export type SchemaAttemptView = components["schemas"]["AttemptView"];
 export type SchemaAuditRequest = components["schemas"]["AuditRequest"];
@@ -24022,6 +24392,15 @@ export type SchemaDocumentParsingTest =
 export type SchemaDocumentParsingUpdate =
   components["schemas"]["DocumentParsingUpdate"];
 export type SchemaDocumentResponse = components["schemas"]["DocumentResponse"];
+export type SchemaDocumentSessionRequest =
+  components["schemas"]["DocumentSessionRequest"];
+export type SchemaDocumentSessionState =
+  components["schemas"]["DocumentSessionState"];
+export type SchemaDocumentSource = components["schemas"]["DocumentSource"];
+export type SchemaDocumentSourceIndex =
+  components["schemas"]["DocumentSourceIndex"];
+export type SchemaDocumentSourcePatch =
+  components["schemas"]["DocumentSourcePatch"];
 export type SchemaDocumentSummaryResponse =
   components["schemas"]["DocumentSummaryResponse"];
 export type SchemaDocumentUpdate = components["schemas"]["DocumentUpdate"];
@@ -24372,6 +24751,8 @@ export type SchemaRebuildBookRequest =
   components["schemas"]["RebuildBookRequest"];
 export type SchemaRecallQuery = components["schemas"]["RecallQuery"];
 export type SchemaRecallResult = components["schemas"]["RecallResult"];
+export type SchemaReceiptRequest = components["schemas"]["ReceiptRequest"];
+export type SchemaReceiptRow = components["schemas"]["ReceiptRow"];
 export type SchemaRegenerateBlockRequest =
   components["schemas"]["RegenerateBlockRequest"];
 export type SchemaRegisterRequest = components["schemas"]["RegisterRequest"];
@@ -39418,6 +39799,41 @@ export interface operations {
       };
     };
   };
+  readonly resolve_evidence_anchor_api_reading_anchors__evidence_id__get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly evidence_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["AnchorInfo"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   readonly epub_pairings_api_reading_epub_pairings_get: {
     readonly parameters: {
       readonly query?: never;
@@ -40468,7 +40884,9 @@ export interface operations {
   };
   readonly get_raw_api_reading_materials__material_id__raw_get: {
     readonly parameters: {
-      readonly query?: never;
+      readonly query?: {
+        readonly revision?: number | null;
+      };
       readonly header?: {
         readonly Authorization?: string | null;
       };
@@ -40747,6 +41165,116 @@ export interface operations {
         content: {
           readonly "application/json": components["schemas"]["UnitText"];
         };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly material_from_attachment_api_reading_materials_from_attachment_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["AttachmentMaterialRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["MaterialDetail"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly list_receipts_api_reading_receipts_get: {
+    readonly parameters: {
+      readonly query: {
+        readonly session_id: string;
+        readonly view?: "activity" | null;
+      };
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json":
+            | readonly components["schemas"]["ReceiptRow"][]
+            | components["schemas"]["ActivityEvidence"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly record_receipt_api_reading_receipts_post: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path?: never;
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["ReceiptRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 204: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       readonly 422: {
@@ -44764,6 +45292,120 @@ export interface operations {
         };
         content: {
           readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly update_document_session_api_sessions__session_id__document_session_put: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["DocumentSessionRequest"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly get_document_sources_api_sessions__session_id__document_sources_get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["DocumentSourceIndex"];
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly update_document_source_api_sessions__session_id__document_sources__handle__patch: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: {
+        readonly Authorization?: string | null;
+      };
+      readonly path: {
+        readonly handle: string;
+        readonly session_id: string;
+      };
+      readonly cookie?: {
+        readonly dt_token?: string | null;
+      };
+    };
+    readonly requestBody: {
+      readonly content: {
+        readonly "application/json": components["schemas"]["DocumentSourcePatch"];
+      };
+    };
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["DocumentSourceIndex"];
         };
       };
       /** @description Validation Error */

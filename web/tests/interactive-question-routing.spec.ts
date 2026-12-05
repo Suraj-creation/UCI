@@ -33,6 +33,31 @@ it("a target change while lookup waits cannot retain, reveal, or submit the dela
   expect((await pending).accepted).toBe(false);
   expect(hydrate).not.toHaveBeenCalled(); expect(retainCaptured).not.toHaveBeenCalled(); expect(reveal).not.toHaveBeenCalled();
 });
+
+it("waits for the captured document's source choice before retaining speech", async () => {
+  let resolveChoice!: (allowed: boolean) => void;
+  const choice = new Promise<boolean>(resolve => { resolveChoice = resolve; });
+  const canUseDocument = vi.fn(() => choice);
+  const retainCaptured = vi.fn();
+  const reveal = vi.fn();
+  const route = createInteractiveQuestionRouter({
+    prepare: async () => ({ status: "resolved_existing", tabId: "original", context }),
+    hydrate: async () => {},
+    canUseDocument,
+    retainCaptured,
+    reveal,
+  });
+  const captured = { ...question, capture: { ...question.capture, requestTemplate: {
+    ...question.capture.requestTemplate, reading_material_id: "book-a",
+  } } };
+  const pending = route(captured, { signal: new AbortController().signal, isCurrent: () => true });
+  await vi.waitFor(() => expect(canUseDocument).toHaveBeenCalledWith("book-a"));
+  expect(retainCaptured).not.toHaveBeenCalled();
+  resolveChoice(false);
+  expect((await pending).accepted).toBe(false);
+  expect(retainCaptured).not.toHaveBeenCalled();
+  expect(reveal).not.toHaveBeenCalled();
+});
 it.each(["failed", "unsupported"] as const)("%s lookup never creates a speculative question", async status => {
   const retainCaptured = vi.fn();
   const route = createInteractiveQuestionRouter({ prepare: async () => ({ status }), retainCaptured, reveal: vi.fn(), hydrate: vi.fn() });

@@ -78,6 +78,7 @@ def test_supported_lesson_features_default_on_and_respect_explicit_disable(
         ("explorations", "reader", "generation", "selection_actions", "explainer", "quiet"), True
     )
     expected["interactive"] = True
+    expected["living_document"] = True
     expected["figures"] = False  # opt-in: typed lesson figures are the one default-off flag
     assert service.load_system(include_process_overrides=False)["lesson_experience"] == expected
     service.save_system({"lesson_experience": {"quiet": False, "reader": False}})

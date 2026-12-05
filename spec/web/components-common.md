@@ -69,6 +69,8 @@ Observed direct importers: `web/app/(workspace)/learning/books/components/BookCh
 
 ## Invariants
 
+`AssistantResponse` makes a source-qualified reading citation interactive only when its message's tool events contain one verified full anchor for that handle and physical locator. Known multi-source turns require the qualified form. A click resolves the original revision and passage before calling the document panel. Missing or stale passages report their status in the answer.
+
 - `[web/components/common/PickerShell.tsx:PickerShell]` owns dialog behavior: Escape/backdrop mouse-down closes, Tab cycles focusables, open focuses a preferred input/first focusable on the next frame, and close restores a still-attached trigger without stealing focus from another active dialog.
 - Body-open flags are reference counted across shells; body overflow is restored to its prior value. Reduced motion eliminates motion duration, while origin geometry is captured when open changes before the first animated paint.
 

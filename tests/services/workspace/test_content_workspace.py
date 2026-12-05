@@ -432,6 +432,58 @@ async def test_universal_workspace_tools_share_one_binding(workspace_service) ->
 
 
 @pytest.mark.asyncio
+async def test_workspace_tools_keep_conversation_sources_in_the_reader(workspace_service) -> None:
+    from deeptutor.agents._shared.tool_runtime import bind_workspace_tool_runtime
+    from deeptutor.core.context import (
+        UnifiedContext,
+        WorkspaceDocumentScope,
+        WorkspaceRuntimeContext,
+    )
+    from deeptutor.reading.store import content_hash
+
+    service, _paths = workspace_service
+    binding = service.current_binding(ensure_output=True)
+    active = b"Lesson notes in the active document."
+    excluded = b"Lesson notes in the excluded document."
+    attachments = binding.root / "chat" / "attachments" / "reading-chat"
+    attachments.mkdir(parents=True)
+    (attachments / "active_book.pdf").write_bytes(active)
+    (binding.root / "renamed-copy.txt").write_bytes(excluded)
+    (binding.root / "independent.txt").write_text("Lesson notes for next week.", encoding="utf-8")
+
+    context = UnifiedContext(session_id="reading-chat")
+    context.runtime.workspace = WorkspaceRuntimeContext(workspace_id=binding.workspace_id)
+    context.runtime.workspace_documents = WorkspaceDocumentScope(
+        session_id=context.session_id,
+        attachment_ids=frozenset({"active"}),
+        fingerprints=((len(excluded), content_hash(excluded)),),
+    )
+
+    def kwargs(name, **args):
+        return bind_workspace_tool_runtime(name, args, context)
+
+    searched = await WorkspaceSearchTool().execute(**kwargs("workspace_search", query="Lesson"))
+    assert [row["path"] for row in searched.metadata["matches"]] == ["independent.txt"]
+    listed = await WorkspaceListTool().execute(**kwargs("workspace_list", depth=5))
+    paths = {row["path"] for row in listed.metadata["entries"]}
+    assert "independent.txt" in paths
+    assert paths.isdisjoint({"renamed-copy.txt", "chat/attachments/reading-chat/active_book.pdf"})
+
+    for path in ("renamed-copy.txt", "chat/attachments/reading-chat/active_book.pdf"):
+        read = await WorkspaceReadTool().execute(**kwargs("workspace_read", path=path))
+        assert not read.success
+    presented = await WorkspacePresentTool().execute(
+        **kwargs(
+            "workspace_present",
+            items=[{"path": "renamed-copy.txt"}],
+        )
+    )
+    assert not presented.success
+    ordinary = await WorkspaceReadTool().execute(**kwargs("workspace_read", path="independent.txt"))
+    assert ordinary.content == "Lesson notes for next week."
+
+
+@pytest.mark.asyncio
 async def test_workspace_export_tool_pauses_without_writing(workspace_service) -> None:
     service, _paths = workspace_service
     binding = service.current_binding(ensure_output=True)

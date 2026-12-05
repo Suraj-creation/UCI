@@ -54,7 +54,7 @@ export function useQuietFoundation(options: { coordinator: ExplanationCoordinato
   availableModes?: readonly AudioMode[];
   available?: boolean; checkpoint?: unknown;
   currentScope?(): RetentionScope | null; fetchPolicy?(options: { fresh: true; signal: AbortSignal }): Promise<ExplanationPolicy>;
-  continueBatch?(messageId: number, intent: Intent, mode: AudioMode): boolean | void | Promise<boolean | void> }) {
+  continueBatch?(messageId: number, intent: Intent, mode: AudioMode, isCurrent: () => boolean): boolean | void | Promise<boolean | void> }) {
   const { coordinator } = options;
   const latest = useRef(options); latest.current = options;
   const snapshot = useSyncExternalStore(coordinator.subscribe, coordinator.getSnapshot, coordinator.getSnapshot);
@@ -220,10 +220,11 @@ export function useQuietFoundation(options: { coordinator: ExplanationCoordinato
         const questionsRetired = !questionRetirement.current || await questionRetirement.current(context.signal);
         const retired = questionsRetired && await active.client.retire(context.signal);
         if (!retired) { context.emit({ type: "WORK_FAILED", code: "port_failed" }); return; }
-        if (context.signal.aborted || !isCurrentExplanationJob(coordinator.getSnapshot(), work.token)) return;
+        const isCurrent = () => !context.signal.aborted && isCurrentExplanationJob(coordinator.getSnapshot(), work.token);
+        if (!isCurrent()) return;
         const accepted = await latest.current.continueBatch(Number(work.batch.messageId), { experience_id: work.token.experienceId!, intent_id: work.token.intentId, epoch: work.token.epoch },
-          coordinator.getSnapshot().experience!.mode);
-        if (accepted === false) context.emit({ type: "WORK_FAILED", code: "port_failed" });
+          coordinator.getSnapshot().experience!.mode, isCurrent);
+        if (accepted === false && isCurrent()) context.emit({ type: "WORK_FAILED", code: "port_failed" });
       } else throw new Error("Input belongs to the existing retained admission boundary");
     },
   }), [coordinator, playback]);

@@ -1,0 +1,138 @@
+{
+  "document": "Mathematics-Class-12-Part-2.pdf",
+  "contents_pages": [
+    13,
+    14
+  ],
+  "cases": [
+    {
+      "query": "improper rational function",
+      "gold": [
+        44
+      ],
+      "kind": "statement",
+      "note": "is called"
+    },
+    {
+      "query": "dummy variable",
+      "gold": [
+        61
+      ],
+      "kind": "statement",
+      "note": "is called"
+    },
+    {
+      "query": "method of inspection",
+      "gold": [
+        22
+      ],
+      "kind": "statement",
+      "note": "is known as"
+    },
+    {
+      "query": "ordinary differential equation",
+      "gold": [
+        108,
+        337
+      ],
+      "kind": "statement",
+      "note": "is called"
+    },
+    {
+      "query": "solution curve",
+      "gold": [
+        111,
+        340
+      ],
+      "kind": "statement",
+      "note": "is called"
+    },
+    {
+      "query": "particular solution",
+      "gold": [
+        112,
+        341
+      ],
+      "kind": "statement",
+      "note": "is called"
+    },
+    {
+      "query": "homogeneous function",
+      "gold": [
+        125,
+        354
+      ],
+      "kind": "statement",
+      "note": "is said to be"
+    },
+    {
+      "query": "integrating factor",
+      "gold": [
+        136,
+        365
+      ],
+      "kind": "statement",
+      "note": "is called"
+    },
+    {
+      "query": "variable separable",
+      "gold": [
+        120,
+        349
+      ],
+      "kind": "statement",
+      "note": "is said to be"
+    },
+    {
+      "query": "skew lines",
+      "gold": [
+        201
+      ],
+      "kind": "statement",
+      "note": "are called"
+    },
+    {
+      "query": "direction ratios of a line",
+      "gold": [
+        192
+      ],
+      "kind": "statement",
+      "note": "are called"
+    },
+    {
+      "query": "directed line",
+      "gold": [
+        152,
+        381
+      ],
+      "kind": "statement",
+      "note": "is called"
+    },
+    {
+      "query": "triangle law of vector addition",
+      "gold": [
+        157,
+        386
+      ],
+      "kind": "statement",
+      "note": "is known as"
+    },
+    {
+      "query": "component form of a vector",
+      "gold": [
+        162,
+        391
+      ],
+      "kind": "statement",
+      "note": "is called"
+    },
+    {
+      "query": "antiderivative",
+      "gold": [
+        15
+      ],
+      "kind": "statement",
+      "note": "are called; spelling variant of the book's 'anti derivative'"
+    }
+  ]
+}

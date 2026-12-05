@@ -11,6 +11,7 @@ import { recoveryPrincipal } from "@/lib/recovery-principal";
 import { activeWorkspaceId } from "@/lib/workspace-scope";
 import { sameRetentionScope } from "../model/retained-input";
 import type { SessionViewerPanelHandle } from "@/components/chat/home/LazySessionViewerPanel";
+import type { ChatDocumentContext } from "@/lib/reading-turn-state";
 import { InteractiveVoiceControls } from "./InteractiveVoiceControls";
 
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
   foundation: ReturnType<typeof useQuietFoundation>;
   available: boolean;
   viewerPanelRef: React.RefObject<SessionViewerPanelHandle | null>;
+  readDocumentContext: () => ChatDocumentContext | undefined;
+  canUseDocument?: (materialId: string | null | undefined) => Promise<boolean>;
   requestTemplate: InteractiveRequestTemplate;
 };
 const currentScope = () => {
@@ -26,7 +29,7 @@ const currentScope = () => {
 };
 
 /** Home's explicit microphone owner, using the existing Little Aven history and I2 boundary. */
-export function InteractiveLessonControls({ coordinator, foundation, available, viewerPanelRef, requestTemplate }: Props) {
+export function InteractiveLessonControls({ coordinator, foundation, available, viewerPanelRef, readDocumentContext, canUseDocument, requestTemplate }: Props) {
   const controller = useQuizFollowupController();
   const latest = useRef(requestTemplate); latest.current = requestTemplate;
   const { captureVoiceSource, voicePolicy, retainCapturedVoice } = foundation;
@@ -35,13 +38,14 @@ export function InteractiveLessonControls({ coordinator, foundation, available, 
       ?? Promise.resolve({ status: "failed" as const }),
     hydrate: (context, current) => context.followupSessionId
       ? loadFollowupThread(controller, context.questionKey, context.followupSessionId, current) : Promise.resolve(),
+    canUseDocument,
     retainCaptured: retainCapturedVoice,
     reveal: tabId => viewerPanelRef.current?.revealTab(tabId),
-  }), [controller, retainCapturedVoice, viewerPanelRef]);
+  }), [canUseDocument, controller, retainCapturedVoice, viewerPanelRef]);
   const source = useCallback(() => {
     const captured = captureVoiceSource();
-    return captured ? { ...captured, requestTemplate: latest.current } : null;
-  }, [captureVoiceSource]);
+    return captured ? { ...captured, requestTemplate: { ...latest.current, ...readDocumentContext()?.fields } } : null;
+  }, [captureVoiceSource, readDocumentContext]);
   const voice = useInteractiveVoiceInput({ enabled: available, coordinator, currentScope, source, policy: voicePolicy, retain: route });
   const [recoveries, setRecoveries] = useState<Record<string, "routing" | "retained" | "unconfirmed">>({});
   const [recoveryFailed, setRecoveryFailed] = useState(false);
@@ -63,6 +67,9 @@ export function InteractiveLessonControls({ coordinator, foundation, available, 
       const { context } = prepared;
       if (!sameCapturedSelection(question.capture.selection, context.tutorSelection)) throw new Error("Source changed");
       if (context.followupSessionId) await loadFollowupThread(controller, context.questionKey, context.followupSessionId, current);
+      if (canUseDocument && !await canUseDocument(question.capture.requestTemplate.reading_material_id)) {
+        throw new Error("Source changed");
+      }
       if (!current()) throw new Error("Question superseded");
       activation!.ready(context);
       handoff = true;

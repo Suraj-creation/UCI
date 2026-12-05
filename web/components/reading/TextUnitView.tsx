@@ -72,6 +72,8 @@ export interface TextUnitViewProps {
   onHeadingsChange?: (headings: ReaderHeading[]) => void;
   onActiveHeadingChange?: (headingId: string | null) => void;
   headingJump?: { id: string; nonce: number } | null;
+  /** The user moved to another unit themselves (Previous / Next). */
+  onUserNavigate?: () => void;
 }
 
 /**
@@ -97,6 +99,7 @@ export function TextUnitView({
   onHeadingsChange,
   onActiveHeadingChange,
   headingJump,
+  onUserNavigate,
 }: TextUnitViewProps) {
   const { t } = useTranslation();
   const readerRootRef = useRef<HTMLDivElement | null>(null);
@@ -506,15 +509,19 @@ export function TextUnitView({
             label={t("Previous {{unit}}", { unit: t(unitLabel(unit)) })}
             icon={ChevronLeft}
             disabled={!canPrev}
-            onClick={() => setLocator((current) => Math.max(1, current - 1))}
+            onClick={() => {
+              onUserNavigate?.();
+              setLocator((current) => Math.max(1, current - 1));
+            }}
           />
           <PreferenceButton
             label={t("Next {{unit}}", { unit: t(unitLabel(unit)) })}
             icon={ChevronRight}
             disabled={!canNext}
-            onClick={() =>
-              setLocator((current) => Math.min(unitCount, current + 1))
-            }
+            onClick={() => {
+              onUserNavigate?.();
+              setLocator((current) => Math.min(unitCount, current + 1));
+            }}
           />
         </div>
       </div>

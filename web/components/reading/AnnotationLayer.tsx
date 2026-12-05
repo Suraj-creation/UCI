@@ -1,5 +1,6 @@
 "use client";
 
+import { contiguousBlocks } from "@/lib/reading-anchor";
 import type { AnnotationItem, NormalisedRect } from "@/lib/reading-api";
 import { useTranslation } from "react-i18next";
 import Tooltip from "@/shared/ui/Tooltip";
@@ -21,8 +22,22 @@ export interface AnnotationLayerProps {
   annotations: AnnotationItem[];
   highlightedAnnotationId?: string | null;
   flashRects?: NormalisedRect[];
+  /**
+   * How the agent's transient mark is drawn. Every kind uses the reader's
+   * blue "agent is pointing here" ink, never a palette colour, so it cannot
+   * be mistaken for a saved mark (user or assistant).
+   */
+  flashKind?: "highlight" | "underline" | "outline";
+  /** The target the mark belongs to: `data-target-id` on each flash span (draw receipts). */
+  flashTargetId?: string;
   onAnnotationClick?: (annotation: AnnotationItem) => void;
 }
+
+const FLASH_CLASS = {
+  highlight: "dt-reader-flash",
+  underline: "dt-reader-flash-underline",
+  outline: "dt-reader-flash-outline",
+} as const;
 
 /**
  * Overlay that paints stored marks over one rendered unit.
@@ -41,6 +56,8 @@ export function AnnotationLayer({
   annotations,
   highlightedAnnotationId,
   flashRects,
+  flashKind = "highlight",
+  flashTargetId,
   onAnnotationClick,
 }: AnnotationLayerProps) {
   const { t } = useTranslation();
@@ -105,13 +122,29 @@ export function AnnotationLayer({
           );
         }),
       )}
-      {(flashRects ?? []).map((rect, index) => {
+      {(flashKind === "outline" && flashRects?.length
+        ? // One box around the passage: an outline per line reads as a stack
+          // of boxes rather than "this passage". A passage that crosses a
+          // column break gets a box per column, so nothing between is boxed.
+          contiguousBlocks(flashRects).map(
+            (block) =>
+              [
+                Math.min(...block.map((r) => r[0])) - 0.004,
+                Math.min(...block.map((r) => r[1])) - 0.003,
+                Math.max(...block.map((r) => r[2])) + 0.004,
+                Math.max(...block.map((r) => r[3])) + 0.003,
+              ] as NormalisedRect,
+          )
+        : (flashRects ?? [])
+      ).map((rect, index) => {
         const [x0, y0, x1, y1] = rect;
         return (
           <span
             key={`flash-${index}`}
             aria-hidden
-            className="dt-reader-flash absolute rounded-[2px]"
+            data-emphasis={flashKind}
+            data-target-id={flashTargetId || undefined}
+            className={`${FLASH_CLASS[flashKind] ?? FLASH_CLASS.highlight} absolute rounded-[2px]`}
             style={{
               left: `${x0 * 100}%`,
               top: `${y0 * 100}%`,

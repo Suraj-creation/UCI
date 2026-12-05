@@ -43,6 +43,7 @@ interface FilePreviewDrawerProps {
   open: boolean;
   source: FilePreviewSource | null;
   onClose: () => void;
+  onReady?: () => void;
 }
 
 /**
@@ -53,11 +54,8 @@ interface FilePreviewDrawerProps {
  * • No backdrop. The drawer sits alongside the chat so the user can still
  *   read messages or send replies — closer to Claude desktop's "side panel"
  *   than a modal dialog.
- * • The shell is **always mounted**, parked off-screen at translate-x-full.
- *   That way every open is a single class flip and CSS handles the rest —
- *   no double-render, no requestAnimationFrame dance, no delay before the
- *   slide starts. Only the body content (header + preview) is conditionally
- *   rendered, latched during the exit transition so it doesn't tear.
+ * • After loading, the shell stays mounted, parked off-screen while closed.
+ *   The body stays latched during the exit transition so it doesn't tear.
  * • Renderers are lazy so opening a small image doesn't drag in markdown /
  *   syntax-highlight chunks.
  */
@@ -65,6 +63,7 @@ export default function FilePreviewDrawer({
   open,
   source,
   onClose,
+  onReady,
 }: FilePreviewDrawerProps) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -94,6 +93,19 @@ export default function FilePreviewDrawer({
     setRenderedSource(source);
     setBodyMounted(false);
   }
+
+  useEffect(() => {
+    if (!onReady) return;
+    // Let the parked shell paint before the first slide and chat resize start.
+    let revealFrame = 0;
+    const parkedFrame = requestAnimationFrame(() => {
+      revealFrame = requestAnimationFrame(onReady);
+    });
+    return () => {
+      cancelAnimationFrame(parkedFrame);
+      cancelAnimationFrame(revealFrame);
+    };
+  }, [onReady]);
 
   // After close, defer the body unmount until the slide-out animation has
   // had time to play. The cleanup cancels the pending unmount if the user

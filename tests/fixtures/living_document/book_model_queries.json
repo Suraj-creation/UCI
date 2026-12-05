@@ -1,0 +1,14 @@
+{
+  "document": "Mathematics-Class-12-Part-2.pdf",
+  "note": "Queries exactly as gpt-4.1-mini sent them in live run 1 (workspace_search and search_material); gold is the statement's PDF page and its copy in the merged second part.",
+  "contents_pages": [13, 14],
+  "cases": [
+    {"query": "Bayes' theorem", "gold": [278, 468], "kind": "statement", "note": "live run 1, B1"},
+    {"query": "Bayes theorem", "gold": [278, 468], "kind": "statement", "note": "live run 1, B1"},
+    {"query": "Bayes", "gold": [278, 468], "kind": "statement", "note": "live run 1, B1"},
+    {"query": "conditional probability", "gold": [261, 451], "kind": "statement", "note": "live run 1, B2"},
+    {"query": "Conditional Probability", "gold": [261, 451], "kind": "statement", "note": "live run 1, B2"},
+    {"query": "definition of conditional probability", "gold": [261, 451], "kind": "statement", "note": "live run 1, B2; no literal match for the whole query"},
+    {"query": "conditional probability definition", "gold": [261, 451], "kind": "statement", "note": "live run 1, B2; no literal match for the whole query"}
+  ]
+}

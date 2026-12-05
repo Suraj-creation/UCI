@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from base64 import b64encode
 from types import SimpleNamespace
 
 import pytest
@@ -91,6 +92,73 @@ def _model_catalog() -> dict:
             }
         },
     }
+
+
+@pytest.mark.asyncio
+async def test_native_attachment_extraction_leaves_turn_event_loop_responsive(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from deeptutor.services.storage import LocalDiskAttachmentStore
+
+    fitz = pytest.importorskip("fitz")
+    with fitz.open() as document:
+        document.new_page().insert_text((40, 40), "The PDF text remains available.")
+        pdf = document.tobytes()
+
+    store = SQLiteSessionStore(tmp_path / "chat_history.db")
+    attachments = LocalDiskAttachmentStore(
+        tmp_path / "attachments", legacy_root=tmp_path / "legacy"
+    )
+    monkeypatch.setattr("deeptutor.services.storage.get_attachment_store", lambda: attachments)
+    runtime = TurnRuntimeManager(store)
+    loop = asyncio.get_running_loop()
+    loop_tick = asyncio.Event()
+    prepared = loop.create_future()
+    put = attachments.put
+
+    async def put_with_probe(**kwargs):
+        url = await put(**kwargs)
+        loop.call_soon(loop_tick.set)
+        return url
+
+    async def observe_configured_parser(records, *, document_texts, **_kwargs):
+        prepared.set_result((records, document_texts, loop_tick.is_set()))
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(attachments, "put", put_with_probe)
+    monkeypatch.setattr(
+        "deeptutor.services.session.attachment_parsing.parse_chat_pdf_attachments",
+        observe_configured_parser,
+    )
+    try:
+        session, turn = await runtime.start_turn(
+            {
+                "type": "start_turn",
+                "content": "Read the attached PDF.",
+                "capability": "chat",
+                "attachments": [
+                    {
+                        "type": "file",
+                        "filename": "source.pdf",
+                        "mime_type": "application/pdf",
+                        "base64": b64encode(pdf).decode("ascii"),
+                    }
+                ],
+            }
+        )
+        records, text, loop_processed_work = await asyncio.wait_for(prepared, timeout=25)
+        assert loop_processed_work
+        assert len(records) == 1
+        record = records[0]
+        assert text == ["[File: source.pdf]\n--- Page 1 ---\nThe PDF text remains available.\n"]
+        assert record["url"] and record["base64"] == ""
+        stored_file = attachments.resolve_path(
+            session_id=session["id"], attachment_id=record["id"], filename=record["filename"]
+        )
+        assert stored_file is not None and stored_file.read_bytes() == pdf
+        assert await runtime.cancel_turn(turn["id"])
+    finally:
+        await runtime.close()
 
 
 @pytest.mark.parametrize(

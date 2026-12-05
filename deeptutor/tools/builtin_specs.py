@@ -187,6 +187,8 @@ BUILTIN_TOOL_SPECS: tuple[BuiltinToolSpec, ...] = (
             ("view_figure", "ViewFigureTool"),
             ("reader_goto", "ReaderGotoTool"),
             ("reader_annotate", "ReaderAnnotateTool"),
+            ("reader_compare", "ReaderCompareTool"),
+            ("reader_present", "ReaderPresentTool"),
         ),
     ),
     *_specs(

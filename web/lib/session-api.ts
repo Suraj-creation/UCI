@@ -18,6 +18,8 @@ export interface LessonCapabilities {
   interactive?: boolean;
   /** Typed lesson figures; optional so an older server reads as off. */
   figures?: boolean;
+  /** Chat document stage (living document); an older server reads as off. */
+  living_document?: boolean;
   explanation_narration?: boolean;
   strict_narration?: boolean;
   atomic_retirement?: boolean;
@@ -54,6 +56,7 @@ async function sessionStoreCapabilities(options: { fresh?: boolean; signal?: Abo
         quiet: lesson.quiet === true,
         interactive: lesson.interactive === true,
         figures: lesson.figures === true,
+        living_document: lesson.living_document === true,
         explanation_narration: raw?.explanation_narration === true,
         strict_narration: raw?.strict_narration === true,
         atomic_retirement: raw?.atomic_submission_retirement === true,
@@ -180,7 +183,14 @@ export interface SessionExploration {
   anchor_state: ExplorationAnchorState;
 }
 
+export type SavedDocument = import("@/contracts/generated/api").SchemaDocumentSessionState;
+export type DocumentSource = import("@/contracts/generated/api").SchemaDocumentSource;
+export type DocumentSourcePatch = import("@/contracts/generated/api").SchemaDocumentSourcePatch;
+
 export interface SessionPreferences {
+  document_session?: SavedDocument | null;
+  document_sessions?: Record<string, SavedDocument>;
+  document_sources?: { sources?: unknown[] };
   /** Opaque restoration data; validate its version before use. Writes require checkpoint CAS. */
   learning_experience?: unknown;
   workspace_id?: string | null;
@@ -445,6 +455,34 @@ export async function getSessionActivity(
   const response = await apiFetch(apiUrl(path), { cache: "no-store", signal, skipAuthRedirect: true });
   if (response.status === 403 || response.status === 404) return null;
   return expectJson<SessionActivity>(response);
+}
+
+export async function getDocumentSources(
+  sessionId: string,
+  workspaceId: string,
+  signal?: AbortSignal,
+): Promise<DocumentSource[]> {
+  const endpoint = scopedUrl(`/api/sessions/${encodeURIComponent(sessionId)}/document-sources`, workspaceId);
+  const response = await apiFetch(apiUrl(endpoint), { cache: "no-store", signal });
+  return (await expectJson<{ sources: DocumentSource[] }>(response)).sources;
+}
+
+export async function updateDocumentSource(
+  sessionId: string,
+  workspaceId: string,
+  handle: string,
+  patch: DocumentSourcePatch,
+): Promise<DocumentSource[]> {
+  const endpoint = scopedUrl(
+    `/api/sessions/${encodeURIComponent(sessionId)}/document-sources/${encodeURIComponent(handle)}`,
+    workspaceId,
+  );
+  const response = await apiFetch(apiUrl(endpoint), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  return (await expectJson<{ sources: DocumentSource[] }>(response)).sources;
 }
 
 /** Direct selection-tutor threads of a session; empty when the flag is off. */

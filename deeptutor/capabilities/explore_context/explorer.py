@@ -365,6 +365,9 @@ class ContextExplorer:
         thinking_blocks: list[dict[str, Any]] = []
         tool_acc = ToolCallAccumulator()
         output_chars = 0
+        from deeptutor.services.llm.request_trace import trace_provider_request
+
+        trace_provider_request(kind="explore_context", request=kwargs, session_id=session_id)
         response_stream = await client.chat.completions.create(**kwargs)
         try:
             async for chunk in response_stream:

@@ -22,8 +22,10 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useImperativeHandle,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type ReactNode,
@@ -38,13 +40,17 @@ import {
   Compass,
   Download,
   ExternalLink,
+  FileText,
   FileUp,
   Globe,
   GraduationCap,
   Loader2,
+  Maximize2,
+  Minimize2,
   MessageSquarePlus,
   NotebookPen,
   Paperclip,
+  PanelBottomClose,
   Plus,
   X,
 } from "lucide-react";
@@ -93,6 +99,28 @@ import { SELECTION_ACTION_REQUESTS } from "@/lib/selection-actions";
 import { recoveryPrincipal } from "@/lib/recovery-principal";
 import { activeWorkspaceId } from "@/lib/workspace-scope";
 import { randomUuid } from "@/lib/random-uuid";
+import type {
+  ReaderActionPayload,
+  ReaderGotoPayload,
+} from "@/lib/reading-reader-action";
+import type { DocumentSource, SavedDocument } from "@/lib/session-api";
+import { getMaterial, materialFromAttachment, type MaterialDetail } from "@/lib/reading-api";
+import { notify } from "@/lib/notifications";
+import { normalizeReadingMaterialId, normalizeReadingMaterialRevision, type ChatDocumentContext } from "@/lib/reading-turn-state";
+import type { ReadingViewportReporter } from "@/context/ReadingContext";
+import {
+  INITIAL_DOCUMENT_SESSION,
+  documentSessionReducer,
+  hasDocumentTab,
+  isPanelPresentation,
+  workspaceLayout,
+  carryDocumentSession,
+  dropCarriedDocumentSession,
+  resumableDocumentSession,
+  type DocumentSessionAction,
+} from "@/features/chat/model/document-session";
+import { usePanelDrawReceipts } from "@/lib/reading-draw-receipts";
+import type { DrawReport } from "@/components/reading/PdfDocumentView";
 
 const PdfPreview = dynamic(
   () => import("@/components/chat/preview/previewers/PdfPreview"),
@@ -131,6 +159,18 @@ const ChatMarkdownNoteTabBody = dynamic(
   () => import("@/components/chat/home/ChatMarkdownNoteTab"),
   { ssr: false },
 );
+// The reader (pdf.js, annotations, selection) loads only once a document opens.
+const ChatDocumentStage = dynamic(
+  () => import("@/components/chat/home/ChatDocumentStage"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center">
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--muted-foreground)]" />
+      </div>
+    ),
+  },
+);
 const Geogebra = dynamic(() => import("@/components/Geogebra"), {
   ssr: false,
 });
@@ -144,6 +184,22 @@ const VIEWER_WIDTH_KEY = "dt:viewer-width";
 const VIEWER_WIDTH_DEFAULT = 520;
 const VIEWER_WIDTH_MIN = 400;
 const VIEWER_WIDTH_MAX = 960;
+
+/**
+ * The workspace presentation's width, from the space the chat shell has (the
+ * window less the app sidebar), so the chat column stays usable beside it.
+ */
+function workspaceViewerLayout() {
+  const shell = document.querySelector<HTMLElement>(".chat-preview-shell");
+  const left = shell ? shell.getBoundingClientRect().left : 0;
+  const inset =
+    parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--viewer-inset",
+      ),
+    ) || 0;
+  return workspaceLayout(window.innerWidth - left, inset);
+}
 
 function clampViewerWidth(px: number): number {
   // Hard floor/ceiling, plus a soft ceiling that always leaves the chat
@@ -194,6 +250,8 @@ type ViewerTab =
       script: string;
     }
   | { kind: "new"; id: string; label: string }
+  /** The chat document session's reader; derived, never stored in `tabs`. */
+  | { kind: "document"; id: string; label: string }
   | {
       kind: "subagent";
       id: string;
@@ -235,18 +293,41 @@ export interface SessionViewerPanelHandle {
   openGeogebraTab(payload: GeogebraTabPayload): void;
   /** Opens (first time) or live-updates a connected subagent's run tab. */
   openSubagentTab(callId: string, label: string, events: StreamEvent[], focus?: boolean): void;
+  /** A live reader action from the agent (living document). */
+  documentAction(payload: ReaderActionPayload): void;
+  readDocumentContext(): ChatDocumentContext | undefined;
+  /** The user expanded a peek. */
+  openDocumentPeek(
+    peek: ReaderGotoPayload,
+    presentation: "focused" | "workspace",
+  ): void;
+  /**
+   * The user asked to read a PDF attachment in the document view. Falls back
+   * to the attachment's ordinary preview tab if it cannot become a material.
+   */
+  openDocumentAttachment(
+    sessionId: string | null,
+    attachment: MessageAttachment,
+  ): void;
+  openDocumentSource(source: DocumentSource): void;
   /** Opens the panel and switches to the Activity home (where the
    *  capability-config card lives). */
   focusActivityHome(): void;
 }
 
 export interface SessionViewerPanelProps {
+  savedDocument?: SavedDocument | null;
+  savedDocuments?: Record<string, SavedDocument>;
+  documentSources?: DocumentSource[];
+  onSaveDocument?: (state: SavedDocument | null) => void;
+  onDocumentTab?: (sessionId: string | null) => void;
   open: boolean;
   sessionId: string | null;
   onClose: () => void;
   onAutoOpen: () => void;
   /** Aggregated session activity, shown on the Activity home view. */
   activity: SessionActivity;
+  streaming?: boolean;
   /** Optional capability-config card appended below the activity sections. */
   configSection?: ReactNode;
   taskDraftIds?: string[];
@@ -288,6 +369,9 @@ function webTabIdFor(url: string): string {
 }
 
 const markdownNoteTabId = "markdown-note";
+const DOCUMENT_TAB_PREFIX = "document:";
+const documentTabId = (materialId: string) => DOCUMENT_TAB_PREFIX + materialId;
+const isDocumentTabId = (id: string | null) => id?.startsWith(DOCUMENT_TAB_PREFIX) ?? false;
 
 /** One launcher tab at a time — a second "+" focuses it instead of piling
  *  up blank tabs. */
@@ -340,10 +424,16 @@ function SessionViewerPanelInner(
     onClose,
     onAutoOpen,
     activity,
+    streaming = false,
     configSection,
     taskDraftIds,
     onTaskDraftChange,
     visibleMessageIds,
+    savedDocument,
+    savedDocuments,
+    documentSources,
+    onSaveDocument,
+    onDocumentTab,
   }: SessionViewerPanelProps,
   ref: React.Ref<SessionViewerPanelHandle>,
 ) {
@@ -352,6 +442,7 @@ function SessionViewerPanelInner(
   const panelScope = JSON.stringify([sessionId, recoveryPrincipal(), activeWorkspaceId()]);
   const scopeRef = useRef(panelScope); scopeRef.current = panelScope;
   const activationRef = useRef(0);
+  const fileOpenToken = useRef(0);
   const mountedRef = useRef(true);
   const pendingActivation = useRef<string | null>(null);
   const [preparation, setPreparation] = useState<{ error: boolean; message?: string; retry(): void } | null>(null);
@@ -363,10 +454,147 @@ function SessionViewerPanelInner(
   }, []);
   const [tabs, setTabs] = useState<ViewerTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  // One document session for every presentation (living document). Owned
+  // here, in the lazy chunk, so `/chat` itself carries none of it.
+  const [documentSession, reduceDocument] = useReducer(
+    documentSessionReducer,
+    INITIAL_DOCUMENT_SESSION,
+  );
+  const checkpointRef = useRef(savedDocument);
+  const bookmarks = useRef<{ scope: string; values: Record<string, SavedDocument> }>({ scope: panelScope, values: {} });
+  useLayoutEffect(() => {
+    checkpointRef.current = savedDocument;
+    bookmarks.current = {
+      scope: panelScope,
+      values: {
+        ...(bookmarks.current.scope === panelScope ? bookmarks.current.values : {}),
+        ...savedDocuments,
+        ...(savedDocument ? { [savedDocument.material_id]: savedDocument } : {}),
+      },
+    };
+  }, [panelScope, savedDocument, savedDocuments]);
+  const preferredSize = useRef<{ scope: string; values: Record<string, "focused" | "workspace"> }>({ scope: panelScope, values: {} });
+  const userDestination = useRef<{ scope: string; id: string; locator: number; expectedRevision?: number } | null>(null);
+  const currentDocument = useRef(documentSession);
+  currentDocument.current = documentSession;
+  const documentViewport = useRef<{
+    scope: string;
+    id: string;
+    revision: number;
+    locator?: number;
+    selection?: { locator: number; text: string };
+  } | null>(null);
+  const reportDocumentViewport = useCallback<ReadingViewportReporter>((material, update) => {
+    const id = normalizeReadingMaterialId(material.material_id);
+    const revision = normalizeReadingMaterialRevision(material.revision);
+    if (!id || !revision || material.material_id !== currentDocument.current.materialId ||
+        panelScope !== scopeRef.current) return;
+
+    const previous = documentViewport.current;
+    const viewport: NonNullable<typeof previous> = previous?.scope === panelScope && previous.id === id && previous.revision === revision
+      ? previous : { scope: panelScope, id, revision };
+    const validLocator = (value: number | undefined): value is number =>
+      value !== undefined && Number.isSafeInteger(value) && value > 0 && value <= material.unit_count;
+    if (validLocator(update.locator)) viewport.locator = update.locator;
+    if (update.selection !== undefined) {
+      const text = update.selection.trim();
+      viewport.selection = text && validLocator(update.selectionLocator)
+        ? { locator: update.selectionLocator, text } : undefined;
+    }
+    documentViewport.current = viewport;
+  }, [panelScope]);
+  useLayoutEffect(() => {
+    const viewport = documentViewport.current;
+    if (viewport && (viewport.scope !== panelScope || viewport.id !== documentSession.materialId)) {
+      documentViewport.current = null;
+    }
+  }, [documentSession.materialId, panelScope]);
+  const savePosition = useCallback((material: MaterialDetail, locator: number) => {
+    if (!sessionId || !material.revision || locator < 1 || locator > material.unit_count ||
+        material.material_id !== currentDocument.current.materialId) return;
+    const previous = bookmarks.current.values[material.material_id];
+    const chosen = preferredSize.current.scope === panelScope ? preferredSize.current.values[material.material_id] : undefined;
+    const sameBook = previous?.revision === material.revision;
+    const priorSize = sameBook ? previous.presentation : "focused";
+    const size = chosen ?? (priorSize === "workspace" ? "workspace" : "focused");
+    if (sameBook && previous.locator === locator && previous.presentation === size &&
+        checkpointRef.current?.material_id === material.material_id) return;
+    const next = { material_id: material.material_id, revision: material.revision, locator, presentation: size } as const;
+    checkpointRef.current = next;
+    bookmarks.current.values[material.material_id] = next;
+    onSaveDocument?.(next);
+  }, [sessionId, panelScope, onSaveDocument]);
+  const confirmUserOpen = useCallback((book: MaterialDetail) => {
+    const chosen = userDestination.current;
+    if (chosen && chosen.scope === panelScope && chosen.id === book.material_id) {
+      userDestination.current = null;
+      if (chosen.expectedRevision === undefined || chosen.expectedRevision === book.revision) {
+        savePosition(book, chosen.locator);
+      }
+    }
+  }, [panelScope, savePosition]);
+  const checkpointHost = useRef({ panelScope, onSaveDocument });
+  checkpointHost.current = { panelScope, onSaveDocument };
+  const dispatchDocument = useCallback((action: DocumentSessionAction) => {
+    const { panelScope, onSaveDocument } = checkpointHost.current;
+    const current = currentDocument.current;
+    const id = action.type === "open" || action.type === "history_source" || action.type === "select_source"
+      ? action.materialId : current.materialId;
+    const previous = id ? bookmarks.current.values[id] : undefined;
+    if (preferredSize.current.scope !== panelScope) preferredSize.current = { scope: panelScope, values: {} };
+    if (action.type === "reset") {
+      fileOpenToken.current++;
+      documentViewport.current = null;
+      userDestination.current = null;
+    }
+    if (action.type === "present" && action.presentation === "closed") {
+      fileOpenToken.current++;
+      documentViewport.current = null;
+      userDestination.current = null;
+      const replacement = Object.keys(current.opened).filter(book => book !== current.materialId).at(-1);
+      if (replacement) {
+        const fallback = bookmarks.current.values[replacement];
+        action = { ...action, fallback };
+        if (fallback) userDestination.current = {
+          scope: panelScope, id: replacement, locator: fallback.locator, expectedRevision: fallback.revision,
+        };
+      }
+      if (!replacement || checkpointRef.current?.material_id === current.materialId) {
+        checkpointRef.current = null;
+        onSaveDocument?.(null);
+      }
+    } else if (action.type === "history_source") {
+      userDestination.current = {
+        scope: panelScope, id: action.materialId, locator: action.locator, expectedRevision: action.revision,
+      };
+      action = { ...action, presentation: previous?.presentation === "workspace" ? "workspace" : "focused" };
+    } else if (action.type === "select_source") {
+      userDestination.current = previous ? {
+        scope: panelScope, id: action.materialId, locator: previous.locator, expectedRevision: previous.revision,
+      } : null;
+    } else if ((action.type === "present" || action.type === "open") && isPanelPresentation(action.presentation)) {
+      if (action.type === "open") {
+        userDestination.current = action.target ? {
+          scope: panelScope, id: action.materialId, locator: action.target.locator,
+          expectedRevision: action.target.expectedRevision,
+        } : null;
+      }
+      if (id) preferredSize.current.values[id] = action.presentation;
+      if ((action.type !== "open" || action.target?.expectedRevision === undefined) &&
+          previous && previous.material_id === id && previous.presentation !== action.presentation) {
+        const next = { ...previous, presentation: action.presentation };
+        checkpointRef.current = next;
+        bookmarks.current.values[previous.material_id] = next;
+        onSaveDocument?.(next);
+      }
+    }
+    reduceDocument(action);
+  }, []);
   const identityScope = JSON.stringify([recoveryPrincipal(), activeWorkspaceId()]);
   const [trackedIdentity, setTrackedIdentity] = useState(identityScope);
   if (trackedIdentity !== identityScope) {
     setTrackedIdentity(identityScope); setTabs([]); setActiveTabId(null); setPreparation(null);
+    dispatchDocument({ type: "reset" });
   }
   const tabsRef = useRef(tabs);
   useEffect(() => {
@@ -450,6 +678,7 @@ function SessionViewerPanelInner(
     if (trackedSessionId !== null) {
       setTabs([]);
       setActiveTabId(null);
+      dispatchDocument({ type: "reset" });
     }
   }
 
@@ -1054,6 +1283,210 @@ ${question}` : key;
     [onAutoOpen],
   );
 
+  // -- document session (living document) ----------------------------------
+
+  const documentAction = useCallback((payload: ReaderActionPayload) => {
+    dispatchDocument({ type: "agent", payload });
+  }, [dispatchDocument]);
+  const openDocumentPeek = useCallback(
+    (peek: ReaderGotoPayload, presentation: "focused" | "workspace") => {
+      fileOpenToken.current++;
+      dispatchDocument({
+        type: "open",
+        materialId: peek.material_id,
+        material: peek.material,
+        presentation,
+        anchor: peek.anchor,
+        target: {
+          locator: peek.locator,
+          ...(peek.expectedRevision !== undefined ? { expectedRevision: peek.expectedRevision } : {}),
+          ...(peek.verified !== false && peek.quote ? { quote: peek.quote } : {}),
+          ...(peek.verified !== undefined ? { verified: peek.verified } : {}),
+          emphasis: peek.emphasis ?? "highlight",
+          ...(peek.zoom ? { zoom: peek.zoom } : {}),
+        },
+      });
+    },
+    [dispatchDocument],
+  );
+  const openLoadedDocument = useCallback((detail: MaterialDetail) => {
+    const id = detail.material_id;
+    const previous = bookmarks.current.values[id];
+    const position = previous?.revision === detail.revision ? previous : undefined;
+    dispatchDocument({
+      type: "open",
+      materialId: id,
+      material: { title: detail.title, filename: detail.filename, kind: detail.render_mode, unit_count: detail.unit_count },
+      presentation: position?.presentation === "workspace" ? "workspace" : "focused",
+      target: {
+        locator: position?.locator ?? 1,
+        expectedRevision: detail.revision,
+        verified: false,
+        emphasis: "highlight",
+      },
+    });
+  }, [dispatchDocument]);
+  const openDocumentSource = useCallback((source: DocumentSource) => {
+    const token = ++fileOpenToken.current;
+    const scope = scopeRef.current;
+    const current = () => mountedRef.current && scopeRef.current === scope && fileOpenToken.current === token;
+    const loading = source.revision === null && sessionId && source.attachment_id
+      ? materialFromAttachment(sessionId, source.attachment_id)
+      : getMaterial(source.material_id);
+    void loading.then(detail => {
+      if (!current()) return;
+      if (detail.material_id === source.material_id) openLoadedDocument(detail);
+      else notify(t("This document has changed."));
+    }, () => {
+      if (current()) notify(t("Could not open document. Try again."));
+    });
+  }, [sessionId, openLoadedDocument, t]);
+  const openDocumentAttachment = useCallback(
+    (attachmentSessionId: string | null, attachment: MessageAttachment) => {
+      // Older messages may carry only the stored URL:
+      // /files/attachments/{session}/{attachment_id}/{filename}.
+      let attachmentId = attachment.id;
+      try {
+        attachmentId ||= decodeURIComponent(
+          /\/files\/attachments\/[^/?#]+\/([^/?#]+)\//.exec(attachment.url ?? "")?.[1] ?? "",
+        );
+      } catch {
+        openFileTab(attachment);
+        return;
+      }
+      if (!attachmentSessionId || !attachmentId) {
+        openFileTab(attachment);
+        return;
+      }
+      const token = ++fileOpenToken.current;
+      const scope = scopeRef.current;
+      const current = () => mountedRef.current && scopeRef.current === scope && fileOpenToken.current === token;
+      void materialFromAttachment(attachmentSessionId, attachmentId).then(
+        detail => { if (current()) openLoadedDocument(detail); },
+        // Endpoint unavailable or ingest refused: the preview still works.
+        () => { if (current()) openFileTab(attachment); },
+      );
+    },
+    [openFileTab, openLoadedDocument],
+  );
+
+  // Coming forward is a transition, not a state: a later agent goto that only
+  // updates the open document must not drag the user back to its tab.
+  const revealSeen = useRef(0);
+  useEffect(() => {
+    const id = documentSession.materialId;
+    if (documentSession.reveal === revealSeen.current) return;
+    revealSeen.current = documentSession.reveal;
+    if (!id) return;
+    leaveTutor();
+    setActiveTabId(documentTabId(id));
+    onAutoOpen();
+  }, [documentSession.materialId, documentSession.reveal, leaveTutor, onAutoOpen]);
+  const visibleDocumentId = hasDocumentTab(documentSession) ? documentSession.materialId : null;
+  useLayoutEffect(() => {
+    if (visibleDocumentId) {
+      const id = documentTabId(visibleDocumentId);
+      setActiveTabId(current => isDocumentTabId(current) ? id : current);
+    }
+  }, [visibleDocumentId]);
+  // Across the first-session remount (see `carryDocumentSession`). Resumed
+  // once per panel, before anything acts on the session: in a layout effect
+  // declared ahead of the imperative handle (the lazy wrapper replays its
+  // queued calls as that handle attaches), and again in the passive effect in
+  // case the unmounted panel carried it only then. Not revealed again: it was
+  // brought forward before the remount (`resume_carried` zeroes `reveal`).
+  const carryRef = useRef({ scope: panelScope, session: documentSession, shown: false });
+  useEffect(() => {
+    carryRef.current = { scope: panelScope, session: documentSession, shown: isDocumentTabId(activeTabId) };
+  }, [panelScope, documentSession, activeTabId]);
+  const resumeTried = useRef(false);
+  const resumeCarried = useCallback(() => {
+    const carried = resumeTried.current ? undefined : resumableDocumentSession(scopeRef.current);
+    if (!carried) return;
+    resumeTried.current = true;
+    dropCarriedDocumentSession();
+    dispatchDocument({ type: "resume_carried", session: carried.session });
+    if (carried.shown && carried.session.materialId) setActiveTabId(documentTabId(carried.session.materialId));
+  }, [dispatchDocument]);
+  useLayoutEffect(resumeCarried, [resumeCarried]);
+  useEffect(() => {
+    resumeCarried();
+    resumeTried.current = true;
+    dropCarriedDocumentSession();
+    return () => carryDocumentSession(carryRef.current);
+  }, [resumeCarried]);
+
+  // Minimised: the panel steps aside but keeps the reader mounted. Closed:
+  // the tab goes; the panel closes too if the document was what it showed.
+  const presentation = documentSession.presentation;
+  const presentationRef = useRef(presentation);
+  useEffect(() => {
+    presentationRef.current = presentation;
+  }, [presentation]);
+  const activeTabIdRef = useRef(activeTabId);
+  useEffect(() => {
+    activeTabIdRef.current = activeTabId;
+  }, [activeTabId]);
+  const previousPresentation = useRef(presentation);
+  useEffect(() => {
+    const previous = previousPresentation.current;
+    previousPresentation.current = presentation;
+    if (previous === presentation) return;
+    const showing = isDocumentTabId(activeTabIdRef.current);
+    if (presentation === "minimized" && showing) onClose();
+    if ((presentation === "closed" || presentation === "peek") && showing) {
+      setActiveTabId(null);
+      if (previous === "focused" || previous === "workspace") onClose();
+    }
+  }, [presentation, onClose]);
+
+  // Reopening the panel on a minimised document brings it back to focused.
+  // Both are user acts: the agent's own `reveal` is never bumped while the
+  // user has put the document away (`userHidden`), so it cannot get here.
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    const reopened = open && !wasOpen.current;
+    const closedFromOutside = !open && wasOpen.current;
+    wasOpen.current = open;
+    // Closed by the chat header's panel button (not through `closePanel`):
+    // the user put the document away, as with minimise. A minimise or close
+    // already applied reads as minimised/closed here (the ref updates first).
+    if (closedFromOutside && isPanelPresentation(presentationRef.current)) {
+      dispatchDocument({ type: "present", presentation: "minimized" });
+      return;
+    }
+    if (
+      reopened &&
+      presentationRef.current === "minimized" &&
+      isDocumentTabId(activeTabIdRef.current)
+    ) {
+      dispatchDocument({ type: "present", presentation: "focused" });
+    }
+  }, [dispatchDocument, open]);
+
+  // Workspace is the same tab at a wide width. The width is written to the
+  // shared CSS var (so the chat column squeezes with it) but never persisted:
+  // leaving workspace restores the user's own width.
+  useEffect(() => {
+    if (presentation !== "workspace") return;
+    const root = document.documentElement;
+    const apply = () => {
+      const layout = workspaceViewerLayout();
+      root.style.setProperty(VIEWER_WIDTH_VAR, `${layout.width}px`);
+      // Too narrow for both: cover the chat shell as a sheet (no squeeze)
+      // rather than crush the chat column beside it.
+      if (layout.sheet) root.dataset.viewerSheet = "true";
+      else delete root.dataset.viewerSheet;
+    };
+    apply();
+    window.addEventListener("resize", apply);
+    return () => {
+      window.removeEventListener("resize", apply);
+      delete root.dataset.viewerSheet;
+      root.style.setProperty(VIEWER_WIDTH_VAR, `${widthRef.current}px`);
+    };
+  }, [presentation]);
+
   // Open the panel and return to the Activity home (where the
   // capability-config card surfaces). Used by the send-gate.
   const focusActivityHome = useCallback(() => {
@@ -1061,6 +1494,20 @@ ${question}` : key;
     setActiveTabId(null);
     onAutoOpen();
   }, [leaveTutor, onAutoOpen]);
+
+  const readDocumentContext = useCallback((): ChatDocumentContext | undefined => {
+    const viewport = documentViewport.current;
+    const { materialId, presentation, target } = currentDocument.current;
+    if (!open || !materialId || activeTabId !== documentTabId(materialId) || !isPanelPresentation(presentation) || !sessionId ||
+        !viewport || viewport.scope !== JSON.stringify([sessionId, recoveryPrincipal(), activeWorkspaceId()]) ||
+        viewport.id !== materialId || (target?.expectedRevision !== undefined && target.expectedRevision !== viewport.revision)) return;
+    const locator = viewport.selection?.locator ?? viewport.locator;
+    return { sessionId, fields: {
+      reading_material_id: viewport.id,
+      reading_material_revision: viewport.revision,
+      ...(locator ? { reading_viewport: { locator, ...(viewport.selection ? { selection: viewport.selection.text } : {}) } } : {}),
+    } };
+  }, [activeTabId, open, sessionId]);
 
   useImperativeHandle(
     ref,
@@ -1075,6 +1522,11 @@ ${question}` : key;
       openGeogebraTab,
       openSubagentTab,
       focusActivityHome,
+      documentAction,
+      readDocumentContext,
+      openDocumentPeek,
+      openDocumentAttachment,
+      openDocumentSource,
     }),
     [
       openFileTab,
@@ -1087,11 +1539,25 @@ ${question}` : key;
       openGeogebraTab,
       openSubagentTab,
       focusActivityHome,
+      documentAction,
+      readDocumentContext,
+      openDocumentPeek,
+      openDocumentAttachment,
+      openDocumentSource,
     ],
   );
 
   const closeTab = useCallback(
     (id: string) => {
+      if (isDocumentTabId(id)) {
+        const materialId = id.slice(DOCUMENT_TAB_PREFIX.length);
+        if (currentDocument.current.materialId === materialId) {
+          dispatchDocument({ type: "present", presentation: "closed" });
+        } else {
+          dispatchDocument({ type: "close_source", materialId });
+        }
+        return;
+      }
       const prev = tabsRef.current;
       const idx = prev.findIndex(tab => tab.id === id);
       if (idx < 0) return;
@@ -1104,19 +1570,36 @@ ${question}` : key;
       }
       tabsRef.current = next; setTabs(next);
     },
-    [activeTabId, followup],
+    [activeTabId, dispatchDocument, followup],
   );
   const selectTab = useCallback((id: string | null) => {
+    fileOpenToken.current++;
     activationRef.current++; pendingActivation.current = null; setPreparation(null);
     const destination = tabsRef.current.find(tab => tab.id === id);
     followup?.getTutorExplanationObserver?.()?.navigate(destination?.kind === "selection-tutor" ? destination.context : null);
     setActiveTabId(id);
-  }, [followup]);
+    // Picking a minimised document's tab shows it: the user's act, like reopening.
+    if (id && isDocumentTabId(id)) {
+      const materialId = id.slice(DOCUMENT_TAB_PREFIX.length);
+      const position = bookmarks.current.values[materialId];
+      if (currentDocument.current.materialId !== materialId) {
+        dispatchDocument({ type: "select_source", materialId, position });
+      } else if (presentationRef.current === "minimized") {
+        dispatchDocument({ type: "present", presentation: position?.presentation === "workspace" ? "workspace" : "focused" });
+      }
+    }
+  }, [dispatchDocument, followup]);
   const closePanel = useCallback(() => {
+    fileOpenToken.current++;
     activationRef.current++; pendingActivation.current = null; setPreparation(null);
+    // Closing the panel over the document minimises it: later agent gotos
+    // with `peek` then stay inline instead of reopening the panel.
+    if (isPanelPresentation(presentationRef.current)) {
+      dispatchDocument({ type: "present", presentation: "minimized" });
+    }
     followup?.getTutorExplanationObserver?.()?.navigate(null, "panel");
     onClose();
-  }, [followup, onClose]);
+  }, [dispatchDocument, followup, onClose]);
 
   // ESC closes the panel.
   useEffect(() => {
@@ -1150,7 +1633,49 @@ ${question}` : key;
   // tabs.length === 0 case renders a "Landing" page where the user can
   // paste a URL or pick a local file to open as the first tab.
   const visible = open && entered;
-  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const documentTabOpen = hasDocumentTab(documentSession);
+  const anyDocumentTab = Object.keys(documentSession.opened).length > 0;
+  useEffect(() => {
+    onDocumentTab?.(anyDocumentTab ? sessionId : null);
+    return () => onDocumentTab?.(null);
+  }, [onDocumentTab, anyDocumentTab, sessionId]);
+  const displayTabs = useMemo<ViewerTab[]>(
+    () => [
+      ...tabs,
+      ...Object.entries(documentSession.opened).map(([id, book]): ViewerTab => ({
+        kind: "document",
+        id: documentTabId(id),
+        label: book.material?.title || book.material?.filename ||
+          documentSources?.find(source => source.material_id === id)?.title || t("Document"),
+      })),
+    ],
+    [tabs, documentSession.opened, documentSources, t],
+  );
+  const activeTab = displayTabs.find((tab) => tab.id === activeTabId) ?? null;
+
+  // Draw receipts for the panel surface: the shown target is measured, a held
+  // one reported as held; a target that never reached a document tab (a peek
+  // only) gets nothing from the panel.
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [drawReport, setDrawReport] = useState<DrawReport | null>(null);
+  const shownTarget = documentTabOpen ? documentSession.target : null;
+  const heldTarget = documentTabOpen ? documentSession.pending : null;
+  const drawTarget = useMemo(
+    () => (shownTarget?.evidenceId ? { id: shownTarget.evidenceId, nonce: shownTarget.nonce } : null),
+    [shownTarget],
+  );
+  const drawHeld = useMemo(
+    () => (heldTarget?.evidenceId ? { id: heldTarget.evidenceId, nonce: heldTarget.nonce } : null),
+    [heldTarget],
+  );
+  usePanelDrawReceipts({
+    root: panelRef,
+    sessionId,
+    target: drawTarget,
+    held: drawHeld,
+    shown: visible && activeTab?.kind === "document" && isPanelPresentation(documentSession.presentation),
+    report: drawReport,
+  });
 
   // The server never reports "ok": for `source_present` the browser checks
   // whether the source message is on the branch path it is rendering.
@@ -1207,6 +1732,7 @@ ${question}` : key;
      sharing one curve with the chat column's squeeze. */
   return (
     <div
+      ref={panelRef}
       role="dialog"
       aria-hidden={!visible}
       data-open={visible ? "true" : "false"}
@@ -1230,7 +1756,7 @@ ${question}` : key;
         <span className="absolute left-[3px] top-1/2 h-10 w-[3px] -translate-y-1/2 rounded-full bg-transparent transition-colors group-hover/resize:bg-[color-mix(in_srgb,var(--muted-foreground)_35%,transparent)]" />
       </div>
       <TabBar
-        tabs={tabs}
+        tabs={displayTabs}
         activeTabId={activeTabId}
         homeActive={activeTab === null}
         onSelectHome={() => selectTab(null)}
@@ -1241,6 +1767,12 @@ ${question}` : key;
         actions={
           activeTab?.kind === "file" ? (
             <FileTabActions source={activeTab.source} />
+          ) : activeTab?.kind === "document" ? (
+            <DocumentTabActions
+              wide={presentation === "workspace"}
+              dispatch={dispatchDocument}
+              onMinimize={closePanel}
+            />
           ) : null
         }
       />
@@ -1251,7 +1783,31 @@ ${question}` : key;
             {preparation.error ? <button type="button" className="ml-3 underline" onClick={preparation.retry}>{t("Retry")}</button> : null}
           </div>
         ) : null}
-        {activeTab?.kind === "file" ? (
+        {documentTabOpen ? (
+          // Mounted while the tab exists, shown only while it is active:
+          // switching tabs or presentations never reloads the document.
+          <div
+            // Invisible rather than display:none, so the reader keeps its
+            // measured size and scroll position while another tab is shown.
+            className={
+              activeTab?.kind === "document"
+                ? "absolute inset-0"
+                : "invisible pointer-events-none absolute inset-0"
+            }
+            aria-hidden={activeTab?.kind === "document" ? undefined : true}
+          >
+            <ChatDocumentStage
+              session={documentSession}
+              dispatch={dispatchDocument}
+              onDraw={setDrawReport}
+              onUserPosition={savePosition}
+              onUserOpen={confirmUserOpen}
+              onViewport={reportDocumentViewport}
+              sessionId={sessionId}
+            />
+          </div>
+        ) : null}
+        {activeTab?.kind === "document" ? null : activeTab?.kind === "file" ? (
           <FileTabBody source={activeTab.source} />
         ) : activeTab?.kind === "web" ? (
           <WebTabBody key={activeTab.url} url={activeTab.url} />
@@ -1270,6 +1826,7 @@ ${question}` : key;
             key={activeTab.context.questionKey}
             context={activeTutorContext}
             lessonReader={lessonCaps?.reader === true}
+            onOpenDocument={lessonCaps?.living_document ? openDocumentPeek : undefined}
             onOpenNested={
               explorationsEnabled
                 ? (selection) =>
@@ -1307,7 +1864,11 @@ ${question}` : key;
           />
         ) : (
           <ActivityHome
+            key={panelScope}
             sessionId={sessionId}
+            evidenceSessionId={lessonCaps?.living_document ? sessionId : null}
+            streaming={streaming}
+            onOpenEvidence={peek => openDocumentPeek(peek, "focused")}
             taskDraftIds={taskDraftIds}
             onTaskDraftChange={onTaskDraftChange}
             activity={activity}
@@ -1399,7 +1960,9 @@ function TabBar({
                       ? Compass
                       : tab.kind === "new"
                         ? Plus
-                        : Paperclip;
+                        : tab.kind === "document"
+                          ? FileText
+                          : Paperclip;
           return (
             <div
               key={tab.id}
@@ -1479,6 +2042,9 @@ function TabBar({
  */
 function ActivityHome({
   sessionId,
+  evidenceSessionId,
+  streaming,
+  onOpenEvidence,
   taskDraftIds,
   onTaskDraftChange,
   activity,
@@ -1490,6 +2056,9 @@ function ActivityHome({
   onClose,
 }: {
   sessionId: string | null;
+  evidenceSessionId: string | null;
+  streaming: boolean;
+  onOpenEvidence: (peek: ReaderGotoPayload) => void;
   taskDraftIds?: string[];
   onTaskDraftChange?: (ids: string[]) => void;
   activity: SessionActivity;
@@ -1520,6 +2089,9 @@ function ActivityHome({
         onDraftChange={onTaskDraftChange}
       />
       <ActivityBody
+        evidenceSessionId={evidenceSessionId}
+        streaming={streaming}
+        onOpenEvidence={onOpenEvidence}
         activity={activity}
         open={open}
         onOpenAttachment={onOpenAttachment}
@@ -1659,6 +2231,54 @@ function fileUrlFor(source: FilePreviewSource): string | null {
 
 /** Download + open-in-browser for the focused file tab, shown in the tab
  *  bar. The tab already names the file, so these are bare icons. */
+/** Presentation controls for the document tab: widen/narrow, minimise. */
+function DocumentTabActions({
+  wide,
+  dispatch,
+  onMinimize,
+}: {
+  wide: boolean;
+  dispatch: (action: DocumentSessionAction) => void;
+  /** Steps the panel aside; the session becomes minimised. */
+  onMinimize: () => void;
+}) {
+  const { t } = useTranslation();
+  const widthLabel = wide ? t("Back to side panel") : t("Wide view");
+  return (
+    <>
+      <Tooltip label={widthLabel} side="bottom">
+        <button
+          type="button"
+          onClick={() =>
+            dispatch({
+              type: "present",
+              presentation: wide ? "focused" : "workspace",
+            })
+          }
+          className={`${HEADER_ICON} max-md:hidden`}
+          aria-label={widthLabel}
+        >
+          {wide ? (
+            <Minimize2 size={14} strokeWidth={1.8} />
+          ) : (
+            <Maximize2 size={14} strokeWidth={1.8} />
+          )}
+        </button>
+      </Tooltip>
+      <Tooltip label={t("Minimize document")} side="bottom">
+        <button
+          type="button"
+          onClick={onMinimize}
+          className={HEADER_ICON}
+          aria-label={t("Minimize document")}
+        >
+          <PanelBottomClose size={14} strokeWidth={1.8} />
+        </button>
+      </Tooltip>
+    </>
+  );
+}
+
 function FileTabActions({ source }: { source: FilePreviewSource }) {
   const { t } = useTranslation();
   const fileUrl = useMemo(() => fileUrlFor(source), [source]);

@@ -89,6 +89,8 @@ Observed direct importing consumers in the analyzed platform/domain scope: [deep
 
 ## Invariants
 
+`WorkspaceDocumentScope` is private turn runtime state. It carries the conversation ID, protected attachment IDs and size-and-content identities from PDF binding to the generic workspace tools.
+
 - `enabled_tools=None` means unspecified; an empty list explicitly disables optional tools. `allowed_builtin_tools` independently filters automatic built-ins. [deeptutor/core/context.py:UnifiedContext]
 - `WorkspaceRuntimeContext` physical paths are runtime-only and must not enter persisted/model/public data. Tool event projections are typed server-owned values rather than a model-supplied JSON policy. [deeptutor/core/context.py:WorkspaceRuntimeContext] [deeptutor/core/tool_protocol.py:ToolEventProjection]
 - `ToolDefinition.raw_parameters` takes precedence over row parameters; array parameters get an items schema. A failed `ToolResult` still carries readable content, while pause/terminator metadata supplies separate control signals.

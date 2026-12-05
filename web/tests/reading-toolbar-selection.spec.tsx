@@ -278,6 +278,49 @@ describe("reading toolbar with a live selection", () => {
       screen.queryByRole("dialog", { name: "Annotate selection" }),
     ).not.toBeInTheDocument();
   });
+
+  /**
+   * Chat's document panel takes "Ask about this" itself. The window event is
+   * the Reading workspace's channel; firing it as well would let a second
+   * listener handle the same question.
+   */
+  it("hands Ask to a host that takes it, instead of the window event", async () => {
+    const user = userEvent.setup();
+    const events: unknown[] = [];
+    const onWindowAsk = (event: Event) => events.push(event);
+    window.addEventListener(READER_ASK_EVENT, onWindowAsk);
+    const onAsk = vi.fn();
+    try {
+      render(<ReaderPane onClose={() => undefined} onAsk={onAsk} />);
+      await waitFor(() => expect(view.select).not.toBeNull());
+      act(() =>
+        view.select?.({
+          locator: 4,
+          quote: "the slope of the 3 line",
+          text: "the slope of the line",
+          rects: [],
+          anchor: { x: 100, y: 200 },
+        }),
+      );
+      const popover = await screen.findByRole("dialog", {
+        name: "Annotate selection",
+      });
+      await user.click(
+        within(popover).getByRole("button", { name: "Ask about this" }),
+      );
+    } finally {
+      window.removeEventListener(READER_ASK_EVENT, onWindowAsk);
+    }
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith({
+      quote: "the slope of the line",
+      locator: 4,
+      unit: "page",
+    });
+    expect(events).toEqual([]);
+    expect(
+      screen.queryByRole("dialog", { name: "Annotate selection" }),
+    ).not.toBeInTheDocument();
+  });
 });
 
 it("shows real EPUB progress inside the final chapter rather than declaring completion (#1673)", async () => {

@@ -1,0 +1,70 @@
+{
+  "document": "bash.pdf",
+  "contents_pages": [],
+  "cases": [
+    {
+      "query": "bg",
+      "gold": [
+        46
+      ],
+      "kind": "statement",
+      "note": "bold entry head"
+    },
+    {
+      "query": "fg",
+      "gold": [
+        52
+      ],
+      "kind": "statement",
+      "note": "bold entry head"
+    },
+    {
+      "query": "disown",
+      "gold": [
+        50
+      ],
+      "kind": "statement",
+      "note": "bold entry head"
+    },
+    {
+      "query": "suspend",
+      "gold": [
+        61
+      ],
+      "kind": "statement",
+      "note": "bold entry head"
+    },
+    {
+      "query": "umask",
+      "gold": [
+        63
+      ],
+      "kind": "statement",
+      "note": "bold entry head"
+    },
+    {
+      "query": "pushd",
+      "gold": [
+        55
+      ],
+      "kind": "statement",
+      "note": "bold entry head"
+    },
+    {
+      "query": "getopts",
+      "gold": [
+        52
+      ],
+      "kind": "statement",
+      "note": "bold entry head"
+    },
+    {
+      "query": "caller",
+      "gold": [
+        47
+      ],
+      "kind": "statement",
+      "note": "bold entry head"
+    }
+  ]
+}

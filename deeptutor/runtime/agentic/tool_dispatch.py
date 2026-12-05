@@ -9,6 +9,8 @@ Lifted from chat's pipeline. Capability-agnostic: the caller supplies:
   rag-flavored tools. This is a LABEL concern only: every tool call streams
   its running/terminal state and its intermediate progress into its own
   sub-trace regardless of flavor.
+* an optional ``ResultNote`` — text to append to a tool's result for the
+  model (and the trace), never to its metadata.
 * labels for the trace UI rows (``tool_call``, ``retrieve``) plus the
   capability-specific copy for empty results / over-quota / tool failures.
 
@@ -20,7 +22,7 @@ messages, accumulated sources, and pause/terminate signals for the loop.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 import json
 import logging
@@ -66,6 +68,12 @@ KwargAugmenter = Callable[[str, dict[str, Any], UnifiedContext], dict[str, Any]]
 # which tools rebind is a capability's knowledge, not the dispatcher's.
 RebindingTools = frozenset[str]
 RetrieveMetaFactory = Callable[[dict[str, Any], str, dict[str, Any]], dict[str, Any] | None]
+# A note the caller wants appended to one tool's result text, given the
+# canonical tool name, its bound args and the structured result. The caller's
+# knowledge, not the tool's: a chat-attached document is invisible to the
+# workspace tools, so the reading capability adds what the document has for the
+# same query instead of teaching the workspace tool about documents.
+ResultNote = Callable[[str, dict[str, Any], dict[str, Any]], Awaitable[str | None]]
 # What a raising tool reports back to the model: the tool that failed *and*
 # why. The cause is a parameter rather than something the caller may look up,
 # because it is the half that kept going missing — the dispatcher holds the
@@ -145,8 +153,15 @@ async def dispatch_tool_calls(
     trace_id_prefix: str = "iter",
     tool_timeout: float | None = None,
     tool_max_retries: int = 0,
+    result_note: ResultNote | None = None,
 ) -> DispatchOutcome:
-    """Execute tool calls in parallel and assemble a :class:`DispatchOutcome`."""
+    """Execute tool calls in parallel and assemble a :class:`DispatchOutcome`.
+
+    ``result_note``, when given, may append a note to an executed call's result
+    text. It is applied before the ``tool_result`` event, so the trace shows the
+    text the model receives; ``metadata`` is never touched. A failing note is
+    logged and the result stays as the tool returned it.
+    """
     registry = registry or get_tool_registry()
 
     skipped_calls = tool_calls[MAX_PARALLEL_TOOL_CALLS:]
@@ -248,7 +263,7 @@ async def dispatch_tool_calls(
             and isinstance(exec_args.get("_subagent"), dict)
             and exec_args["_subagent"].get("kind") == "partner_group"
         )
-        return await execute_tool_call(
+        result = await execute_tool_call(
             registry=registry,
             tool_name=tool_name,
             tool_args=exec_args,
@@ -272,6 +287,18 @@ async def dispatch_tool_calls(
             tool_timeout=None if policy_exempt else tool_timeout,
             tool_max_retries=0 if policy_exempt else tool_max_retries,
         )
+        if result_note is None:
+            return result
+        try:
+            # The note's owner keys on the canonical name, as the augmenter does.
+            canonical_name, _ = _resolve_tool_request(registry, tool_name, {})
+            note = await result_note(canonical_name, exec_args, result)
+        except Exception:
+            logger.warning("result note for %s failed", tool_name, exc_info=True)
+            return result
+        if note:
+            result = {**result, "result_text": f"{result['result_text']}\n\n{note}"}
+        return result
 
     def _rebind(indices: list[int]) -> None:
         """Re-bind server-owned args from the model's originals.

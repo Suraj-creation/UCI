@@ -1,0 +1,76 @@
+{
+  "document": "bashref.pdf",
+  "contents_pages": [
+    3,
+    4,
+    5,
+    6
+  ],
+  "cases": [
+    {
+      "query": "login shell",
+      "gold": [
+        73
+      ],
+      "kind": "statement",
+      "note": "is one whose"
+    },
+    {
+      "query": "interactive shell",
+      "gold": [
+        73,
+        75
+      ],
+      "kind": "statement",
+      "note": "is one started"
+    },
+    {
+      "query": "pipeline",
+      "gold": [
+        14
+      ],
+      "kind": "statement",
+      "note": "is a sequence"
+    },
+    {
+      "query": "simple command",
+      "gold": [
+        14
+      ],
+      "kind": "statement",
+      "note": "is the kind of"
+    },
+    {
+      "query": "shell functions",
+      "gold": [
+        20
+      ],
+      "kind": "statement",
+      "note": "are a way to"
+    },
+    {
+      "query": "positional parameter",
+      "gold": [
+        21
+      ],
+      "kind": "statement",
+      "note": "is a parameter denoted by"
+    },
+    {
+      "query": "directory stack",
+      "gold": [
+        81
+      ],
+      "kind": "statement",
+      "note": "is a list of"
+    },
+    {
+      "query": "here document",
+      "gold": [
+        33
+      ],
+      "kind": "statement",
+      "note": "this type of redirection"
+    }
+  ]
+}

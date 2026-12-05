@@ -54,6 +54,8 @@ This contract owns 4 eligible files, including nested modules/assets listed belo
 
 ### Tutor replies as units, nesting and breadcrumb (PR2, spec/egm/design_draft.md TP3.3)
 
+When the Living Document is available, interactive tutor answers render comparison tool results through the shared paired evidence card. Exact citation links use the tutor message's own turn and events. Questioning the comparison prefills that tutor thread's composer through its existing prefill bridge.
+
 - **Units.** Props `lessonReader`, `onOpenNested` and `onBack` are optional; without them the body renders as before.
   - An assistant reply with `lesson_units` renders through `LessonUnits` (13px) instead of `MarkdownRenderer`, only when `lessonReader` is true and the reply is not streaming.
   - `QuizFollowupContext` keeps `id` and `lessonUnits` on thread messages. They come from `getSession` on hydration and from the DONE metadata (`assistant_message_id`, `lesson_units`) on a live turn, where the content is trimmed to match the stored text.

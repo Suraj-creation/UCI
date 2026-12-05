@@ -40,6 +40,7 @@ import {
   recoveryPrincipal,
 } from "@/lib/recovery-principal";
 import { useChatRouteSession } from "@/features/chat/controllers/useChatRouteSession";
+import { getReadingAsk, subscribeReadingAsk } from "@/lib/reading-turn-state";
 import { waitForReplyLanguageSave } from "@/features/chat/controllers/reply-language-save";
 
 import {
@@ -51,6 +52,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { DocumentSource, SavedDocument } from "@/lib/session-api";
+import { useDocumentSources } from "@/features/chat/controllers/use-document-sources";
 import type { SelectedRecord } from "@/lib/notebook-selection-types";
 import type { SelectedHistorySession } from "@/components/chat/HistorySessionPicker";
 import type { SelectedQuestionEntry } from "@/components/chat/QuestionBankPicker";
@@ -66,11 +69,7 @@ import {
   shouldSurfaceLoadFailure,
 } from "@/lib/session-load";
 import StarterSuggestions from "@/components/chat/home/StarterSuggestions";
-// Imported eagerly so the drawer shell is always mounted off-screen —
-// clicking a chip becomes a single CSS class flip, no chunk fetch + double
-// render. The heavy renderers inside still load lazily.
-import FilePreviewDrawer from "@/components/chat/preview/FilePreviewDrawer";
-import { buildSessionActivity } from "@/components/chat/home/SessionActivityPanel";
+import { buildSessionActivity } from "@/lib/session-activity";
 import Tooltip from "@/shared/ui/Tooltip";
 import SessionViewerPanel, {
   type SessionViewerPanelHandle,
@@ -181,6 +180,11 @@ import {
   type SelectedReadingReference,
 } from "@/lib/reading-references";
 import {
+  READER_ACTION_EVENT,
+  type ReaderActionPayload,
+  type ReaderGotoPayload,
+} from "@/lib/reading-reader-action";
+import {
   normalizeSelectedText,
   textFromDomSelection,
   verifiedSelectionUnit,
@@ -195,6 +199,11 @@ const QuietLessonPlayer = dynamic(
   () => import("@/features/chat/components/QuietLessonPlayer").then((m) => m.QuietLessonPlayer),
   { ssr: false },
 );
+const FilePreviewDrawer = dynamic(() => import("@/components/chat/preview/FilePreviewDrawer"), { ssr: false });
+// "Ask about this" from the document panel: loaded once a passage is asked about.
+const ContinueReading = dynamic(() => import("@/components/chat/home/ContinueReading"), { ssr: false });
+const ReadingAskChip = dynamic(() => import("@/components/chat/home/ReadingAskChip"), { ssr: false });
+const DocumentSourceControls = dynamic(() => import("@/components/chat/home/DocumentSourceControls"), { ssr: false });
 const NotebookRecordPicker = dynamic(
   () => import("@/components/notebook/NotebookRecordPicker"),
   {
@@ -309,6 +318,11 @@ const ChatResearchConnection = dynamic(() => import("@/features/study-review/Cha
 const ContinueCard = dynamic(() => import("@/features/continue/ContinueCard"), { ssr: false });
 const LearningOfferPreview = dynamic(() => import("@/features/learning-offers/LearningOfferPreview"), { ssr: false });
 
+// The last living_document flag read. The first reply's /chat -> /chat/<id> hop
+// remounts this page; starting from it keeps the reader-action listener up
+// while the remounted page re-reads its capabilities.
+let livingDocumentFlag: boolean | undefined;
+
 export default function ChatWorkspace() {
   const account = useSyncExternalStore(subscribeRecoveryPrincipal, recoveryAccountRevision, () => 0);
   return <AccountChatWorkspace key={account} />;
@@ -354,6 +368,8 @@ function AccountChatWorkspace() {
     setResourceSelection,
     setReplyLanguageOverride,
     setLessonMode,
+    saveReadingPlace,
+    takeReaderActions,
     sendMessage,
     cancelStreamingTurn,
     submitUserReply,
@@ -377,12 +393,38 @@ function AccountChatWorkspace() {
   } = useChatStateAdapter();
   const inputSessionKey = useRef(state.sessionKey);
   inputSessionKey.current = state.sessionKey;
+  const viewerPanelRef = useRef<SessionViewerPanelHandle | null>(null);
+  const [livingDocument, setLivingDocument] = useState(livingDocumentFlag === true);
+  const sourceSessionId = livingDocument && !state.workspaceMode && (
+    state.hasDocumentSources || state.messages.some(message =>
+      message.attachments?.some(({ filename, mime_type }) => mime_type === "application/pdf" || /\.pdf$/i.test(filename ?? "")),
+    )
+  ) ? state.sessionId : null;
+  const {
+    sources: documentSources, updating: updatingSources, hasError: sourceUpdateError,
+    update: updateSource, pendingUpdate: pendingSourceUpdate, isExcluded: isExcludedSource,
+  } = useDocumentSources(sourceSessionId, state.isStreaming, state.messages.at(-1)?.id);
+  const readDocumentContext = useCallback(() => {
+    if (!livingDocument || state.workspaceMode || !state.sessionId) return undefined;
+    const context = viewerPanelRef.current?.readDocumentContext?.();
+    if (context?.sessionId !== state.sessionId || isExcludedSource(context.fields.reading_material_id)) return undefined;
+    return context;
+  }, [isExcludedSource, livingDocument, state.sessionId, state.workspaceMode]);
+  const canUseVoiceDocument = useCallback(async (materialId: string | null | undefined) => {
+    const changingSource = pendingSourceUpdate();
+    if (changingSource && !await changingSource) return false;
+    return !materialId || !isExcludedSource(materialId);
+  }, [isExcludedSource, pendingSourceUpdate]);
 
   const quiet = useQuietFoundation({ coordinator: explanationCoordinator, sessionId: state.sessionId ?? null,
     available: quietAllowed || interactiveAllowed, availableModes: availableAudioModes, checkpoint: state.learningExperience,
-    workspaceId: state.workspaceId || "", continueBatch: (messageId, intent, mode) => {
+    workspaceId: state.workspaceId || "", continueBatch: async (messageId, intent, mode, isCurrent) => {
+      const changingSource = pendingSourceUpdate();
+      if ((changingSource && !await changingSource) || inputSessionKey.current !== state.sessionKey || !isCurrent()) return false;
+      const documentContext = readDocumentContext();
       return sendMessage(t("Continue the lesson."), undefined, undefined, undefined, undefined,
-        { lessonContinue: { stretchMessageId: messageId }, learningMode: mode, explanationIntent: intent });
+        { lessonContinue: { stretchMessageId: messageId }, learningMode: mode, explanationIntent: intent,
+          ...(documentContext ? { documentContext } : {}) });
     } });
   const { onDisplayed: displayQuietBatch, snapshot: { restorationSequence: quietRestorationSequence }, prepareStart: prepareQuietStart,
     beforeInput: retireQuietInput, captureInputFence: captureQuietInputFence } = quiet;
@@ -448,6 +490,7 @@ function AccountChatWorkspace() {
         if (!live) return;
         setLessonReaderFlag(caps.reader);
         setLessonFiguresFlag(caps.figures === true);
+        setLivingDocument((livingDocumentFlag = caps.living_document === true));
         setLessonGenerationFlag(caps.generation);
         setQuietAllowed(quietPolicyEnabled(caps) && caps.reader && caps.grounded_exploration_anchors);
         setInteractiveAllowed(audioPolicyEnabled(caps, "interactive") && caps.reader && caps.grounded_exploration_anchors);
@@ -569,9 +612,9 @@ function AccountChatWorkspace() {
   const attachmentLimits = useAttachmentLimits();
   const [dragging, setDragging] = useState(false);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
-  const [previewSource, setPreviewSource] = useState<FilePreviewSource | null>(
-    null,
-  );
+  const [previewRequest, setPreviewRequest] = useState<FilePreviewSource | null>(null);
+  const [previewDrawerPhase, setPreviewDrawerPhase] = useState<"idle" | "loading" | "ready">("idle");
+  const previewSource = previewDrawerPhase === "ready" ? previewRequest : null;
   // Right-side panels — Activity (floating cards) and Viewer (full sidebar
   // with tabs for file previews + web pages). Each independently togglable
   // and persisted across reloads.
@@ -631,7 +674,9 @@ function AccountChatWorkspace() {
    * panel and switch to it. Also used by the capability-switch auto-open
    * effect below.
    */
-  const viewerPanelRef = useRef<SessionViewerPanelHandle | null>(null);
+  const [openDocumentSession, setOpenDocumentSession] = useState<string | null>(null);
+  const savedDocument = state.savedDocument;
+  const readingAsk = useSyncExternalStore(subscribeReadingAsk, getReadingAsk, () => null);
   const ensureActivityPanelOpen = useCallback(() => {
     setViewerOpen(true);
     viewerPanelRef.current?.focusActivityHome();
@@ -1867,7 +1912,8 @@ function AccountChatWorkspace() {
     (index: number) => {
       const a = attachments[index];
       if (!a) return;
-      setPreviewSource({
+      setPreviewDrawerPhase(phase => phase === "idle" ? "loading" : phase);
+      setPreviewRequest({
         filename: a.filename,
         mimeType: a.mimeType,
         type: a.type,
@@ -1984,6 +2030,45 @@ function AccountChatWorkspace() {
   // preference is persisted so a follow-up click feels instant.
   const handlePreviewMessageAttachment = useCallback((a: MessageAttachment) => {
     viewerPanelRef.current?.openFileTab(a);
+  }, []);
+
+  // Living document. Live reader actions go to the panel's document session;
+  // replayed history never dispatches them, so loading a chat moves nothing.
+  useEffect(() => {
+    const onAction = (event: Event) => {
+      const detail = (event as CustomEvent<ReaderActionPayload>).detail;
+      if (!detail || detail.visible === false || detail.reader_action === "switch_tab" ||
+          (detail.sessionId && detail.sessionId !== state.sessionId)) return;
+      const viewer = viewerPanelRef.current;
+      if (livingDocument && viewer) {
+        event.preventDefault();
+        viewer.documentAction(detail);
+      } else if (livingDocumentFlag === false) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener(READER_ACTION_EVENT, onAction);
+    if (livingDocument && state.sessionId && viewerPanelRef.current) {
+      for (const action of takeReaderActions(state.sessionId)) viewerPanelRef.current.documentAction(action);
+    }
+    return () => window.removeEventListener(READER_ACTION_EVENT, onAction);
+  }, [livingDocument, state.sessionId, takeReaderActions]);
+  const saveDocument = useCallback((value: SavedDocument | null) => {
+    if (!state.sessionId) return;
+    void saveReadingPlace(state.sessionId, value).catch(() => showAttachmentError(t("Could not save your reading position.")));
+  }, [state.sessionId, saveReadingPlace, showAttachmentError, t]);
+  const openDocumentPeek = useCallback(
+    (peek: ReaderGotoPayload, presentation: "focused" | "workspace") =>
+      viewerPanelRef.current?.openDocumentPeek(peek, presentation),
+    [],
+  );
+  const openDocumentAttachment = useCallback(
+    (a: MessageAttachment) =>
+      viewerPanelRef.current?.openDocumentAttachment(state.sessionId, a),
+    [state.sessionId],
+  );
+  const openDocumentSource = useCallback((source: DocumentSource) => {
+    viewerPanelRef.current?.openDocumentSource(source);
   }, []);
 
   // Event-delegated link interception inside the messages container. When
@@ -2183,8 +2268,20 @@ function AccountChatWorkspace() {
   );
 
   const handleClosePreview = useCallback(() => {
-    setPreviewSource(null);
+    setPreviewRequest(null);
   }, []);
+  const markPreviewDrawerReady = useCallback(() => setPreviewDrawerPhase("ready"), []);
+  useEffect(() => {
+    if (!previewRequest || previewDrawerPhase !== "loading") return;
+    const cancelPreview = (event: DocumentEventMap["keydown"]) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      handleClosePreview();
+    };
+    document.addEventListener("keydown", cancelPreview, true);
+    return () => document.removeEventListener("keydown", cancelPreview, true);
+  }, [handleClosePreview, previewDrawerPhase, previewRequest]);
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -2289,7 +2386,11 @@ function AccountChatWorkspace() {
       const current = () => !claim || (claim.current() && liveEditor.current === editorContext &&
         (!sessionIdParam || sessionIdParam === state.sessionId));
       if (!current()) return false;
+      const changingSource = pendingSourceUpdate();
+      if (changingSource && (!await changingSource || !current() || inputSessionKey.current !== state.sessionKey)) return false;
       preloadChatMessageList();
+      const attachesPdf = attachments.some(({ mimeType, filename }) => mimeType === "application/pdf" || /\.pdf$/i.test(filename));
+      const documentContext = attachesPdf ? undefined : readDocumentContext();
       let explanationIntent: Awaited<ReturnType<typeof prepareQuietStart>> | undefined;
       let inputCurrent: () => boolean;
       const fence = () => {
@@ -2472,6 +2573,7 @@ function AccountChatWorkspace() {
         {
           bookReferences: bookReferencesPayload,
           readingReferences: readingReferencesPayload,
+          ...(documentContext ? { documentContext } : {}),
           ...(lessonStart ? { lessonStart: true } : {}),
           ...(explanationIntent && audioStart ? { learningMode: audioStart, explanationIntent } : {}),
           ...(claim ? { onAdmission: (submissionId: string) => {
@@ -2523,7 +2625,7 @@ function AccountChatWorkspace() {
       submitUserReply,
       t,
       visualizeConfig,
-      retireQuietInput, prepareQuietStart, captureQuietInputFence,
+      retireQuietInput, prepareQuietStart, captureQuietInputFence, readDocumentContext, pendingSourceUpdate,
     ],
   );
 
@@ -2627,7 +2729,7 @@ function AccountChatWorkspace() {
   // Continue the lesson: a normal turn through the composer's send path. The
   // server builds the summary from the stretch id; the client sends none.
   const continueLesson = useCallback(
-    (stretchMessageId: number) => {
+    async (stretchMessageId: number) => {
       if (state.isStreaming) return;
       const explanation = explanationCoordinator.getSnapshot();
       if (quiet.active && explanation.batch) {
@@ -2638,17 +2740,22 @@ function AccountChatWorkspace() {
           intentId: `continue-${Date.now()}` });
         return;
       }
+      const changingSource = pendingSourceUpdate();
+      if (changingSource && (!await changingSource || inputSessionKey.current !== state.sessionKey ||
+          explanationCoordinator.getSnapshot().epoch !== explanation.epoch)) return;
+      const documentContext = readDocumentContext();
       sendMessage(
         t("Continue the lesson."),
         undefined,
         undefined,
         undefined,
         undefined,
-        { lessonContinue: { stretchMessageId } },
+        { lessonContinue: { stretchMessageId }, ...(documentContext ? { documentContext } : {}) },
       );
       shouldAutoScrollRef.current = true;
     },
-    [explanationCoordinator, quiet.active, sendMessage, shouldAutoScrollRef, state.isStreaming, t],
+    [explanationCoordinator, pendingSourceUpdate, quiet.active, readDocumentContext, sendMessage, shouldAutoScrollRef,
+      state.isStreaming, state.sessionKey, t],
   );
 
   const handleRegenerateMessage = useCallback(() => {
@@ -2945,6 +3052,8 @@ function AccountChatWorkspace() {
                       ? t("Click to rename session")
                       : t("Start a conversation to rename")}
                     side="bottom"
+                    // Lets a long title truncate in a narrow chat column
+                    // (document workspace) instead of running under the icons.
                     className="min-w-0"
                   >
                     <button
@@ -3048,7 +3157,8 @@ function AccountChatWorkspace() {
               {quiet.active && quiet.mode === "interactive" ? (
                 <InteractiveLessonControls coordinator={explanationCoordinator} foundation={quiet}
                   available={interactiveAllowed && quiet.snapshot.experience?.mode === "interactive"}
-                  viewerPanelRef={viewerPanelRef} requestTemplate={{ type: "start_turn", capability: "chat",
+                  viewerPanelRef={viewerPanelRef} readDocumentContext={readDocumentContext} canUseDocument={canUseVoiceDocument}
+                  requestTemplate={{ type: "start_turn", capability: "chat",
                     tools: state.enabledTools, attachments: [], knowledge_bases: state.knowledgeBases,
                     persona: state.personaSelection, llm_selection: state.llmSelection, language: state.language }} />
               ) : null}
@@ -3155,6 +3265,9 @@ function AccountChatWorkspace() {
                         onResendLastTurn={quiet.active ? undefined : handleResendMessage}
                         onConfirmOutline={handleConfirmOutline}
                         onPreviewAttachment={handlePreviewMessageAttachment}
+                        onOpenDocument={livingDocument ? openDocumentPeek : undefined}
+                        onOpenDocumentAttachment={livingDocument ? openDocumentAttachment : undefined}
+                        onQuestionEvidence={livingDocument ? handlePrefillComposer : undefined}
                         onOpenConsultation={(events) => {
                           const meta = events[0]?.metadata ?? {};
                           const key = String(meta.turn_id || meta.call_id || meta.trace_id || "");
@@ -3426,6 +3539,21 @@ function AccountChatWorkspace() {
                 prefillInputRef={prefillInputRef}
                 inputPlaceholder={askHint || undefined}
                 inputPlaceholderCompletion={askHint}
+                inputHeader={<>
+                  {documentSources.length > 1 && <DocumentSourceControls
+                    sources={documentSources}
+                    disabled={updatingSources || state.isStreaming}
+                    hasError={sourceUpdateError}
+                    onUpdate={updateSource}
+                    onOpen={openDocumentSource}
+                  />}
+                  {readingAsk?.sessionId === state.sessionId && !state.workspaceMode
+                    ? <ReadingAskChip ask={readingAsk} />
+                    : livingDocument && !state.workspaceMode && state.sessionId && savedDocument && openDocumentSession !== state.sessionId
+                      ? <ContinueReading key={state.sessionKey + "/" + savedDocument.material_id + "/" + savedDocument.revision}
+                          saved={savedDocument} onOpen={openDocumentPeek} onDismiss={() => saveDocument(null)} />
+                      : null}
+                </>}
               />
               {/* Starter chips sit between the composer and the spacer, so they
                 ride up with the composer on the empty screen and disappear the
@@ -3494,19 +3622,28 @@ function AccountChatWorkspace() {
               messages={chatSaveMessages}
               onClose={handleCloseSaveModal}
             />
-            <FilePreviewDrawer
-              open={previewSource !== null}
-              source={previewSource}
-              onClose={handleClosePreview}
-            />
+            {previewDrawerPhase !== "idle" && (
+              <FilePreviewDrawer
+                open={previewSource !== null}
+                source={previewSource}
+                onClose={handleClosePreview}
+                onReady={previewDrawerPhase === "loading" ? markPreviewDrawerReady : undefined}
+              />
+            )}
             <SessionViewerPanel
               taskDraftIds={draftTaskIds}
               onTaskDraftChange={ids => setDraftTaskSelections(value => ({ ...value, [state.sessionKey]: ids }))}
               ref={viewerPanelRef}
               open={viewerPanelOpen && previewSource === null}
               sessionId={state.sessionId}
+              savedDocument={savedDocument}
+              savedDocuments={state.savedDocuments}
+              documentSources={documentSources}
+              onSaveDocument={saveDocument}
+              onDocumentTab={setOpenDocumentSession}
               visibleMessageIds={visibleMessageIds}
               activity={sessionActivity}
+              streaming={state.isStreaming}
               configSection={capabilityConfigSection}
               onClose={() => setViewerOpen(false)}
               onAutoOpen={() => setViewerOpen(true)}

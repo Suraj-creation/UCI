@@ -2,14 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   READING_WORKSPACE_MODE,
+  getReadingAsk,
   getReadingTurnState,
   normalizeReadingMaterialId,
   normalizeReadingMaterialRevision,
   readingTurnFields,
   resetReadingTurnState,
+  setReadingAsk,
   setReadingMaterial,
   setReadingViewport,
   setReadingWorkspace,
+  subscribeReadingAsk,
+  type ReadingAsk,
 } from "../lib/reading-turn-state";
 
 test.beforeEach(() => resetReadingTurnState());
@@ -167,4 +171,92 @@ test("carries precise media time, including the beginning", () => {
     readingTurnFields(READING_WORKSPACE_MODE).reading_viewport?.time_seconds,
     0,
   );
+});
+
+// "Ask about this" in chat: the passage asked about in the chat's document
+// panel, sent once, only with a plain chat turn of the conversation it was
+// asked in (milestone 2, criterion 10).
+const asked = (sessionId = "s1"): ReadingAsk => ({
+  sessionId,
+  page: "12",
+  fields: {
+    reading_material_id: "d138eacaad029843",
+    reading_material_revision: 2,
+    reading_viewport: { locator: 3, selection: "Episodic memory is the memory of events." },
+  },
+});
+
+test("an asked passage goes once, with a plain chat turn of its own conversation", () => {
+  const passage = asked();
+  setReadingAsk(passage);
+
+  assert.deepEqual(readingTurnFields(null, "s1"), passage.fields);
+  // Consumed by that send: the next chat turn carries nothing.
+  assert.equal(getReadingAsk(), null);
+  assert.deepEqual(readingTurnFields(null, "s1"), {});
+  assert.deepEqual(readingTurnFields(undefined, "s1"), {});
+});
+
+test("an asked passage never reaches another conversation, checked at send time", () => {
+  setReadingAsk(asked("s1"));
+
+  assert.deepEqual(readingTurnFields(null, "s2"), {});
+  // A draft (no session yet) is not the conversation it was asked in either.
+  assert.deepEqual(readingTurnFields(null, null), {});
+  assert.deepEqual(readingTurnFields(null, ""), {});
+  assert.deepEqual(readingTurnFields(null), {});
+  // Not consumed by a turn it did not ride on.
+  assert.equal(getReadingAsk()?.sessionId, "s1");
+  assert.equal(readingTurnFields(null, "s1").reading_material_id, "d138eacaad029843");
+});
+
+test("a turn that would not read the passage leaves it for the next chat turn", () => {
+  // The chat adapter passes no session for another capability or a lesson.
+  setReadingAsk(asked());
+  assert.deepEqual(readingTurnFields(null, null), {});
+  assert.notEqual(getReadingAsk(), null);
+});
+
+test("an asked passage is only for plain chat: workspace modes keep their own rules", () => {
+  setReadingAsk(asked());
+  setReadingMaterial("aaaaaaaaaaaaaaaa");
+  setReadingViewport({ locator: 7 });
+
+  // Mastery mounts the chat panel too, but its turns never carry the passage.
+  assert.deepEqual(readingTurnFields("mastery_path", "s1"), {});
+  // The reading workspace sends its own reader, not the chat's asked passage.
+  assert.deepEqual(readingTurnFields(READING_WORKSPACE_MODE, "s1"), {
+    reading_material_id: "aaaaaaaaaaaaaaaa",
+    reading_viewport: { locator: 7 },
+  });
+  assert.notEqual(getReadingAsk(), null);
+  // And the open reader's cell never leaks into plain chat.
+  setReadingAsk(null);
+  assert.deepEqual(readingTurnFields(null, "s1"), {});
+});
+
+test("the chip hears every change: set, removed, and consumed by a send", () => {
+  let calls = 0;
+  const stop = subscribeReadingAsk(() => {
+    calls += 1;
+  });
+  const passage = asked();
+  setReadingAsk(passage);
+  setReadingAsk(passage); // unchanged: no notification
+  assert.equal(calls, 1);
+  assert.equal(getReadingAsk(), passage); // the stored object, a stable snapshot
+  setReadingAsk(null); // the chip's remove button
+  assert.equal(calls, 2);
+  setReadingAsk(asked());
+  readingTurnFields(null, "s1"); // consumed by the send
+  assert.equal(calls, 4);
+  stop();
+  setReadingAsk(asked());
+  assert.equal(calls, 4);
+});
+
+test("resetting the reader state drops an asked passage", () => {
+  setReadingAsk(asked());
+  resetReadingTurnState();
+  assert.equal(getReadingAsk(), null);
 });

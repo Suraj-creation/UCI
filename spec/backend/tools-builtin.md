@@ -59,7 +59,7 @@ Every eligible source/resource file in this boundary is listed below; nested pro
 
 ### Complete lazy builtin registry
 
-All **101** descriptors in `[deeptutor/tools/builtin_specs.py:BUILTIN_TOOL_SPECS]` are listed. Implementations remain lazy; catalog registration is not the per-turn mount decision.
+The descriptors in `[deeptutor/tools/builtin_specs.py:BUILTIN_TOOL_SPECS]` are listed below. The registry loads implementations lazily, and per-turn composition chooses what mounts.
 
 | Tool name | Concrete implementation |
 | --- | --- |
@@ -153,6 +153,8 @@ All **101** descriptors in `[deeptutor/tools/builtin_specs.py:BUILTIN_TOOL_SPECS
 | `view_figure` | [deeptutor/capabilities/reading/tools.py:ViewFigureTool] |
 | `reader_goto` | [deeptutor/capabilities/reading/tools.py:ReaderGotoTool] |
 | `reader_annotate` | [deeptutor/capabilities/reading/tools.py:ReaderAnnotateTool] |
+| `reader_compare` | [deeptutor/capabilities/reading/compare.py:ReaderCompareTool] |
+| `reader_present` | [deeptutor/capabilities/reading/tools.py:ReaderPresentTool] |
 | `inspect_setup` | [deeptutor/capabilities/setup/tools.py:InspectSetupTool] |
 | `apply_setting` | [deeptutor/capabilities/setup/tools.py:ApplySettingTool] |
 | `request_credential` | [deeptutor/capabilities/setup/tools.py:RequestCredentialTool] |
@@ -215,6 +217,8 @@ Direct absolute imports outside this boundary (relative imports remain within th
 Observed direct importing consumers in the analyzed platform/domain scope: [deeptutor/agents/_shared/tool_composition.py](../../deeptutor/agents/_shared/tool_composition.py), [deeptutor/agents/loop/pipeline.py](../../deeptutor/agents/loop/pipeline.py).
 
 ## Invariants
+
+- A root Chat turn with Living Document sources supplies the workspace tools with a private document scope. `workspace_list` and `workspace_search` omit its protected PDFs before returning names or excerpts. `workspace_read` and `workspace_present` refuse matching paths. The scope covers stored attachment aliases and content-identical copies, while other workspace files retain their ordinary behavior.
 
 - The user-toggle list and configurable builtin list are separate authoritative tuples; registry membership alone does not make a tool callable in every turn.
 - ask_user returns a pause payload rather than completing a round independently; load_tools needs the server-injected deferred loader. read_skill resolves only runtime-visible services.

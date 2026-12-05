@@ -47,6 +47,15 @@ class WorkspaceRuntimeContext:
     instructions: str = ""
 
 
+@dataclass(frozen=True, slots=True)
+class WorkspaceDocumentScope:
+    """Files owned by this turn's reader and omitted from generic workspace tools."""
+
+    session_id: str
+    attachment_ids: frozenset[str]
+    fingerprints: tuple[tuple[int, str], ...]
+
+
 @dataclass
 class TurnRuntimeContext:
     """Non-serializable execution state owned by the runtime adapter."""
@@ -64,6 +73,7 @@ class TurnRuntimeContext:
     partner_discussion_group_id: str | None = None
     min_loop_rounds: int = 0
     workspace: WorkspaceRuntimeContext | None = None
+    workspace_documents: WorkspaceDocumentScope | None = None
 
 
 @dataclass

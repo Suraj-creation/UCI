@@ -56,6 +56,9 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
         "quiet": True,
         "interactive": True,
         "figures": False,
+        # Chat PDF attachments become reading materials the agent can open and
+        # point into (living document). Off disables binding and the chat stage.
+        "living_document": True,
     },
     # Reference policy applied after every web-search provider. This belongs in
     # runtime JSON so packaged installs and the settings service share one
@@ -968,6 +971,7 @@ class RuntimeSettingsService:
             ("DEEPTUTOR_LESSON_QUIET", "quiet"),
             ("DEEPTUTOR_LESSON_INTERACTIVE", "interactive"),
             ("DEEPTUTOR_LESSON_FIGURES", "figures"),
+            ("DEEPTUTOR_LESSON_LIVING_DOCUMENT", "living_document"),
         ):
             if value := self._process_env_value(env_name):
                 lesson[key] = value

@@ -14,6 +14,30 @@ WORKSPACE_MODE_MASTERY = "mastery_path"
 WORKSPACE_MODES = frozenset({WORKSPACE_MODE_READING, WORKSPACE_MODE_MASTERY})
 
 
+def merge_session_preferences(existing: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
+    """Merge independent book preferences inside the store's preference write."""
+    patch = dict(patch)
+    prior = existing.get("document_session")
+    if (
+        "document_session" in patch
+        and isinstance(prior, dict)
+        and isinstance(prior.get("material_id"), str)
+    ):
+        prior_books = existing.get("document_sessions")
+        prior_books = prior_books if isinstance(prior_books, dict) else {}
+        if prior["material_id"] not in prior_books:
+            pending = patch.get("document_sessions")
+            pending = pending if isinstance(pending, dict) else {}
+            patch["document_sessions"] = {prior["material_id"]: prior, **pending}
+    for key in ("document_sessions", "document_source_inclusions"):
+        if isinstance(patch.get(key), dict) and isinstance(existing.get(key), dict):
+            patch[key] = {**existing[key], **patch[key]}
+    unpin = patch.pop("_unpin_document_source", None)
+    if unpin is not None and existing.get("document_source_pin") == unpin:
+        patch["document_source_pin"] = None
+    return upgrade_workspace_preferences({**existing, **patch})
+
+
 def upgrade_workspace_preferences(value: Any) -> dict[str, Any]:
     """Return preferences with an unambiguous legacy workspace made explicit.
 
@@ -46,5 +70,6 @@ __all__ = [
     "WORKSPACE_MODE_MASTERY",
     "WORKSPACE_MODE_READING",
     "WORKSPACE_MODES",
+    "merge_session_preferences",
     "upgrade_workspace_preferences",
 ]

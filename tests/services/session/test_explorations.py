@@ -37,6 +37,7 @@ def test_lesson_flags_defaults_and_env_override(tmp_path, monkeypatch) -> None:
         "quiet": True,
         "interactive": True,
         "figures": False,
+        "living_document": True,
     }
     overridden = runtime_settings.RuntimeSettingsService(
         tmp_path,

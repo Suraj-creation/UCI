@@ -251,6 +251,11 @@ def find_markers(text: str) -> list[tuple[int, str]]:
     return [(int(m.group(1)), m.group(2)) for m in _MARKER_PATTERN.finditer(text)]
 
 
+def strip_markers(text: str) -> str:
+    """*text* with every image marker removed: the words a reader can search."""
+    return _MARKER_PATTERN.sub("", text)
+
+
 def _local_name(tag: Any) -> str:
     if isinstance(tag, str) and "}" in tag:
         return tag.rsplit("}", 1)[-1]
@@ -694,6 +699,7 @@ __all__ = [
     "SUPPORTED_IMAGE_EXTENSIONS",
     "build_marker",
     "find_markers",
+    "strip_markers",
     "fit_inline_image",
     "image_index_from_name",
     "reading_image_budget",

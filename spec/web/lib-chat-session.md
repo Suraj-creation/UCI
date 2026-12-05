@@ -324,3 +324,9 @@ stored content/lesson-unit metadata. Both endpoints must be in the same rendered
 that unit's contract/ID/hash; it never splits content or invents an anchor.
 Missing/invalid/cross-unit context returns no unit fields. Existing source/quote
 normalization, 500-character matching and thread keys remain unchanged.
+
+## Living document flag
+
+`LessonCapabilities.living_document` mirrors `lesson_experience.living_document` from `/api/sessions/capabilities`; anything but `true` (including an older server that omits it) reads as off. `/chat` gates the document stage (peeks, document tab, "Open in document view") on it.
+
+`getDocumentSources` and `updateDocumentSource` use the workspace-scoped session source index and handle mutation. `document-checkpoint.ts` coalesces the latest reading position per book and sends other pending positions as bookmarks with the resume pointer. Page hide and a hidden document flush queued positions in their account and workspace scope.

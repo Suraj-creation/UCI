@@ -184,6 +184,18 @@ def test_open_material_is_persisted_with_the_user_message() -> None:
     assert snapshot["readingMaterialId"] == "0123456789abcdef"
 
 
+def test_open_page_is_persisted_with_its_material_revision() -> None:
+    snapshot = _snapshot(
+        {
+            "reading_material_id": "0123456789abcdef",
+            "reading_material_revision": 2,
+            "reading_viewport": {"locator": 3},
+        }
+    )
+    assert snapshot["readingMaterialRevision"] == 2
+    assert snapshot["readingViewport"] == {"locator": 3}
+
+
 def test_the_asked_about_passage_is_persisted_with_the_user_message() -> None:
     """The bubble shows what "this" was, and a regenerate asks about it again."""
     snapshot = _snapshot(

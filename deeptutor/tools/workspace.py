@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 from typing import Any
 
+from deeptutor.core.context import WorkspaceDocumentScope
 from deeptutor.core.tool_protocol import BaseTool, ToolDefinition, ToolParameter, ToolResult
 from deeptutor.services.workspace import WorkspaceError, get_content_workspace_service
 
@@ -20,6 +22,34 @@ def _binding(kwargs: dict[str, Any]):
 
 def _failure(exc: WorkspaceError) -> ToolResult:
     return ToolResult(content=str(exc), success=False, metadata={"workspace_error": str(exc)})
+
+
+def _document_filter(kwargs: dict[str, Any]) -> dict[str, Any]:
+    scope = kwargs.get("_workspace_document_scope")
+    if not isinstance(scope, WorkspaceDocumentScope):
+        return {}
+    from deeptutor.reading.store import content_file_hash
+
+    directory = ("chat", "attachments", scope.session_id.casefold())
+    prefixes = tuple(f"{identifier.casefold()}_" for identifier in scope.attachment_ids)
+    fingerprints: dict[int, set[str]] = {}
+    for size, identity in scope.fingerprints:
+        fingerprints.setdefault(size, set()).add(identity)
+
+    def omit_file(candidate: Path) -> bool:
+        if prefixes and tuple(part.casefold() for part in candidate.parts[-4:-1]) == directory:
+            if candidate.name.casefold().startswith(prefixes):
+                return True
+        if not fingerprints:
+            return False
+        try:
+            matching_ids = fingerprints.get(candidate.stat().st_size)
+            return bool(matching_ids and content_file_hash(candidate) in matching_ids)
+        except OSError:
+            # A file that cannot be checked must not be returned as a name match.
+            return True
+
+    return {"omit_file": omit_file}
 
 
 class WorkspaceListTool(BaseTool):
@@ -61,6 +91,7 @@ class WorkspaceListTool(BaseTool):
                 str(kwargs.get("path") or "."),
                 depth=int(kwargs.get("depth") or 1),
                 limit=int(kwargs.get("limit") or 200),
+                **_document_filter(kwargs),
             )
         except WorkspaceError as exc:
             return _failure(exc)
@@ -106,6 +137,7 @@ class WorkspaceReadTool(BaseTool):
                 str(kwargs.get("path") or ""),
                 offset=int(kwargs.get("offset") or 0),
                 limit=int(kwargs.get("limit") or 20_000),
+                **_document_filter(kwargs),
             )
         except WorkspaceError as exc:
             return _failure(exc)
@@ -144,6 +176,7 @@ class WorkspaceSearchTool(BaseTool):
                 str(kwargs.get("query") or ""),
                 path=str(kwargs.get("path") or "."),
                 limit=int(kwargs.get("limit") or 50),
+                **_document_filter(kwargs),
             )
         except WorkspaceError as exc:
             return _failure(exc)
@@ -201,7 +234,9 @@ class WorkspacePresentTool(BaseTool):
             )
         try:
             service, binding = _binding(kwargs)
-            items = await asyncio.to_thread(service.publish, binding, raw_items)
+            items = await asyncio.to_thread(
+                service.publish, binding, raw_items, **_document_filter(kwargs)
+            )
         except WorkspaceError as exc:
             return _failure(exc)
         rows = [item.to_dict() for item in items]

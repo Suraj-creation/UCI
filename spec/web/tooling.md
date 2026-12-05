@@ -137,7 +137,7 @@ This contract owns 115 eligible files, including nested modules/assets listed be
 - `[web/scripts/copy-pdfjs-assets.mjs:copyPdfjsAssets]` requires the installed pdfjs-dist WASM source and replaces the public decoder destination; predev and build invoke it.
 - `[web/next.config.js:nextConfig]` sets standalone output/tracing root, configurable dist/tsconfig paths, Mermaid transpilation, Cytoscape aliases, locale compaction loader, 210 MiB Proxy clone limit and 30-minute proxy timeout. Its configuration reads JSON settings and deployment environment overrides when executed; this task read only configuration source, never those runtime files.
 - `[web/scripts/dev.mjs:memoryBudgetMB]` considers host/cgroup memory; the dev wrapper preserves explicit NODE_OPTIONS heap limits or uses half available memory capped at 4096 MiB, then forwards terminal signals to Next.
-- `[web/scripts/route_budgets.mjs:main]` measures raw production client JS for eight routes plus root shell using a temporary Next server; it expects `.next` and checks root redirect. It is an executable performance check, not passive metadata.
+- `[web/scripts/route_budgets.mjs:main]` measures raw production client JavaScript for eight routes plus the root shell using a temporary Next server. It reads the manifest and chunks from `DEEPTUTOR_NEXT_DIST_DIR`, defaulting to `.next`, and checks the root redirect.
 
 ### Dependency/lint contract
 
@@ -175,7 +175,7 @@ Observed direct importers: No direct importer found in the eligible JS/TS invent
 
 - `[web/scripts/build.mjs:packageStandaloneAssets]` has an explicit failure branch: `throw new Error( 'Next build did not produce a complete standalone bundle in ${distRoot}', );`.
 - `[web/scripts/copy-pdfjs-assets.mjs:copyPdfjsAssets]` has an explicit failure branch: `throw new Error( 'Missing PDF.js decoder assets at ${sourceDir}. Run npm install first.', );`.
-- `[web/scripts/route_budgets.mjs:assertBuildPresent]` has an explicit failure branch: `throw new Error("Missing .next build output. Run 'npm run build' before 'npm run perf:check'.");`.
+- `[web/scripts/route_budgets.mjs:assertBuildPresent]` names the configured output directory when its build manifest is missing.
 - `[web/scripts/route_budgets.mjs:waitForServer]` has an explicit failure branch: `throw new Error('Next server exited before readiness:\n${processState.output}');`.
 - `[web/scripts/route_budgets.mjs:waitForServer]` has an explicit failure branch: `throw new Error('Timed out waiting for the production server:\n${processState.output}');`.
 - `[web/scripts/route_budgets.mjs:loadRouteChunks]` has an explicit failure branch: `throw new Error('${requestPath} returned HTTP ${response.status} during route measurement');`.

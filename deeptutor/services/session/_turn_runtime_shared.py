@@ -616,6 +616,70 @@ def _reading_material_revision(value: Any) -> int | None:
     return revision if revision >= 1 else None
 
 
+async def _current_reading_revision(material_id: str) -> int | None:
+    from deeptutor.reading import ReadingError, ReadingStore
+
+    try:
+        manifest = await asyncio.to_thread(ReadingStore().manifest, material_id)
+    except (ReadingError, OSError):
+        return None
+    return manifest.revision
+
+
+def _reading_source_from_request(
+    message: dict[str, Any], *, chat_only: bool = False
+) -> dict[str, Any]:
+    metadata = message.get("metadata") or {}
+    snapshot = metadata.get("request_snapshot") or metadata.get("requestSnapshot")
+    if not isinstance(snapshot, dict) or (
+        chat_only and (snapshot.get("workspaceMode") or snapshot.get("readingWorkspaceId"))
+    ):
+        return {}
+    if material_id := _reading_material_id(snapshot.get("readingMaterialId")):
+        return {
+            "reading_material_id": material_id,
+            "reading_material_revision": _reading_material_revision(
+                snapshot.get("readingMaterialRevision")
+            ),
+        }
+    return {}
+
+
+def _reading_source_from_reply(
+    path: Sequence[dict[str, Any]], reply_id: int | str
+) -> dict[str, Any]:
+    """Recover the document bound to the request on this exact reply's path."""
+    if not path or path[-1].get("id") != reply_id or path[-1].get("role") != "assistant":
+        return {}
+    user = next((row for row in reversed(path[:-1]) if row.get("role") == "user"), {})
+    return _reading_source_from_request(user)
+
+
+async def _reading_source_from_branch(
+    store: SessionStoreProtocol,
+    session_id: str,
+    *,
+    parent_id: int | None,
+    parent_explicit: bool,
+) -> dict[str, Any]:
+    """Use the nearest saved book on the same branch as this chat turn."""
+    leaf_id = parent_id
+    if not parent_explicit:
+        leaf = await store.get_last_message(session_id)
+        leaf_id = (leaf or {}).get("id")
+    if leaf_id is None:
+        return {}
+    path = await store.get_messages_for_context(session_id, leaf_id)
+    if not path or path[-1].get("id") != leaf_id:
+        return {}
+    for message in reversed(path):
+        if message.get("role") == "user" and (
+            source := _reading_source_from_request(message, chat_only=True)
+        ):
+            return source
+    return {}
+
+
 def _reading_workspace_id(value: Any) -> str:
     """Normalize the owner-scoped reading workspace bound to this turn."""
     candidate = str(value or "").strip()
@@ -971,10 +1035,15 @@ def _request_snapshot_metadata(
             snapshot["readingMaterialRevision"] = reading_material_revision
     reading_workspace_id = _reading_workspace_id(payload.get("reading_workspace_id"))
     snapshot["readingWorkspaceId"] = reading_workspace_id
+    reading_sources = payload.get("_reading_sources")
+    if isinstance(reading_sources, dict):
+        snapshot["readingSources"] = reading_sources
     # The passage the question was asked about. Without it the bubble shows a
     # bare "Explain this" with nothing to say what "this" was, and a
     # regenerate re-asks it about no passage at all.
     viewport = _reading_viewport(payload.get("reading_viewport"))
+    if reading_material_id and viewport and not workspace_mode:
+        snapshot["readingViewport"] = viewport
     if reading_material_id and viewport.get("selection"):
         snapshot["readingSelection"] = {
             "quote": viewport["selection"],
@@ -1330,6 +1399,8 @@ def _selection_is_grounded(source_text: str, selected_text: str) -> bool:
 async def _resolve_selection_tutor_context(
     store: Any,
     context: dict[str, Any],
+    *,
+    include_reading_source: bool = False,
 ) -> dict[str, Any]:
     """Resolve the selected passage's containing message from its parent chat."""
     resolved = dict(context)
@@ -1363,6 +1434,8 @@ async def _resolve_selection_tutor_context(
             role = str(source_message.get("role") or "").strip()
             if role in {"user", "assistant", "system"}:
                 resolved["source_message_role"] = role
+            if include_reading_source and role == "assistant":
+                resolved["reading_source"] = _reading_source_from_reply(path, source_message_id)
 
     source_text = str(resolved.get("source_message_text") or "").strip()
     selected_text = str(resolved.get("selected_text") or "")

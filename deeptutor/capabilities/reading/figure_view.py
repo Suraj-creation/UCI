@@ -11,6 +11,7 @@ import asyncio
 from typing import Any
 
 from deeptutor.capabilities.reading._tool_base import _guard, _ReadingToolBase
+from deeptutor.capabilities.reading.sources import DOCUMENT_PARAMETER
 from deeptutor.core.tool_protocol import ToolDefinition, ToolParameter, ToolResult
 
 # A missing-name failure lists the figures the model could have asked for, capped
@@ -51,6 +52,7 @@ class ViewFigureTool(_ReadingToolBase):
                 "not call it."
             ),
             parameters=[
+                DOCUMENT_PARAMETER,
                 ToolParameter(
                     name="name",
                     type="string",

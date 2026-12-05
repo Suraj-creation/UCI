@@ -22,6 +22,7 @@ from functools import wraps
 import json
 import logging
 import re
+from threading import Lock
 import time
 from typing import Any
 import uuid
@@ -34,7 +35,7 @@ from .event_preview import MAX_TRACE_PREVIEW_EVENTS, compact_trace_preview
 from .provider_response_state import redact_private_message_metadata
 from .scope import StoreScope
 from .search import bounded_search_excerpt, normalize_search_query
-from .workspace_preferences import upgrade_workspace_preferences
+from .workspace_preferences import merge_session_preferences, upgrade_workspace_preferences
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,7 @@ _ALL_TURN_STATUSES = _ACTIVE_TURN_STATUSES | _TERMINAL_TURN_STATUSES
 # link inside its JSON metadata until the collection schema can be upgraded.
 _PARENT_MESSAGE_METADATA_KEY = "_parent_message_id"
 _SUMMARY_CURSOR_PREFERENCE_KEY = "_summary_message_id"
+_PREFERENCES_WRITE_LOCK = Lock()
 
 
 def _captured_store_context(method):
@@ -850,32 +852,27 @@ class PocketBaseSessionStore:
     ) -> bool:
         sid = _validate_id(session_id, "session_id")
 
-        async def _merge():
-            session = await self.get_session(sid)
-            if session is None:
-                return False
-            merged = upgrade_workspace_preferences(
-                {**session.get("preferences", {}), **(preferences or {})}
-            )
-            uid = _current_user_id()
-
-            def _update():
-                record = _find_session_record(_pb(), sid, uid)
+        def _update():
+            # Merge the latest record, so another preference writer in this
+            # process cannot replace source choices with an earlier snapshot.
+            with _PREFERENCES_WRITE_LOCK:
+                pb = _pb()
+                record = _find_session_record(pb, sid, _current_user_id())
                 if record is None:
                     return False
                 current = _json_loads(getattr(record, "preferences_json", None), {})
-                if isinstance(current, dict) and _SUMMARY_CURSOR_PREFERENCE_KEY in current:
+                current = current if isinstance(current, dict) else {}
+                merged = merge_session_preferences(current, preferences or {})
+                if _SUMMARY_CURSOR_PREFERENCE_KEY in current:
                     merged[_SUMMARY_CURSOR_PREFERENCE_KEY] = current[_SUMMARY_CURSOR_PREFERENCE_KEY]
-                _pb().collection("sessions").update(
+                pb.collection("sessions").update(
                     record.id,
                     {"preferences_json": merged, "session_updated_at": time.time()},
                 )
                 return True
 
-            return await asyncio.to_thread(_update)
-
         try:
-            return await _merge()
+            return await asyncio.to_thread(_update)
         except Exception as exc:
             logger.warning(f"update_session_preferences failed: {exc}")
             return False

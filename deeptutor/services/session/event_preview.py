@@ -34,6 +34,7 @@ def _metadata(event: dict[str, Any]) -> dict[str, Any]:
 #: be named here — a preview that drops one leaves the learner looking at a
 #: question they can no longer answer.
 _CARD_METADATA_KEYS = ("ask_user", "mastery_question")
+_READER_EVIDENCE_ACTIONS = ("goto", "annotate", "compare")
 
 
 def _carries_card(event: dict[str, Any]) -> bool:
@@ -58,6 +59,14 @@ def _is_semantic(event: dict[str, Any]) -> bool:
 def _is_critical(event: dict[str, Any]) -> bool:
     if str(event.get("type") or "") in _TERMINAL_EVENT_TYPES | {"result"}:
         return True
+    if event.get("type") == "tool_result":
+        tool = _metadata(event).get("tool_metadata")
+        if (
+            isinstance(tool, dict)
+            and tool.get("verified") is True
+            and tool.get("reader_action") in _READER_EVIDENCE_ACTIONS
+        ):
+            return True
     return _carries_card(event)
 
 

@@ -1,0 +1,22 @@
+{
+  "document": "Mathematics-Class-12-Part-2.pdf",
+  "contents_pages": [13, 14],
+  "cases": [
+    {"query": "fundamental theorem of calculus", "gold": [63], "kind": "statement", "note": "Theorem run-in head"},
+    {"query": "scalar product", "gold": [169, 398], "kind": "statement", "note": "Definition run-in head"},
+    {"query": "vector product", "gold": [177, 406], "kind": "statement", "note": "Definition run-in head"},
+    {"query": "angle between two planes", "gold": [216], "kind": "statement", "note": "run-in head"},
+    {"query": "angle between a line and a plane", "gold": [220], "kind": "statement", "note": "run-in head"},
+    {"query": "feasible region", "gold": [236, 426, 257, 447], "kind": "statement", "note": "run-in head"},
+    {"query": "conditional probability", "gold": [261, 451], "kind": "statement", "note": "Definition 1"},
+    {"query": "independent events", "gold": [271, 461], "kind": "statement", "note": "Definition 2"},
+    {"query": "random variable", "gold": [286, 476], "kind": "statement", "note": "run-in head"},
+    {"query": "probability distribution", "gold": [288, 478], "kind": "statement", "note": "run-in head"},
+    {"query": "mean of a random variable", "gold": [292, 482], "kind": "statement", "note": "run-in head"},
+    {"query": "variance", "gold": [294, 484], "kind": "statement", "note": "run-in head"},
+    {"query": "Bernoulli trials", "gold": [300, 490], "kind": "statement", "note": "run-in head"},
+    {"query": "Bayes' theorem", "gold": [278, 468], "kind": "statement", "note": "bold run-in head"},
+    {"query": "theorem of total probability", "gold": [277, 467], "kind": "statement", "note": "Theorem run-in head"},
+    {"query": "vector", "gold": [153, 382], "kind": "statement", "note": "run-in head"}
+  ]
+}

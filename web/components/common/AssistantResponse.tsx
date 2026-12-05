@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, memo, useMemo } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 
 import MarkdownRenderer from "@/components/common/MarkdownRenderer";
 import ModelThinkingCard from "@/components/common/ModelThinkingCard";
@@ -14,8 +15,11 @@ import {
 } from "@/lib/markdown-display";
 import {
   linkifyLocatorCitations,
+  linkifyQualifiedCitations,
+  verifiedCitationEvidence,
   verifiedReadingLocators,
 } from "@/lib/reading-citations";
+import type { ReaderGotoPayload } from "@/lib/reading-reader-action";
 import { linkifyMediaTimestamps } from "@/lib/reading-media-citations";
 import { parseModelThinkingSegments } from "@/lib/think-segments";
 import { useSmoothStreamText } from "@/hooks/useSmoothStreamText";
@@ -35,6 +39,9 @@ interface AssistantResponseProps {
   readingMaterialId?: string;
   readingMaterialRevision?: number;
   events?: StreamEvent[];
+  turnId?: string;
+  onOpenDocument?: (peek: ReaderGotoPayload, presentation: "focused") => void;
+  variant?: "compact" | "prose";
   language?: string;
 }
 
@@ -45,14 +52,22 @@ function AssistantResponseImpl({
   readingMaterialId,
   readingMaterialRevision,
   events,
+  turnId,
+  onOpenDocument,
+  variant = "prose",
   language,
 }: AssistantResponseProps) {
+  const { t } = useTranslation();
   const displayContent = useSmoothStreamText(content, isStreaming);
   // A locator becomes interactive only when this turn's persisted reading-tool
   // events prove it belongs to the material that was open for the turn. The
   // currently open material is used only for an extra range check; it never
   // supplies identity for a historical answer.
   const { material } = useReading();
+  const citationEvidence = useMemo(
+    () => verifiedCitationEvidence(events, turnId, readingMaterialId, readingMaterialRevision),
+    [events, turnId, readingMaterialId, readingMaterialRevision],
+  );
   const verifiedLocators = useMemo(
     () =>
       verifiedReadingLocators(
@@ -71,25 +86,64 @@ function AssistantResponseImpl({
     ) {
       return linkifyMediaTimestamps(displayContent);
     }
-    return readingMaterialId && verifiedLocators.size > 0
+    const legacy = !citationEvidence.multiSource &&
+      (verifiedLocators.size > 0 || (onOpenDocument && citationEvidence.pages.size > 0))
       ? linkifyLocatorCitations(displayContent, {
           materialId: readingMaterialId,
           materialRevision: readingMaterialRevision,
-          allowedLocators: verifiedLocators,
-          ...(material?.material_id === readingMaterialId &&
+          allowedLocators: onOpenDocument ? [...verifiedLocators, ...citationEvidence.pages.keys()] : verifiedLocators,
+          exactHrefs: onOpenDocument ? citationEvidence.pages : undefined,
+          ...(material && material.material_id === readingMaterialId &&
           (!readingMaterialRevision ||
             material.revision === readingMaterialRevision)
             ? { maxLocator: material.unit_count }
             : {}),
         })
       : displayContent;
+    return onOpenDocument ? linkifyQualifiedCitations(legacy, citationEvidence.qualified) : legacy;
   }, [
     displayContent,
     material,
     readingMaterialId,
     readingMaterialRevision,
     verifiedLocators,
+    citationEvidence,
+    onOpenDocument,
   ]);
+  const request = useRef<AbortController | null>(null);
+  const [citationStatus, setCitationStatus] = useState<string | null>(null);
+  useEffect(() => () => request.current?.abort(), [turnId]);
+
+  const openCitation = (event: MouseEvent<HTMLElement>) => {
+    if (!onOpenDocument || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const link = (event.target as HTMLElement | null)?.closest?.("a[href]");
+    const href = link?.getAttribute("href");
+    const passage = href && citationEvidence.targets.get(href);
+    if (!passage) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const label = link?.textContent?.trim().toLowerCase();
+    if (label && /^d\d+\s+p\./.test(label) && citationEvidence.qualified.get(label) !== href) return;
+
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setCitationStatus(t("Checking passage…"));
+    void import("@/lib/reading-activity-evidence").then(async ({ resolveVerifiedPassage }) => {
+      const result = await resolveVerifiedPassage(passage, controller.signal);
+      if (controller.signal.aborted) return;
+      if (result.status === "current") {
+        setCitationStatus(null);
+        onOpenDocument(result.peek, "focused");
+      } else {
+        setCitationStatus(result.status === "stale"
+          ? t("This document has changed since this passage was shown.")
+          : result.status === "forbidden" ? t("This document is unavailable.") : t("This passage could not be found."));
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setCitationStatus(t("Could not open this passage. Try again."));
+    });
+  };
   const segments = useMemo(
     () => parseModelThinkingSegments(stripArtifactAnnotations(citedContent)),
     [citedContent],
@@ -119,6 +173,7 @@ function AssistantResponseImpl({
       aria-live="polite"
       aria-atomic="false"
       className={className}
+      onClickCapture={onOpenDocument ? openCitation : undefined}
     >
       {segments.map((segment, index) => {
         if (segment.kind === "think") {
@@ -145,11 +200,12 @@ function AssistantResponseImpl({
           <MarkdownRenderer
             key={`text-${index}`}
             content={repairedContent}
-            variant="prose"
+            variant={variant}
             className="text-[var(--foreground)]"
           />
         );
       })}
+      {citationStatus && <p role="status" className="mt-1 text-sm text-[var(--muted-foreground)]">{citationStatus}</p>}
     </div>
   );
 }

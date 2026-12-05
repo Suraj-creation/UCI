@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import tempfile
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import quote
 import uuid
 
@@ -405,12 +405,14 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
         *,
         max_depth: int | None,
         max_entries: int,
+        omit_file: Callable[[Path], bool] | None = None,
     ) -> tuple[list[Path], bool]:
         """Walk without following symlinks and stop at a hard scan budget."""
 
         budget = max(1, int(max_entries))
         queue: deque[tuple[Path, int]] = deque([(base, 0)])
         candidates: list[Path] = []
+        scanned = 0
         truncated = False
         while queue:
             directory, directory_depth = queue.popleft()
@@ -428,10 +430,13 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
                         is_dir = entry.is_dir(follow_symlinks=False)
                     except (OSError, ValueError):
                         continue
-                    if len(candidates) >= budget:
+                    if scanned >= budget:
                         truncated = True
                         queue.clear()
                         break
+                    scanned += 1
+                    if not is_dir and omit_file is not None and omit_file(candidate):
+                        continue
                     candidates.append(candidate)
                     candidate_depth = directory_depth + 1
                     if is_dir and (max_depth is None or candidate_depth < max_depth):
@@ -445,6 +450,7 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
         *,
         depth: int = 1,
         limit: int = 200,
+        omit_file: Callable[[Path], bool] | None = None,
     ) -> dict[str, Any]:
         """Return bounded directory rows plus explicit scan status."""
 
@@ -463,6 +469,7 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
             base,
             max_depth=max_depth,
             max_entries=max_items,
+            omit_file=omit_file,
         )
         rows: list[dict[str, Any]] = []
         for candidate in candidates:
@@ -509,12 +516,15 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
         *,
         offset: int = 0,
         limit: int = 20_000,
+        omit_file: Callable[[Path], bool] | None = None,
     ) -> dict[str, Any]:
         candidate = self.resolve(binding, path)
         if not candidate.is_file():
             raise WorkspaceError("The requested workspace path is not a file.")
         if _INTERNAL_DIR in PurePosixPath(_normalise_relative(path)).parts:
             raise WorkspaceError("AVEN's internal workspace files are not readable.")
+        if omit_file is not None and omit_file(candidate):
+            raise WorkspaceError("Use the conversation's reader tools for its document sources.")
         start = max(0, int(offset))
         max_chars = max(1, min(int(limit), 100_000))
         try:
@@ -558,6 +568,7 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
         *,
         path: str = ".",
         limit: int = 50,
+        omit_file: Callable[[Path], bool] | None = None,
     ) -> dict[str, Any]:
         """Search within a hard traversal budget and report partial results."""
 
@@ -580,6 +591,7 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
             base,
             max_depth=None,
             max_entries=_MAX_SEARCH_SCAN_ENTRIES,
+            omit_file=omit_file,
         )
         scanned_entries = 0
         stopped_for_matches = False
@@ -617,6 +629,8 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
         self,
         binding: WorkspaceBinding,
         items: Iterable[Mapping[str, Any]],
+        *,
+        omit_file: Callable[[Path], bool] | None = None,
     ) -> list[WorkspaceItem]:
         from deeptutor.services.workspace.context import current_workspace_id, workspace_url
 
@@ -628,6 +642,10 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
             source = self.resolve(binding, relative)
             if not source.is_file():
                 raise WorkspaceError(f"Workspace item is not a file: {relative}")
+            if omit_file is not None and omit_file(source):
+                raise WorkspaceError(
+                    "Use the conversation's reader tools for its document sources."
+                )
             prepared.append((raw, relative, source))
         if not prepared:
             raise WorkspaceError("workspace_present requires at least one file.")

@@ -246,3 +246,141 @@ test("annotate alone does not count as having moved the reader", () => {
     );
   });
 });
+
+// ── Living document (TP2): additive fields and `present` ────────────────────
+
+test("reads the TP2 goto fields when present and valid", () => {
+  const payload = readerActionFrom(
+    realEvent({
+      reader_action: "goto",
+      material_id: "abc12345",
+      locator: 4,
+      quote: "the passage",
+      verified: true,
+      emphasis: "underline",
+      zoom: "passage",
+      presentation: "focused",
+      material: { title: "Paper", filename: "paper.pdf", kind: "pdf", unit_count: 12 },
+    }),
+  );
+  assert.deepEqual(payload, {
+    reader_action: "goto",
+    material_id: "abc12345",
+    locator: 4,
+    quote: "the passage",
+    verified: true,
+    emphasis: "underline",
+    zoom: "passage",
+    presentation: "focused",
+    material: { title: "Paper", filename: "paper.pdf", kind: "pdf", unit_count: 12 },
+  });
+});
+
+test("an older goto without the TP2 fields still parses, without inventing them", () => {
+  const payload = readerActionFrom(
+    realEvent({ reader_action: "goto", material_id: "abc12345", locator: 2, quote: "q" }),
+  );
+  assert.deepEqual(payload, {
+    reader_action: "goto",
+    material_id: "abc12345",
+    locator: 2,
+    quote: "q",
+  });
+});
+
+test("unknown enum values and malformed material are dropped, not passed through", () => {
+  const payload = readerActionFrom(
+    realEvent({
+      reader_action: "goto",
+      material_id: "abc12345",
+      locator: 2,
+      verified: "yes",
+      emphasis: "blink",
+      zoom: "200%",
+      presentation: "fullscreen",
+      material: { title: "x", unit_count: 0 },
+    }),
+  );
+  assert.deepEqual(payload, {
+    reader_action: "goto",
+    material_id: "abc12345",
+    locator: 2,
+  });
+});
+
+test("an unverified goto keeps verified=false so nothing is emphasised", () => {
+  const payload = readerActionFrom(
+    realEvent({ reader_action: "goto", material_id: "m1abcdef", locator: 3, quote: "", verified: false, emphasis: "highlight" }),
+  );
+  assert.equal(payload?.verified, false);
+  assert.equal(payload?.quote, undefined);
+});
+
+test("present needs a valid presentation state", () => {
+  assert.deepEqual(
+    readerActionFrom(realEvent({ reader_action: "present", material_id: "abc12345", presentation: "minimized" })),
+    { reader_action: "present", material_id: "abc12345", presentation: "minimized" },
+  );
+  assert.equal(
+    readerActionFrom(realEvent({ reader_action: "present", presentation: "huge" })),
+    null,
+  );
+  assert.equal(readerActionFrom(realEvent({ reader_action: "present" })), null);
+});
+
+import { readerPeekFrom } from "../lib/reading-reader-action";
+
+test("a peek needs a goto or annotate that names its document and page", () => {
+  assert.equal(readerPeekFrom(realEvent({ reader_action: "goto", locator: 2 })), null);
+  assert.equal(readerPeekFrom(realEvent({ reader_action: "annotate", locator: 2 })), null);
+  assert.equal(
+    readerPeekFrom(realEvent({ reader_action: "switch_tab", material_id: "abc12345", locator: 2 })),
+    null,
+  );
+  assert.equal(
+    readerPeekFrom(realEvent({ reader_action: "goto", material_id: "abc12345", locator: 2 }))?.locator,
+    2,
+  );
+});
+
+test("a background conversation's action is marked not visible", () => {
+  resetReaderActionTracking();
+  withWindow((seen) => {
+    forwardReaderAction(gotoEvent("turn-bg"), false);
+    forwardReaderAction(gotoEvent("turn-fg"));
+    const actions = seen.filter((e) => e.type === "dt:reader-action");
+    assert.equal((actions[0].detail as { visible?: boolean }).visible, false);
+    assert.equal("visible" in (actions[1].detail as object), false);
+  });
+});
+
+test("a reader_annotate result is a peek too, verified by construction", () => {
+  // Older annotate events carry neither `verified` nor `material`.
+  const old = readerPeekFrom(
+    realEvent({
+      reader_action: "annotate",
+      material_id: "abc12345",
+      locator: 2,
+      quote: "the definition",
+      annotation: { annotation_id: "a1", author: "assistant" },
+    }),
+  );
+  assert.equal(old?.reader_action, "annotate");
+  assert.equal(old?.verified, true);
+  assert.equal(old?.quote, "the definition");
+  assert.equal(old?.material, undefined);
+  const current = readerPeekFrom(
+    realEvent({
+      reader_action: "annotate",
+      material_id: "abc12345",
+      locator: 2,
+      quote: "q",
+      verified: true,
+      emphasis: "highlight",
+      presentation: "focused",
+      material: { title: "T", filename: "t.pdf", kind: "pdf", unit_count: 3 },
+    }),
+  );
+  assert.equal(current?.presentation, "focused");
+  assert.equal(current?.material?.unit_count, 3);
+});

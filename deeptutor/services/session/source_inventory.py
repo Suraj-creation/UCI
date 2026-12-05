@@ -29,6 +29,7 @@ mount ``ReadSourceTool`` itself.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 import hashlib
 import logging
@@ -100,6 +101,13 @@ class SourceInventory:
         # Fresh always wins; otherwise keep the earlier registration.
         if entry.fresh and not existing.fresh:
             self.entries[existing_pos] = entry
+
+    def discard(self, sids: set[str]) -> None:
+        """Drop entries another owner serves (e.g. a PDF bound as a reading material)."""
+        if not sids:
+            return
+        self.entries = [e for e in self.entries if e.sid not in sids]
+        self._index = {e.sid: pos for pos, e in enumerate(self.entries)}
 
     def is_empty(self) -> bool:
         return not self.entries
@@ -664,6 +672,7 @@ async def _load_lineage(
     store: SessionStoreProtocol,
     session_id: str,
     leaf_message_id: int | str | None,
+    messages: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Return the active branch's ancestor user/assistant messages in
     chronological order. When ``leaf_message_id`` is ``None`` (legacy
@@ -673,7 +682,7 @@ async def _load_lineage(
     every store implements) plus a Python-side parent walk, avoiding a
     sqlite-only ``get_message_path``.
     """
-    all_msgs = await store.get_messages(session_id)
+    all_msgs = await store.get_messages(session_id) if messages is None else messages
     if leaf_message_id is None:
         return all_msgs
     by_id: dict[str, dict[str, Any]] = {}
@@ -716,6 +725,8 @@ async def collect_prior_image_attachments(
     leaf_message_id: int | str | None,
     exclude_urls: set[str] | None = None,
     limit: int | None = None,
+    suppressed_attachment_ids: Collection[str] = (),
+    messages: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Return this conversation's earlier image attachments, most recent first.
 
@@ -725,6 +736,7 @@ async def collect_prior_image_attachments(
     re-attaches the result (URL-only; the multimodal layer resolves the bytes
     from the attachment store at request time). Text attachments are not
     collected here: they are re-served by the inventory's own historical walk.
+    Images derived from reader-owned PDFs are outside this projection.
     """
     if limit is None:
         from deeptutor.services.config import get_prior_image_reinject_limit
@@ -732,14 +744,20 @@ async def collect_prior_image_attachments(
         limit = get_prior_image_reinject_limit()
     if limit <= 0:
         return []
+    from deeptutor.reading.attachments import is_reader_owned_attachment
+
     excluded_urls = exclude_urls or set()
     collected: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
-    lineage = await _load_lineage(store, session_id, leaf_message_id)
+    lineage = await _load_lineage(store, session_id, leaf_message_id, messages=messages)
     for msg in reversed(lineage):
         if msg.get("role") != "user":
             continue
         for att in msg.get("attachments") or []:
+            if suppressed_attachment_ids and is_reader_owned_attachment(
+                att, suppressed_attachment_ids
+            ):
+                continue
             mime = str(att.get("mime_type", "")).lower()
             url = str(att.get("url", "") or "").strip()
             if not url or url in seen_urls or url in excluded_urls:

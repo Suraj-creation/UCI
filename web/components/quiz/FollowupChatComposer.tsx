@@ -42,9 +42,10 @@ const FOLLOWUP_CAPABILITIES = [
 
 interface FollowupChatComposerProps {
   context: QuizFollowupTabContext;
+  prefillInputRef?: React.MutableRefObject<((text: string) => void) | null>;
 }
 
-function FollowupChatComposerImpl({ context }: FollowupChatComposerProps) {
+function FollowupChatComposerImpl({ context, prefillInputRef }: FollowupChatComposerProps) {
   const { t } = useTranslation();
   const controller = useQuizFollowupController();
   const thread = useFollowupThread(context.questionKey);
@@ -175,6 +176,7 @@ function FollowupChatComposerImpl({ context }: FollowupChatComposerProps) {
 
   return (
     <StandaloneComposer
+      prefillInputRef={prefillInputRef}
       capabilities={FOLLOWUP_CAPABILITIES}
       hasMessages={hasMessages}
       isStreaming={thread.isStreaming}

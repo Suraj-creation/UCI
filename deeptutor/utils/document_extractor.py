@@ -1290,6 +1290,8 @@ def _embedded_images_for_document(filename: str, data: bytes) -> tuple[EmbeddedI
 
 def extract_documents_from_records(
     records: Iterable[dict],
+    *,
+    limits: tuple[int, int, int, int] | None = None,
 ) -> tuple[list[str], list[dict]]:
     """Process a list of attachment records from the WS payload.
 
@@ -1298,6 +1300,9 @@ def extract_documents_from_records(
     records:
         Raw attachment records as parsed by the turn runtime
         (``{"type", "url", "base64", "filename", "mime_type"}``).
+    limits:
+        File bytes, total bytes, file characters and total characters. The
+        live chat policy is used by default.
 
     Returns
     -------
@@ -1319,7 +1324,9 @@ def extract_documents_from_records(
     """
     doc_texts: list[str] = []
     updated: list[dict] = []
-    max_file_bytes, max_total_bytes, max_chars_per_doc, max_chars_total = _current_limits()
+    max_file_bytes, max_total_bytes, max_chars_per_doc, max_chars_total = (
+        _current_limits() if limits is None else limits
+    )
     total_bytes = 0
     total_chars = 0
     over_quota = False
@@ -1436,3 +1443,22 @@ def extract_documents_from_records(
         updated.append(record)
 
     return doc_texts, updated
+
+
+async def extract_documents_from_records_isolated(
+    records: list[dict],
+) -> tuple[list[str], list[dict]]:
+    """Run native attachment parsers without blocking turn coordination."""
+    if not any(
+        record.get("base64") and is_document_extension(str(record.get("filename") or ""))
+        for record in records
+    ):
+        return [], records
+
+    from deeptutor.runtime.isolated_worker import run_in_isolated_process
+
+    return await run_in_isolated_process(
+        "deeptutor.utils.document_extractor:extract_documents_from_records",
+        records,
+        kwargs={"limits": _current_limits()},
+    )

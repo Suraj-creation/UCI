@@ -172,6 +172,8 @@ Guarded begin requires an existing reservation, validates its workspace/session/
 
 ## Invariants
 
+SQLite merges the chat source inclusion map and per-book bookmarks in the existing preference update transaction. The executor's registry patch leaves both maps and the user's pin intact. Removing a pin checks that the targeted handle is still the pinned handle. PocketBase merges the latest preferences under its process lock for these updates.
+
 - Active states are queued/running/waiting_input; terminal states completed/failed/cancelled. Admission refuses another active row and terminal state cannot change into a different state [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._begin_turn_sync], [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._transition_turn_sync].
 - Transition compares expected state/fencing token when supplied and increments state_version; stale event fencing fails [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._transition_turn_sync], [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._append_turn_events_sync].
 - Events are ordered per turn; supplied positive seq is retained, otherwise allocated. An identical existing seq reuses its stored timestamp; differing event payload at the same seq fails the batch [deeptutor/services/session/sqlite_store.py:SQLiteSessionStore._append_turn_events_sync].

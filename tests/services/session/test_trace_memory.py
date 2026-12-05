@@ -233,6 +233,45 @@ def test_an_early_mastery_card_survives_a_long_turns_preview(tmp_path) -> None:
     assert [card["question_id"] for card in posed if card] == ["q-1"]
 
 
+def test_verified_reader_passages_survive_a_long_turns_preview(tmp_path) -> None:
+    store = SQLiteSessionStore(tmp_path / "chat.db")
+    first = "aaaaaaaaaaaaaaaa@1#2:0-20"
+    second = "bbbbbbbbbbbbbbbb@1#2:0-25"
+    mark = {"reader_action": "goto", "verified": True, "target_id": first}
+    pair = {
+        "reader_action": "compare",
+        "verified": True,
+        "sides": [mark, {**mark, "target_id": second}],
+    }
+    ordinary = {"type": "tool_result", "content": "filler " * 1000, "metadata": {}}
+
+    async def scenario():
+        session_id = (await store.ensure_session(None))["id"]
+        turn_id = (await store.begin_turn(session_id, capability="chat"))["id"]
+        await store.append_turn_events(
+            turn_id,
+            [
+                *[
+                    {"type": "tool_result", "content": "", "metadata": {"tool_metadata": action}}
+                    for action in (mark, pair)
+                ],
+                *[ordinary for _ in range(250)],
+            ],
+        )
+        message_id = await store.add_message(session_id, "assistant", "answer")
+        await store.link_turn_message(turn_id, message_id)
+        return await store.get_session_with_messages(session_id)
+
+    detail = asyncio.run(scenario())
+    message = detail["messages"][0]
+    assert message["trace"]["truncated"]
+    assert [
+        event["metadata"]["tool_metadata"]
+        for event in message["events"]
+        if "tool_metadata" in event["metadata"]
+    ] == [mark, pair]
+
+
 def test_pocketbase_trace_uses_server_side_pagination(monkeypatch) -> None:
     events = [
         SimpleNamespace(

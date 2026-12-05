@@ -55,9 +55,13 @@ def bind_workspace_tool_runtime(
     workspace = context.runtime.workspace
     task_dir = Path(workspace.output_dir) if workspace is not None else fallback_task_dir
 
-    if tool_name.startswith("workspace_") and workspace is not None:
-        kwargs["_workspace_id"] = workspace.workspace_id
-        kwargs["_language"] = context.language or "en"
+    if tool_name.startswith("workspace_"):
+        if workspace is not None:
+            kwargs["_workspace_id"] = workspace.workspace_id
+            kwargs["_language"] = context.language or "en"
+        kwargs.pop("_workspace_document_scope", None)
+        if context.runtime.workspace_documents is not None:
+            kwargs["_workspace_document_scope"] = context.runtime.workspace_documents
 
     if tool_name in {"exec"} or tool_name.startswith(CLI_APP_TOOL_PREFIX):
         from deeptutor.services.sandbox import Mount

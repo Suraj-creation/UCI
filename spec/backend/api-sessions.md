@@ -49,6 +49,11 @@ Quiet also requires generation/reader/exploration/action flags and I2/I3 store
 support. Interactive uses its independent mode flag with the same common gates.
 Microphone permission remains explicit and physical qualification remains separate.
 
+Each capabilities request loads one fresh settings snapshot off the event loop.
+Quiet, Interactive, and selection-action availability share that snapshot for
+the response. Foreground playback still checks every two seconds and treats a
+policy request that exceeds its two-second deadline as unavailable.
+
 `learning_mode=quiet` is an explicit guarded lesson-start request. Later guarded
 turns resolve the same experience from the validated root checkpoint, including
 existing anchored tutor contexts. Ordinary legacy turns retain their previous
@@ -141,12 +146,15 @@ The bounded schema and actual writer transaction belong to `services/session/lea
 | POST | `/api/sessions/{session_id}/restore` | `[deeptutor/api/routers/sessions.py:restore_session]` | mount: `require_learning_surface` |
 | DELETE | `/api/sessions/{session_id}/purge` | `[deeptutor/api/routers/sessions.py:purge_session]` | mount: `require_learning_surface` |
 | PUT | `/api/sessions/{session_id}/branch-selection` | `[deeptutor/api/routers/sessions.py:update_branch_selection]` | mount: `require_learning_surface` |
+| PUT | `/api/sessions/{session_id}/document-session` | `[deeptutor/api/routers/sessions.py:update_document_session]` | mount: `require_learning_surface`; session ownership through `get_session_store().get_session` (404) |
+| GET | `/api/sessions/{session_id}/document-sources` | `[deeptutor/api/routers/sessions.py:get_document_sources]` | mount: `require_learning_surface`; active root Chat, authenticated resource scope, and Living Document flag |
+| PATCH | `/api/sessions/{session_id}/document-sources/{handle}` | `[deeptutor/api/routers/sessions.py:update_document_source]` | same read policy, visible handle and workspace writer |
 | DELETE | `/api/sessions/{session_id}/messages/{message_id}` | `[deeptutor/api/routers/sessions.py:delete_turn_by_message]` | mount: `require_learning_surface` |
 | POST | `/api/sessions/{session_id}/quiz-results` | `[deeptutor/api/routers/sessions.py:record_quiz_results]` | mount: `require_learning_surface` |
 
 ### Handler contracts
 
-- `[deeptutor/api/routers/sessions.py:session_store_capabilities]`: `async session_store_capabilities()`. Expose operations the configured store can perform atomically. Imported AVEN calls: `get_session_store`. The response also carries `lesson_experience: {explorations, reader, generation, selection_actions, explainer, quiet, interactive, figures}`, from `lesson_flags()` (`figures` is default off and is reported true only while `reader` is also on), and `grounded_exploration_anchors`, which is false for stores without integer ids and branch paths, i.e. PocketBase (spec/egm/design_draft.md TP3.6). `selection_actions: list[str]` (Slice 2, spec/egm/concepts_brief_slice2.md) lists the learning-action ids the server accepts now: `available_selection_actions()` when the store is grounded, else `[]`; it is empty unless both `selection_actions` and `explorations` are on.
+- `[deeptutor/api/routers/sessions.py:session_store_capabilities]`: `async session_store_capabilities()`. Expose operations the configured store can perform atomically. Imported AVEN calls: `get_session_store`. The response also carries `lesson_experience: {explorations, reader, generation, selection_actions, explainer, quiet, interactive, figures, living_document}`, from `lesson_flags()` (`living_document` is default on and gates chat PDF-attachment binding to reading tools; `figures` is default off and is reported true only while `reader` is also on), and `grounded_exploration_anchors`, which is false for stores without integer ids and branch paths, i.e. PocketBase (spec/egm/design_draft.md TP3.6). `selection_actions: list[str]` (Slice 2, spec/egm/concepts_brief_slice2.md) lists the learning-action ids the server accepts now: `available_selection_actions()` when the store is grounded, else `[]`; it is empty unless both `selection_actions` and `explorations` are on.
 - `[deeptutor/api/routers/sessions.py:replace_submission]`: `async replace_submission(body: SubmissionReplacementRequest)`. Resolve admission atomically before an edited retry is sent.
 - `[deeptutor/api/routers/sessions.py:list_sessions]`: `async list_sessions(limit: int=Query(default=50, ge=1, le=200), offset: int=Query(default=0, ge=0), workspace_id: str \| None=Query(default=None), all_workspaces: bool=False)`. Imported AVEN calls: `get_session_store`.
 - `[deeptutor/api/routers/sessions.py:search_sessions]`: `async search_sessions(response: Response, q: str=Query(..., min_length=1, max_length=MAX_SEARCH_QUERY_CHARS), limit: int=Query(default=50, ge=1, le=100), offset: int=Query(default=0, ge=0), all_workspaces: bool=False)`. Search titles and persisted user/assistant messages for a literal term. Imported AVEN calls: `get_session_store`, `session_index`.
@@ -230,3 +238,17 @@ These rules come from class-validator bodies as well as Field declarations. Cond
 
 - Static verification: route decorators, router constructors, application mounts, dependency expressions, full function ASTs, models, raises/assertions and I/O call sites were inspected without importing or executing the application. Compare every table row with its cited handler and the mount in `deeptutor/api/main.py`.
 - Suggested runtime verification (not executed in this documentation pass): `python -m pytest tests/api` from repository root. Test presence is not proof of route behavior.
+
+## Document session (living document continuity, 2026-12-01)
+
+- `PUT /api/sessions/{session_id}/document-session` with `{document, bookmarks?}` updates the most recent reading position in `preferences.document_session`; `document: null` clears that pointer. Each provided position is also merged by material ID in `preferences.document_sessions`. An optional list of up to 128 `bookmarks` carries other books changed during the browser's debounce window. Both preferences return in session detail.
+- Validation: `material_id` 1–128 characters of `[A-Za-z0-9_-]`; `revision` ≥ 1; `locator` 1 to 1,000,000; `presentation` one of `focused`, `workspace`, `minimized`; extra fields are refused (422).
+- An unknown session is 404.
+- Only user-owned state belongs here (the user's page and size, never an agent jump); the web restores it as a chip and never auto-opens.
+- Tests: `tests/api/test_session_document_state.py`.
+
+### Chat source controls
+
+The uncached source index returns `{sources: [{handle, title, material_id, revision, attachment_id, included, pinned, active}]}` for registered, accessible PDFs. A cold PDF may have a null revision. The attachment ID is null for a book opened from an already stored material. The list checks current attachment content identity and material access without importing any PDFs.
+
+PATCH accepts `included` and/or `pinned` booleans and returns the updated index. The resource identifier is the conversation's issued handle. A missing, recycled, out-of-scope or unavailable session/source returns 404. There is one pin per conversation, with the preference held when its source is excluded. Inclusion and pin changes apply on the next turn. The executor writes the registry separately from user choices.

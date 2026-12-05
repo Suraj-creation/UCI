@@ -62,6 +62,8 @@ class LessonExperienceFlags(BaseModel):
     interactive: bool = False
     # Typed lesson figures: opt-in, and only reported while the reader is on.
     figures: bool = False
+    # Chat PDF attachments open as reading materials (living document).
+    living_document: bool = True
 
 
 class SessionStoreCapabilities(BaseModel):
@@ -88,10 +90,7 @@ async def session_store_capabilities(response: Response = None):
 def _read_store_capabilities(response: Response | None):
     from deeptutor.services.config.runtime_settings import lesson_flags
     from deeptutor.services.session.explorations import supports_grounded_anchors
-    from deeptutor.services.session.learning_mode import (
-        interactive_policy_enabled,
-        quiet_policy_enabled,
-    )
+    from deeptutor.services.session.learning_mode import audio_policy_enabled
     from deeptutor.services.session.selection_actions import available_selection_actions
 
     store = get_session_store()
@@ -114,8 +113,9 @@ def _read_store_capabilities(response: Response | None):
     base = lesson_flags()
     flags = {
         **base,
-        "quiet": narration_supported and quiet_policy_enabled(store),
-        "interactive": narration_supported and interactive_policy_enabled(store),
+        "quiet": narration_supported and audio_policy_enabled(store, "quiet", flags=base),
+        "interactive": narration_supported
+        and audio_policy_enabled(store, "interactive", flags=base),
         # Figures hang off lesson units, which exist only with the reader.
         "figures": bool(base.get("figures")) and bool(base.get("reader")),
     }
@@ -133,7 +133,7 @@ def _read_store_capabilities(response: Response | None):
         strict_narration=narration_supported,
         lesson_experience=LessonExperienceFlags(**flags),
         grounded_exploration_anchors=grounded,
-        selection_actions=available_selection_actions() if grounded else [],
+        selection_actions=available_selection_actions(flags=base) if grounded else [],
     )
 
 
@@ -222,6 +222,53 @@ class BranchSelectionRequest(BaseModel):
     """
 
     selected_branches: dict[str, int] = Field(default_factory=dict)
+
+
+class DocumentSessionState(BaseModel):
+    """Where the user left the chat's document (living document, continuity).
+
+    Only user-owned state: the page the user read to and the size they chose,
+    never an agent jump. The web restores it as a chip on reopening the
+    conversation and never opens the document by itself.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    material_id: str = Field(..., min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    revision: int = Field(..., ge=1)
+    locator: int = Field(..., ge=1, le=1_000_000)
+    presentation: Literal["focused", "workspace", "minimized"] = "focused"
+
+
+class DocumentSessionRequest(BaseModel):
+    """``document`` null clears what was stored (the user closed the document)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document: DocumentSessionState | None = None
+    bookmarks: list[DocumentSessionState] = Field(default_factory=list, max_length=128)
+
+
+class DocumentSource(BaseModel):
+    handle: str
+    title: str
+    material_id: str
+    revision: int | None
+    attachment_id: str | None
+    included: bool
+    pinned: bool
+    active: bool
+
+
+class DocumentSourceIndex(BaseModel):
+    sources: list[DocumentSource]
+
+
+class DocumentSourcePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    included: bool | None = None
+    pinned: bool | None = None
 
 
 class SessionOrganizationRequest(BaseModel):
@@ -1007,6 +1054,80 @@ async def update_branch_selection(session_id: str, payload: BranchSelectionReque
     if not updated:
         raise HTTPException(status_code=404, detail="Session not found")
     return {"selected_branches": payload.selected_branches}
+
+
+@router.put("/{session_id}/document-session")
+async def update_document_session(session_id: str, payload: DocumentSessionRequest):
+    """Store, or clear, where the user left the conversation's document.
+
+    Kept in the session preferences blob under ``document_session``, like the
+    branch selection, so it comes back with the session on any device.
+    """
+    store = get_session_store()
+    if await store.get_session(session_id) is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    value = payload.document.model_dump() if payload.document is not None else None
+    patch: dict[str, Any] = {"document_session": value}
+    bookmarks = {document.material_id: document.model_dump() for document in payload.bookmarks}
+    if value is not None:
+        bookmarks[value["material_id"]] = value
+    if bookmarks:
+        patch["document_sessions"] = bookmarks
+    updated = await store.update_session_preferences(session_id, patch)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return {"document_session": value}
+
+
+def _document_source_preferences(session: dict[str, Any] | None) -> dict[str, Any]:
+    from deeptutor.services.config.runtime_settings import lesson_flags
+
+    preferences = (session or {}).get("preferences") or {}
+    if (
+        session is None
+        or session.get("deleted_at")
+        or not lesson_flags().get("living_document")
+        or preferences.get("workspace_mode")
+        or preferences.get("parent_session_id")
+    ):
+        raise HTTPException(status_code=404, detail="Chat sources not found")
+    return preferences
+
+
+@router.get("/{session_id}/document-sources", response_model=DocumentSourceIndex)
+async def get_document_sources(session_id: str, response: Response):
+    from deeptutor.reading.attachments import list_session_pdf_sources
+
+    preferences = _document_source_preferences(await get_session_store().get_session(session_id))
+    response.headers["Cache-Control"] = "no-store"
+    return {"sources": await list_session_pdf_sources(session_id, preferences)}
+
+
+@router.patch("/{session_id}/document-sources/{handle}", response_model=DocumentSourceIndex)
+async def update_document_source(session_id: str, handle: str, payload: DocumentSourcePatch):
+    from deeptutor.reading.attachments import list_session_pdf_sources
+    from deeptutor.services.workspace.activity import workspace_writer
+
+    @workspace_writer
+    async def update():
+        if payload.included is None and payload.pinned is None:
+            raise HTTPException(status_code=422, detail="Include or pin a chat source.")
+        store = get_session_store()
+        preferences = _document_source_preferences(await store.get_session(session_id))
+        sources = await list_session_pdf_sources(session_id, preferences)
+        if not any(source["handle"] == handle for source in sources):
+            raise HTTPException(status_code=404, detail="Chat source not found")
+        patch: dict[str, Any] = {}
+        if payload.included is not None:
+            patch["document_source_inclusions"] = {handle: payload.included}
+        if payload.pinned is not None:
+            patch["document_source_pin" if payload.pinned else "_unpin_document_source"] = handle
+        if not await store.update_session_preferences(session_id, patch):
+            raise HTTPException(status_code=404, detail="Session not found")
+        preferences = _document_source_preferences(await store.get_session(session_id))
+        return {"sources": await list_session_pdf_sources(session_id, preferences)}
+
+    return await update()
 
 
 @router.delete("/{session_id}/messages/{message_id}")

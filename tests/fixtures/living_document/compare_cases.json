@@ -1,0 +1,18 @@
+[
+  {
+    "id": "M4_same_book",
+    "tier": 3,
+    "turns": [
+      {
+        "text": "According to the memory textbook, is remembering my first day at school the same kind of memory as knowing the capital of France?",
+        "attach": "a"
+      }
+    ],
+    "expect": {
+      "comparison": [
+        {"page": 2, "quote_contains": "Episodic memory is the memory of personally experienced events"},
+        {"page": 3, "quote_contains": "Semantic memory is general knowledge about the world"}
+      ]
+    }
+  }
+]

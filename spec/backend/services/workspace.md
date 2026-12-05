@@ -120,6 +120,8 @@ The response lists unavailable workspace IDs separately from the matches.
 
 ## Invariants
 
+- The workspace listing, search, text read and publication methods accept the tool runtime's optional file filter. Filtering occurs before reading, presenting or returning the file. Directory traversal still counts omitted files against the scan budget.
+
 - Turn admission freezes workspace identity; archived workspaces reject new conversation work.
 - Path/publication confinement is owned by the service [deeptutor/services/workspace/service.py:ContentWorkspaceService].
 - Pending recovery gates changes and exposes explicit recovery [deeptutor/services/workspace/data_migration.py:assert_no_pending_recovery], [deeptutor/services/workspace/data_migration.py:recover_operation].

@@ -79,8 +79,8 @@ def render_media_note(store: Any, material_id: str, unit: str, locators: Sequenc
         dropped = sum(len(images) for _, images in omitted)
         lines.append(f"({dropped} more images omitted)")
     return (
-        "\n\nEmbedded images in the units above (shown in the reader pane; "
-        "image parts attached to this conversation's messages are these "
+        "\n\nEmbedded images in the units above (part of those pages in the "
+        "document; image parts attached to this conversation's messages are these "
         "figures):\n" + "\n".join(lines)
     )
 

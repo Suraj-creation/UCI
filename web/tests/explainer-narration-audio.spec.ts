@@ -33,6 +33,23 @@ describe("strict narration audio", () => {
     expect(blob.size).toBe(bytes.length);
     expect(blob.type).toBe("audio/wav");
   });
+  it("verifies a well-formed payload at the server's decoded audio limit", async () => {
+    const audio = Buffer.alloc(20 * 1024 * 1024, 0xa7);
+    const value = envelope();
+    value.audio_base64 = audio.toString("base64");
+    value.receipt.audio_sha256 = createHash("sha256").update(audio).digest("hex");
+
+    const verified = await verifyNarrationAudio(value, narration);
+    expect(verified.blob.size).toBe(audio.length);
+    expect(verified.receipt.audio_sha256).toBe(value.receipt.audio_sha256);
+  });
+  it("refuses audio above the decoded limit even when its encoded length is within bounds", async () => {
+    const audio = Buffer.alloc(20 * 1024 * 1024 + 1, 0xa7);
+    const value = envelope();
+    value.audio_base64 = audio.toString("base64");
+    value.receipt.audio_sha256 = createHash("sha256").update(audio).digest("hex");
+    await expect(verifyNarrationAudio(value, narration)).rejects.toThrow();
+  });
   it.each(["missing padding", "internal padding", "trailing newline"])("rejects base64 with %s", async issue => {
     const value = envelope();
     if (issue === "missing padding") value.audio_base64 = value.audio_base64.slice(0, -1);

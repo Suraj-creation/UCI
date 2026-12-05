@@ -28,6 +28,7 @@ from .._turn_runtime_shared import (
     _apply_course_defaults,
     _coerce_bool,
     _course_conventions_block,
+    _current_reading_revision,
     _extract_selection_tutor_context,
     _mastery_loop_managed,
     _mastery_path_id,
@@ -35,6 +36,7 @@ from .._turn_runtime_shared import (
     _reading_material_id,
     _reading_material_revision,
     _reading_references,
+    _reading_viewport,
     _reading_workspace_id,
     _resolve_selection_tutor_context,
     _selected_latex_body,
@@ -77,8 +79,6 @@ _REPLAY_SNAPSHOT_FIELDS: dict[str, str] = {
     "lesson_continue": "lessonContinue",
     "lesson_start": "lessonStart",
     "mastery_skip": "masterySkip",
-    "reading_material_id": "readingMaterialId",
-    "reading_material_revision": "readingMaterialRevision",
     "reading_workspace_id": "readingWorkspaceId",
     "timed_media_id": "timedMediaId",
     "consult_partner_id": "consultPartnerId",
@@ -144,6 +144,7 @@ class TurnRequestPreparer:
         payload: dict[str, Any],
         *,
         replace_assistant_message_id: int | str | None = None,
+        replay_reading_sources: dict[str, Any] | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         await self._ensure_accepting_turns()
         from deeptutor.services.workspace.context import get_workspace_scope
@@ -156,6 +157,8 @@ class TurnRequestPreparer:
         payload = TurnRequest.model_validate(
             {key: value for key, value in payload.items() if key != "type"}
         ).to_payload()
+        if replay_reading_sources is not None:
+            payload["_replay_reading_sources"] = replay_reading_sources
         if payload.get("explanation_request") is not None:
             from .narration import start_narration
 
@@ -464,13 +467,28 @@ class TurnRequestPreparer:
         # learner assignment has since been revoked. Authorize the resolved
         # material, including a default chosen from the workspace, before
         # attaching the session or admitting a replayed turn.
-        if reading_material_id:
+        # Source-roster replay revalidates each stored revision independently.
+        # A missing default must not prevent the remaining sources from replaying.
+        if reading_material_id and not (
+            replay_reading_sources is not None and not workspace_mode and capability == "chat"
+        ):
             from deeptutor.multi_user.learning_access import assert_learning_material
 
             try:
                 assert_learning_material(reading_material_id)
             except PermissionError as exc:
                 raise RuntimeError(str(exc)) from exc
+            if (
+                not workspace_mode
+                and capability == "chat"
+                and not payload.get("selection_tutor_context")
+                and reading_material_revision is not None
+                and await _current_reading_revision(reading_material_id)
+                != reading_material_revision
+            ):
+                raise RuntimeError(
+                    "The reading material changed. Reopen it before asking about this page."
+                )
         if reading_catalog is not None:
             if not guarded:
                 reading_catalog.attach_session(
@@ -564,9 +582,6 @@ class TurnRequestPreparer:
         selected_mcp = list((payload.get("mcp") if mcp_explicit else preferences.get("mcp")) or [])
         payload = {**payload, "skills": selected_skills, "mcp": selected_mcp}
         raw_llm_selection = payload.get("llm_selection")
-        from deeptutor.services.session.learning_mode import resolve_learning_mode
-
-        payload["_learning_mode"] = await resolve_learning_mode(self.store, session, payload)
         if raw_llm_selection is None:
             raw_llm_selection = preferences.get("llm_selection")
         from .model_selection import resolve_turn_model_selection
@@ -763,6 +778,9 @@ class TurnRequestPreparer:
                 )
                 if anchor is not None:
                     preference_update["exploration_anchor"] = anchor
+        from deeptutor.services.session.learning_mode import resolve_learning_mode
+
+        payload["_learning_mode"] = await resolve_learning_mode(self.store, session, payload)
         if llm_selection:
             preference_update["llm_selection"] = llm_selection
         if persona_explicit:
@@ -1337,9 +1355,8 @@ class TurnRequestPreparer:
                 else preferences.get("mastery_session_mode")
             ),
             # Recovered from the original turn's snapshot so the regenerate runs
-            # against the same document. An explicit override wins (the reader
-            # may have moved on), and the viewport is deliberately not restored —
-            # "where the user was looking" is stale by definition on a retry.
+            # against the same document. A different material must never be
+            # paired with the old material's revision or viewport.
             "reading_material_id": _reading_material_id(
                 overrides.get("reading_material_id")
                 if "reading_material_id" in overrides
@@ -1347,7 +1364,7 @@ class TurnRequestPreparer:
             ),
             "reading_material_revision": _reading_material_revision(
                 overrides.get("reading_material_revision")
-                if "reading_material_revision" in overrides
+                if "reading_material_revision" in overrides or "reading_material_id" in overrides
                 else snapshot.get("readingMaterialRevision")
             ),
             "reading_workspace_id": _reading_workspace_id(
@@ -1370,6 +1387,25 @@ class TurnRequestPreparer:
             payload["superseded_turn_id"] = previous_turn_id
         if llm_selection:
             payload["llm_selection"] = llm_selection
+        if "reading_viewport" in overrides:
+            payload["reading_viewport"] = _reading_viewport(overrides["reading_viewport"])
+        elif (
+            payload["reading_material_id"]
+            and not workspace_mode
+            and not any(
+                key in overrides for key in ("reading_material_id", "reading_material_revision")
+            )
+        ):
+            viewport = snapshot.get("readingViewport")
+            if not isinstance(viewport, dict):
+                selection = snapshot.get("readingSelection")
+                if isinstance(selection, dict):
+                    viewport = {
+                        "locator": selection.get("locator"),
+                        "selection": selection.get("quote"),
+                    }
+            if validated_viewport := _reading_viewport(viewport):
+                payload["reading_viewport"] = validated_viewport
 
         if replay_snapshot:
             payload["preserve_session_preferences"] = True
@@ -1397,8 +1433,19 @@ class TurnRequestPreparer:
             if last_message is not None and last_message.get("role") == "assistant"
             else None
         )
-        if replace_assistant_message_id is None:
-            return await self.start_turn(payload)
-        return await self.start_turn(
-            payload, replace_assistant_message_id=replace_assistant_message_id
-        )
+        admission: dict[str, Any] = {}
+        if replace_assistant_message_id is not None:
+            admission["replace_assistant_message_id"] = replace_assistant_message_id
+        reading_sources = snapshot.get("readingSources")
+        if isinstance(reading_sources, dict) and not any(
+            key in overrides
+            for key in (
+                "reading_material_id",
+                "reading_material_revision",
+                "reading_workspace_id",
+                "workspace_mode",
+                "capability",
+            )
+        ):
+            admission["replay_reading_sources"] = reading_sources
+        return await self.start_turn(payload, **admission)

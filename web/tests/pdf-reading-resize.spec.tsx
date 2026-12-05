@@ -260,3 +260,169 @@ describe("PDF reading position during layout changes", () => {
     expect(lastRect.bottom + GAP).toBeCloseTo(ROOT_TOP + viewportHeight, 5);
   });
 });
+
+describe("PDF zoom and manual control (living document)", () => {
+  it("zoom buttons change the page width, keep the position, and count as the user taking over", async () => {
+    const onUserNavigate = vi.fn();
+    const { root, getByRole } = await openReader({ onUserNavigate });
+    await scrollTo(root, 99, 0.3);
+    await act(async () => {
+      fireEvent.click(getByRole("button", { name: "Zoom in" }));
+    });
+    expect(onUserNavigate).toHaveBeenCalledTimes(1);
+    expect(pageAt(root, 99).style.width).toBe("750px");
+    expect(positionWithin(root, 99)).toBeCloseTo(0.3, 5);
+    await act(async () => {
+      fireEvent.click(getByRole("button", { name: "Fit width" }));
+    });
+    expect(pageAt(root, 99).style.width).toBe("600px");
+    expect(positionWithin(root, 99)).toBeCloseTo(0.3, 5);
+  });
+
+  it("wheel and scrollbar input report the user; programmatic jumps and resizes do not", async () => {
+    const onUserNavigate = vi.fn();
+    const view = await openReader({ onUserNavigate });
+    view.rerender(
+      <PdfDocumentView
+        {...view.props}
+        onUserNavigate={onUserNavigate}
+        jump={{ locator: 40, nonce: 1 }}
+      />,
+    );
+    await waitFor(() =>
+      expect(pageAt(view.root, 40).getBoundingClientRect().top).toBe(ROOT_TOP + GAP),
+    );
+    await resize(848);
+    expect(onUserNavigate).not.toHaveBeenCalled();
+    // Wheel right after a jump is momentum, not the user (quiet window).
+    fireEvent.wheel(view.root);
+    expect(onUserNavigate).not.toHaveBeenCalled();
+    const now = performance.now();
+    vi.spyOn(performance, "now").mockReturnValue(now + 5_000);
+    fireEvent.wheel(view.root);
+    expect(onUserNavigate).toHaveBeenCalledTimes(1);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(
+      function (this: HTMLElement) {
+        return this.classList.contains("dt-reader-scroll") ? viewportHeight : 0;
+      },
+    );
+    // A click on the desk around the pages is not navigation...
+    fireEvent.pointerDown(view.root, { clientX: 300, clientY: 200 });
+    expect(onUserNavigate).toHaveBeenCalledTimes(1);
+    // ...a press in the scrollbar gutter is.
+    fireEvent.pointerDown(view.root, { clientX: 120 + 848 + 4, clientY: 200 });
+    expect(onUserNavigate).toHaveBeenCalledTimes(2);
+  });
+
+  it("a fit_page jump sizes the page to the viewport height and lands on it", async () => {
+    const view = await openReader();
+    view.rerender(
+      <PdfDocumentView
+        {...view.props}
+        jump={{ locator: 30, nonce: 2, zoom: "fit_page" }}
+      />,
+    );
+    // jsdom has no clientHeight, so fit-page bottoms out at the minimum width.
+    await waitFor(() => expect(pageAt(view.root, 30).style.width).toBe("160px"));
+    await waitFor(() =>
+      expect(pageAt(view.root, 30).getBoundingClientRect().top).toBe(ROOT_TOP + GAP),
+    );
+  });
+
+  it("a user zoom survives a narrower panel (only an agent passage zoom is dropped)", async () => {
+    const { root, getByRole } = await openReader();
+    await act(async () => {
+      fireEvent.click(getByRole("button", { name: "Zoom in" }));
+    });
+    expect(pageAt(root, 1).style.width).toBe("750px");
+    // Workspace to focused: the scroller narrows.
+    await resize(448);
+    expect(pageAt(root, 1).style.width).toBe("500px");
+  });
+});
+
+describe("re-revealing the passage after a layout change (living document)", () => {
+  const RECTS: Array<[number, number, number, number]> = [[0.1, 0.4, 0.8, 0.43]];
+
+  function withViewportHeight() {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(
+      function (this: HTMLElement) {
+        return this.classList.contains("dt-reader-scroll") ? viewportHeight : 0;
+      },
+    );
+  }
+
+  /** Whether the passage's rects on *locator* lie inside the scroller's viewport. */
+  function passageInView(root: HTMLElement, locator: number): boolean {
+    const rect = pageAt(root, locator).getBoundingClientRect();
+    const top = rect.top + RECTS[0][1] * rect.height;
+    const bottom = rect.top + RECTS[0][3] * rect.height;
+    return top >= ROOT_TOP && bottom <= ROOT_TOP + viewportHeight;
+  }
+
+  async function jumpToPassage() {
+    withViewportHeight();
+    const view = await openReader();
+    view.rerender(
+      <PdfDocumentView
+        {...view.props}
+        jump={{ locator: 40, nonce: 1, verified: true, rects: RECTS }}
+      />,
+    );
+    await waitFor(() =>
+      expect(pageAt(view.root, 40).getBoundingClientRect().top).toBe(ROOT_TOP + GAP),
+    );
+    // Low on the page but comfortably visible: the jump itself does not move it.
+    expect(passageInView(view.root, 40)).toBe(true);
+    return view;
+  }
+
+  it("wide view and back never leave the jump's passage off screen", async () => {
+    const view = await jumpToPassage();
+    // Side panel to wide view: the page is set much larger, and the anchor
+    // alone (which keeps the top line) would put the passage below the fold.
+    await resize(1148);
+    expect(pageAt(view.root, 40).style.width).toBe("1100px");
+    expect(passageInView(view.root, 40)).toBe(true);
+    await resize(448);
+    expect(pageAt(view.root, 40).style.width).toBe("400px");
+    expect(passageInView(view.root, 40)).toBe(true);
+  });
+
+  it("tags the jump's mark with its target id and reports the target page's paint", async () => {
+    withViewportHeight();
+    const onDraw = vi.fn();
+    const view = await openReader({ onDraw });
+    view.rerender(
+      <PdfDocumentView
+        {...view.props}
+        onDraw={onDraw}
+        jump={{ locator: 40, nonce: 1, verified: true, rects: RECTS, targetId: "m@1#40:5-30" }}
+      />,
+    );
+    await waitFor(() =>
+      expect(pageAt(view.root, 40).querySelectorAll(".dt-reader-flash")).toHaveLength(1),
+    );
+    const span = pageAt(view.root, 40).querySelector<HTMLElement>(".dt-reader-flash")!;
+    expect(span.dataset.targetId).toBe("m@1#40:5-30");
+    await waitFor(() =>
+      expect(onDraw).toHaveBeenLastCalledWith({ targetId: "m@1#40:5-30", paint: "canvas" }),
+    );
+  });
+
+  it("does not move a view the user has scrolled since the jump", async () => {
+    const view = await jumpToPassage();
+    const now = performance.now();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(now + 5_000);
+    try {
+      fireEvent.wheel(view.root);
+      await resize(1148);
+      // Anchored where the user was (the page top stays put), not pulled
+      // back to the passage.
+      expect(pageAt(view.root, 40).getBoundingClientRect().top).toBe(ROOT_TOP + GAP);
+      expect(passageInView(view.root, 40)).toBe(false);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});

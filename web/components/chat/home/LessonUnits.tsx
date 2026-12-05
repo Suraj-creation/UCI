@@ -63,6 +63,8 @@ export interface LessonUnitsProps {
   events?: StreamEvent[];
   readingMaterialId?: string;
   readingMaterialRevision?: number;
+  turnId?: string;
+  onOpenDocument?: React.ComponentProps<typeof AssistantResponse>["onOpenDocument"];
 }
 
 type Plan = {
@@ -83,6 +85,8 @@ function WholeMessage({ content, streaming, ...rest }: LessonUnitsProps) {
       events={rest.events}
       readingMaterialId={rest.readingMaterialId}
       readingMaterialRevision={rest.readingMaterialRevision}
+      turnId={rest.turnId}
+      onOpenDocument={rest.onOpenDocument}
     />
   );
 }
@@ -229,6 +233,8 @@ function LessonUnitsBody(props: LessonUnitsProps) {
               events={props.events}
               readingMaterialId={props.readingMaterialId}
               readingMaterialRevision={props.readingMaterialRevision}
+              turnId={props.turnId}
+              onOpenDocument={props.onOpenDocument}
             />
             {figureList ? (
               // No space is reserved: a figure may move the text below it when it arrives.

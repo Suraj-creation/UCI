@@ -570,6 +570,14 @@ def test_raw_route_serves_the_pdf_inline_and_accepts_ranges(client: TestClient) 
     assert len(partial.content) == 100
 
 
+def test_raw_route_refuses_another_revision(client: TestClient) -> None:
+    material = _upload(client)
+    url = f"/api/reading/materials/{material['material_id']}/raw"
+
+    assert client.get(url, params={"revision": material["revision"]}).status_code == 200
+    assert client.get(url, params={"revision": material["revision"] + 1}).status_code == 409
+
+
 def test_raw_route_404s_for_a_text_only_material(client: TestClient) -> None:
     material = _upload(client, name="notes.txt", data=b"plain readable text content")
 

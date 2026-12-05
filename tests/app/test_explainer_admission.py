@@ -35,9 +35,11 @@ class _ContextBuilder:
 class _Engine:
     def __init__(self):
         self.inputs = []
+        self.contexts = []
 
     async def execute(self, context):
         self.inputs.append(context.user_message)
+        self.contexts.append(context)
         yield StreamEvent(type=StreamEventType.CONTENT, source="chat", content="Current answer.")
         yield StreamEvent(type=StreamEventType.DONE, source="chat")
 
@@ -149,11 +151,625 @@ def _payload(submission_id, *, session_id=None, epoch=1, **overrides):
     }
 
 
-async def _finish(app, turn):
+@pytest.fixture
+def textbook_turns(applications, monkeypatch):
+    from deeptutor.services.config import runtime_settings
+
+    flags = {
+        key: True
+        for key in (
+            "explorations",
+            "reader",
+            "generation",
+            "selection_actions",
+            "explainer",
+            "quiet",
+            "interactive",
+            "living_document",
+        )
+    }
+    flags["figures"] = False
+    monkeypatch.setattr(runtime_settings, "lesson_flags", lambda: flags)
+    return applications
+
+
+async def _finish_textbook_turn(testbed, request):
+    session, turn = await asyncio.wait_for(testbed.a.start_turn(request), timeout=30)
+    await _finish(testbed.a, turn, timeout=30)
+    return session["id"]
+
+
+def _textbook_pdf(text, illustration=None):
+    fitz = pytest.importorskip("fitz")
+    with fitz.open() as document:
+        page = document.new_page()
+        page.insert_text((40, 40), text)
+        if illustration is not None:
+            page.insert_image(fitz.Rect(40, 65, 200, 225), stream=illustration)
+        return document.tobytes()
+
+
+async def _attach_textbook(session_id, attachment_id, text):
+    from deeptutor.reading.store import content_hash
+    from deeptutor.services.storage import get_attachment_store
+
+    data = _textbook_pdf(text)
+    await get_attachment_store().put(
+        session_id=session_id,
+        attachment_id=attachment_id,
+        filename=f"{attachment_id}.pdf",
+        data=data,
+    )
+    return content_hash(data)
+
+
+def _set_pdf_upload_order(session_id, *attachment_ids):
+    from os import utime
+
+    from deeptutor.services.storage import get_attachment_store
+
+    store = get_attachment_store()
+    for i, attachment_id in enumerate(attachment_ids):
+        path = store.resolve_path(
+            session_id=session_id, attachment_id=attachment_id, filename=f"{attachment_id}.pdf"
+        )
+        assert path is not None
+        utime(path, (1_600_000_000 + i, 1_600_000_000 + i))
+
+
+@pytest.mark.asyncio
+async def test_chat_document_handles_survive_aliases_omission_and_return(
+    textbook_turns, monkeypatch
+):
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    from deeptutor.api.routers import sessions as sessions_router
+    from deeptutor.services.storage import get_attachment_store
+
+    store = textbook_turns.store
+    root = await store.ensure_session(None)
+    session_id = root["id"]
+    a = await _attach_textbook(session_id, "alpha", "A set is a collection of objects.")
+    b = await _attach_textbook(session_id, "beta", "A relation is a set of ordered pairs.")
+    storage = get_attachment_store()
+    alpha = storage.resolve_path(session_id=session_id, attachment_id="alpha", filename="alpha.pdf")
+    await storage.put(
+        session_id=session_id, attachment_id="alias", filename="alias.pdf", data=alpha.read_bytes()
+    )
+    _set_pdf_upload_order(session_id, "alpha", "beta", "alias")
+    await store.add_message(
+        session_id=session_id,
+        role="user",
+        content="I added these books.",
+        attachments=[
+            {"id": "alpha", "filename": "alpha.pdf", "extracted_text": "Old generic alpha text"},
+            {"id": "beta", "filename": "beta.pdf", "extracted_text": "Old generic beta text"},
+            {"id": "alias", "filename": "alias.pdf", "extracted_text": "Old generic alias text"},
+        ],
+    )
+    await _finish_textbook_turn(
+        textbook_turns, {"content": "Compare the definitions.", "session_id": session_id}
+    )
+    expected = [
+        {"handle": "d1", "material_id": a, "revision": 1},
+        {"handle": "d2", "material_id": b, "revision": 1},
+    ]
+    context = textbook_turns.engine.contexts[-1]
+    assert context.metadata["reading_sources"] == {"default": "d1", "sources": expected}
+    assert not context.metadata["source_index"]
+    row = await store.get_last_message(session_id, role="user")
+    assert (
+        row["metadata"]["request_snapshot"]["readingSources"] == context.metadata["reading_sources"]
+    )
+
+    registry = (await store.get_session(session_id))["preferences"]["document_sources"]
+    assert registry["sources"][0]["attachment_ids"] == ["alpha", "alias"]
+    assert registry["sources"][1]["attachment_ids"] == ["beta"]
+    app = FastAPI()
+    app.include_router(sessions_router.router, prefix="/api/sessions")
+    monkeypatch.setattr(sessions_router, "get_session_store", lambda: store)
+    endpoint = f"/api/sessions/{session_id}/document-sources"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        listed = await client.get(endpoint)
+        assert [row["handle"] for row in listed.json()["sources"]] == ["d1", "d2"]
+
+        assert (await client.patch(f"{endpoint}/d2", json={"pinned": True})).status_code == 200
+        await _finish_textbook_turn(
+            textbook_turns, {"content": "Use the pinned book.", "session_id": session_id}
+        )
+        assert textbook_turns.engine.contexts[-1].metadata["reading_sources"]["default"] == "d2"
+
+        response = await client.patch(f"{endpoint}/d1", json={"included": False})
+        assert response.status_code == 200
+        assert not response.json()["sources"][0]["included"]
+        await _finish_textbook_turn(
+            textbook_turns, {"content": "Continue from the other book.", "session_id": session_id}
+        )
+        context = textbook_turns.engine.contexts[-1]
+        assert context.metadata["reading_sources"]["sources"] == expected[1:]
+        assert [row["handle"] for row in context.metadata["reading_sources"]["excluded"]] == ["d1"]
+        assert context.metadata["reading_sources"]["excluded"][0]["title"] == "alpha"
+        assert context.runtime.workspace_documents.attachment_ids == {"alpha", "alias", "beta"}
+        assert {
+            material_id for _, material_id in context.runtime.workspace_documents.fingerprints
+        } == {a, b}
+        assert not context.metadata["source_index"]
+
+        assert (await client.patch(f"{endpoint}/d1", json={"included": True})).status_code == 200
+        await _finish_textbook_turn(
+            textbook_turns, {"content": "Use both books again.", "session_id": session_id}
+        )
+        assert textbook_turns.engine.contexts[-1].metadata["reading_sources"] == {
+            "default": "d2",
+            "sources": expected,
+        }
+
+
+@pytest.mark.asyncio
+async def test_excluded_pdf_illustration_stays_out_of_current_and_prior_model_images(
+    textbook_turns,
+    monkeypatch,
+):
+    from base64 import b64encode
+    from random import Random
+
+    from deeptutor.services import config
+    from deeptutor.services.config.runtime_settings import ChatAttachmentLimits
+    from deeptutor.services.session import attachment_parsing
+    from deeptutor.services.storage import get_attachment_store
+
+    monkeypatch.setattr(
+        attachment_parsing,
+        "get_chat_attachment_limits",
+        lambda: ChatAttachmentLimits(8_000_000, 16_000_000, 10_000, 20_000),
+    )
+    monkeypatch.setattr(
+        attachment_parsing,
+        "get_parse_service",
+        lambda: SimpleNamespace(
+            parse=lambda *_args, **_kwargs: SimpleNamespace(
+                markdown="The chapter includes an illustration."
+            ),
+        ),
+    )
+    fitz = pytest.importorskip("fitz")
+    pixels = fitz.Pixmap(fitz.csRGB, 160, 160, Random(17).randbytes(160 * 160 * 3), False)
+    image = pixels.tobytes("png")
+    pdf = _textbook_pdf("This chapter illustrates the definition with an example.", image)
+    store = textbook_turns.store
+    session_id = (await store.ensure_session(None))["id"]
+    await get_attachment_store().put(
+        session_id=session_id,
+        attachment_id="book",
+        filename="book.pdf",
+        data=pdf,
+        mime_type="application/pdf",
+    )
+    await _finish_textbook_turn(
+        textbook_turns,
+        {"content": "Use this chapter.", "session_id": session_id},
+    )
+    await store.update_session_preferences(
+        session_id, {"document_source_inclusions": {"d1": False}}
+    )
+    monkeypatch.setattr(config, "get_prior_image_reinject_limit", lambda: 1)
+
+    # The separately attached image uses the same picture and resembles a
+    # derived ID. Only the extractor's embedded record belongs to the book.
+    await _finish_textbook_turn(
+        textbook_turns,
+        {
+            "content": "Look at the screenshot while keeping the chapter excluded.",
+            "session_id": session_id,
+            "attachments": [
+                {
+                    "id": "book",
+                    "filename": "book.pdf",
+                    "type": "file",
+                    "mime_type": "application/pdf",
+                    "base64": b64encode(pdf).decode("ascii"),
+                },
+                {
+                    "id": "book-e02",
+                    "filename": "screenshot.png",
+                    "type": "image",
+                    "mime_type": "image/png",
+                    "base64": b64encode(image).decode("ascii"),
+                },
+            ],
+        },
+    )
+    current = textbook_turns.engine.contexts[-1]
+    saved = (await store.get_last_message(session_id, role="user"))["attachments"]
+    illustration = next(row for row in saved if row.get("embedded"))
+    assert illustration["id"].startswith("book-e") and illustration["url"]
+    assert {row["id"] for row in saved} == {"book", "book-e02", illustration["id"]}
+    assert [row["handle"] for row in current.metadata["reading_sources"]["excluded"]] == ["d1"]
+
+    await _finish_textbook_turn(
+        textbook_turns,
+        {"content": "Return to the screenshot.", "session_id": session_id},
+    )
+    later = textbook_turns.engine.contexts[-1]
+    assert [{image.id for image in context.attachments} for context in (current, later)] == [
+        {"book-e02"},
+        {"book-e02"},
+    ]
+    for context in (current, later):
+        assert context.runtime.workspace_documents.attachment_ids == {"book", illustration["id"]}
+
+
+@pytest.mark.asyncio
+async def test_chat_document_binding_ingests_at_most_two_cold_pdfs(textbook_turns, monkeypatch):
+    from threading import get_ident
+
+    from deeptutor.reading import ReadingStore, attachments, structure
+
+    root = await textbook_turns.store.ensure_session(None)
+    first = await _attach_textbook(root["id"], "first", "First definition in an unselected book.")
+    second = await _attach_textbook(root["id"], "second", "Second definition in a separate book.")
+    third = await _attach_textbook(root["id"], "third", "Third definition in the latest book.")
+    _set_pdf_upload_order(root["id"], "first", "second", "third")
+    calls = []
+    structure_threads: dict[str, set[int]] = {}
+    event_loop_thread = get_ident()
+    ingest_path = attachments._ingest_path
+    structure_units = structure._units
+
+    def observe(path, filename):
+        calls.append(filename)
+        return ingest_path(path, filename)
+
+    def observe_structure(store, material_id):
+        structure_threads.setdefault(material_id, set()).add(get_ident())
+        return structure_units(store, material_id)
+
+    monkeypatch.setattr(attachments, "_ingest_path", observe)
+    monkeypatch.setattr(structure, "_units", observe_structure)
+    await _finish_textbook_turn(
+        textbook_turns, {"content": "Explain the latest book.", "session_id": root["id"]}
+    )
+    context = textbook_turns.engine.contexts[-1]
+    assert context.metadata["reading_sources"] == {
+        "default": "d3",
+        "inactive": [{"handle": "d1", "title": "first.pdf"}],
+        "sources": [
+            {"handle": "d2", "material_id": second, "revision": 1},
+            {"handle": "d3", "material_id": third, "revision": 1},
+        ],
+    }
+    assert calls == ["third.pdf", "second.pdf"]
+    assert structure_threads.keys() == {second, third}
+    assert all(event_loop_thread not in threads for threads in structure_threads.values())
+    assert not ReadingStore().exists(first)
+    await _finish_textbook_turn(
+        textbook_turns, {"content": "Use the books now.", "session_id": root["id"]}
+    )
+    assert textbook_turns.engine.contexts[-1].metadata["reading_sources"]["sources"] == [
+        {"handle": "d1", "material_id": first, "revision": 1},
+        {"handle": "d2", "material_id": second, "revision": 1},
+        {"handle": "d3", "material_id": third, "revision": 1},
+    ]
+    assert calls == ["third.pdf", "second.pdf", "first.pdf"]
+
+
+@pytest.mark.asyncio
+async def test_chat_document_binding_does_not_substitute_an_older_pdf_for_a_scan(textbook_turns):
+    from deeptutor.reading import ReadingStore
+    from deeptutor.services.storage import get_attachment_store
+
+    root = await textbook_turns.store.ensure_session(None)
+    older = await _attach_textbook(root["id"], "older", "The older readable textbook definition.")
+    fitz = pytest.importorskip("fitz")
+    with fitz.open() as document:
+        document.new_page().draw_rect(fitz.Rect(40, 40, 70, 70), fill=(0, 0, 0))
+        await get_attachment_store().put(
+            session_id=root["id"],
+            attachment_id="scan",
+            filename="scan.pdf",
+            data=document.tobytes(),
+        )
+    _set_pdf_upload_order(root["id"], "older", "scan")
+    await _finish_textbook_turn(
+        textbook_turns, {"content": "Teach me the newest file.", "session_id": root["id"]}
+    )
+    assert textbook_turns.engine.contexts[-1].metadata["reading_sources"] == {
+        "default": None,
+        "sources": [],
+        "inactive": [{"handle": "d1", "title": "older.pdf"}],
+    }
+    assert not ReadingStore().exists(older)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stale_book", ["first", "second"])
+async def test_chat_document_regenerate_drops_stale_source_without_substitution(
+    textbook_turns, monkeypatch, stale_book
+):
+    from dataclasses import replace
+
+    from deeptutor.reading import ReadingStore
+
+    root = await textbook_turns.store.ensure_session(None)
+    a = await _attach_textbook(root["id"], "first", "The first textbook definition.")
+    b = await _attach_textbook(root["id"], "second", "The second textbook definition.")
+    _set_pdf_upload_order(root["id"], "first", "second")
+    await _finish_textbook_turn(
+        textbook_turns, {"content": "Compare these books.", "session_id": root["id"]}
+    )
+    await _attach_textbook(root["id"], "third", "This source was added after the question.")
+    manifest = ReadingStore.manifest
+
+    def current_manifest(self, material_id):
+        value = manifest(self, material_id)
+        stale_id = a if stale_book == "first" else b
+        return replace(value, revision=2) if material_id == stale_id else value
+
+    monkeypatch.setattr(ReadingStore, "manifest", current_manifest)
+    _, turn = await textbook_turns.runtimes[0].regenerate_last_turn(root["id"])
+    await _finish(textbook_turns.a, turn, timeout=30)
+    roster = textbook_turns.engine.contexts[-1].metadata["reading_sources"]
+    if stale_book == "first":
+        assert roster == {
+            "default": "d2",
+            "sources": [{"handle": "d2", "material_id": b, "revision": 1}],
+        }
+    else:
+        assert roster == {
+            "default": None,
+            "sources": [{"handle": "d1", "material_id": a, "revision": 1}],
+        }
+
+
+@pytest.mark.asyncio
+async def test_chat_followup_keeps_the_library_textbook_on_its_branch(textbook_turns, tmp_path):
+    from deeptutor.reading import ReadingStore
+
+    root = await textbook_turns.store.ensure_session(None)
+    first_pdf = tmp_path / "sets.pdf"
+    first_pdf.write_bytes(_textbook_pdf("A set is a well-defined collection of objects."))
+    selected = ReadingStore().ingest(first_pdf)
+    await _finish_textbook_turn(
+        textbook_turns,
+        {
+            "content": "Teach me the textbook definition.",
+            "session_id": root["id"],
+            "reading_material_id": selected.material_id,
+            "reading_material_revision": selected.revision,
+            "reading_viewport": {"locator": 1},
+        },
+    )
+    reply = await textbook_turns.store.get_last_message(root["id"])
+    other_pdf = tmp_path / "relations.pdf"
+    other_pdf.write_bytes(_textbook_pdf("A relation is a subset of a Cartesian product."))
+    other = ReadingStore().ingest(other_pdf)
+    await _finish_textbook_turn(
+        textbook_turns,
+        {
+            "content": "What is a relation?",
+            "session_id": root["id"],
+            "reading_material_id": other.material_id,
+        },
+    )
+
+    for parent in ({"parent_message_id": reply["id"]}, {}):
+        await _finish_textbook_turn(
+            textbook_turns,
+            {"content": "Why does it need to be well-defined?", "session_id": root["id"], **parent},
+        )
+        context = textbook_turns.engine.contexts[-1]
+        assert context.metadata["reading_material_id"] == selected.material_id
+        assert context.metadata["reading_material_revision"] == 1
+        assert context.metadata["reading_viewport"] == {}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", [None, "quiet", "interactive"])
+async def test_lesson_start_records_the_attachment_revision(textbook_turns, mode):
+    store = textbook_turns.store
+    session = await store.ensure_session(None)
+    material_id = await _attach_textbook(session["id"], "first", "The first textbook definition.")
+    request = {
+        "content": "Teach me this chapter.",
+        "session_id": session["id"],
+        "lesson_start": True,
+    }
+    if mode:
+        request.update(_payload("start-lesson", lesson_start=True, learning_mode=mode))
+        request["session_id"] = session["id"]
+    await _finish_textbook_turn(textbook_turns, request)
+
+    context = textbook_turns.engine.contexts[-1]
+    assert context.metadata["lesson"]["start"] is True
+    assert context.metadata["lesson"]["learning_mode"] == mode
+    rows = await store.get_messages(session["id"])
+    snapshot = rows[0]["metadata"]["request_snapshot"]
+    assert snapshot["readingMaterialId"] == material_id
+    assert snapshot.get("readingMaterialRevision") == 1
+    assert rows[-1]["metadata"]["lesson"]["stretch"] is True
+
+
+@pytest.mark.asyncio
+async def test_continue_uses_the_named_stretch_source_after_a_new_upload(textbook_turns):
+    store = textbook_turns.store
+    session = await store.ensure_session(None)
+    session_id = session["id"]
+    original = await _attach_textbook(session_id, "first", "The original textbook definition.")
+    await _finish_textbook_turn(
+        textbook_turns,
+        {"content": "Teach me this chapter.", "session_id": session_id, "lesson_start": True},
+    )
+    stretch = await store.get_last_message(session_id)
+    newer = await _attach_textbook(session_id, "second", "The other textbook definition.")
+    await _finish_textbook_turn(
+        textbook_turns,
+        {
+            "content": "Continue the lesson",
+            "session_id": session_id,
+            "parent_message_id": stretch["id"],
+            "lesson_continue": {"stretch_message_id": stretch["id"]},
+        },
+    )
+
+    context = textbook_turns.engine.contexts[-1]
+    assert context.metadata["lesson"]["continue"] is True
+    assert context.metadata["reading_material_id"] == original
+    assert context.metadata["reading_material_id"] != newer
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("mode", "revoked"), [("quiet", False), ("interactive", False), ("interactive", True)]
+)
+async def test_audio_followup_uses_its_saved_reply_source_while_allowed(
+    textbook_turns, monkeypatch, mode, revoked
+):
+    from deeptutor.multi_user import learning_access
+    from deeptutor.reading.attachments import ingest_chat_attachment
+
+    store = textbook_turns.store
+    root = await store.ensure_session(None)
+    await store.compare_and_swap_learning_experience(
+        root["id"],
+        0,
+        {
+            "v": 1,
+            "mode": mode,
+            "experience_id": "experience",
+            "batch": None,
+            "return_unit": None,
+            "units": [],
+        },
+    )
+    textbook = await _attach_textbook(
+        root["id"], "first", "A definition from the original textbook."
+    )
+    await _finish_textbook_turn(
+        textbook_turns,
+        {"content": "Teach me this chapter.", "session_id": root["id"], "lesson_start": True},
+    )
+    source = await store.get_last_message(root["id"])
+    newer = await _attach_textbook(
+        root["id"], "second", "A different definition from the new textbook."
+    )
+    await ingest_chat_attachment(root["id"], "second")
+    await _finish_textbook_turn(
+        textbook_turns,
+        {
+            "content": "Teach from the latest upload.",
+            "session_id": root["id"],
+            "reading_material_id": newer,
+        },
+    )
+    if revoked:
+        monkeypatch.setattr(
+            learning_access,
+            "current_learning_policy",
+            lambda: {"allowed_capabilities": ["chat"], "reading": {"material_ids": [newer]}},
+        )
+
+    child_id = await _finish_textbook_turn(
+        textbook_turns,
+        _payload(
+            "audio-followup",
+            epoch=2,
+            content="Why does the definition work?",
+            learning_mode=mode,
+            selection_tutor_context={
+                "parent_session_id": root["id"],
+                "source_message_id": source["id"],
+                "selected_text": source["content"],
+            },
+        ),
+    )
+
+    context = textbook_turns.engine.contexts[-1]
+    assert child_id != root["id"]
+    assert context.metadata["lesson"]["learning_mode"] == mode
+    assert context.metadata["reading_material_id"] == ("" if revoked else textbook)
+    assert context.metadata["reading_material_revision"] == (None if revoked else 1)
+    assert context.allowed_builtin_tools == []
+
+
+@pytest.mark.asyncio
+async def test_regenerate_restores_the_open_page_for_the_same_material(textbook_turns):
+    store = textbook_turns.store
+    root = await store.ensure_session(None)
+    material = await _attach_textbook(root["id"], "first", "The opening textbook definition.")
+    await _finish_textbook_turn(
+        textbook_turns, {"content": "What does the book cover?", "session_id": root["id"]}
+    )
+    await _finish_textbook_turn(
+        textbook_turns,
+        {
+            "content": "Why is this definition useful?",
+            "session_id": root["id"],
+            "reading_material_id": material,
+            "reading_material_revision": 1,
+            "reading_viewport": {"locator": 1},
+        },
+    )
+
+    _, turn = await textbook_turns.runtimes[0].regenerate_last_turn(root["id"])
+    await _finish(textbook_turns.a, turn)
+    context = textbook_turns.engine.contexts[-1]
+    assert context.metadata["reading_material_id"] == material
+    assert context.metadata["reading_viewport"] == {"locator": 1}
+
+
+@pytest.mark.asyncio
+async def test_regenerate_with_the_wrong_reading_revision_preserves_the_answer(textbook_turns):
+    store = textbook_turns.store
+    root = await store.ensure_session(None)
+    await _attach_textbook(root["id"], "first", "The opening textbook definition.")
+    await _finish_textbook_turn(
+        textbook_turns, {"content": "What does the book cover?", "session_id": root["id"]}
+    )
+    previous = await store.get_last_message(root["id"])
+
+    with pytest.raises(RuntimeError, match="reading material changed"):
+        await textbook_turns.runtimes[0].regenerate_last_turn(
+            root["id"], {"reading_material_revision": 2}
+        )
+
+    assert (await store.get_last_message(root["id"]))["id"] == previous["id"]
+
+
+@pytest.mark.asyncio
+async def test_quick_selection_action_does_not_mount_reading_tools(textbook_turns):
+    from deeptutor.capabilities.reading.capability import ReadingCapability
+
+    store = textbook_turns.store
+    root = await store.ensure_session(None)
+    material = await _attach_textbook(root["id"], "first", "The opening textbook definition.")
+    await _finish_textbook_turn(
+        textbook_turns,
+        {"content": "Teach me this chapter.", "session_id": root["id"], "lesson_start": True},
+    )
+    source = await store.get_last_message(root["id"])
+    await _finish_textbook_turn(
+        textbook_turns,
+        {
+            "content": "Give an analogy.",
+            "reading_material_id": material,
+            "selection_tutor_context": {
+                "parent_session_id": root["id"],
+                "source_message_id": source["id"],
+                "selected_text": source["content"],
+                "action": "analogy",
+            },
+        },
+    )
+
+    assert not ReadingCapability().is_active(textbook_turns.engine.contexts[-1])
+
+
+async def _finish(app, turn, *, timeout=5):
     async def collect():
         return [event async for event in app.subscribe_turn(turn["id"])]
 
-    events = await asyncio.wait_for(collect(), timeout=5)
+    events = await asyncio.wait_for(collect(), timeout=timeout)
     assert any(event["type"] == "done" for event in events)
 
 

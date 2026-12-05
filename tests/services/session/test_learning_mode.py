@@ -1,5 +1,6 @@
 """I4 server-owned Quiet mode and prompt gating; no provider calls."""
 
+from threading import get_ident
 from types import SimpleNamespace
 
 import pytest
@@ -242,23 +243,36 @@ async def test_audio_capabilities_follow_fresh_flags_and_supported_store(
 
     store = SQLiteSessionStore(tmp_path / "mode.db")
     monkeypatch.setattr(sessions, "get_session_store", lambda: store)
+    policy_reads = []
+    loop_thread = get_ident()
+
+    def load_policy():
+        policy_reads.append(get_ident())
+        return policy.copy()
+
+    monkeypatch.setattr(runtime_settings, "lesson_flags", load_policy)
     policy["interactive"] = True
     response = Response()
     caps = await sessions.session_store_capabilities(response)
     assert caps.explanation_narration is True and caps.strict_narration is True
     assert caps.lesson_experience.quiet is True
     assert caps.lesson_experience.interactive is True
+    assert caps.selection_actions
+    assert len(policy_reads) == 1 and policy_reads[0] != loop_thread
     assert response.headers["Cache-Control"] == "no-store"
     policy["quiet"] = False
     caps = await sessions.session_store_capabilities()
     assert caps.lesson_experience.quiet is False
     assert caps.lesson_experience.interactive is True
-    policy["interactive"] = False
-    assert (await sessions.session_store_capabilities()).lesson_experience.interactive is False
+    policy["selection_actions"] = False
+    caps = await sessions.session_store_capabilities()
+    assert caps.lesson_experience.interactive is False
+    assert caps.selection_actions == []
     monkeypatch.setattr(sessions, "get_session_store", lambda: SimpleNamespace())
     caps = await sessions.session_store_capabilities()
     assert caps.explanation_narration is False and caps.strict_narration is False
     assert caps.lesson_experience.interactive is False
+    assert len(policy_reads) == 4 and loop_thread not in policy_reads
 
 
 @pytest.mark.asyncio

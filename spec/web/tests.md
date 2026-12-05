@@ -175,6 +175,12 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/chat-autoscroll-layout.spec.tsx`.
 - `web/tests/chat-branch-navigator.spec.tsx`.
 - `web/tests/chat-composer-empty-kb.spec.tsx`.
+- `web/tests/chat-document-peek-answer-visible.spec.tsx`.
+- `web/tests/chat-document-peek-card.spec.tsx`.
+- `web/tests/chat-document-peek-region.spec.tsx`.
+- `web/tests/chat-document-peek-draw-state.spec.tsx`.
+- `web/tests/chat-document-peeks.spec.ts`.
+- `web/tests/chat-document-session.spec.ts`.
 - `web/tests/chat-failed-submission-recovery.spec.tsx`.
 - `web/tests/chat-history-search.spec.tsx`.
 - `web/tests/chat-idle-recovery.test.ts`.
@@ -340,6 +346,7 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/partner-soul-load-errors.spec.tsx`.
 - `web/tests/partner-workspace-picker.spec.tsx`.
 - `web/tests/partners-channel-onboarding.test.ts`.
+- `web/tests/pdf-page-paint.spec.tsx`.
 - `web/tests/pdf-reading-resize.spec.tsx`.
 - `web/tests/pending-attachments.test.ts`.
 - `web/tests/practice-display-stats.spec.tsx`.
@@ -364,6 +371,7 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/quiz-turn-id.test.ts`.
 - `web/tests/reading-add-invidious.spec.tsx`.
 - `web/tests/reading-age-presentation.spec.tsx`.
+- `web/tests/reading-anchor.test.ts`.
 - `web/tests/reading-annotation-rollback.spec.tsx`.
 - `web/tests/reading-citation-capture.test.ts`.
 - `web/tests/reading-citations.test.ts`.
@@ -381,6 +389,10 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/reading-outline.test.ts`.
 - `web/tests/reading-panel-layout.spec.tsx`.
 - `web/tests/reading-passage-prompts.spec.ts`.
+- `web/tests/reading-peek-frame.test.ts`.
+- `web/tests/reading-draw-receipts.spec.ts`.
+- `web/tests/reading-draw-receipts-panel.spec.tsx`.
+- `web/tests/reading-position-owner.spec.tsx`.
 - `web/tests/reading-position.test.ts`.
 - `web/tests/reading-quiz-persistence.spec.tsx`.
 - `web/tests/reading-quote-locator.test.ts`.
@@ -392,7 +404,9 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/reading-source-navigator.spec.tsx`.
 - `web/tests/reading-text-navigation.spec.tsx`.
 - `web/tests/reading-toolbar-selection.spec.tsx`.
-- `web/tests/reading-turn-state.test.ts`.
+- `web/tests/reading-turn-state.test.ts` (also the asked passage: sent once with a plain chat turn of its own session, checked at send time; not consumed by other turns; plain chat only; subscriber notifications; reset).
+- `web/tests/chat-reading-ask.spec.tsx`: "Ask about this" through `ChatStateAdapter.sendMessage`: the next plain chat turn carries `reading_material_id`, revision and `reading_viewport` once and its bubble quotes it; a Quiz turn, a lesson start and a Research session leave it with no quote; another session's or a draft's turn never carries it.
+- `web/tests/reading-ask-chip.spec.tsx`: the chat composer's quoted-passage chip (real `ChatComposer`): passage and page shown, the half-typed text kept and the box focused on each Ask, page omitted when unknown, remove clears the passage.
 - `web/tests/reading-v2-surface.test.ts`.
 - `web/tests/reading-video-sources.test.ts`.
 - `web/tests/reading-w3c-annotations.test.ts`.
@@ -417,6 +431,7 @@ The BFS test-layout listing contains 397 files:
 - `web/tests/session-load-failure.test.ts`.
 - `web/tests/session-search-api.test.ts`.
 - `web/tests/session-title.test.ts`.
+- `web/tests/session-viewer-panel-control.spec.tsx`.
 - `web/tests/session-viewer-panel.spec.tsx`.
 - `web/tests/settings-agent-setup.spec.tsx`.
 - `web/tests/settings-context-boolean-hydration.test.ts`.
@@ -671,6 +686,34 @@ The BFS test-layout listing contains 397 files:
 - **Vitest:** `tests/selection-learning-layer.spec.tsx` — actions fit the selection (Derive only for a whole formula) and Ask stays; selecting sends nothing and a live reply disables actions with a linked reason; Analogy then Example run in one thread with the latest answer in the window, "Earlier answers in Little Aven: 1" and the side-panel hand-off; a stored thread is continued (its session id is sent) instead of a second one; a failed lookup and a refused turn both show an alert, and Try again repeats the action; Escape order and focus return; a second action while answering is disabled with its reason. `tests/lazy-session-viewer-panel.spec.tsx` covers queueing `prepareSelectionTutorTab` and `revealTab`.
 - **Node:test:** `tests/selection-actions.test.ts` (formula rule, action order, the action in the tutor context but not in the thread key); `tests/learning-content-tokens.test.ts` (every learning-content token pair meets 4.5:1 text / 3:1 non-text in cream, dark, snow and glass, with translucent glass tokens composited over `--popover`/`--card` and over each glass backdrop colour; no prose styling).
 - **Playwright (fixture):** E2E-10 — select a passage (nothing is generated), Analogy in the floating window (the fixture answers with its analogy script only when the server's analogy instruction reached the model), Escape keeps the conversation and reading position, Example on the same passage shows the latest answer with the earlier one counted, one exploration thread with stored labels and `metadata.selection_action`, then "Continue in Little Aven" shows both answers in the side panel and continues the same thread. E2E-10b — at 390×844 the menu and the answer are bottom sheets. The fixture stack sets `DEEPTUTOR_LESSON_SELECTION_ACTIONS=1`, so E2E-3, E2E-4 and E2E-7 reach "Ask Little Aven" through the menu.
+
+### Living document grounding tests
+
+- `reading-anchor.test.ts`: `anchorFrom` reads a tool's anchor, drops malformed or degenerate rects, requires rects (and a locator) for a continuation, the eager reader-action parser passes the anchor through unparsed, and `contiguousBlocks` splits at a column break or a figure.
+- `reading-peek-frame.test.ts`: `peekFrame` for full-width and narrow-column passages, minimum span, edge clamping (left, right, top, bottom), height range, a passage taller than the box, first block only, and the no-rects default.
+- `reading-quote-locator.test.ts`: a quote verified upstream (`prefix: false`) is found whole or not at all.
+- `chat-document-session.spec.ts`: a verified goto or an `open` with an anchor carries `rects`, `continuation` and the evidence id to the reader, an unverified one never does, an event without an anchor still targets page and quote, and a held target keeps its rects for Follow.
+- `chat-document-peeks.spec.ts`: peek de-duplication by anchor id, verified over unverified on one page (and not the reverse), events without anchors keep their count, and peeks without their own offset take their call's offset or keep their place.
+- `chat-document-peek-card.spec.tsx`: the grounding line and its strings, the quote visually hidden only when the passage is located and the page loads, an ambiguous match and a continuation, non-PDF and invalid payloads.
+- `chat-document-peek-answer-visible.spec.tsx`: the text leading into a document peek stays visible as answer text.
+
+### Living document reader fixes
+
+- `pdf-page-paint.spec.tsx`: `PdfPage` draws the flash only after the canvas paints (again after a size change or deactivation), `onRendered` fires per paint with its source (`fallback`, then `canvas` again when a late canvas settles; the mark carries `data-target-id`), a canvas-only failure fires `onRenderError` and draws no mark, a cancelled render is not a failure, and an unsettled render shows the mark after `PAINT_SETTLE_FALLBACK_MS`.
+- `chat-document-peek-region.spec.tsx`: the peek keeps its placeholder and no mark until the canvas paints, and falls back to the quote when only the canvas fails.
+- `chat-document-peek-draw-state.spec.tsx` (real card and region, pdf.js mocked): `data-peek-state` and the caption go drawing ("Loading…", no "Found on this page") → drawn (grounding line, flash span with `data-target-id`, one `drawn` receipt with session, turn, target and surface), → not-drawn on a canvas failure ("This page could not be rendered.", `failed`) and on an unopenable document ("This document could not be opened."), a fallback paint is not-drawn until the canvas settles (`failed` then `drawn`), the anchor id stands in for a missing `target_id`, and text grounding or a session-less event posts nothing.
+- `reading-draw-receipts.spec.ts`: `visibleFraction` across clips and with no area, `drawStateFrom` (pending, the 50% line, failed and fallback, hidden before held before paint), `clipBoxesFor` stopping at a fixed ancestor and `spanGeometry` by target id, and `postDrawReceipt` (one post per state change, keys by session, turn or scope, target and surface, nothing without a session or target, failures and throwing transports swallowed, the route through the app's fetch).
+- `reading-draw-receipts-panel.spec.tsx`: `usePanelDrawReceipts` posts nothing before the paint, `visible` then `drawn` after a `scrollend` moves the mark away, ignores another target's report, `hidden` then `visible` when shown, `held`, `failed`, a new request for the same passage reports again, and nothing without a session.
+- `pdf-reading-resize.spec.tsx` (re-reveal): wide view and back keep the jump's passage in the viewport; a user scroll since the jump keeps the anchored position instead.
+- `pdf-reading-resize.spec.tsx` (draw receipts): a jump with `targetId` tags its flash spans with `data-target-id` and `onDraw` reports the target page's `canvas` paint. `chat-document-stage.spec.tsx`: the session target's `evidenceId` reaches the reader as `JumpRequest.targetId`, and `onDraw` is forwarded to the PDF view.
+- `reading-position-owner.spec.tsx`: non-guided saves every visible change; guided saves only user moves (PDF input, text Previous/Next), never an agent jump, keeps a pending user save across an agent jump, and ignores a newly opened document's first report.
+- `chat-document-session.spec.ts` (manual control): a goto to another document is held with its source while not following and applied by Follow; following, first goto and no-tab cases switch as before.
+- `chat-document-session.spec.ts` (the user put the document away, slice B1): a user minimise or close sets `follow` false and `userHidden`, and a close keeps both across its reset. Under a minimised panel, agent gotos and `present` focused/workspace are held, while minimise and close still apply. After a close, a goto at any presentation is a card only, including after an intervening peek goto, and no tab comes back. No agent action bumps `reveal` or clears `userHidden` while hidden (the reopen effect's guard). The reopen and the wide/narrow button clear `userHidden` and keep the held target and its count (S2d). `open` and `resume_follow` hand the view back and zero the count. `heldCount` counts holds since `pending` was last empty. A carried session keeps the user's control.
+- `session-viewer-panel-control.spec.tsx`: the panel's dispatch sites. After the Minimize button, agent gotos and `present` never call `onAutoOpen`, and reopening shows the user's page with the held target. Closing from the header (only `open` flips) minimises. An agent minimise is not the user's, so the agent may reopen it. After the document tab is closed, an agent goto stays a card.
+- `chat-document-stage.spec.tsx` (the held-target chip): with nothing held the pill reads Follow. Held targets make it "Found on p. N · Show (n)" with the latest page and the count, and its hint is a shared `Tooltip`, not a native title. It shows printed labels when present, falls back to the PDF page for a target in another source (whose labels are not loaded), and names the unit when the document is unpaged. Show goes to the latest target, and the header's Back returns to the page the user was on.
+- Browser harness `e2e/living-document-receipts.audit.ts` (slice B1, `LD_HARNESS_ASSERT=1`). The user-control cases are asserted: S2 (goto and `present` focused under a user minimise), S2c (tab closed, then a focused goto: the panel stays closed with no tab back, and the card shows the passage), S2d (minimised on page 2, the agent points at page 3, reopened: page 2 is still shown and the chip offers p. 3 with count 1), and the chip case on S1 (two held targets: p. 3 ×1, then p. 2 ×2; Show moves to the latest and the header's Back returns to page 1). "Follow off" is read from `data-follow-pill` (the pill or the chip), not the text "Follow". Cases 2 and 12b press the plain Follow pill after each reopen, because the minimise takes the view and the next turn's target would otherwise be held.
+- Browser harness case 11, "Ask about this in chat" (slice B2, criterion 10; asserted under `LD_HARNESS_ASSERT=1` as `aggregate.ask_about_this.a`–`e`; not tracked, so it adds no receipt pairs). The sentence is selected programmatically on the panel's text layer (`selectSentence`; focus is first moved off the composer, as a press on the page would, and a toolbar closed by a scroll is selected again, at most 3 tries, counted). (a) With a half-typed draft, Ask shows the chip (`[data-reading-ask-chip]`, "p. 2" and the sentence), keeps the draft, focuses the composer, the sent bubble quotes the passage, and the `[[e2e:ask-echo]]` answer starts with the sentence's first words. (b) That turn's `start_turn` WebSocket frame (listened for before the first navigation) carries `reading_material_id` equal to the panel's material, `reading_viewport.locator` 2 and the selection. (c) The chip clears after the send, and the next turn's frame carries no material or viewport and its bubble no quote. The echo is not judged there: the server replays earlier prepared inputs, seeded selection included, as history (`model_history.replay_group`), and `selection_echo` scans every message, so it is recorded only. (d) After a second Ask, minimising the panel leaves the chip visible, on screen and above the composer's text. (e) With that passage waiting, the sidebar's `/chat` link starts chat B in-app (no reload, checked with a window marker): no chip, the echo says it saw no selection, and B's frame carries no reading fields.
+- `reading-selection-sheet.spec.tsx` (transformed panel): the toolbar and sheet are portalled out of a transformed ancestor, `popoverPosition` keeps the toolbar inside the window, and Escape does not reach a bubble listener on `document`.
 
 ## Depends on / used by
 

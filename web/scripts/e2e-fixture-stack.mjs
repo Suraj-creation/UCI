@@ -5,11 +5,14 @@
  * (DEEPTUTOR_TURN_E2E_FIXTURE=1), the Next dev server, then Playwright's
  * `lesson-journeys` project. Everything is torn down and the home deleted.
  *
- * Usage (from web/): node scripts/e2e-fixture-stack.mjs [--explainer | --figures] [extra playwright args]
+ * Usage (from web/): node scripts/e2e-fixture-stack.mjs [--explainer | --figures | --living-document] [extra playwright args]
  * --explainer opts into the separate scripted Quiet journey and test-only
  * completion/TTS server. It does not change the default legacy lesson project.
  * --figures turns the lesson figures flag on, seeds stored figure lessons
  * (tests/e2e/fixtures/figure-seed.py) and runs the `figure-journeys` project.
+ * --living-document writes the reader fixture PDFs into the throwaway home
+ * (tests/e2e/fixtures/living-document-pdfs.py), keeps the living_document flag on
+ * and runs the `living-document` project (the receipts harness, installed Chrome).
  * Env: DEEPTUTOR_PYTHON (default ../.venv python), E2E_BACKEND_PORT (8011), E2E_WEB_PORT (3011),
  *      E2E_VERBOSE=1 (echo server output live)
  * Server output always goes to test-results/fixture-logs/; its tail is printed when a run fails.
@@ -28,7 +31,10 @@ const repoDir = path.resolve(webDir, "..");
 const isWin = process.platform === "win32";
 const explainer = process.argv.slice(2).includes("--explainer");
 const figures = process.argv.slice(2).includes("--figures");
-const playwrightArgs = process.argv.slice(2).filter((arg) => arg !== "--explainer" && arg !== "--figures");
+const livingDocument = process.argv.slice(2).includes("--living-document");
+const playwrightArgs = process.argv.slice(2).filter(
+  (arg) => arg !== "--explainer" && arg !== "--figures" && arg !== "--living-document",
+);
 const fixtureNonce = explainer ? randomBytes(24).toString("hex") : "";
 const python =
   process.env.DEEPTUTOR_PYTHON ||
@@ -91,6 +97,8 @@ const fixtureEnv = {
   DEEPTUTOR_LESSON_GENERATION: process.env.DEEPTUTOR_LESSON_GENERATION ?? "1",
   DEEPTUTOR_LESSON_SELECTION_ACTIONS: process.env.DEEPTUTOR_LESSON_SELECTION_ACTIONS ?? "1",
   ...(figures ? { DEEPTUTOR_LESSON_FIGURES: "1" } : {}),
+  // On by default (runtime_settings); pinned so a developer's env cannot turn it off here.
+  ...(livingDocument ? { DEEPTUTOR_LESSON_LIVING_DOCUMENT: "1" } : {}),
   ...(explainer ? {
     DEEPTUTOR_EXPLAINER_E2E: "1", E2E_EXPLAINER_NONCE: fixtureNonce, E2E_BACKEND_PORT: backendPort,
     DEEPTUTOR_WORKSPACE_ROOT: path.join(home, "workspace"),
@@ -145,6 +153,39 @@ async function requireUnusedPort(port) {
   });
 }
 
+// The first turn lazy-loads the server's executor. Warm it before the Next
+// compiler and Chrome compete for memory on small Windows machines.
+async function warmScriptedTurn() {
+  const socket = new WebSocket(`ws://127.0.0.1:${backendPort}/ws`);
+  try {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Fixture turn warm-up timed out")), 120_000);
+      const finish = (error) => {
+        clearTimeout(timeout);
+        if (error) reject(error);
+        else resolve();
+      };
+      socket.addEventListener("open", () => socket.send(JSON.stringify({
+        protocol_version: "2.0",
+        type: "start_turn",
+        client_submission_id: randomBytes(12).toString("hex"),
+        content: "[[e2e:direct]] What is 2 + 2?",
+      })));
+      socket.addEventListener("message", ({ data }) => {
+        const event = JSON.parse(data);
+        if (event.type === "done") finish();
+        if (event.type === "protocol_error" || event.type === "error") {
+          finish(new Error(`Fixture warm-up failed: ${event.error_code || event.content || event.message}`));
+        }
+      });
+      socket.addEventListener("error", () => finish(new Error("Fixture warm-up socket failed")));
+      socket.addEventListener("close", () => finish(new Error("Fixture warm-up socket closed")));
+    });
+  } finally {
+    socket.close();
+  }
+}
+
 function printLogTails() {
   for (const { name, logPath } of children) {
     try {
@@ -188,6 +229,14 @@ try {
     ? [path.join(webDir, "tests", "e2e", "fixtures", "explainer-server.py")]
     : ["-m", "deeptutor_cli.main", "serve", "--host", "127.0.0.1", "--port", backendPort], fixtureEnv, repoDir);
   await waitFor(`${apiBase}/health/live`, "backend", 120_000);
+  let livingDocumentPdfs = "";
+  if (livingDocument) {
+    await warmScriptedTurn();
+    const made = spawnSync(python, [path.join(webDir, "tests", "e2e", "fixtures", "living-document-pdfs.py"),
+      path.join(home, "fixtures")], { cwd: repoDir, env: fixtureEnv, encoding: "utf8" });
+    if (made.status !== 0) throw new Error(`living-document PDFs failed: ${made.stderr}`);
+    livingDocumentPdfs = made.stdout.trim().split(/\r?\n/).pop();
+  }
   let figureSessions = "";
   if (figures) {
     const seeded = spawnSync(python, [path.join(webDir, "tests", "e2e", "fixtures", "figure-seed.py")],
@@ -204,6 +253,11 @@ try {
     webDir,
   );
   await waitFor(`${webBase}/chat`, "web", 240_000);
+  if (livingDocument) {
+    // A new chat navigates to this route while its first turn is streaming.
+    // Compile the dynamic route before measuring that first navigation.
+    await waitFor(`${webBase}/chat/fixture-route-warmup`, "session route", 240_000);
+  }
   memory("with servers up");
   // Async, not spawnSync: a blocked event loop would stop draining the
   // servers' output above.
@@ -213,14 +267,18 @@ try {
       // One worker: every journey shares one fixture backend and one dev server,
       // and parallel workers made the suite timing-dependent.
       [path.join(webDir, "node_modules", "@playwright", "test", "cli.js"), "test",
-        `--project=${explainer ? "explainer-journeys" : figures ? "figure-journeys" : "lesson-journeys"}`, "--workers=1", ...playwrightArgs],
+        `--project=${explainer ? "explainer-journeys" : figures ? "figure-journeys" : livingDocument ? "living-document" : "lesson-journeys"}`,
+        // Playwright empties its output directory before launching a worker.
+        // Keep the live fixture logs and the receipts report outside that sweep.
+        ...(livingDocument ? ["--output=test-results/living-document-browser"] : []),
+        "--workers=1", ...playwrightArgs],
       {
         cwd: webDir,
         stdio: "inherit",
         shell: false,
         env: { ...process.env, WEB_BASE_URL: webBase, E2E_API_BASE: apiBase, DEEPTUTOR_TURN_E2E_FIXTURE: "1",
           DEEPTUTOR_EXPLAINER_E2E: explainer ? "1" : "0", E2E_EXPLAINER_NONCE: fixtureNonce,
-          E2E_FIGURE_SESSIONS: figureSessions },
+          E2E_FIGURE_SESSIONS: figureSessions, E2E_LD_PDF_DIR: livingDocumentPdfs },
       },
     );
     run.on("exit", (code) => resolve(code ?? 1));

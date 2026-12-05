@@ -193,14 +193,30 @@ class SearchHit:
     snippet: str
     offset: int
     match: str
+    # What the matched line is: "statement" | "definition" | "heading" |
+    # "example" | "contents" | "body", or "" when it was not classified (a text
+    # material, the terms fallback, a search over bare units).
+    kind: str = ""
+    # Title of the outline entry containing the match; "" when unknown.
+    section: str = ""
+    # For a statement under a run-in head, the head's bold words ("Bayes’
+    # Theorem", "Definition 1"); "" otherwise.
+    title: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        row: dict[str, Any] = {
             "locator": self.locator,
             "snippet": self.snippet,
             "offset": self.offset,
             "match": self.match,
         }
+        if self.kind:
+            row["kind"] = self.kind
+        if self.section:
+            row["section"] = self.section
+        if self.title:
+            row["title"] = self.title
+        return row
 
 
 @dataclass(frozen=True, slots=True)

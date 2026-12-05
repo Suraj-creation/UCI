@@ -145,17 +145,19 @@ def run_in_isolated_process_sync(
             return _read_envelope(result_path, callable_path, stderr)
 
 
-async def _stop_async_process(process: asyncio.subprocess.Process) -> None:
-    if process.returncode is not None:
-        return
-    with contextlib.suppress(ProcessLookupError):
-        process.terminate()
-    try:
-        await asyncio.wait_for(process.wait(), timeout=1.0)
-    except asyncio.TimeoutError:
+async def _stop_async_process(
+    process: subprocess.Popen[bytes],
+    communication: asyncio.Task[tuple[bytes | None, bytes | None]],
+) -> None:
+    if process.poll() is None:
         with contextlib.suppress(ProcessLookupError):
-            process.kill()
-        await process.wait()
+            process.terminate()
+        try:
+            await asyncio.wait_for(asyncio.shield(communication), timeout=1.0)
+        except asyncio.TimeoutError:
+            with contextlib.suppress(ProcessLookupError):
+                process.kill()
+    await asyncio.shield(communication)
 
 
 async def run_in_isolated_process(
@@ -182,23 +184,26 @@ async def run_in_isolated_process(
             request_path = Path(temp_dir) / "request.pickle"
             result_path = Path(temp_dir) / "result.pickle"
             _write_request(request_path, callable_path, tuple(args), dict(kwargs or {}))
-            process = await asyncio.create_subprocess_exec(
-                *_command(request_path, result_path),
-                stdin=asyncio.subprocess.DEVNULL,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+            # Windows selector loops cannot create asyncio subprocess transports.
+            process = subprocess.Popen(  # noqa: S603 - fixed argv and shell=False
+                _command(request_path, result_path),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                shell=False,
             )
+            communication = asyncio.create_task(asyncio.to_thread(process.communicate))
             try:
-                _stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
+                _, stderr = await asyncio.wait_for(asyncio.shield(communication), timeout=timeout)
             except asyncio.TimeoutError as exc:
-                await _stop_async_process(process)
+                await asyncio.shield(_stop_async_process(process, communication))
                 raise IsolatedWorkerTimeout(
                     f"Isolated call {callable_path!r} exceeded {timeout:g} seconds"
                 ) from exc
             except asyncio.CancelledError:
-                await asyncio.shield(_stop_async_process(process))
+                await asyncio.shield(_stop_async_process(process, communication))
                 raise
-            return _read_envelope(result_path, callable_path, stderr)
+            return _read_envelope(result_path, callable_path, stderr or b"")
     finally:
         if acquired:
             _WORKER_SLOTS.release()

@@ -166,7 +166,8 @@ it.each([{ mode: "quiet", recover: false }, { mode: "interactive", recover: fals
     useLayoutEffect(() => { foundation = value; show = setDisplayIntent; openSelection = () => setFloating(true); }, [value]);
     return <QuizFollowupProvider><ExplanationProvider coordinator={coordinator}><LittleAvenExplanationBridge quiet={value} />
       {mode === "interactive" ? <InteractiveLessonControls coordinator={coordinator} foundation={value} available
-        viewerPanelRef={panelRef} requestTemplate={{ type: "start_turn", capability: "chat", tools: [], attachments: [], language: "de" }} /> : null}
+        viewerPanelRef={panelRef} readDocumentContext={() => undefined}
+        requestTemplate={{ type: "start_turn", capability: "chat", tools: [], attachments: [], language: "de" }} /> : null}
       {displayIntent ? <LessonUnits rawContent={content} content={content} streaming={false}
         lessonUnits={lessonUnitsMetadata(content)} onDisplayed={units => { void value.onDisplayed({ messageId: 2,
           questionMessageId: 1, questionIntent: displayIntent, rawContent: content, units, turnId: "lesson", completed: true, language: "de" }); }} /> : null}

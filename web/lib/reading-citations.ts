@@ -1,4 +1,4 @@
-import { toolResultMetadata } from "@/lib/tool-event";
+import { toolResultMetadata, type MetadataRecord } from "@/lib/tool-event";
 /**
  * Locator citations in assistant prose: `[p.12]`, `[p.12,17]`, `[p.12-14]`.
  *
@@ -53,6 +53,89 @@ export interface ReadingCitationTarget {
 interface ReadingEvidenceEvent {
   type?: string;
   metadata?: unknown;
+  turn_id?: string;
+}
+
+export interface VerifiedPassage {
+  materialId: string;
+  revision: number;
+  locator: number;
+  targetId: string;
+  sourceHandle?: string;
+}
+
+const EVIDENCE_HREF = "#dt-evidence-";
+const SOURCE_HANDLE = /^d[1-9]\d*$/;
+
+/** A passage address must agree with the source, revision and page beside it. */
+export function verifiedPassageFrom(value: unknown): VerifiedPassage | null {
+  const raw = value as MetadataRecord | undefined;
+  if (raw?.verified !== true || typeof raw.target_id !== "string" ||
+      (raw.anchor as MetadataRecord | undefined)?.id !== raw.target_id) return null;
+  const id = /^((?:[0-9a-f]{8,64}|rm_[0-9a-f]{12}))@([1-9]\d*)#([1-9]\d*):(\d+)-(\d+)$/.exec(raw.target_id);
+  if (!id || raw.material_id !== id[1] || raw.material_revision !== Number(id[2]) ||
+      raw.locator !== Number(id[3]) || Number(id[4]) >= Number(id[5]) ||
+      !id.slice(2).every(part => Number.isSafeInteger(Number(part)))) return null;
+  return {
+    materialId: id[1], revision: Number(id[2]), locator: Number(id[3]), targetId: raw.target_id,
+    sourceHandle: typeof raw.source_handle === "string" && SOURCE_HANDLE.test(raw.source_handle)
+      ? raw.source_handle : undefined,
+  };
+}
+
+export function comparisonMetadata(event: ReadingEvidenceEvent): MetadataRecord | null {
+  if (event.type !== "tool_result") return null;
+  const outer = event.metadata as MetadataRecord | undefined;
+  const raw = toolResultMetadata(outer);
+  return (outer?.tool ?? outer?.tool_name) === "reader_compare" &&
+    raw?.reader_action === "compare" && raw.verified === true &&
+    Array.isArray(raw.sides) && raw.sides.length === 2 ? raw : null;
+}
+
+function evidenceHref(targetId: string) {
+  return `${EVIDENCE_HREF}${encodeURIComponent(targetId)}`;
+}
+
+/** Match against the message's own trace. Ambiguous aliases never open a passage. */
+export function verifiedCitationEvidence(
+  events: ReadingEvidenceEvent[] | undefined,
+  turnId?: string,
+  material?: string,
+  revision?: number,
+) {
+  const qualified = new Map<string, string | null>();
+  const pages = new Map<number, string | null>();
+  const targets = new Map<string, VerifiedPassage>();
+  const sources = new Set<string>();
+  let multiSource = false;
+  const add = <K>(map: Map<K, string | null>, key: K, href: string) => {
+    map.set(key, !map.has(key) || map.get(key) === href ? href : null);
+  };
+  const register = (value: unknown) => {
+    const passage = verifiedPassageFrom(value);
+    if (!passage) return;
+    const { sourceHandle, materialId, locator, targetId } = passage;
+    const href = evidenceHref(targetId);
+    sources.add(materialId);
+    targets.set(href, passage);
+    if (sourceHandle) add(qualified, `${sourceHandle} p.${locator}`, href);
+    if ((!material || materialId === material) && (!revision || passage.revision === revision)) add(pages, locator, href);
+  };
+  for (const event of events ?? []) {
+    if (event.type !== "tool_result" || (turnId && event.turn_id !== turnId)) continue;
+    const outer = event.metadata as MetadataRecord | undefined;
+    const raw = toolResultMetadata(outer);
+    if (!raw) continue;
+    const tool = outer?.tool ?? outer?.tool_name;
+    if (READING_EVIDENCE_TOOLS.has(String(tool)) || tool === "reader_annotate" || tool === "reader_compare") {
+      if (Number(raw.source_count) > 1) multiSource = true;
+      if (raw.source_handle && typeof raw.material_id === "string") sources.add(raw.material_id);
+    }
+    const comparison = comparisonMetadata(event);
+    if (comparison) (comparison.sides as unknown[]).forEach(register);
+    else if (tool === "reader_goto" || tool === "reader_annotate") register(raw);
+  }
+  return { qualified, pages, targets, multiSource: multiSource || sources.size > 1 };
 }
 
 /** Largest locator span a single `[p.a-b]` may expand to. */
@@ -62,6 +145,7 @@ const MAX_RANGE_SPAN = 40;
 // `(`, which would mean it is already a Markdown link's label. Optionally wrapped
 // in balanced backticks (e.g. `[p.12]`) from prompt formatting artifacts.
 const CITATION = /(`?\[p\.\s*(\d[\d\s,–—-]*)\]`?)/gi;
+const QUALIFIED_CITATION = /(`?)\[(d[1-9]\d*)[ \t]+p\.[ \t]*([1-9]\d*)\]\1(?!\()/gi;
 
 /**
  * Character ranges occupied by fenced blocks or inline code.
@@ -88,7 +172,7 @@ export function codeRanges(text: string): Array<[number, number]> {
       // Standalone locator citations wrapped in backticks (e.g. `[p.12]`)
       // are formatting artifacts from prompts rather than code snippets.
       // Do not treat them as protected code so they can be linkified.
-      if (/^`[ \t]*\[p\.\s*\d[\d\s,–—-]*(?:\])[ \t]*`$/i.test(match[0])) {
+      if (/^`[ \t]*\[(?:d[1-9]\d*[ \t]+)?p\.\s*\d[\d\s,–—-]*\][ \t]*`$/i.test(match[0])) {
         continue;
       }
       ranges.push([match.index, match.index + match[0].length]);
@@ -240,11 +324,12 @@ export function linkifyLocatorCitations(
     materialId?: string;
     materialRevision?: number;
     allowedLocators?: Iterable<number>;
+    exactHrefs?: ReadonlyMap<number, string | null>;
   } = {},
 ): string {
   const citations = findLocatorCitations(text);
   if (!citations.length) return text;
-  const { maxLocator, materialId, materialRevision } = options;
+  const { maxLocator, materialId, materialRevision, exactHrefs } = options;
   const allowed = options.allowedLocators
     ? new Set(options.allowedLocators)
     : null;
@@ -253,7 +338,9 @@ export function linkifyLocatorCitations(
   let out = "";
   let cursor = 0;
   for (const citation of citations) {
-    if (allowed && citation.locators.some((locator) => !allowed.has(locator))) {
+    if (citation.locators.some(locator =>
+      (allowed && !allowed.has(locator)) || exactHrefs?.get(locator) === null,
+    )) {
       out += text.slice(cursor, citation.end);
       cursor = citation.end;
       continue;
@@ -269,6 +356,8 @@ export function linkifyLocatorCitations(
     }
 
     const buildLocatorHref = (locator: number) => {
+      const exact = exactHrefs?.get(locator);
+      if (exact) return exact;
       const revisionAddress =
         Number.isSafeInteger(materialRevision) && Number(materialRevision) >= 1
           ? `-revision-${materialRevision}`
@@ -334,6 +423,20 @@ export function linkifyLocatorCitations(
     cursor = citation.end;
   }
   return out + text.slice(cursor);
+}
+
+/** Preserve the handle in the visible label and the exact passage in its link. */
+export function linkifyQualifiedCitations(text: string, evidence: ReadonlyMap<string, string | null>): string {
+  if (!evidence.size || !text.includes("[")) return text;
+  const skip = codeRanges(text);
+  return text.replace(QUALIFIED_CITATION, (raw, ticks, handle, locator, start: number) => {
+    if (skip.some(([lo, hi]) => start >= lo && start < hi) || text[start - 1] === "!") return raw;
+    // When a closing backtick is present, always match it with its opening one.
+    if (!ticks && (text[start - 1] === "`" || text[start + raw.length] === "`")) return raw;
+    const label = `${String(handle).toLowerCase()} p.${locator}`;
+    const href = evidence.get(label);
+    return href ? `[${label}](${href})` : raw;
+  });
 }
 
 /** Locator encoded in an anchor href, or null when it is a different link. */

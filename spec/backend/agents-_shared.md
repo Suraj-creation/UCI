@@ -97,6 +97,8 @@ Observed direct importing consumers in the analyzed platform/domain scope: [deep
 
 ## Invariants
 
+`bind_workspace_tool_runtime` supplies the PDF source scope from the turn runtime to built-in workspace tools. The scope comes from server binding and cannot be overridden by model arguments.
+
 - Tool composition and result metadata rules are detailed below; they are shared policy, not merely UI defaults.
 
 ## Side Effects

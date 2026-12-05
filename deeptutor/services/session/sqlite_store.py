@@ -48,7 +48,7 @@ from .learning_experience import (
 )
 from .provider_response_state import redact_private_message_metadata
 from .search import bounded_search_excerpt, normalize_search_query
-from .workspace_preferences import upgrade_workspace_preferences
+from .workspace_preferences import merge_session_preferences, upgrade_workspace_preferences
 
 
 def _json_dumps(value: Any) -> str:
@@ -2853,9 +2853,8 @@ class SQLiteSessionStore:
         ).fetchone()
         # Preview queries stay bounded even for a very long agentic turn. The
         # critical query reserves older terminal/result/card state; the
-        # semantic query fills the remaining tail with tool activity. Both card
-        # channels are named: the generic ask_user one and the mastery course's
-        # own question card, which a settled message cannot render without.
+        # semantic query fills the remaining tail with tool activity. Cards
+        # and verified reading evidence must survive that tail selection.
         columns = "turn_id, seq, type, source, stage, content, metadata_json, timestamp"
         cards = """
             json_extract(metadata_json, '$.ask_user') IS NOT NULL
@@ -2864,8 +2863,14 @@ class SQLiteSessionStore:
             OR json_extract(metadata_json, '$.mastery_question') IS NOT NULL
             OR json_extract(metadata_json, '$.tool_metadata.mastery_question') IS NOT NULL
         """
+        evidence = """
+            type = 'tool_result'
+            AND json_extract(metadata_json, '$.tool_metadata.verified') = 1
+            AND json_extract(metadata_json, '$.tool_metadata.reader_action')
+                IN ('goto', 'annotate', 'compare')
+        """
         conditions = (
-            f"type IN ('done', 'error', 'cancelled', 'result') OR {cards}",
+            f"type IN ('done', 'error', 'cancelled', 'result') OR {cards} OR ({evidence})",
             f"type IN ('done', 'error', 'cancelled', 'result', 'tool_call', 'tool_result') OR {cards}",
         )
         rows_by_seq: dict[int, sqlite3.Row] = {}
@@ -3521,7 +3526,7 @@ class SQLiteSessionStore:
                             values.append(value)
                     dependencies[key] = values
                 patch["workspace_dependencies"] = dependencies
-        merged = upgrade_workspace_preferences({**existing, **patch})
+        merged = merge_session_preferences(existing, patch)
         cur = conn.execute(
             """
             UPDATE sessions
