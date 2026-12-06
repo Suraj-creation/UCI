@@ -1,4 +1,4 @@
-"""Exploration summary for Continue (spec/egm/design_draft.md TP4.5, AT6, AT23)."""
+"""Exploration summary for Continue."""
 
 from __future__ import annotations
 

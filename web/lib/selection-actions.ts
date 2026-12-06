@@ -1,5 +1,5 @@
 /**
- * Learning actions offered on a selection (spec/egm/concepts_brief.md, Slice 2).
+ * Learning actions offered on a selection.
  *
  * The server owns what each action asks of the model
  * (deeptutor/services/session/selection_actions.py); the browser only picks

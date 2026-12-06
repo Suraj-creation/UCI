@@ -1,6 +1,6 @@
 """Instructional units over stored assistant Markdown (contract ``lu1``).
 
-spec/egm/design_draft.md TP2.1-TP2.5. A pure function of the text: blocks are
+A pure function of the text: blocks are
 split line by line, then grouped (R0 next line, R1 headings, R2 formulas, R3
 list runs, R4 standalone code/table/quote, R6 sections). Spans are half-open
 Unicode code-point offsets into the content exactly as stored, trimmed to the

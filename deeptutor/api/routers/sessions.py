@@ -787,7 +787,7 @@ class ExplorationThread(BaseModel):
 
 @router.get("/{session_id}/explorations", response_model=list[ExplorationThread])
 async def list_session_explorations(session_id: str):
-    """Selection Tutor threads anchored to this session (spec/egm/design_draft.md TP3.2)."""
+    """Selection Tutor threads anchored to this session."""
     from deeptutor.services.config.runtime_settings import lesson_flags
     from deeptutor.services.session.explorations import list_explorations
 

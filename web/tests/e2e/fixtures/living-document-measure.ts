@@ -4,8 +4,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 /**
- * Independent DOM measurement for the living-document receipts harness
- * (spec/egm/living_document_visible_control_milestone.md, "Definitions").
+ * Independent DOM measurement for the living-document receipts harness.
  *
  * Nothing here imports client code: drawn and visible are computed from the
  * page's own geometry and pixels, so a later client module that computes the

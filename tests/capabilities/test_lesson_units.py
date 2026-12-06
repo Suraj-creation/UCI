@@ -1,4 +1,4 @@
-"""Lesson unit splitter (spec/egm/design_draft.md TP2, AT1/AT2/AT15).
+"""Lesson unit splitter.
 
 The fixture file is shared with ``web/tests/lesson-units.test.ts``; both
 implementations must reproduce every expected value exactly.

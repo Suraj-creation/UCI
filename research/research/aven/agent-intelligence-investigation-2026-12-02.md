@@ -4,7 +4,7 @@
 
 Decision audience: AVEN product and engineering owners. This is a research report. Proposed interfaces, milestones and evaluation criteria below are candidates for a decision.
 
-On 3 December, the first workflow reached the [source-checked design and implementation plan](research-connection-design-and-plan-2026-12-03.md). Use the [updated Claude Code handoff](agent-intelligence-claude-handoff-2026-12-03.md) for the current assignment.
+On 3 December, the first workflow reached the [source-checked design and implementation plan](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/research/research/aven/research-connection-design-and-plan-2026-12-03.md). Use the [updated Claude Code handoff](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/research/research/aven/agent-intelligence-claude-handoff-2026-12-03.md) for the current assignment.
 
 **Read by question:** [What exists](#inventory) · [How work runs](#flows) · [Can I use my subscribed CLI?](#external) · [What is missing](#gaps) · [Future architecture](#architecture) · [Learning experience](#specialists) · [Roadmap and tests](#roadmap) · [Owner decisions](#risks) · [Recommendation](#recommendation)
 

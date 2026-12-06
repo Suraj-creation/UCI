@@ -1,4 +1,4 @@
-"""Selection Tutor exploration anchors and states (spec/egm/design_draft.md TP3, PR1)."""
+"""Selection Tutor exploration anchors and states."""
 
 from __future__ import annotations
 

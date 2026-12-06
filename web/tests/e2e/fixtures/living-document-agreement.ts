@@ -4,8 +4,7 @@ import type { Surface, SurfaceResult } from "./living-document-measure";
 
 /**
  * Agreement between the draw receipts the server stores and the harness's own
- * DOM measurement (spec/egm/living_document_visible_control_milestone.md,
- * "Definitions" and criteria 1-2).
+ * DOM measurement.
  *
  * Nothing here imports client code. The harness derives each state from the
  * page's geometry, pixels and structure (living-document-measure.ts), keeps

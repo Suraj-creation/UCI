@@ -3,7 +3,7 @@
 The model only proposes ``unit_id``, ``title``, ``plan`` and, optionally, ``template``
 (``process_flow_v1`` when absent, or ``sequence_lanes_v1``); this module attaches the
 contract and unit hash, and ``validate_lesson_figures`` decides.
-"No figure" is a normal answer. Plan: spec/egm/teaching_board_rung0_2/figure_writer_plan.md.
+"No figure" is a normal answer.
 
 One retry (owner decision O2d, 2026-11-07), only for a stepped proposal that was
 rejected or lost its steps: the model gets its own proposal back with the reason

@@ -241,7 +241,7 @@ export default defineConfig({
       },
     },
     {
-      // Deterministic model fixture (spec/egm/design_draft_slice1.md TP14). Start the
+      // Deterministic model fixture. Start the
       // stack with `node scripts/e2e-fixture-stack.mjs`, which runs this project.
       name: "lesson-journeys",
       testMatch: "**/e2e/lesson-journeys.audit.ts",

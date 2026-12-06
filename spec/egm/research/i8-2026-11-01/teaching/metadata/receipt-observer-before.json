@@ -1,9 +1,0 @@
-{
-  "enabled": true,
-  "mode": "faithful-completion-receipt-observer",
-  "max_turns": 9,
-  "max_receipts_per_turn": 2,
-  "turns": [],
-  "attempted_completions": 0,
-  "recorded_receipts": 0
-}

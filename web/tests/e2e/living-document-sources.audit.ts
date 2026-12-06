@@ -47,8 +47,7 @@ import {
 } from "./fixtures/living-document-sources";
 
 /**
- * Living document, milestone 3 slice S0: the measuring sticks for sources
- * (spec/egm/living_document_sources_milestone.md, criteria 13a-e).
+ * End-to-end checks for sourced reading answers.
  *
  * Two fixture PDFs in one chat (the memory textbook as d1, the probability notes as
  * d2, attached in turns 1 and 2), the scripted gotos that name `document`

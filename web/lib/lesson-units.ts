@@ -1,6 +1,6 @@
 /**
  * Instructional units (contract `lu1`), a line-for-line port of
- * `deeptutor/capabilities/lesson/units.py` (spec/egm/design_draft.md TP2).
+ * `deeptutor/capabilities/lesson/units.py`.
  *
  * The server's `metadata.lesson_units` is authoritative for settled messages;
  * this port gives provisional units while streaming and units for messages

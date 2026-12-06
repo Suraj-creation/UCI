@@ -1,4 +1,4 @@
-"""E1 lesson-routing evaluation runner (spec/egm/design_draft.md TP7, PR0).
+"""E1 lesson-routing evaluation runner.
 
 Runs every dataset prompt through the real application path (DeepTutorApp ->
 TurnApplicationService -> chat capability) on the configured model, in a fresh
@@ -14,7 +14,7 @@ database is never touched.
 Usage (repo root, project .venv):
     # default: 5 prompts (1 lesson, 2 direct, 2 ambiguous), fresh session, 1 rep
     .venv/Scripts/python.exe tests/evals/lesson_routing/run_eval.py --label check \
-        --out spec/egm/baselines/e1_check.json
+        --out .tmp/evaluations/e1_check.json
     # full 50-prompt set: only when explicitly requested (--all --contexts fresh,in_lesson)
     # PR3 arm: --lesson-mode opts each new session into lesson mode (a session
     # preference) and turns the reader and generation flags on in the temp home.

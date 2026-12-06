@@ -1,4 +1,4 @@
-"""Deterministic model fixture for browser end-to-end tests (spec/egm/design_draft.md TP14).
+"""Deterministic model fixture for browser end-to-end tests.
 
 Enabled only when ``DEEPTUTOR_TURN_E2E_FIXTURE`` is exactly ``"1"`` — the same
 switch ``web/tests/e2e`` checks. When enabled, ``build_openai_client`` returns

@@ -1277,7 +1277,7 @@ def _extract_selection_tutor_context(
     source_message_role = str(raw.get("source_message_role", "") or "").strip()
     if source_message_role in {"user", "assistant", "system"}:
         context["source_message_role"] = source_message_role
-    # Optional unit anchor (spec/egm/design_draft.md TP3.1). Invalid values are
+    # Optional unit anchor. Invalid values are
     # dropped like any unknown key, never coerced.
     unit_contract = str(raw.get("unit_contract", "") or "").strip()
     unit_id = str(raw.get("unit_id", "") or "").strip()

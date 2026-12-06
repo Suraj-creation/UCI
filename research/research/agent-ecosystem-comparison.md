@@ -156,6 +156,5 @@ AIMultiple ran two scheduled jobs each weekday on Dots, Grok Bot, Claude Duet an
 
 ## What this changes for AVEN
 
-[AVEN implementation status](aven/implementation-status.md) tracks which applications of this research are done or pending on `work`.
 
-The strongest useful comparison is the return path after the user leaves, with one scope, source provenance, trustworthy partial/blocked status, exact decisions and a verifiable result. AVEN already has the native tracking, effective controls and fixture evidence to support this direction. The main work is a named real workload and delivery path with production qualification. [AVEN inventory](aven/existing-capability-inventory.md), [Gap analysis](aven/agent-capability-gap-analysis.md), [Roadmap](aven/recommended-capability-roadmap.md).
+The strongest useful comparison is the return path after the user leaves, with one scope, source provenance, trustworthy partial/blocked status, exact decisions and a verifiable result. AVEN already has the native tracking, effective controls and fixture evidence to support this direction. The main work is a named real workload and delivery path with production qualification. [AVEN inventory](aven/existing-capability-inventory.md), [Gap analysis](aven/agent-capability-gap-analysis.md), [Roadmap](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/research/research/aven/recommended-capability-roadmap.md).

@@ -7,7 +7,7 @@ browser knows whether it was drawn, and whether the user could see it. The
 browser reports that per surface (``peek``: the card in the answer; ``panel``:
 the chat document stage) as a receipt. A comparison emits one target for each
 of its two verified passages. No receipt means "unconfirmed", never
-"failed" and never "shown" (spec/egm/living_document_visible_control_milestone.md).
+"failed" and never "shown".
 
 Storage is one append-only JSON-lines file per session under the reading
 store's user directory (``<reading root>/_receipts/<session>.jsonl``). A

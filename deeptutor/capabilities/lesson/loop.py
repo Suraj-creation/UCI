@@ -1,4 +1,4 @@
-"""Lesson loop extension (spec/egm/design_draft.md TP4, PR3).
+"""Lesson loop extension.
 
 Active only for lesson-mode conversations with ``lesson_experience.generation``
 on. It adds one prompt block and no tools. Activation is decided by the model

@@ -1,10 +1,10 @@
 # AVEN Coworker — Implemented Capabilities
 
-**Branch** `work` · **Reviewed** November 22, 2026 · **Revision** `d372af20d`. All capabilities in this guide are **✓ Done** within their stated scope. For pending expansions and approvals, see [implementation status](aven/implementation-status.md).
+**Branch** `work` · **Reviewed** November 22, 2026 · **Revision** `d372af20d`. All capabilities in this guide are **✓ Done** within their stated scope. For pending expansions and approvals, see [implementation status](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/research/research/aven/implementation-status.md).
 
-For current navigation, availability, and the private learning pilots, see the [November 25 product walkthrough](../../spec/egm/persistent-personal-agent/implementation/coworker_personal_agent_product_state_2026-11-25.md).
+For current navigation, availability, and the private learning pilots, see the [November 25 product walkthrough](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/implementation/coworker_personal_agent_product_state_2026-11-25.md).
 
-**Coworker** is a web panel for talking to AVEN in the current conversation. **Responsibilities** is where an eligible user saves an outcome for tracking, reviews decisions and results, and uses the work tools available for that record. A separate review connects the two. [Coworker delivery](../../spec/egm/persistent-personal-agent/implementation/companion_interaction_delivery_2026-11-14.md) · [Responsibilities UI](../../spec/web/features-responsibilities.md).
+**Coworker** is a web panel for talking to AVEN in the current conversation. **Responsibilities** is where an eligible user saves an outcome for tracking, reviews decisions and results, and uses the work tools available for that record. A separate review connects the two. [Coworker delivery](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/implementation/companion_interaction_delivery_2026-11-14.md) · [Responsibilities UI](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/web/features-responsibilities.md).
 
 ## Where the features are available
 
@@ -24,7 +24,7 @@ For current navigation, availability, and the private learning pilots, see the [
 - **Close or come back.** Dismissing the panel holds unsent text in memory while the same conversation and workspace stay active. A submitted response can continue in the chat. A switch of conversation, workspace or account retires the old editor. After a definite pre-send failure, the text returns to the draft. When the send might already have happened, the panel directs the user to the conversation to check the original message.
 - **Use the keyboard or a narrow screen.** The launcher and panel are keyboard operable. Closing returns focus to the launcher when it is still available. If a page opens another dialog, that dialog takes precedence. The panel adapts to a narrower web viewport.
 
-[Launcher and focus](../../web/features/companion/CompanionHost.tsx) · [Panel and send controls](../../web/features/companion/CompanionConversation.tsx) · [Web route behavior](../../spec/web/app.md#companion-hosts-and-workspace-panel--2026-11-13-c5).
+[Launcher and focus](../../web/features/companion/CompanionHost.tsx) · [Panel and send controls](../../web/features/companion/CompanionConversation.tsx) · [Web route behavior](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/web/app.md#companion-hosts-and-workspace-panel--2026-11-13-c5).
 
 ### Record a draft and play the reply
 
@@ -32,7 +32,7 @@ For current navigation, availability, and the private learning pilots, see the [
 2. When the reply from that Coworker send has finished and is still the current visible reply, select **Play aloud**. **Stop audio** ends playback. Closing the panel ends its microphone and audio activity.
 3. The panel reports microphone denial, unavailable recording or speech playback, transcription failure, and voice configuration changes. A failed transcription leaves the existing typed text available.
 
-[Recording and playback controls](../../web/features/companion/CompanionConversation.tsx) · [Voice request behavior](../../spec/backend/api-voice.md#2026-11-13-companion-c4-guarded-complete-text-synthesis).
+[Recording and playback controls](../../web/features/companion/CompanionConversation.tsx) · [Voice request behavior](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/backend/api-voice.md#2026-11-13-companion-c4-guarded-complete-text-synthesis).
 
 ## 2. Draft, review, and accept a responsibility
 
@@ -60,7 +60,7 @@ If the tracked record changes while a confirmation is open, AVEN refuses the old
 
 If AVEN may have saved a command before its response was lost, **Check saved result** looks up that original request. The browser keeps the request identity for recovery across reloads in the same tab. An unresolved acceptance holds a replacement acceptance. Once the original receipt is confirmed, AVEN can open the right saved record. The same signed-in account and workspace can inspect and control the record on desktop and phone web. In the recorded two-browser test, a pause reached the other browser and an older confirmation was refused.
 
-[Selected record and recovery](../../web/features/responsibilities/ResponsibilitiesPage.tsx) · [Versioned view and receipts](../../spec/web/features-responsibilities.md) · [Desktop and phone web continuity](../../spec/egm/persistent-personal-agent/implementation/production_gap_audit_2026-11-20.md#native-browser-evidence).
+[Selected record and recovery](../../web/features/responsibilities/ResponsibilitiesPage.tsx) · [Versioned view and receipts](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/web/features-responsibilities.md) · [Desktop and phone web continuity](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/implementation/production_gap_audit_2026-11-20.md#native-browser-evidence).
 
 ## 4. Open the exact item in Inbox
 
@@ -72,14 +72,14 @@ If AVEN may have saved a command before its response was lost, **Check saved res
 | **Results** | **View result** opens the specific test occurrence and notice. Read the report when available and select **Acknowledge notice** to mark it seen. Past acknowledgments are available under **Acknowledged results**. |
 | **Needs reconciliation** | **View original operation** opens a test action with an unknown result, conflicting evidence, or unconfirmed use or stop. If currently permitted, **Check original outcome** checks that original operation. The view also exposes unresolved saved tracking receipts from the current browser. |
 
-Opening and refreshing Inbox only fetches information. The owner decides whether to review, acknowledge or check an original operation. [Inbox implementation](../../web/features/responsibilities/Inbox.tsx) · [Review and original-outcome recovery evidence](../../spec/egm/persistent-personal-agent/implementation/coworker_convergence_2026-11-21.md).
+Opening and refreshing Inbox only fetches information. The owner decides whether to review, acknowledge or check an original operation. [Inbox implementation](../../web/features/responsibilities/Inbox.tsx) · [Review and original-outcome recovery evidence](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/implementation/coworker_convergence_2026-11-21.md).
 
 ## 5. Inspect sample planning and usage limits
 
 - **Synthetic planning exercise.** With the planning profile enabled, acceptance can queue a sample assignment for a registered background worker. For each scope version, the owner can read the assignment state, current worker, last contact, saved checkpoint, tries and stop or block reason. An eligible replacement can continue from a verified checkpoint. The sample proposal includes two research tracks, a synthesis track and a challenge track. The proposal is stored for inspection and has no execution control.
 - **Usage and limits (test exercise).** The owner can see tries, saved progress, and test units used, in use, uncertain, set aside for recovery, and remaining. The combined view adds retained evidence size and concurrent work places across the enabled test tools. Its messages distinguish the responsibility’s own allowance, shared capacity and missing account setup. If a stopped worker’s use is unknown, the held amount stays counted until qualifying evidence arrives for that original attempt. Test units are evaluation counters.
 
-[Plan and checkpoint view](../../web/features/responsibilities/PlanningHandoffSection.tsx) · [Handoff results](../../spec/egm/persistent-personal-agent/implementation/slice_02_results.md) · [Usage results](../../spec/egm/persistent-personal-agent/implementation/slice_03_results.md) · [Combined usage view](../../web/features/responsibilities/CombinedAccountingSection.tsx).
+[Plan and checkpoint view](../../web/features/responsibilities/PlanningHandoffSection.tsx) · [Handoff results](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/implementation/slice_02_results.md) · [Usage results](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/implementation/slice_03_results.md) · [Combined usage view](../../web/features/responsibilities/CombinedAccountingSection.tsx).
 
 ## 6. Review one test action and check its outcome
 
@@ -90,7 +90,7 @@ The test-action panel supports a test message or test document update against a 
 3. **Read what happened.** The result separately shows the test effect, reported use and whether stop was confirmed. It can show confirmed success, failure, an unknown outcome or conflicting evidence. A saved approval records consent. Evidence from the test receiver establishes what happened.
 4. **Check or stop.** **Check original outcome** is a read against the same original operation. It is available while recovery permission and its limits allow it. **Stop new test actions** ends permission for later actions. **Stop outcome checks** separately ends new lookups. An action already handed to the receiver can still settle, and the original remains visible under the current access rules.
 
-[Exact review UI](../../web/features/responsibilities/EffectReview.tsx) · [Test-action implementation and verification](../../spec/egm/persistent-personal-agent/implementation/slice_04_results.md).
+[Exact review UI](../../web/features/responsibilities/EffectReview.tsx) · [Test-action implementation and verification](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/implementation/slice_04_results.md).
 
 ## 7. Run the offline learning-resource study
 
@@ -103,7 +103,7 @@ The result separately displays file validation, the evidence check, human accept
 - `sources.jsonl` with the retained source records.
 - `verification.md` with the validation and challenge evidence.
 
-AVEN checks file length and its saved checksum before a download is saved. When access changes, it hides affected download controls while checking the current version. The completed study and its verification can remain visible after a file is withdrawn. This is a controlled study with offline inputs and owner-scoped file access. [Study panel](../../web/features/responsibilities/U2Section.tsx) · [Output files and checks](../../deeptutor/u2_fixture/workload.py) · [Study implementation and recovery](../../spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md#n5-offline-u2-implementation-handoff--2026-11-19).
+AVEN checks file length and its saved checksum before a download is saved. When access changes, it hides affected download controls while checking the current version. The completed study and its verification can remain visible after a file is withdrawn. This is a controlled study with offline inputs and owner-scoped file access. [Study panel](../../web/features/responsibilities/U2Section.tsx) · [Output files and checks](../../deeptutor/u2_fixture/workload.py) · [Study implementation and recovery](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md#n5-offline-u2-implementation-handoff--2026-11-19).
 
 ## 8. Authorize a test routine and acknowledge its notices
 
@@ -113,7 +113,7 @@ AVEN checks file length and its saved checksum before a download is saved. When 
 - **Read and acknowledge.** A completed run can make a private in-app result notice available to the owner. Quiet hours can defer it, and the daily notice limit can suppress it. The owner can open the linked decision report if access is current and explicitly acknowledge that notice. The notice and the work have separate statuses.
 - **Rehearse delivery.** **Prepare fake notice** queues a test message to a registered test target. Its exact review and original-outcome checks are the same as other test messages. The schedule and notice timestamps use the test clock. The permission and evaluation windows use real time.
 
-[Routine and notice controls](../../web/features/responsibilities/OccurrencesSection.tsx) · [Schedule and quiet-hour rules](../../deeptutor/services/responsibility/occurrence_policy.py) · [Grant and run behavior](../../deeptutor/services/responsibility/occurrence_store.py) · [Occurrence verification](../../spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md#n6-closed-occurrences-and-delivery--2026-11-19).
+[Routine and notice controls](../../web/features/responsibilities/OccurrencesSection.tsx) · [Schedule and quiet-hour rules](../../deeptutor/services/responsibility/occurrence_policy.py) · [Grant and run behavior](../../deeptutor/services/responsibility/occurrence_store.py) · [Occurrence verification](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md#n6-closed-occurrences-and-delivery--2026-11-19).
 
 ## 9. Review, find, correct, and remove saved memory
 
@@ -123,7 +123,7 @@ AVEN checks file length and its saved checksum before a download is saved. When 
 - **Correct an item.** **Correct memory** opens a new review linked to the earlier version and carries over its expiry. Approving the correction replaces the active text and marks the earlier version superseded.
 - **Delete text or withdraw a file.** **Delete memory** clears the text of the selected memory and its prior versions from the active ledger while retaining scoped receipts. **Withdraw artifact access** stops future downloads of that exact version and clears memory text derived from it. Operational source bytes and receipts stay in the ledger. The Outputs and occurrence views recheck access so the old download becomes unavailable there too.
 
-[Memory panel](../../web/features/responsibilities/MemorySection.tsx) · [Recall and update behavior](../../deeptutor/services/responsibility/memory_store.py) · [Memory and withdrawal evidence](../../spec/egm/persistent-personal-agent/implementation/slice_07_results.md).
+[Memory panel](../../web/features/responsibilities/MemorySection.tsx) · [Recall and update behavior](../../deeptutor/services/responsibility/memory_store.py) · [Memory and withdrawal evidence](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/implementation/slice_07_results.md).
 
 ## 10. Supervise the isolated Reading Room worksheet
 
@@ -134,20 +134,20 @@ AVEN checks file length and its saved checksum before a download is saved. When 
 3. **Fill the worksheet and get its report.** With owner control, enter the short report draft, choose **Morning** or **Afternoon**, select **Save form**, and then **Generate report**. The owner can download the verified report or choose **Withdraw report access**. The report belongs to that run and accepted scope.
 4. **Recover or cancel.** If the job stop or scratch/profile cleanup is uncertain, the panel shows **Cleanup required** and holds input. **Retry cleanup and cancel run** targets the original run. A lost takeover or cancellation response can be checked by its original receipt. **Start a new worksheet** is available after confirmed cancellation and a fresh readiness check. Original recovery and report withdrawal use their own access checks, including when new runs are unavailable.
 
-The browser access and files in this panel are those of the sealed worksheet. [Computer controls](../../web/features/responsibilities/ComputerSection.tsx) · [Supported worksheet runtime](../../deeptutor/services/responsibility/computer_runtime.py) · [Takeover and cleanup verification](../../spec/egm/persistent-personal-agent/implementation/slice_09_results.md#worksheet-cleanup-follow-up-2026-11-21).
+The browser access and files in this panel are those of the sealed worksheet. [Computer controls](../../web/features/responsibilities/ComputerSection.tsx) · [Supported worksheet runtime](../../deeptutor/services/responsibility/computer_runtime.py) · [Takeover and cleanup verification](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/implementation/slice_09_results.md#worksheet-cleanup-follow-up-2026-11-21).
 
 ## 11. Reopen a private study review
 
-**✓ Done — adult pilot.** Select messages from one conversation and accept a private brief. AVEN prepares a recap, questions and a worked example with checked source quotes. After a browser closes, the same result can be opened from Chat or Inbox → **Ready**. The owner can mark it complete, accept a partial result, ask for changes or download the exact allowed revision as Markdown. [Review implementation and checks](aven/coworker-implementation-plan.md#5-return-to-the-same-result)
+**✓ Done — adult pilot.** Select messages from one conversation and accept a private brief. AVEN prepares a recap, questions and a worked example with checked source quotes. After a browser closes, the same result can be opened from Chat or Inbox → **Ready**. The owner can mark it complete, accept a partial result, ask for changes or download the exact allowed revision as Markdown. [Review implementation and checks](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/research/research/aven/coworker-implementation-plan.md#5-return-to-the-same-result)
 
 ## 12. Continue at the same place in another browser
 
-**✓ Done — signed-in browser flow.** Use **Keep my place** on a chat reply or an authorized review section. Open the same message or exact revision from **Continue** after signing in elsewhere. AVEN checks access and leaves unsent drafts on their original browser. **Pending** on a physical phone for this specific Continue flow. [Continue verification](aven/coworker-implementation-plan.md#step-1b--continue)
+**✓ Done — signed-in browser flow.** Use **Keep my place** on a chat reply or an authorized review section. Open the same message or exact revision from **Continue** after signing in elsewhere. AVEN checks access and leaves unsent drafts on their original browser. **Pending** on a physical phone for this specific Continue flow. [Continue verification](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/research/research/aven/coworker-implementation-plan.md#step-1b--continue)
 
 ## 13. Act on Study Suggestions
 
-**✓ Done — adult pilot.** Opt in under **Inbox → Offers → Offer settings**. AVEN can point to a due Mastery objective or an unresolved Practice mistake and open the exact item. See why the suggestion appeared, snooze or dismiss it, correct a wrong suggestion or stop a source. These decisions leave learning scores untouched. **Pending** for packaged Linux verification and measured usefulness with real participants. [Study Suggestions verification](aven/coworker-implementation-plan.md#step-2a-and-2b--study-suggestions)
+**✓ Done — adult pilot.** Opt in under **Inbox → Offers → Offer settings**. AVEN can point to a due Mastery objective or an unresolved Practice mistake and open the exact item. See why the suggestion appeared, snooze or dismiss it, correct a wrong suggestion or stop a source. These decisions leave learning scores untouched. **Pending** for packaged Linux verification and measured usefulness with real participants. [Study Suggestions verification](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/research/research/aven/coworker-implementation-plan.md#step-2a-and-2b--study-suggestions)
 
 ## Verification basis
 
-The scope above was checked against current UI controls and backend code, the EGM slice records, and saved desktop and phone-emulated captures. The November 21 convergence record reports 15 passing packaged browser projects covering chat, tracking, continuity, precise test approvals and recovery, the offline study, routines and Inbox, memory, and the worksheet. Those runs used native AVEN screens and a local backend with controlled accounts and inputs. These evaluation runs used phone emulation. The separate private study-review pilot also recorded a physical Android return check. [Programme ledger](../../spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md) · [Packaged verification](../../spec/egm/persistent-personal-agent/implementation/coworker_convergence_2026-11-21.md#final-packaged-browser-qualification).
+The scope above was checked against current UI controls and backend code, the EGM slice records, and saved desktop and phone-emulated captures. The November 21 convergence record reports 15 passing packaged browser projects covering chat, tracking, continuity, precise test approvals and recovery, the offline study, routines and Inbox, memory, and the worksheet. Those runs used native AVEN screens and a local backend with controlled accounts and inputs. These evaluation runs used phone emulation. The separate private study-review pilot also recorded a physical Android return check. [Programme ledger](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/programme/PROGRAMME_LEDGER.md) · [Packaged verification](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/egm/persistent-personal-agent/implementation/coworker_convergence_2026-11-21.md#final-packaged-browser-qualification).

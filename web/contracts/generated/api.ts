@@ -8365,7 +8365,7 @@ export interface paths {
     };
     /**
      * List Session Explorations
-     * @description Selection Tutor threads anchored to this session (spec/egm/design_draft.md TP3.2).
+     * @description Selection Tutor threads anchored to this session.
      */
     readonly get: operations["list_session_explorations_api_sessions__session_id__explorations_get"];
     readonly put?: never;

@@ -1,4 +1,4 @@
-"""Exploration summary for a Continue turn (spec/egm/design_draft.md TP4.5).
+"""Exploration summary for a Continue turn.
 
 Deterministic, no model call: built from stored rows only. It reports facts
 about what the learner did between stretches (which passages they explored,

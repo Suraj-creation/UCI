@@ -1,9 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
- * Lesson figure journeys on stored figures (spec/egm/teaching_board_rung0_2/rung2_backlog.md, RR12;
- * acceptance_spec.md A11Y-2, A11Y-5, A11Y-7, A11Y-9). No model call draws anything here: the
- * figures are seeded from the shared validator fixture by `figure-seed.py`.
+ * Lesson figure journeys on stored figures. The figures are seeded from the shared
+ * validator fixture by `figure-seed.py`.
  * Run through `node scripts/e2e-fixture-stack.mjs --figures`.
  */
 const SESSIONS = JSON.parse(process.env.E2E_FIGURE_SESSIONS || "{}") as { roles?: string; lanes?: string };

@@ -1,8 +1,7 @@
 "use client";
 
 /**
- * Learning actions on a Home chat selection (spec/egm/concepts_brief.md,
- * Slice 2): a small menu beside the selection, and a floating window with the
+ * Learning actions on a Home chat selection use a small menu beside the selection, and a floating window with the
  * answer. Both extend the existing Selection Tutor: an action is one turn in
  * the passage's Little Aven thread, found or created through the viewer
  * panel, and the window shows that thread's latest answer. Mounted inside the

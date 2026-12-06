@@ -1,4 +1,4 @@
-"""Pure metrics for the E1 lesson-routing evaluation (spec/egm/design_draft.md TP7, TP12).
+"""Pure metrics for the E1 lesson-routing evaluation.
 
 Kept free of LLM and store access so the offline test can cover it.
 """
@@ -103,8 +103,8 @@ def latency_summary(values: Iterable[float | None], *, min_sample: int) -> dict[
     }
 
 
-# Gate calculation for the E1 rerun, fixed before any result was read
-# (spec/egm/baselines.md, "E1 rerun protocol"). Denominators are runs
+# Gate calculation for the E1 rerun, fixed before any result was read.
+# Denominators are runs
 # (prompt x context). Lesson rows in languages whose replies cannot carry the
 # marker are reported separately and never counted toward G1.
 MARKER_LANGS = ("en", "zh")

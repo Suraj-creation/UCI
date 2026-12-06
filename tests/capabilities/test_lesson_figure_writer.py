@@ -1,4 +1,4 @@
-"""Live figure writer (spec/egm/teaching_board_rung0_2/figure_writer_plan.md)."""
+"""Live figure writer."""
 
 from __future__ import annotations
 

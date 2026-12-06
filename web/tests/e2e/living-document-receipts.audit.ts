@@ -35,8 +35,7 @@ import {
 } from "./fixtures/living-document-measure";
 
 /**
- * Living document, milestone 2: the measuring stick
- * (spec/egm/living_document_visible_control_milestone.md).
+ * End-to-end checks for visible reading receipts.
  *
  * Drives the real chat against the real backend with the scripted reader model
  * (`[[e2e:reader-*]]`, deeptutor/testing/turn_fixture.py) and measures, per

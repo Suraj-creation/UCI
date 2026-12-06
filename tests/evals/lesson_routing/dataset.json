@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "E1 lesson-routing evaluation set (spec/egm/design_draft.md TP7). expected: lesson | ordinary | ambiguous_ordinary. held_out=false marks items used to write or tune prompts (spike or owner probes quoted in the activation policy).",
+  "description": "E1 lesson-routing evaluation set. expected: lesson | ordinary | ambiguous_ordinary. held_out=false marks items used to write or tune prompts (spike or owner probes quoted in the activation policy).",
   "priming_prompt": {
     "en": "Teach me how a computer network moves data, from the fundamentals, one step at a time.",
     "zh": "从基础开始，一步一步教我计算机网络是如何传输数据的。",

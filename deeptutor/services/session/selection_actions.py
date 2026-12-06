@@ -1,4 +1,4 @@
-"""Learning actions on a selected passage (spec/egm/concepts_brief.md, Slice 2).
+"""Learning actions on a selected passage.
 
 The server owns the action list, the learner-facing label and the instruction
 text. The browser sends only an action id, so a request cannot change what an

@@ -8,8 +8,7 @@ import { classify, Ledger, PAINT_BOUND_MS, reconcile, type DomState, type PairRe
 import { judge, measureSurface, type Surface, type SurfaceResult } from "./living-document-measure";
 
 /**
- * Helpers for the sources harness (spec/egm/living_document_sources_milestone.md,
- * criteria 13a-e): two fixture PDFs in one chat, the scripted gotos that name
+ * Helpers for the sources harness: two fixture PDFs in one chat, the scripted gotos that name
  * `document` (deeptutor/testing/turn_fixture.py), tabs, citation links and the
  * `[[e2e:sources-echo]]` reply. The receipts spec keeps its own copies of the page
  * helpers; this module is the sources spec's. Nothing here asserts a criterion: a

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Runs the deterministic e2e fixture stack (spec/egm/design_draft_slice1.md TP14):
+ * Runs the deterministic e2e fixture stack:
  * a throwaway DEEPTUTOR_HOME, the backend on loopback with the scripted model
  * (DEEPTUTOR_TURN_E2E_FIXTURE=1), the Next dev server, then Playwright's
  * `lesson-journeys` project. Everything is torn down and the home deleted.

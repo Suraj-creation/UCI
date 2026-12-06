@@ -16,7 +16,7 @@
 
 **Implementation.** Hermes couples small profile documents with SQLite history search and optional memory approval. OpenClaw has file-owned memory with a configurable retrieval and curation stack, with optional prospective features whose coverage depends on configuration. Muse exposes editable memory files. Dots' own item-level context remains opaque. Perplexity's Brain research preview shows a source-linked, editable knowledge graph. None of these product disclosures proves complete erasure across recipients, caches and backups. [Hermes](agents/hermes-agent-spec.md), [OpenClaw](agents/openclaw-spec.md), [Muse](agents/meta-muse-spec.md), [Perplexity Brain help](https://www.perplexity.ai/help-center/en/articles/19700001-what-is-brain), [Dots privacy](https://help.openai.com/en/articles/20001529).
 
-**AVEN experiment.** Extend existing scoped memory approval, supersession and recall. Seed contradictory facts with timestamps and distinct authority. The agent should cite the right fact for the right date, abstain when allowed evidence is absent, and explain the result of a correction or withdrawal. Verify the visible artifact controls, backups and stale read caches at the same scope. User-owned knowledge graphs with confidence and decay are a later hypothesis if this representation needs relationships. [AVEN memory contract](../../spec/backend/services/responsibility.md#level-7-governed-memory).
+**AVEN experiment.** Extend existing scoped memory approval, supersession and recall. Seed contradictory facts with timestamps and distinct authority. The agent should cite the right fact for the right date, abstain when allowed evidence is absent, and explain the result of a correction or withdrawal. Verify the visible artifact controls, backups and stale read caches at the same scope. User-owned knowledge graphs with confidence and decay are a later hypothesis if this representation needs relationships. [AVEN memory contract](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/spec/backend/services/responsibility.md#level-7-governed-memory).
 
 ## 3. Long-horizon execution with externally verifiable progress
 
@@ -61,4 +61,4 @@ Hermes skill creation and Grok's demonstrate-and-save show a discoverable path f
 3. **Memory correction that reaches the work.** Test how a per-item correction affects approved recall, cached documents and already delivered copies.
 4. **Exact control from a second surface.** Same responsibility and authorized scope, separate revocation and correct audience. Make original-effect uncertainty inspectable.
 
-The [roadmap](aven/recommended-capability-roadmap.md) sequences these against existing implementation and remaining production gates.
+The [roadmap](https://github.com/Suraj-creation/UCI/blob/e3632e38a70b7bb5b19cd0868452c564b3c4ea5d/research/research/aven/recommended-capability-roadmap.md) sequences these against existing implementation and remaining production gates.

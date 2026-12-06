@@ -29,21 +29,7 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 APP = ROOT / "tests/responsibility/evaluation_app.py"
-INVENTORY = (
-    ROOT
-    / "spec/egm/persistent-personal-agent/implementation/companion_interaction_file_inventory_2026-11-12.json"
-)
-# Slice 2 (planner handoff) inventory: its approved web creates also reach the private Next project.
-HANDOFF_INVENTORY = (
-    ROOT / "spec/egm/persistent-personal-agent/implementation/slice_02_file_inventory.json"
-)
-# Slice 3 (whole-parent accounting) inventory: likewise for its approved web creates.
-ACCOUNTING_INVENTORY = (
-    ROOT / "spec/egm/persistent-personal-agent/implementation/slice_03_file_inventory.json"
-)
-EFFECTS_INVENTORY = (
-    ROOT / "spec/egm/persistent-personal-agent/implementation/slice_04_file_inventory.json"
-)
+FRONTEND_PROJECTION_PATHS = ROOT / "tests/fixtures/responsibility/frontend-projection-paths.json"
 U2_WEB_CREATES = (
     "web/features/responsibilities/U2Section.tsx",
     "web/features/responsibilities/U2SourceEvidence.tsx",
@@ -296,13 +282,8 @@ def project_bytes(root, relative):
 
 
 def approved_creates():
-    # The approved inventory names every new frontend file explicitly. Those that
-    # exist reach the projection even while untracked. No untracked-tree scan.
-    rows = [
-        row
-        for inventory in (INVENTORY, HANDOFF_INVENTORY, ACCOUNTING_INVENTORY, EFFECTS_INVENTORY)
-        for row in json.loads(inventory.read_text(encoding="utf-8"))["files"]
-    ]
+    # These frontend files enter the projection even while untracked.
+    paths = json.loads(FRONTEND_PROJECTION_PATHS.read_text(encoding="utf-8"))
     found = [
         Path(path)
         for path in (
@@ -315,14 +296,9 @@ def approved_creates():
         )
         if os.path.lexists(ROOT / path)
     ]
-    for row in rows:
-        path = Path(row["path"])
-        if (
-            row["action"] == "create"
-            and row["path"].startswith("web/")
-            and os.path.lexists(ROOT / row["path"])
-            and path not in found
-        ):
+    for relative_path in paths:
+        path = Path(relative_path)
+        if os.path.lexists(ROOT / path) and path not in found:
             found.append(path)
     return found
 

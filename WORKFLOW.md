@@ -21,7 +21,7 @@ $engineering-workflow Fix the empty History message after a search. Verify the r
 **Full delivery with separate chats**
 
 ~~~text
-$engineering-workflow Design and deliver a way to resume an interrupted study task. Use the full three-chat route. Start a fresh named Plan chat and have it launch separate standalone Implement and Review chats in order. Integrate the approved result locally into work.
+$engineering-workflow Design and deliver a way to resume an interrupted study task. Use the full three-chat route. Start a fresh named Plan chat and have it launch separate standalone Implement and Review chats in order. Integrate the approved result locally into main.
 ~~~
 
 **Planning without edits**

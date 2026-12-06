@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { sendPrompt } from "./fixtures/runtime";
 
 /**
- * Lesson journeys on the deterministic model fixture (spec/egm/design_draft_slice1.md TP14).
+ * Lesson journeys on the deterministic model fixture.
  * Run through `node scripts/e2e-fixture-stack.mjs`. Today this covers the fixture
  * smoke (a scripted stretch streams over the real path, and a Selection Tutor
  * thread is served by the same fixture); E2E-1..8 grow here with PR1-PR3.
@@ -455,7 +455,7 @@ test.describe("lesson journeys (fixture)", () => {
     expect((await storedAssistantMessages(page)).at(-1)?.metadata?.lesson).toMatchObject({ stretch: true });
   });
 
-  // Slice 2 (spec/egm/concepts_brief.md): learning actions on a selection.
+  // Learning actions on a selection.
   const PASSAGE = "Every recursive function needs a base case";
   const ANALOGY = "Analogy: recursion is like two mirrors facing each other";
   const EXAMPLE = "Example: factorial(3) calls factorial(2)";

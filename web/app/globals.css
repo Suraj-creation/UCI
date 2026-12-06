@@ -1554,7 +1554,7 @@ a:is([href^="#dt-locator-"], [href^="#dt-evidence-"]):hover {
   pointer-events: none;
 }
 
-/* Learning content (Slice 2, spec/egm/concepts_brief.md). Styles only content
+/* Learning content. Styles only content
    whose type is known from its structure, in Little Aven's answers (side
    panel and selection answer window share one renderer). Ordinary prose
    keeps the page's own styles; tokens are per theme above. */

@@ -1,8 +1,0 @@
-{
-  "repository": "CopilotKit/OpenDots",
-  "pin": "3e10a7b5fb546aa760111fffba492c0fec1628a7",
-  "archive_url": "https://codeload.github.com/CopilotKit/OpenDots/tar.gz/3e10a7b5fb546aa760111fffba492c0fec1628a7",
-  "archive_sha256": "f044e925af52e1ab98866bf3fed79cc58daa3098216dfbaeb7584ac3f1baa8ae",
-  "regular_file_count": 207,
-  "extraction": "Python stdlib tarfile regular files only, traversal rejected, symlink and other entries skipped"
-}

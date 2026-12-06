@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Floating answer window for a learning action on a selected passage
- * (spec/egm/concepts_brief.md, Slice 2). It is a view, not a store: it reads
+ * Floating answer window for a learning action on a selected passage.
+ * It reads
  * the passage's Little Aven thread through `useFollowupThread`, the same state
  * the side-panel tab reads, and shows that thread's latest answer.
  */

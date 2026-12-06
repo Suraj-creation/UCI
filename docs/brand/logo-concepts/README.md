@@ -28,17 +28,8 @@ memory, memory supports continued cognition, and understanding develops toward
 original contribution. The selected reading and concept longlist are recorded in
 [design-brief.json](design-brief.json).
 
-The main sources were:
-
-- [Current UCI vision](../../../archit/Universal-Cognitive-Infrastructure.md), especially purpose, continuity, the persistent substrate, education, and human sovereignty.
-- [Lifelong memory and harness](../../../archit/Lifelong-Cognitive-Memory-and-Harness.md), especially threads, experience formation, consolidation, and the enduring definition.
-- [Historical master vision](../../../spec/vision-application/The_Inevitable_Master_Vision.md) and [product specification](../../../spec/product/Broader-feature-product.md), for the journey from curiosity to independent contribution.
-- [Continuity and rehydration](../../../spec/persistence/cognitive-continuity-and-rehydration.md), for the persistence theme.
-- [Product visual system](../../../DESIGN.md) and [historical cognitive design scope](../../../spec/design/cognitive-design-language-v3.md), for visual context and the distinction between product UI and brand identity.
-
-The historical specs provide context. The repository constitution and `archit/`
-provide the current platform direction. The artwork represents that direction,
-without asserting that the described capabilities are already implemented.
+The study drew on the project vision, lifelong memory architecture, and
+earlier product and visual explorations. The artwork represents those ideas.
 
 ## Files
 

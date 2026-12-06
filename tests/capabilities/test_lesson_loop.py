@@ -1,4 +1,4 @@
-"""Lesson loop extension (spec/egm/design_draft.md TP4, AT7)."""
+"""Lesson loop extension."""
 
 from __future__ import annotations
 

@@ -4,7 +4,7 @@
 
 This research package maps what personal agents can do, how a person sets up and controls each workflow, and what AVEN can build on. The existing provider files carry the journeys, technical evidence, constraints and acceptance scenarios together. Poke, Cue, Instinct, Genii, Buzz and adjacent platforms remain in the existing supplementary file.
 
-For the current `work` branch, start with [AVEN implementation status](aven/implementation-status.md). The inventory, gap register, roadmap and UX spec show checked and pending work. Each provider spec links its AVEN acceptance cases to the gap register.
+The findings reflect the checkout named above. Each provider specification links its AVEN acceptance cases to the gap register.
 
 ## Findings
 
@@ -12,7 +12,7 @@ For the current `work` branch, start with [AVEN implementation status](aven/impl
 - **The provider surfaces have changed.** Gemini Spark is now Task mode. Microsoft Scout became Autopilot under Frontier Public. Grok Bot reached 1.0 alongside separate consumer Automations and developer multi-agent tooling. Perplexity offers cloud, device-linked, and hardware-dependent local execution. [Gemini Tasks](agents/gemini-spark-spec.md), [Autopilot](agents/microsoft-scout-autopilot-spec.md), [Grok](agents/grok-agents-spec.md), [Perplexity](agents/perplexity-personal-computer-spec.md).
 - **The technical evidence varies by operation.** Eight public source bases were pinned. The specs identify real source paths, static tests, vendor demos, fixtures and narrow executed checks. OpenBot's public client/API and separately delivered backend images have different version evidence. Hermes' delivery tests verify uncertain-versus-retried notification behavior in temporary SQLite. [Source registry](sources-and-evidence.md#pinned-public-source).
 - **AVEN already has the authority and recovery foundation.** Coworker, scoped drafts, the responsibility ledger, exact approval, original-operation reconciliation, governed memory, and bounded computer supervision are present. Some paths have packaged browser evidence with native HTTP and SQLite. The responsibility profile defaults to off, and the worker, effect and browser qualifications are specific to their evaluated scopes. [Inventory](aven/existing-capability-inventory.md), [Readiness](aven/production-readiness-assessment.md).
-- **AVEN has a first private study-review pilot, browser Continue and scoped Study Suggestions.** The current implementation and evidence cover one conversation per review and two suggestion inputs. Real suggestion usefulness, wider workloads and production rollout remain pending. [Roadmap](aven/recommended-capability-roadmap.md).
+- **AVEN has a first private study-review pilot, browser Continue and scoped Study Suggestions.** The current implementation and evidence cover one conversation per review and two suggestion inputs. Real suggestion usefulness, wider workloads and production rollout remain pending.
 
 ## Provider specifications
 
@@ -44,8 +44,6 @@ For the current `work` branch, start with [AVEN implementation status](aven/impl
 | [Existing AVEN inventory](aven/existing-capability-inventory.md) | Source and UX paths, verified fixtures and open production requirements across the 50 capabilities. |
 | [Gap analysis](aven/agent-capability-gap-analysis.md) | Traced current behavior, learning and artifact seams, 41-row provider comparison, GAP-01–53 and the limiting rules. |
 | [Architecture opportunities](aven/architecture-opportunities.md) | How to compose the existing native owner, workers, effects, scopes, artifacts and notifications. |
-| [Recommended roadmap](aven/recommended-capability-roadmap.md) | Build order (My Agents safety fix, study review, shadow then visible offers, research and formats, CLI delegation, cohorts) with architecture options and acceptance. |
-| [Coworker product and UX spec](aven/coworker-product-and-ux-spec.md) | Proposed experiences for cross-device continuity, study reviews, proactive learning help, contextual research, one result in many formats and CLI delegation, ready for visual design. |
 | [Production readiness](aven/production-readiness-assessment.md) | Fresh Windows verification, historical packaged results and the failure catalogue. |
 
 ## Evidence boundary

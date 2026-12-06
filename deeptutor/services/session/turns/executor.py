@@ -1400,7 +1400,7 @@ class TurnExecutor:
                 _persisted_answer(),
                 str(payload.get("language", "en") or "en"),
             )
-            # turn_status (spec/egm/design_draft.md TP4.5): written once at
+            # turn_status: written once at
             # insert. _resolve_turn_outcome is pure over these two inputs, which
             # are final here; it is called again after the insert unchanged.
             from deeptutor.services.session.explorations import (

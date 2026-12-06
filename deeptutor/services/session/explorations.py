@@ -1,6 +1,6 @@
 """Selection Tutor exploration threads: anchors and their states.
 
-spec/egm/design_draft.md TP3.1-TP3.6. A Selection Tutor child session records,
+A Selection Tutor child session records,
 once at creation, which message and passage it explores
 (``preferences.exploration_anchor``). The explorations list finds those threads
 again after a reload and reports, per thread, what the server can verify about

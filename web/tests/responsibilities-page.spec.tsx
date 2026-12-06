@@ -20,7 +20,7 @@ import de from '@/locales/de/app.json'
 import pl from '@/locales/pl/app.json'
 import fr from '@/locales/fr/app.json'
 import uk from '@/locales/uk/app.json'
-import contract from '../../spec/egm/persistent-personal-agent/implementation/slice_01_locale_contract.json'
+import contract from './fixtures/responsibility-locale-contract.json'
 import {
   availability,
   change,
