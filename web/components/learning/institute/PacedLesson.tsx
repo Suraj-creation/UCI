@@ -19,7 +19,7 @@ export function PacedLesson({ text, title }: { text: string; title?: string }) {
             className={styles.secondary}
             onClick={() => setVisible(visible + 1)}
           >
-            Continue <ArrowRight size={15} />
+            Next step <ArrowRight size={15} />
           </button>
           <span className={styles.meta}>
             Step {visible} of {sections.length}

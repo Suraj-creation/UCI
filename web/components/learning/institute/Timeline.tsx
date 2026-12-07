@@ -9,6 +9,9 @@ export function Timeline({
   chapter,
   evidence,
   activeTopic,
+  savedTopics,
+  canStartTopic = true,
+  openTopic,
   correct,
   practise,
   teach,
@@ -17,12 +20,16 @@ export function Timeline({
   chapter: Chapter
   evidence: Session['evidence']
   activeTopic?: string
+  savedTopics?: ReadonlySet<string>
+  canStartTopic?: boolean
+  openTopic?: (topic: Topic) => void
   correct: (topic: Topic, id: string) => void
   practise: (topic: Topic, id: string) => void
-  teach: (topic: Topic, id: string) => void
+  teach?: (topic: Topic, id: string) => void
   busy: boolean
 }) {
-  const [pinned, setPinned] = useState<string | null>(null)
+  const [pin, setPin] = useState<{ topic: string; active?: string } | null>(null)
+  const pinned = pin?.active === activeTopic ? pin?.topic : undefined
   const [hover, setHover] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(true)
   const rail = useRef<HTMLDivElement>(null)
@@ -73,7 +80,7 @@ export function Timeline({
                   onMouseEnter={() => setHover(t.id)}
                   onFocus={() => setHover(t.id)}
                   onBlur={() => setHover(null)}
-                  onClick={() => setPinned(t.id)}
+                  onClick={() => setPin({ topic: t.id, active: activeTopic })}
                 >
                   <span>
                     Topic {i + 1} · {statusLabel(t.status)}
@@ -102,6 +109,20 @@ export function Timeline({
               open={hover || pinned ? true : undefined}
             >
               <summary>{topic.title} · details and evidence</summary>
+              {openTopic && (canStartTopic || savedTopics?.has(topic.id)) && (
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  disabled={busy || activeTopic === topic.id}
+                  onClick={() => openTopic(topic)}
+                >
+                  {activeTopic === topic.id
+                    ? 'Current topic'
+                    : savedTopics?.has(topic.id)
+                      ? 'Open topic'
+                      : 'Start topic'}
+                </button>
+              )}
               <p>
                 {topic.source_start
                   ? 'Source pages ' +
@@ -133,13 +154,15 @@ export function Timeline({
                   <span>
                     {p.title} · {statusLabel(p.status)}
                   </span>
-                  <button
-                    disabled={busy}
-                    className={styles.secondary}
-                    onClick={() => teach(topic, p.id)}
-                  >
-                    Explain prerequisite
-                  </button>
+                  {teach && (
+                    <button
+                      disabled={busy}
+                      className={styles.secondary}
+                      onClick={() => teach(topic, p.id)}
+                    >
+                      Explain prerequisite
+                    </button>
+                  )}
                   <button
                     disabled={busy}
                     className={styles.secondary}

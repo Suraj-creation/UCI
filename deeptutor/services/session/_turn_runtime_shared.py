@@ -16,6 +16,7 @@ import unicodedata
 from deeptutor.core.stream import StreamEvent, StreamEventType
 from deeptutor.services.llm.utils import clean_thinking_tags
 from deeptutor.services.session.protocol import SessionStoreProtocol
+from deeptutor.services.session.selection_actions import selected_latex_body as _selected_latex_body
 from deeptutor.services.session.workspace_preferences import (
     WORKSPACE_MODE_MASTERY,
     WORKSPACE_MODES,
@@ -1332,21 +1333,6 @@ def _selection_source_excerpt(
     if end < len(text):
         excerpt += "\n[later content omitted]"
     return excerpt
-
-
-def _selected_latex_body(selected: str) -> str | None:
-    """Return the body of a complete Markdown math selection, if any."""
-    match = re.fullmatch(r"\$\$(.+?)\$\$|\$(.+?)\$", selected, flags=re.DOTALL)
-    if not match:
-        return None
-    body = " ".join((match.group(1) or match.group(2) or "").split())
-    if not body:
-        return None
-    # Restrict delimiter equivalence to content that plausibly came from a
-    # rendered formula. Ordinary prose selections still require an exact match.
-    if not re.search(r"\\[A-Za-z]+|[_^=+*/<>-]", body):
-        return None
-    return body
 
 
 def _selection_start(source: str, selected: str) -> int:

@@ -369,7 +369,9 @@ def set_topic_locations(db, core, chapters):
                 _extract_concepts(topic, span, locator, content)
 
 
-def passages_for(db, subject, chapter, query, *, topic_title=None):
+def passages_for(
+    db, subject, chapter, query, *, topic_title=None, preferred_locator=None, preferred_title=""
+):
     core = next((s for s in subject["materials"] if s["role"] == "core"), None)
     if not core or source_status(core) != "ready" or not core.get("indexed"):
         raise InstituteError("The core passage is unavailable. Check Books Attachments.", 409)
@@ -387,6 +389,7 @@ def passages_for(db, subject, chapter, query, *, topic_title=None):
     )[:20]
     match = " OR ".join('"' + word + '"' for word in words)
     excerpts = []
+    focus_page = locator_number(str(preferred_locator or ""))
 
     def select(source, low, high, required):
         args = (source["id"], low, high)
@@ -395,12 +398,17 @@ def passages_for(db, subject, chapter, query, *, topic_title=None):
             "AND CAST(locator AS INTEGER)>=? AND CAST(locator AS INTEGER)<?"
         )
         rows = []
+        if required and focus_page is not None and low <= focus_page < high:
+            following = section.following_on_page if section and focus_page == low else None
+            offset, focus = _opening(db, source["id"], focus_page, preferred_title, following)
+            if focus.strip():
+                rows.append((focus_page, offset, focus[:1600]))
         if required and section:
             # Keep the opening definition alongside lexical hits (often worked examples).
             offset, opening = _opening(
                 db, source["id"], low, section.title, section.following_on_page
             )
-            if opening.strip():
+            if opening.strip() and not any(r[0] == low and r[1] == offset for r in rows):
                 rows.append((low, offset, opening[:1600]))
                 if low == locator_number(chapter["anchor"]) and offset > 100:
                     # The chapter introduction may precede its first section on the same page.
@@ -411,12 +419,17 @@ def passages_for(db, subject, chapter, query, *, topic_title=None):
                 sql + " AND passages MATCH ? ORDER BY bm25(passages), rowid LIMIT ?",
                 (*args, match, 6 if required else 1),
             ).fetchall()
+            openings = tuple(rows)
             for hit in hits:
                 locator, offset, content = hit
-                if rows and required and section and locator == low:
+                if required and any(
+                    locator == page and offset < excerpt_start + len(excerpt)
+                    for page, excerpt_start, excerpt in openings
+                ):
+                    continue
+                if rows and required and section and locator == low and section.following_on_page:
                     # The opening is clipped to its heading even on a shared page.
-                    if offset < rows[0][1] + len(rows[0][2]) or section.following_on_page:
-                        continue
+                    continue
                 rows.append((locator, offset, content))
         if not rows and required:
             rows = db.execute(sql + " ORDER BY rowid LIMIT 1", args).fetchall()

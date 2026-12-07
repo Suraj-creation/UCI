@@ -31,6 +31,9 @@ export function ChapterComposer({
   onMode,
   onQuestion,
   onNote,
+  label = 'Ask about this part',
+  formLabel = 'Chapter composer',
+  autoFocus = false,
 }: {
   mode: Mode
   busy: boolean
@@ -39,6 +42,9 @@ export function ChapterComposer({
   onMode: (mode: Mode) => void
   onQuestion: (text: string) => Promise<boolean>
   onNote?: (text: string) => Promise<boolean>
+  label?: string
+  formLabel?: string
+  autoFocus?: boolean
 }) {
   const [draft, setDraft] = useState('')
   const form = useRef<HTMLFormElement>(null)
@@ -50,7 +56,7 @@ export function ChapterComposer({
     <form
       ref={form}
       className={styles.composer}
-      aria-label="Chapter composer"
+      aria-label={formLabel}
       onSubmit={async event => {
         event.preventDefault()
         const text = draft.trim()
@@ -60,9 +66,10 @@ export function ChapterComposer({
       }}
     >
       <label className={styles.composerField}>
-        <span>Ask about this chapter</span>
+        <span>{label}</span>
         <textarea
           ref={field}
+          data-autofocus={autoFocus || undefined}
           value={draft}
           rows={2}
           maxLength={4000}

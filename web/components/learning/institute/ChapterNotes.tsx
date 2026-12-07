@@ -5,6 +5,7 @@ import { Download, FileText, Presentation, ChevronDown } from 'lucide-react'
 import { apiFetch, apiUrl } from '@/lib/api'
 import { scopedUrl } from '@/lib/workspace-scope'
 import { LessonText } from './LessonText'
+import { LessonCitations } from './LessonCitations'
 import type { Chapter, Session } from './model'
 import styles from './institute.module.css'
 
@@ -20,11 +21,13 @@ export function ChapterNotes({
   session,
   path,
   goToBlock,
+  showHeading = true,
 }: {
   chapter: Chapter
   session: Session
   path: string
   goToBlock: (blockId: string) => void
+  showHeading?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState('')
@@ -41,6 +44,7 @@ export function ChapterNotes({
     }
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.stopPropagation()
         setOpen(false)
         trigger.current?.focus()
       }
@@ -80,8 +84,8 @@ export function ChapterNotes({
     .sort((a, b) => Number(b.block_id === currentBlockId) - Number(a.block_id === currentBlockId))
   return (
     <section className={styles.noteSection}>
-      <div className={styles.heading}>
-        <h3>Chapter notes</h3>
+      <div className={showHeading ? styles.heading : styles.noteToolbar}>
+        {showHeading && <h3>Chapter notes</h3>}
         <div className={styles.exportWrap} ref={popup}>
           <button
             ref={trigger}
@@ -112,7 +116,8 @@ export function ChapterNotes({
       {error && <p role="alert">{error}</p>}
       {(showAll ? notes : notes.slice(0, 3)).map(note => {
         const block = session.blocks.find(b => b.id === note.block_id)
-        const title = chapter.topics.find(t => t.id === block?.topic_id)?.title
+        const topic = chapter.topics.find(t => t.id === block?.topic_id)
+        const title = block?.part && topic ? topic.title + ' · ' + block.part.title : topic?.title
         const expanded = (preview ?? pinned) === note.id
         return (
           <article
@@ -135,18 +140,7 @@ export function ChapterNotes({
             {expanded ? (
               <>
                 <LessonText text={note.text} />
-                {block?.citations
-                  .filter(
-                    (c, i, citations) =>
-                      citations.findIndex(
-                        other => other.source_id === c.source_id && other.anchor === c.anchor
-                      ) === i
-                  )
-                  .map(c => (
-                    <small key={c.source_id + ':' + c.anchor}>
-                      {c.title} · {c.anchor}
-                    </small>
-                  ))}
+                {block && <LessonCitations citations={block.citations} />}
                 {block && block.id !== currentBlockId && (
                   <button className={styles.secondary} onClick={() => goToBlock(block.id)}>
                     Open teaching block

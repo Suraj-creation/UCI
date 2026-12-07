@@ -1,5 +1,6 @@
 import { apiFetch, apiUrl } from '@/lib/api'
 import { scopedUrl } from '@/lib/workspace-scope'
+import type { SelectionActionId } from '@/lib/selection-actions'
 
 export type Mode = 'chat' | 'steps' | 'quiet' | 'interactive'
 export type Prerequisite = { id: string; title: string; status: string }
@@ -39,6 +40,17 @@ export type Institution = {
   cohorts: Cohort[]
 }
 export type InstituteIndex = { institutions: Institution[]; active_cohort_id: string | null }
+export type ChapterLearningAction = 'ask' | SelectionActionId
+export type ChapterQuestion = {
+  id: string
+  text: string
+  answer: string
+  block_id: string | null
+  mode?: Mode
+  learning_action?: ChapterLearningAction
+  selection?: string
+  source_question_id?: string
+}
 export type Session = {
   id: string
   chapter_id: string
@@ -48,6 +60,7 @@ export type Session = {
   completed: boolean
   blocks: {
     lesson_version?: number
+    part?: { number: number; total: number; title: string }
     mode?: Mode
     unavailable?: boolean
     id: string
@@ -63,7 +76,7 @@ export type Session = {
     }[]
   }[]
   notes: { id: string; text: string; block_id: string }[]
-  questions: { id: string; text: string; answer: string; block_id: string | null; mode?: Mode }[]
+  questions: ChapterQuestion[]
   pending_check: { id: string; prompt: string; choices?: string[]; topic_id?: string } | null
   evidence: {
     id: string
@@ -76,7 +89,13 @@ export type Session = {
     topic_id: string
   }[]
 }
-export type SessionResponse = { session: Session; subject: Subject }
+export type SessionResponse = {
+  session: Session
+  subject: Subject
+  can_continue?: boolean
+  guided_learning?: boolean
+  selection_actions?: string[]
+}
 
 export async function instituteRequest<T>(
   path: string,

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,48 @@ SELECTION_ACTIONS: dict[str, SelectionAction] = {
         formula_only=True,
     ),
 }
+
+
+_MARKDOWN_MATH = re.compile(
+    r"(?<!\\)\$\$((?:\\.|[^\\$])+?)\$\$"
+    r"|(?<![\\$])\$((?:\\.|[^\\$\n])+?)\$(?!\$)"
+    r"|\\\[(.+?)\\\]|\\\((.+?)\\\)",
+    re.DOTALL,
+)
+
+
+def _formula_body(match: re.Match) -> str:
+    return " ".join(next(value for value in match.groups() if value is not None).split())
+
+
+def selected_latex_body(selection: str) -> str | None:
+    """Read a selection that consists of one mathematical expression."""
+    match = _MARKDOWN_MATH.fullmatch(selection.strip())
+    if match:
+        body = _formula_body(match)
+        if re.search(r"\\[A-Za-z]+|[_^=+*/<>-]", body):
+            return body
+    return None
+
+
+def is_whole_formula_selection(source: str, selection: str) -> bool:
+    body = selected_latex_body(selection)
+    return body is not None and any(
+        body == _formula_body(match) for match in _MARKDOWN_MATH.finditer(source)
+    )
+
+
+def matches_displayed_formula_fragment(source: str, fragment: str) -> bool:
+    fragment = "".join(fragment.split())
+    if not re.fullmatch(r"[A-Za-z0-9.+=*/()<>-]{1,120}", fragment):
+        return False
+    for match in _MARKDOWN_MATH.finditer(source):
+        body = re.sub(
+            r"\\(times|cdot|div)\b", lambda m: "/" if m[1] == "div" else "*", _formula_body(match)
+        )
+        if fragment in re.sub(r"[\s{}^_]", "", body):
+            return True
+    return False
 
 
 def _lang(language: str | None) -> str:

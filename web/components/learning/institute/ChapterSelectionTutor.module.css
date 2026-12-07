@@ -1,0 +1,181 @@
+.cap {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  border: 1px solid var(--border);
+  color: var(--foreground);
+}
+
+.toolbar {
+  position: fixed;
+  z-index: 45;
+  top: var(--toolbar-top, 12px);
+  left: var(--toolbar-left, 12px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 24px);
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-block-size: 2.1rem;
+  padding-inline: 0.6rem;
+  border-radius: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.toolbar button:hover,
+.toolbar button:focus-visible {
+  background: color-mix(in srgb, var(--background) 17%, transparent);
+}
+
+.toolbar button:focus-visible {
+  outline: 2px solid var(--background);
+  outline-offset: -2px;
+}
+
+.toolbar button:disabled {
+  opacity: 0.48;
+}
+
+.ask {
+  border: 1px solid color-mix(in srgb, var(--background) 32%, transparent);
+}
+
+.dialog {
+  max-block-size: min(90dvh, 52rem);
+}
+
+.dialog > div,
+.dialog > footer {
+  overscroll-behavior: contain;
+}
+
+.dialog > footer {
+  max-block-size: 55dvh;
+  overflow-y: auto;
+}
+
+.quote {
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.85rem;
+  max-block-size: min(8rem, 24dvh);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-inline-start: 2px solid var(--primary);
+  background: var(--muted);
+  font-family: var(--font-serif, Georgia, serif);
+  white-space: pre-wrap;
+}
+
+.turns,
+.turns > li,
+.status {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.turns {
+  gap: 1.25rem;
+}
+
+.turns > li + li {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 1.25rem;
+}
+
+.question,
+.status {
+  font-size: 0.87rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.question {
+  justify-self: end;
+  max-inline-size: min(100%, 34rem);
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.5rem;
+  background: var(--muted);
+}
+
+.status {
+  margin-block-start: 0.8rem;
+  color: var(--muted-foreground);
+}
+
+.status [role='alert'] {
+  color: var(--destructive);
+}
+
+.status button {
+  justify-self: start;
+  min-block-size: 2.5rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  color: var(--foreground);
+}
+
+.composer {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.composer form {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.composer form > label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+
+.composer textarea {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-block-size: 22dvh;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+
+.dialog :is(.quote, textarea, .status button):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .toolbar {
+    inset: auto 0 0;
+    justify-content: center;
+    inline-size: 100%;
+    max-inline-size: none;
+    padding: 0.5rem 0.65rem max(0.5rem, env(safe-area-inset-bottom));
+    border-radius: 0.75rem 0.75rem 0 0;
+  }
+
+  .toolbar button {
+    min-block-size: 44px;
+  }
+}

@@ -11,6 +11,13 @@ from deeptutor.multi_user.learning_access import allowed_reading_extensions
 from deeptutor.services.institute import InstituteStore, by_id, ident
 from deeptutor.services.institute_history import hide_unavailable_records, unavailable_sources
 from deeptutor.services.institute_math import inline_math_choice, polynomial_matches
+from deeptutor.services.institute_progression import new_plan, next_position, saved_plan
+from deeptutor.services.institute_questions import (
+    block_questions,
+    model_dialogue,
+    question_context,
+    require_selection_action,
+)
 from deeptutor.services.institute_sources import (
     InstituteError,
     fingerprint,
@@ -18,6 +25,7 @@ from deeptutor.services.institute_sources import (
     source_status,
 )
 from deeptutor.services.practice.institute import save_answer
+from deeptutor.services.session import selection_actions
 
 
 def active_topic(chapter, session, action):
@@ -57,6 +65,55 @@ _DIALOGUE_PRESENTATION = {
     "quiet": 'Return {"narration":["...", "..."], "support_id":"..."}. Answer in two to five short paragraphs written to be listened to. Speak equations in words.',
     "interactive": 'Return {"setup":"direct response to the learner", "example":"a small worked example", "question":"one concrete follow-up?", "support_id":"..."}. Answer first, then pause for the learner.',
 }
+
+
+_PART_TASK = {
+    "foundation": (
+        "Start from first principles. Explain one precise foundational idea, why it matters, "
+        "and any indispensable prerequisite in everyday terms."
+    ),
+    "concept": (
+        "Teach the single mapped sub-concept in part.concept. Explain what makes this "
+        "case distinct and show one small illustration if needed."
+    ),
+    "example": (
+        "Work one small original example through to its result. Connect the reasoning to the "
+        "principle taught in previous_part and show the operation that makes it work."
+    ),
+    "application": (
+        "Connect the preceding idea to one new situation. Explain when the principle applies "
+        "and what the learner can infer from it."
+    ),
+}
+
+
+_PART_PRESENTATION = {
+    "chat": 'Return {"text":"two or three short paragraphs"}.',
+    "steps": 'Return {"steps":["...", "...", "..."]}. Give three or four short numbered steps.',
+    "quiet": 'Return {"narration":["...", "..."]}. Use two or three short spoken paragraphs and speak equations in words.',
+    "interactive": 'Return {"setup":"one short explanation", "question":"one brief prediction?"}.',
+}
+
+
+def _question_task(packet):
+    learning_action = packet.get("learning_action")
+    if not learning_action:
+        return (
+            "Resolve references like 'that step' using the saved lesson and its earlier dialogue. "
+            "Answer the latest question without repeating the lesson. Follow the learner as deeply as "
+            "the evidence supports. If it cannot settle the question, say what is missing. "
+            "If a learner asks for a new example, construct one using the same principle. "
+        )
+    if learning_action == "ask":
+        scope = "the selected text" if packet.get("selection") else "the saved lesson"
+        instruction = f"Answer the learner's question about {scope} using the supplied dialogue."
+    else:
+        language = "zh" if re.search(r"[\u4e00-\u9fff]", packet["question"]) else "en"
+        instruction = selection_actions.selection_action_instruction(learning_action, language)
+    return (
+        f"{instruction} Use the saved lesson, the matching saved answer when supplied, "
+        "and the authoritative evidence to ground the answer. "
+    )
 
 
 def _text(value):
@@ -118,6 +175,15 @@ def _lesson_text(mode, result):
     return "\n\n".join(parts)
 
 
+def _part_text(mode, result):
+    if mode == "chat":
+        return _prose(result.get("text"))
+    if mode == "interactive":
+        setup, question = (_prose(result.get(key)) for key in ("setup", "question"))
+        return f"{setup}\n\n{question}" if setup and question else ""
+    return _lesson_text(mode, result)
+
+
 def _source_copy(text, excerpts):
     words = text.casefold().split()
     if not words:
@@ -135,9 +201,12 @@ def _source_copy(text, excerpts):
 
 
 def _generation_error(action, reason):
-    label = {"teach": "lesson", "practice": "practice question", "question": "clarification"}[
-        action
-    ]
+    label = {
+        "teach": "lesson",
+        "continue": "teaching part",
+        "practice": "practice question",
+        "question": "clarification",
+    }[action]
     return InstituteError(
         f"The tutor couldn't prepare the {label}. {reason}",
         503,
@@ -212,12 +281,18 @@ async def _draft(action, topic, passages, packet):
         excerpts = [p["quote"] for p in passages]
         payload = {**packet, "excerpts": excerpts}
         if action == "question":
+            task = _question_task(packet) + _DIALOGUE_PRESENTATION[packet["mode"]]
+        elif action == "continue":
             task = (
-                "Resolve references like 'that step' using the selected lesson and earlier chapter dialogue. "
-                "Answer the latest question without repeating the lesson. Follow the learner as deeply as "
-                "the evidence supports. If it cannot settle the question, say what is missing. "
-                "If a learner asks for a new example, construct one using the same principle. "
-                + _DIALOGUE_PRESENTATION[packet["mode"]]
+                "Teach only this one small part of the objective. "
+                + _PART_TASK[packet["part"]["phase"]]
+                + " Where provided, connect to previous_part and use actual learner dialogue from it "
+                "to address confusion or build on an insight. Keep new material to one idea in about "
+                "100 to 170 words. Stop at the end of this part. Skip previews and invitations to continue. "
+                "Do not reconstruct damaged source formulas. If evidence cannot support this part, "
+                "return an empty object. "
+                + _PART_PRESENTATION[packet["mode"]]
+                + ' Include "note" (one standalone takeaway) and "support_id" (the supporting source span).'
             )
         else:
             task = (
@@ -335,18 +410,20 @@ def _validate(action, packet, excerpts, spans, result):
                 "solution": solution,
             }
     else:
-        text = (
-            _prose(result.get("text"))
-            if action == "question" and packet["mode"] == "chat"
-            else _lesson_text(packet["mode"], result)
-        )
-        note = _prose(result.get("note")) if action == "teach" else ""
+        if action == "continue":
+            text = _part_text(packet["mode"], result)
+        elif action == "question" and packet["mode"] == "chat":
+            text = _prose(result.get("text"))
+        else:
+            text = _lesson_text(packet["mode"], result)
+        note = _prose(result.get("note")) if action in {"teach", "continue"} else ""
         if _source_copy(text, excerpts):
             raise _generation_error(
                 action, "The model copied source text instead of explaining it. Please retry."
             )
+        limit = 2200 if action == "continue" else 7000
         if (
-            20 <= len(text) <= 7000
+            20 <= len(text) <= limit
             and (0 < len(note) <= 1400 or action == "question")
             and not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]", text)
         ):
@@ -517,6 +594,13 @@ async def _review(action, topic, packet, excerpts, spans, raw_draft):
             "draft with prompt, four choices, correct (zero-based), solution and support_id. "
         )
     else:
+        presentation = {
+            "question": _DIALOGUE_PRESENTATION,
+            "continue": _PART_PRESENTATION,
+            "teach": _PRESENTATION,
+        }[action][packet["mode"]]
+        if action != "question":
+            presentation += " Also include note and a valid support_id."
         instructions = (
             "Audit every mathematical claim, learner question, example and takeaway. Independently "
             "solve each example and proposed learner question before deciding. Test domain restrictions, "
@@ -529,11 +613,7 @@ async def _review(action, topic, packet, excerpts, spans, raw_draft):
             "A correct open-ended question need not give away its answer. Accept correct explanations "
             "without optional rewrites. If valid return verdict='accept'. If fixable, return verdict='revise' "
             "and draft containing the FULL corrected answer in the original language and format. "
-            + (
-                _DIALOGUE_PRESENTATION[packet["mode"]]
-                if action == "question"
-                else _PRESENTATION[packet["mode"]] + " Also include note and a valid support_id."
-            )
+            + presentation
         )
     instructions += (
         " For revisions keep the original learning objective, learner mode, focus and evidence. "
@@ -569,11 +649,24 @@ async def _review(action, topic, packet, excerpts, spans, raw_draft):
         review_task = instructions
         if action == "question":
             payload.update(lesson=packet.get("lesson", ""), dialogue=packet.get("dialogue", []))
+            if packet.get("learning_action"):
+                payload.update(
+                    selection=packet["selection"],
+                    selection_source=packet.get("selection_source", ""),
+                )
+                review_task += " " + _question_task(packet)
             review_task += (
                 " Resolve references in the learner's latest question using their lesson and dialogue. "
                 "Judge the new answer. Check any mathematical claim independently against the evidence "
                 "and basic arithmetic. Accept a correct original example of a sourced principle."
             )
+        elif action == "continue":
+            payload.update(
+                part=packet["part"],
+                previous_part=packet.get("previous_part", ""),
+                dialogue=packet.get("dialogue", []),
+            )
+            review_task += " Keep any correction within this one brief part of the objective."
         if issue:
             review_task += (
                 " The draft has a confirmed error described by required_correction. "
@@ -659,7 +752,13 @@ def _snapshot(store, db, sid, cid, data):
         or not db.execute("SELECT 1 FROM sessions WHERE chapter=?", (cid,)).fetchone()
     ):
         raise InstituteError("Open this chapter before changing its checkpoint.", 409)
-    signature = fingerprint(json.dumps(data, sort_keys=True))
+    # Default values for new fields must preserve receipts issued by older versions.
+    signed = {
+        k: v
+        for k, v in data.items()
+        if k not in {"selection", "learning_action", "source_question_id"} or v
+    }
+    signature = fingerprint(json.dumps(signed, sort_keys=True))
     receipt = session["receipts"].get(data["request_id"])
     if receipt and receipt != signature:
         raise InstituteError("This request ID was already used for a different action.", 409)
@@ -685,17 +784,46 @@ def _require_extension(action):
         raise InstituteError("This reading activity is restricted for this account.", 403)
 
 
+def _citations_current(subject, citations):
+    sources = {source["id"]: source for source in subject["materials"]}
+    return all(
+        (source := sources.get(citation["source_id"]))
+        and source["role"] == citation["role"]
+        and source["revision"] == citation["revision"]
+        and source_status(source) == "ready"
+        for citation in citations
+    )
+
+
 def _require_current(subject, citations):
-    for citation in citations:
-        source = by_id(subject["materials"], citation["source_id"])
-        if (
-            source["role"] != citation["role"]
-            or source["revision"] != citation["revision"]
-            or source_status(source) != "ready"
-        ):
-            raise InstituteError(
-                "The source changed. Teach this topic again with the current edition.", 409
-            )
+    if not _citations_current(subject, citations):
+        raise InstituteError(
+            "The source changed. Teach this topic again with the current edition.", 409
+        )
+
+
+def _merge_citations(*groups):
+    return list({c["passage_id"]: c for group in groups for c in group}.values())
+
+
+def _prepare_part(subject, chapter, session, topic, target, position):
+    plan = saved_plan(chapter, session, position) or new_plan(chapter, topic, target, ident())
+    candidates = [
+        b
+        for b in session["blocks"]
+        if b["topic_id"] == topic["id"]
+        and b.get("prerequisite_id") == position.prerequisite_id
+        and not b.get("unavailable")
+        and b.get("citations")
+        and _citations_current(subject, b["citations"])
+    ]
+    saved = {b["part"]["number"]: b for b in candidates if b.get("part_plan_id") == plan["id"]}
+    number = position.number if position.number - 1 in saved else 1
+    part = {**plan["parts"][number - 1], "number": number, "total": len(plan["parts"])}
+    cached = saved.get(number)
+    if cached is None and position.prefer_saved:
+        cached = next((b for b in reversed(candidates) if not b.get("part")), None)
+    return plan, part, saved.get(number - 1), cached
 
 
 def _chapter_practice_block(session):
@@ -736,9 +864,14 @@ def _chapter_practice_block(session):
 
 async def chapter_action(store: InstituteStore, sid, cid, data):
     action = data["action"]
-    if action in {"teach", "question", "practice", "answer", "mode"}:
+    learning_action = data.get("learning_action")
+    if action != "question" and (
+        learning_action or data.get("selection") or data.get("source_question_id")
+    ):
+        raise InstituteError("Use a question to explore a selected passage.", 422)
+    if action in {"teach", "continue", "question", "practice", "answer", "mode"}:
         _require_extension(action)
-    with store.connect(write=action in {"teach", "question", "practice", "mode"}) as db:
+    with store.connect(write=action in {"teach", "continue", "question", "practice", "mode"}) as db:
         subject, chapter, session, signature, receipt = _snapshot(store, db, sid, cid, data)
         if receipt:
             return store.result(subject, session)
@@ -754,26 +887,41 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                 return store.result(subject, session)
             block, chapter_focus = _chapter_practice_block(session)
         mode = data.get("mode") or session["mode"]
-        grounded = action in {"teach", "question", "practice"}
+        grounded = action in {"teach", "continue", "question", "practice"}
         if action == "mode" and not data.get("mode"):
             raise InstituteError("Choose a presentation mode.")
-        topic = active_topic(chapter, session, data)
-        pre_id = data.get("prerequisite_id")
-        if block and (action in {"question", "practice", "mode"} or data.get("block_id")):
-            topic = by_id(chapter["topics"], block["topic_id"])
-            if action in {"question", "practice", "mode"}:
-                if (data.get("topic_id") and data["topic_id"] != topic["id"]) or (
-                    pre_id and pre_id != block.get("prerequisite_id")
-                ):
-                    raise InstituteError("Select a teaching block for this objective first.", 409)
-                pre_id = block.get("prerequisite_id")
-            elif action == "teach" and data.get("block_id"):
-                pre_id = block.get("prerequisite_id")
-        target = by_id(topic["prerequisites"], pre_id) if pre_id else topic
-        if action in {"question", "note", "answer", "correct"} and not data.get("text", "").strip():
-            raise InstituteError("Enter text for this action.")
-        if action == "teach" and session["pending_check"]:
+        if action in {"teach", "continue"} and session["pending_check"]:
             raise InstituteError("Answer or skip the current practice check first.", 409)
+        if action == "continue":
+            position = next_position(
+                chapter,
+                session,
+                topic_id=data.get("topic_id"),
+                prerequisite_id=data.get("prerequisite_id"),
+                block=block,
+            )
+            if position is None:
+                return store.result(subject, session)
+            topic = by_id(chapter["topics"], position.topic_id)
+            pre_id = position.prerequisite_id
+        else:
+            topic = active_topic(chapter, session, data)
+            pre_id = data.get("prerequisite_id")
+            if block and (action in {"question", "practice", "mode"} or data.get("block_id")):
+                topic = by_id(chapter["topics"], block["topic_id"])
+                if action in {"question", "practice", "mode"}:
+                    if (data.get("topic_id") and data["topic_id"] != topic["id"]) or (
+                        pre_id and pre_id != block.get("prerequisite_id")
+                    ):
+                        raise InstituteError(
+                            "Select a teaching block for this objective first.", 409
+                        )
+                    pre_id = block.get("prerequisite_id")
+                elif action == "teach" and data.get("block_id"):
+                    pre_id = block.get("prerequisite_id")
+        target = by_id(topic["prerequisites"], pre_id) if pre_id else topic
+        if action in {"note", "answer", "correct"} and not data.get("text", "").strip():
+            raise InstituteError("Enter text for this action.")
         if (
             action == "teach"
             and session["completed"]
@@ -800,12 +948,78 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
         ):
             raise InstituteError("Regenerate this teaching block from its source first.", 409)
 
-        prepared, citations = {}, []
+        prepared, citations, dependencies = {}, [], []
+        cached = None
+        if action == "question":
+            question = question_context(
+                session,
+                block,
+                data,
+                lambda cites: bool(cites) and _citations_current(subject, cites),
+            )
         if grounded:
             store.ready_sources(db, subject)
-            if action == "practice":
+            packet = {"mode": mode, "topic": target["title"]}
+            if action == "continue":
+                plan, part, previous, cached = _prepare_part(
+                    subject, chapter, session, topic, target, position
+                )
+                if cached:
+                    grounded = False
+                    citations = cached["citations"]
+                else:
+                    concept = part.get("concept") or {}
+                    citations = passages_for(
+                        db,
+                        subject,
+                        chapter,
+                        f"{target['title']} {concept.get('title', '')}",
+                        topic_title=topic["title"],
+                        preferred_locator=concept.get("page"),
+                        preferred_title=concept.get("evidence") or concept.get("title", ""),
+                    )
+                    packet.update(
+                        chapter=chapter["title"],
+                        objective=topic["title"],
+                        part=part,
+                        prerequisites=[
+                            p["title"] for p in topic["prerequisites"] if p is not target
+                        ],
+                    )
+                    if previous:
+                        history = [
+                            q
+                            for q in block_questions(session, previous["id"])
+                            if _citations_current(subject, q.get("citations", []))
+                        ][-8:]
+                        packet.update(
+                            previous_part=previous["text"], dialogue=model_dialogue(history)
+                        )
+                        dependencies = _merge_citations(
+                            previous["citations"], *(q.get("citations", []) for q in history)
+                        )
+            elif action == "practice":
                 citations = block["citations"]
                 _require_current(subject, citations)
+                focus = chapter_focus if chapter_practice else data.get("text") or "apply"
+                if focus not in _PRACTICE_FOCUS:
+                    raise InstituteError(
+                        "Choose a practice focus: apply, diagnose, compare, or explain.", 422
+                    )
+                packet.update(lesson=block["text"], focus=focus)
+            elif action == "question" and learning_action:
+                citations = block["citations"]
+                packet.update(
+                    chapter=chapter["title"],
+                    question=question.text,
+                    lesson=block["text"],
+                    dialogue=model_dialogue(question.history),
+                    selection=data.get("selection", ""),
+                    learning_action=learning_action,
+                )
+                if question.source_answer:
+                    packet["selection_source"] = question.source_answer["answer"]
+                    citations = _merge_citations(citations, question.source_answer["citations"])
             else:
                 citations = passages_for(
                     db,
@@ -814,15 +1028,6 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                     target["title"] + " " + data.get("text", ""),
                     topic_title=topic["title"],
                 )
-            packet = {"mode": mode, "topic": target["title"]}
-            if action == "practice":
-                focus = chapter_focus if chapter_practice else data.get("text") or "apply"
-                if focus not in _PRACTICE_FOCUS:
-                    raise InstituteError(
-                        "Choose a practice focus: apply, diagnose, compare, or explain.", 422
-                    )
-                packet.update(lesson=block["text"], focus=focus)
-            else:
                 school = db.execute(
                     "SELECT i.name,c.name,c.curriculum,c.programme FROM cohorts c "
                     "JOIN institutions i ON i.id=c.institution WHERE c.id=?",
@@ -856,32 +1061,20 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                     ][-3:],
                 )
                 if action == "question":
-                    packet["question"] = data["text"]
-                    packet["lesson"] = block.get("text", "")
-                    history = [
-                        q
-                        for q in session["questions"]
-                        if not data.get("block_id") or q.get("block_id") == block.get("id")
-                    ][-8:]
-                    packet["dialogue"] = [
-                        {"question": q["text"], "answer": q["answer"]} for q in history
-                    ]
-                    citations = list(
-                        {
-                            c["passage_id"]: c for c in [*citations, *block.get("citations", [])]
-                        }.values()
+                    packet.update(
+                        question=question.text,
+                        lesson=block.get("text", ""),
+                        dialogue=model_dialogue(question.history),
                     )
-                    dialogue_citations = [c for q in history for c in q["citations"]]
-                    _require_current(subject, [*citations, *dialogue_citations])
-                elif (
-                    action == "teach" and data.get("block_id") and block.get("lesson_version") == 2
-                ):
+                    citations = _merge_citations(citations, block.get("citations", []))
+                elif data.get("block_id") and block.get("lesson_version") == 2:
                     packet["lesson_to_rephrase"] = block["text"]
                     packet["instruction"] = "Keep the same objective in this presentation."
                     _require_current(subject, block["citations"])
-                    citations = list(
-                        {c["passage_id"]: c for c in [*citations, *block["citations"]]}.values()
-                    )
+                    citations = _merge_citations(citations, block["citations"])
+            if action == "question":
+                dependencies = _merge_citations(*(q.get("citations", []) for q in question.history))
+                _require_current(subject, [*citations, *dependencies])
     selected_block_id = block.get("id")
     if grounded:
         prepared = await generate(action, target, citations, packet)
@@ -892,10 +1085,7 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                 "supporting_quote": support["quote"],
                 "supporting_offset": citations[idx]["offset"] + support["start"],
             }
-        if action == "question":
-            citations = list(
-                {c["passage_id"]: c for c in [*dialogue_citations, *citations]}.values()
-            )
+        citations = _merge_citations(dependencies, citations)
     with store.connect(write=True) as db:
         current, current_chapter, live, _, receipt = _snapshot(store, db, sid, cid, data)
         if receipt:
@@ -907,8 +1097,9 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
             or current["materials"] != subject["materials"]
         ):
             raise InstituteError("The lesson or its sources changed. Reopen the chapter.", 409)
-        if grounded or action == "answer":
+        if grounded or action in {"continue", "answer"}:
             _require_extension(action)
+        require_selection_action(learning_action)
         _require_current(current, citations)
         topic = by_id(current_chapter["topics"], topic["id"])
         target = by_id(topic["prerequisites"], pre_id) if pre_id else topic
@@ -918,7 +1109,11 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
             else _selected_block(live, data)
         )
         marker = {"id": ident(), "topic_id": topic["id"], "block_id": block.get("id")}
-        if action == "teach":
+        if cached:
+            live["block_index"] = next(
+                i for i, b in enumerate(live["blocks"]) if b["id"] == cached["id"]
+            )
+        elif action in {"teach", "continue"}:
             block = {
                 "id": ident(),
                 "topic_id": topic["id"],
@@ -933,6 +1128,10 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                 "citations": citations,
                 "prerequisite_id": target["id"] if target != topic else None,
             }
+            if action == "continue":
+                live.setdefault("part_plans", {})[position.key] = plan
+                block["part_plan_id"] = plan["id"]
+                block["part"] = {key: part[key] for key in ("number", "total", "title")}
             live["blocks"].append(block)
             live["block_index"] = len(live["blocks"]) - 1
             live["notes"].append(
@@ -945,10 +1144,17 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                 }
             )
             if target == topic:
-                topic["covered"] = True
-                topic["covered_source_ids"] = [c["source_id"] for c in citations]
-                if topic["status"] in {"upcoming", "studying"}:
-                    topic["status"] = "covered"
+                if action == "teach" or (
+                    part["number"] == part["total"] and not topic.get("covered")
+                ):
+                    topic["covered"] = True
+                    topic["covered_source_ids"] = list(
+                        dict.fromkeys(c["source_id"] for c in citations)
+                    )
+                    if topic["status"] in {"upcoming", "studying"}:
+                        topic["status"] = "covered"
+                elif topic["status"] == "upcoming":
+                    topic["status"] = "studying"
             live["completed"] = all(t.get("covered") for t in current_chapter["topics"])
         elif action == "practice":
             if chapter_practice:
@@ -997,11 +1203,20 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                         "Select one of the listed choices before checking your answer.", 422
                     )
                 correct = submitted == check["key"].casefold().strip()
-                tested["status"] = (
-                    ("demonstrated" if check["kind"] == "application" else "attempted")
-                    if correct
-                    else "needs_review"
+                check_block = next(
+                    (b for b in live["blocks"] if b["id"] == check.get("block_id")), {}
                 )
+                partial_topic = (
+                    tested is check_topic and check_block.get("part") and not tested.get("covered")
+                )
+                if not correct:
+                    tested["status"] = "needs_review"
+                elif not partial_topic:
+                    tested["status"] = (
+                        "demonstrated" if check["kind"] == "application" else "attempted"
+                    )
+                elif tested["status"] in {"upcoming", "needs_review"}:
+                    tested["status"] = "studying"
                 evidence = {
                     **marker,
                     "topic_id": check_topic["id"],
@@ -1036,9 +1251,6 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                         correct,
                     )
                 live["evidence"].append(evidence)
-                check_block = next(
-                    (b for b in live["blocks"] if b["id"] == check.get("block_id")), {}
-                )
                 tested.update(
                     evidence_id=evidence["id"],
                     reason=evidence["reason"],
@@ -1060,15 +1272,18 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                 }
             )
         elif action == "question":
-            live["questions"].append(
-                {
-                    **marker,
-                    "text": data["text"],
-                    "answer": prepared["text"],
-                    "mode": mode,
-                    "citations": citations,
-                }
-            )
+            record = {
+                **marker,
+                "text": question.text,
+                "answer": prepared["text"],
+                "mode": mode,
+                "citations": citations,
+            }
+            if learning_action:
+                record.update(learning_action=learning_action, selection=data.get("selection", ""))
+                if question.source_answer:
+                    record["source_question_id"] = question.source_answer["id"]
+            live["questions"].append(record)
         elif action == "correct":
             evidence = {
                 **marker,
@@ -1089,7 +1304,7 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
             live["block_index"] = live["blocks"].index(block)
         elif action == "mode" and not data.get("mode"):
             raise InstituteError("Choose a presentation mode.")
-        if data.get("mode"):
+        if data.get("mode") and not learning_action:
             live["mode"] = data["mode"]
         live["revision"] += 1
         live["receipts"][data["request_id"]] = signature

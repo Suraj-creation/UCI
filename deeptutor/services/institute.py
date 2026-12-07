@@ -8,13 +8,17 @@ from pathlib import Path
 import sqlite3
 from uuid import uuid4
 
-from deeptutor.multi_user.learning_access import assert_learning_material
+from deeptutor.multi_user.learning_access import (
+    allowed_reading_extensions,
+    assert_learning_material,
+)
 from deeptutor.services.institute_coverage import coverage_rows
 from deeptutor.services.institute_history import (
     clear_unavailable_topics,
     hide_unavailable_records,
     unavailable_sources,
 )
+from deeptutor.services.institute_progression import next_position
 from deeptutor.services.institute_sources import (
     InstituteError,
     fingerprint,
@@ -26,6 +30,7 @@ from deeptutor.services.institute_sources import (
     source_status,
 )
 from deeptutor.services.path_service import get_path_service
+from deeptutor.services.session import selection_actions
 
 
 def ident():
@@ -63,7 +68,10 @@ def public_subject(subject):
 
 
 def public_session(session):
-    result = {k: v for k, v in session.items() if k != "receipts"}
+    result = {k: v for k, v in session.items() if k not in {"receipts", "part_plans"}}
+    result["blocks"] = [
+        {k: v for k, v in block.items() if k != "part_plan_id"} for block in session["blocks"]
+    ]
     if result["pending_check"]:
         result["pending_check"] = {
             k: v for k, v in result["pending_check"].items() if k not in {"key", "solution"}
@@ -465,4 +473,15 @@ class InstituteStore:
     @staticmethod
     def result(subject, session):
         hide_unavailable_records(subject, session, unavailable_sources(subject))
-        return {"subject": public_subject(subject), "session": public_session(session)}
+        chapter = by_id(subject["chapters"], session["chapter_id"])
+        allowed = allowed_reading_extensions()
+        guided = allowed is None or "guided_learning" in allowed
+        return {
+            "subject": public_subject(subject),
+            "session": public_session(session),
+            "guided_learning": guided,
+            "can_continue": guided
+            and not session["pending_check"]
+            and next_position(chapter, session) is not None,
+            "selection_actions": selection_actions.available_selection_actions() if guided else [],
+        }

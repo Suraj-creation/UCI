@@ -54,6 +54,7 @@ def hide_unavailable_records(subject, session, missing):
             session["blocks"][index] = {
                 "id": block["id"],
                 "topic_id": block["topic_id"],
+                "prerequisite_id": block.get("prerequisite_id"),
                 "unavailable": True,
                 "text": "The source for this teaching block is unavailable.",
                 "citations": [],

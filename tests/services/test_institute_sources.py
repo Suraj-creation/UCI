@@ -73,6 +73,26 @@ def test_publisher_sections_bound_evidence_when_only_one_chapter_is_saved(tmp_pa
             {"title": "Negative powers", "evidence": "1.1.1  Negative powers", "locator": 16},
         ]
         assert "concepts" not in first["topics"][-1]
+        focus = passages_for(
+            db,
+            subject,
+            first,
+            "higher derivatives",
+            topic_title="1.1 Higher derivatives",
+            preferred_locator=16,
+            preferred_title="Negative powers",
+        )
+        assert focus[0]["anchor"] == "16" and "Keep the exponent negative" in focus[0]["quote"]
+        outside = passages_for(
+            db,
+            subject,
+            first,
+            "higher derivatives",
+            topic_title="1.1 Higher derivatives",
+            preferred_locator=36,
+            preferred_title="Matrix",
+        )
+        assert all(14 <= int(c["anchor"]) < 18 for c in outside)
         for topic in first["topics"]:
             topic["prerequisites"] = []
         clear_unavailable_topics(subject, {"core"})

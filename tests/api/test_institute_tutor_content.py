@@ -597,3 +597,33 @@ async def test_followup_verifier_can_resolve_references_from_the_dialogue(monkey
     )
     assert result["accuracy_review"] == "model_checked_v1"
     assert "3. Differentiate once more" in result["text"]
+
+
+@pytest.mark.asyncio
+async def test_guided_chat_accepts_one_explanation_and_rejects_oversized_parts(monkeypatch):
+    explanation = (
+        "Imagine watching a runner on a track. The farther the runner goes in each second, "
+        "the greater their speed."
+    )
+    responses = [explanation, (explanation + " ") * 25]
+    packet = {
+        "mode": "chat",
+        "topic": "Speed",
+        "part": {"number": 1, "total": 3, "title": "First principles", "phase": "foundation"},
+    }
+    passages = [{"quote": "Speed compares the distance traveled with the time taken."}]
+
+    async def complete(**kwargs):
+        return json.dumps(
+            {
+                "text": responses.pop(0),
+                "note": "Compare how far an object travels in equal times.",
+                "support_id": "S1",
+            }
+        )
+
+    monkeypatch.setattr("deeptutor.services.llm.complete", complete)
+    result = await _draft_only("continue", {"title": "Speed"}, passages, packet)
+    assert result["text"] == explanation
+    with pytest.raises(InstituteError, match="response lacked readable prose"):
+        await _draft_only("continue", {"title": "Speed"}, passages, packet)

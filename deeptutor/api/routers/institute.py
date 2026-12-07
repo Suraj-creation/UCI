@@ -68,7 +68,16 @@ class Outline(Input):
 
 class Action(Input):
     action: Literal[
-        "teach", "question", "note", "practice", "answer", "skip", "correct", "mode", "seek"
+        "teach",
+        "continue",
+        "question",
+        "note",
+        "practice",
+        "answer",
+        "skip",
+        "correct",
+        "mode",
+        "seek",
     ]
     request_id: str = Field(min_length=1, max_length=128)
     expected_revision: int | None = Field(None, ge=0)
@@ -77,6 +86,11 @@ class Action(Input):
     prerequisite_id: str | None = Field(None, max_length=80)
     block_id: str | None = Field(None, max_length=80)
     check_id: str | None = Field(None, max_length=80)
+    selection: str = Field("", max_length=1600)
+    source_question_id: str | None = Field(None, max_length=80)
+    learning_action: (
+        Literal["ask", "explain", "simplify", "example", "analogy", "derive"] | None
+    ) = None
     mode: Literal["chat", "steps", "quiet", "interactive"] | None = None
 
 

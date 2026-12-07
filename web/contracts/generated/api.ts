@@ -13220,6 +13220,7 @@ export interface components {
        */
       readonly action:
         | "teach"
+        | "continue"
         | "question"
         | "note"
         | "practice"
@@ -13234,12 +13235,23 @@ export interface components {
       readonly check_id?: string | null;
       /** Expected Revision */
       readonly expected_revision?: number | null;
+      /** Learning Action */
+      readonly learning_action?:
+        | ("ask" | "explain" | "simplify" | "example" | "analogy" | "derive")
+        | null;
       /** Mode */
       readonly mode?: ("chat" | "steps" | "quiet" | "interactive") | null;
       /** Prerequisite Id */
       readonly prerequisite_id?: string | null;
       /** Request Id */
       readonly request_id: string;
+      /**
+       * Selection
+       * @default
+       */
+      readonly selection: string;
+      /** Source Question Id */
+      readonly source_question_id?: string | null;
       /**
        * Text
        * @default

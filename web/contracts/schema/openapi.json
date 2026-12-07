@@ -330,6 +330,7 @@
           "action": {
             "enum": [
               "teach",
+              "continue",
               "question",
               "note",
               "practice",
@@ -378,6 +379,25 @@
             ],
             "title": "Expected Revision"
           },
+          "learning_action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ask",
+                  "explain",
+                  "simplify",
+                  "example",
+                  "analogy",
+                  "derive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Learning Action"
+          },
           "mode": {
             "anyOf": [
               {
@@ -412,6 +432,24 @@
             "minLength": 1,
             "title": "Request Id",
             "type": "string"
+          },
+          "selection": {
+            "default": "",
+            "maxLength": 1600,
+            "title": "Selection",
+            "type": "string"
+          },
+          "source_question_id": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Question Id"
           },
           "text": {
             "default": "",

@@ -20,6 +20,7 @@ def client(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
     from deeptutor.services import session as sessions
+    from deeptutor.services.config import runtime_settings
     from deeptutor.services.practice import institute as practice_bridge
     from deeptutor.services.session.sqlite_store import SQLiteSessionStore
 
@@ -35,6 +36,9 @@ def client(tmp_path, monkeypatch):
         ),
     )
     monkeypatch.setattr(api, "InstituteStore", lambda: InstituteStore(root))
+    monkeypatch.setattr(
+        runtime_settings, "lesson_flags", lambda: {"explorations": True, "selection_actions": True}
+    )
 
     async def generate(action, topic, passages, packet):
         if action == "practice":
@@ -619,9 +623,7 @@ def test_chapter_practice_and_dialogue_follow_the_session(client, monkeypatch):
     q = act("question", "q2", text="Can we try another example of that?")
     assert q["questions"][-1]["mode"] == "interactive"
     assert captured["mode"] == "interactive"
-    assert [row["question"] for row in captured["dialogue"]] == [
-        "How are speed and displacement related?"
-    ]
+    assert captured["dialogue"] == []
 
     check = act("practice", "first-practice", text="session")["pending_check"]
     assert check["block_id"] == main["id"]
@@ -632,3 +634,388 @@ def test_chapter_practice_and_dialogue_follow_the_session(client, monkeypatch):
     assert check["block_id"] == follow["id"]
     assert captured["lesson"] == follow["text"]
     assert captured["focus"] != "apply"
+
+
+def _open_motion_chapter(client, *, core=None):
+    sid = setup(client)
+    source(
+        client,
+        sid,
+        "Motion",
+        core
+        or "# Motion\nSpeed compares the distance traveled with the time taken.\n"
+        "Displacement measures how far and in which direction the endpoint moved.",
+    )
+    path = f"{BASE}/subjects/{sid}"
+    response = client.post(
+        path + "/chapters",
+        json={
+            "chapters": [{"title": "Motion", "topics": ["Speed", "Displacement"], "anchor": "1"}]
+        },
+    )
+    assert response.status_code == 200, response.text
+    chapter = response.json()["subject"]["chapters"][0]
+    path += f"/chapters/{chapter['id']}"
+    response = client.post(path + "/open")
+    assert response.status_code == 200, response.text
+    return path, chapter["topics"], response.json()
+
+
+def _motion_action(client, path, action, request_id, *, status=200, **fields):
+    response = client.post(
+        path + "/actions", json={"action": action, "request_id": request_id, **fields}
+    )
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+def test_continue_saves_one_part_and_uses_the_previous_parts_dialogue(client, monkeypatch):
+    path, topics, opened = _open_motion_chapter(client)
+    original = teaching.generate
+    generated = []
+
+    async def generate(action, topic, passages, packet):
+        result = await original(action, topic, passages, packet)
+        if action == "continue":
+            generated.append(packet)
+            result["text"] += f" Example {len(generated)}."
+        return result
+
+    monkeypatch.setattr(teaching, "generate", generate)
+
+    def act(action, request_id, **fields):
+        return _motion_action(client, path, action, request_id, **fields)
+
+    assert opened["can_continue"] is True
+    assert generated == []
+    first = act("continue", "first", expected_revision=0)
+    assert len(generated) == 1
+    assert len(first["session"]["blocks"]) == 1
+    first_block = first["session"]["blocks"][0]
+    assert first_block["topic_id"] == topics[0]["id"]
+    assert first_block["part"] == {"number": 1, "total": 3, "title": "First principles"}
+    assert first["session"]["completed"] is False
+    assert not first["subject"]["chapters"][0]["topics"][0].get("covered")
+    assert first["can_continue"] is True
+    assert act("continue", "first", expected_revision=0) == first
+    assert len(generated) == 1
+    check = act("practice", "early-practice")["session"]["pending_check"]
+    practiced = act("answer", "early-answer", text="displacement", check_id=check["id"])
+    practiced_topic = practiced["subject"]["chapters"][0]["topics"][0]
+    assert practiced_topic["status"] == "studying" and not practiced_topic.get("covered")
+    assert practiced["session"]["evidence"][-1]["correct"] is True
+
+    question = "Why do we use the time taken?"
+    asked = act("question", "question", text=question)
+    assert asked["session"]["questions"][-1]["block_id"] == first_block["id"]
+    reopened = client.post(path + "/open").json()
+    assert reopened["session"] == asked["session"]
+    second = act("continue", "second", expected_revision=reopened["session"]["revision"])
+    second_block = second["session"]["blocks"][-1]
+    assert second_block["part"] == {"number": 2, "total": 3, "title": "Worked example"}
+    assert generated[-1]["previous_part"] == first_block["text"]
+    assert generated[-1]["dialogue"] == [
+        {"question": question, "answer": asked["session"]["questions"][-1]["answer"]}
+    ]
+    assert not second["subject"]["chapters"][0]["topics"][0].get("covered")
+    act("seek", "revisit", block_id=first_block["id"])
+    revisited = act("continue", "saved-second")
+    assert revisited["session"]["blocks"] == second["session"]["blocks"]
+    assert revisited["session"]["block_index"] == 1
+    assert len(generated) == 2
+
+    third = act("continue", "third")
+    assert third["session"]["blocks"][-1]["part"]["number"] == 3
+    assert third["subject"]["chapters"][0]["topics"][0]["covered"] is True
+    assert not third["subject"]["chapters"][0]["topics"][1].get("covered")
+    next_topic = act("continue", "next-topic")
+    next_block = next_topic["session"]["blocks"][-1]
+    assert next_block["topic_id"] == topics[1]["id"]
+    assert next_block["part"]["number"] == 1
+    assert len(generated) == 4
+
+
+def test_continue_navigates_saved_legacy_lessons_and_can_start_a_guided_revisit(client):
+    path, topics, _ = _open_motion_chapter(client)
+
+    def act(action, request_id, **fields):
+        return _motion_action(client, path, action, request_id, **fields)
+
+    first = act("teach", "legacy-first")["session"]["blocks"][0]
+    last = act("teach", "legacy-last")
+    assert last["session"]["completed"] is True
+    assert last["can_continue"] is False
+    assert "part" not in last["session"]["blocks"][-1]
+    act("seek", "legacy-back", block_id=first["id"])
+    navigated = act("continue", "legacy-next")
+    assert navigated["session"]["blocks"] == last["session"]["blocks"]
+    assert navigated["session"]["block_index"] == 1
+
+    started = act("continue", "guided-first", topic_id=topics[0]["id"])
+    first_guided = started["session"]["blocks"][-1]
+    assert first_guided["part"]["number"] == 1
+    assert started["session"]["completed"] is True
+    assert started["subject"]["chapters"][0]["topics"][0]["covered"] is True
+    act("continue", "guided-second")
+    third = act("continue", "guided-third")
+    assert third["session"]["blocks"][-1]["part"]["number"] == 3
+    advanced = act("continue", "guided-next-topic")
+    assert advanced["session"]["blocks"][-1]["topic_id"] == topics[1]["id"]
+    assert advanced["session"]["blocks"][-1]["part"]["number"] == 1
+    reopened = act("continue", "guided-explicit-entry", topic_id=topics[0]["id"])
+    assert reopened["session"]["blocks"] == advanced["session"]["blocks"]
+    assert reopened["session"]["blocks"][reopened["session"]["block_index"]] == first_guided
+
+
+def test_selection_actions_validate_the_saved_block_and_keep_threads_separate(client, monkeypatch):
+    path, _, _ = _open_motion_chapter(client)
+    monkeypatch.setattr(
+        "deeptutor.services.session.selection_actions.available_selection_actions",
+        lambda: ["explain", "simplify", "example", "analogy", "derive"],
+    )
+    lesson = (
+        "**Distance traveled** and *time taken* give speed. The relation is $v = d/t$. "
+        "The square of a measurement is $x^2$."
+    )
+    packets = []
+
+    async def generate(action, target, citations, packet):
+        if action == "question":
+            packets.append(packet)
+            if packet["question"] == "How do units cancel?":
+                return {"text": "The relationship compares distance with elapsed time."}
+            if packet["question"] == "What exactly does the clock measure?":
+                return {"text": "The clock measures elapsed time in seconds."}
+            return {"text": "Convert the units so the rate uses the requested time scale."}
+        return {"text": lesson, "note": "Speed relates distance and time."}
+
+    monkeypatch.setattr(teaching, "generate", generate)
+
+    def act(action, request_id, **fields):
+        return _motion_action(client, path, action, request_id, **fields)["session"]
+
+    block = act("teach", "lesson")["blocks"][0]
+    ordinary = act("question", "ordinary", text="How do units cancel?")["questions"][-1]
+    choice = {
+        "block_id": block["id"],
+        "selection": "Distance traveled and time taken",
+        "learning_action": "explain",
+    }
+    explained = act("question", "explain", mode="steps", **choice)
+    assert explained["mode"] == "chat"
+    assert explained["questions"][-1]["mode"] == "steps"
+    assert explained["questions"][-1]["selection"] == choice["selection"]
+    assert explained["questions"][-1]["learning_action"] == "explain"
+    assert packets[-1]["dialogue"] == []
+
+    act(
+        "question", "example", **{**choice, "selection": "time taken", "learning_action": "example"}
+    )
+    assert packets[-1]["dialogue"] == []
+    followed = act(
+        "question",
+        "selection-followup",
+        **{**choice, "learning_action": "ask", "text": "Could I measure this in minutes?"},
+    )
+    assert followed["questions"][-1]["learning_action"] == "ask"
+    assert len(packets[-1]["dialogue"]) == 1
+    assert packets[-1]["dialogue"][0]["question"] == explained["questions"][-1]["text"]
+    act("question", "ordinary-followup", text="Can you go over those units again?")
+    assert [turn["question"] for turn in packets[-1]["dialogue"]] == ["How do units cancel?"]
+
+    next_block = act("teach", "next-lesson")["blocks"][-1]
+    act("question", "other-block", **{**choice, "block_id": next_block["id"]})
+    assert packets[-1]["dialogue"] == []
+
+    _motion_action(
+        client,
+        path,
+        "question",
+        "no-block",
+        status=409,
+        learning_action="explain",
+        selection="Distance traveled",
+    )
+    _motion_action(
+        client,
+        path,
+        "question",
+        "fabricated-selection",
+        status=422,
+        **{**choice, "selection": "Private words that were never in this lesson"},
+    )
+    _motion_action(
+        client,
+        path,
+        "question",
+        "partial-formula",
+        status=422,
+        **{**choice, "learning_action": "derive", "selection": "$d/t$"},
+    )
+    act(
+        "question",
+        "complete-formula",
+        **{**choice, "learning_action": "derive", "selection": "$v = d/t$"},
+    )
+    assert packets[-1]["selection"] == "$v = d/t$"
+    act("question", "physics-glyph", **{**choice, "selection": "\u00b2"})
+    assert packets[-1]["selection"] == "\u00b2"
+
+    from_answer = {**choice, "selection": "elapsed time", "learning_action": "simplify"}
+    from_answer_thread = act(
+        "question", "saved-answer", **from_answer, source_question_id=ordinary["id"]
+    )
+    assert from_answer_thread["questions"][-1]["source_question_id"] == ordinary["id"]
+    assert (
+        packets[-1]["selection_source"] == "The relationship compares distance with elapsed time."
+    )
+
+    other_answer = act(
+        "question",
+        "other-answer",
+        text="What exactly does the clock measure?",
+        block_id=block["id"],
+    )["questions"][-1]
+    act("question", "second-answer-origin", **from_answer, source_question_id=other_answer["id"])
+    assert packets[-1]["selection_source"] == "The clock measures elapsed time in seconds."
+    assert packets[-1]["dialogue"] == []
+    act("question", "back-to-first-answer", **from_answer, source_question_id=ordinary["id"])
+    assert (
+        packets[-1]["selection_source"] == "The relationship compares distance with elapsed time."
+    )
+    assert len(packets[-1]["dialogue"]) == 1
+    _motion_action(
+        client,
+        path,
+        "question",
+        "answer-from-other-block",
+        status=422,
+        **{**from_answer, "block_id": next_block["id"]},
+        source_question_id=ordinary["id"],
+    )
+
+
+def test_little_aven_keeps_a_whole_part_thread_without_presets(client, monkeypatch):
+    path, _, _ = _open_motion_chapter(client)
+    monkeypatch.setattr(
+        "deeptutor.services.session.selection_actions.available_selection_actions", lambda: []
+    )
+    packets = []
+    lesson = "Speed compares distance with time."
+
+    async def generate(action, target, citations, packet):
+        if action == "question":
+            packets.append(packet)
+            return {"text": "Compare the rate of travel in equal intervals."}
+        return {"text": lesson, "note": "Speed is a rate."}
+
+    monkeypatch.setattr(teaching, "generate", generate)
+    taught = _motion_action(client, path, "teach", "teach")
+    assert taught["selection_actions"] == []
+    block_id = taught["session"]["blocks"][0]["id"]
+    _motion_action(client, path, "question", "ordinary", block_id=block_id, text="Why a rate?")
+    _motion_action(
+        client,
+        path,
+        "question",
+        "passage",
+        block_id=block_id,
+        text="Which distance?",
+        selection="distance",
+        learning_action="ask",
+    )
+    _motion_action(
+        client,
+        path,
+        "question",
+        "disabled-preset",
+        status=403,
+        block_id=block_id,
+        selection="distance",
+        learning_action="explain",
+    )
+    _motion_action(
+        client,
+        path,
+        "question",
+        "whole",
+        block_id=block_id,
+        text="Can you explain the whole idea?",
+        learning_action="ask",
+    )
+    assert packets[-1]["dialogue"] == []
+    answer = _motion_action(
+        client,
+        path,
+        "question",
+        "whole-followup",
+        block_id=block_id,
+        selection="",
+        text="Can you give me a different way to think about it?",
+        learning_action="ask",
+    )
+    assert answer["session"]["questions"][-1]["selection"] == ""
+    assert [turn["question"] for turn in packets[-1]["dialogue"]] == [
+        "Can you explain the whole idea?"
+    ]
+
+
+def test_continue_returns_to_an_earlier_unfinished_topic(client):
+    path, topics, _ = _open_motion_chapter(client)
+
+    def act(request_id, **fields):
+        return _motion_action(client, path, "continue", request_id, **fields)
+
+    act("start-last-topic", topic_id=topics[1]["id"])
+    act("last-topic-example")
+    final_part = act("last-topic-application")
+    assert final_part["session"]["blocks"][-1]["topic_id"] == topics[1]["id"]
+    assert final_part["session"]["completed"] is False
+    assert final_part["can_continue"] is True
+    earlier = act("earlier-topic")
+    assert earlier["session"]["blocks"][-1]["topic_id"] == topics[0]["id"]
+    assert earlier["session"]["blocks"][-1]["part"]["number"] == 1
+
+
+def test_guided_parts_restart_on_the_current_confirmed_edition(client, monkeypatch):
+    path, topics, _ = _open_motion_chapter(client)
+    subject_path, chapter_id = path.split("/chapters/")
+    original = teaching.generate
+    calls = []
+
+    async def generate(action, topic, citations, packet):
+        calls.append(packet)
+        return await original(action, topic, citations, packet)
+
+    monkeypatch.setattr(teaching, "generate", generate)
+    first = _motion_action(client, path, "continue", "old-edition")["session"]["blocks"][0]
+    replacement = source(
+        client,
+        subject_path.split("/")[-1],
+        "Motion, second edition",
+        "# Motion\nSpeed measures the amount of distance traveled per unit time.",
+        edition="Second",
+    )
+    _motion_action(client, path, "continue", "before-confirmation", status=409)
+    response = client.post(
+        subject_path + "/chapters",
+        json={
+            "chapters": [
+                {
+                    "id": chapter_id,
+                    "title": "Motion",
+                    "topics": [t["title"] for t in topics],
+                    "anchor": "1",
+                }
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+
+    result = _motion_action(client, path, "continue", "new-edition")
+    old, fresh = result["session"]["blocks"]
+    assert old["id"] == first["id"]
+    assert fresh["part"]["number"] == 1 and fresh["topic_id"] == first["topic_id"]
+    assert "previous_part" not in calls[-1]
+    core_id = next(source["id"] for source in replacement["materials"] if source["role"] == "core")
+    assert {citation["source_id"] for citation in fresh["citations"]} == {core_id}
