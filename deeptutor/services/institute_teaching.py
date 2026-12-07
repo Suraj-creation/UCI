@@ -567,6 +567,13 @@ async def _review(action, topic, packet, excerpts, spans, raw_draft):
                 topic=topic["title"], question=packet.get("question", ""), mode=packet["mode"]
             )
         review_task = instructions
+        if action == "question":
+            payload.update(lesson=packet.get("lesson", ""), dialogue=packet.get("dialogue", []))
+            review_task += (
+                " Resolve references in the learner's latest question using their lesson and dialogue. "
+                "Judge the new answer. Check any mathematical claim independently against the evidence "
+                "and basic arithmetic. Accept a correct original example of a sourced principle."
+            )
         if issue:
             review_task += (
                 " The draft has a confirmed error described by required_correction. "

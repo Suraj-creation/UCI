@@ -558,3 +558,42 @@ async def test_followups_use_the_learning_mode(monkeypatch, mode, reply, fragmen
         {"mode": mode, "question": "How do I find the slope?"},
     )
     assert fragment in result["text"]
+
+
+@pytest.mark.asyncio
+async def test_followup_verifier_can_resolve_references_from_the_dialogue(monkeypatch):
+    lesson = "For the chain rule, differentiate the outer function and multiply by the derivative of the inner function."
+    dialogue = [
+        {"question": "Which function is inside?", "answer": "The inner function is two x plus one."}
+    ]
+    draft = {
+        "steps": [
+            "Start with the composite expression.",
+            "Differentiate its power and multiply by two.",
+            "Differentiate once more using the same chain rule.",
+        ],
+        "support_id": "S1",
+    }
+
+    async def complete(**kwargs):
+        payload = json.loads(kwargs["prompt"])
+        if "draft" not in payload:
+            return json.dumps(draft)
+        assert payload["lesson"] == lesson
+        assert payload["dialogue"] == dialogue
+        return json.dumps({"verdict": "accept"})
+
+    monkeypatch.setattr("deeptutor.services.llm.complete", complete)
+    result = await tutor.generate(
+        "question",
+        {"title": "Derivatives"},
+        [{"quote": "The chain rule applies to the derivative of a composite function."}],
+        {
+            "mode": "steps",
+            "question": "How do I do that again?",
+            "lesson": lesson,
+            "dialogue": dialogue,
+        },
+    )
+    assert result["accuracy_review"] == "model_checked_v1"
+    assert "3. Differentiate once more" in result["text"]
