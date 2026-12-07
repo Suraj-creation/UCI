@@ -2,6 +2,7 @@
 
 import { pageGridClass } from '@/components/layout/FeaturePage'
 import Link from 'next/link'
+import { scopedUrl } from '@/lib/workspace-scope'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 // `m`, not `motion`: the app renders inside a strict `LazyMotion`, which
@@ -38,7 +39,7 @@ export function LearningWays() {
         <h2 id={id} className="sr-only">
           {t('Ways to learn')}
         </h2>
-        <div className={pageGridClass(4)}>
+        <div className={pageGridClass(5)}>
           {LEARNING_SURFACES.map((surface, index) => {
             const opened = openKind === surface.kind
             return (
@@ -304,7 +305,7 @@ function WayPanel({
             {t('Go back')}
           </button>
           <Link
-            href={surface.href}
+            href={surface.kind==='institute' ? scopedUrl(surface.href) : surface.href}
             className="group flex items-center gap-3 rounded-xl bg-primary px-5 py-2.5 text-[13px] font-medium text-primary-foreground shadow-sm transition hover:brightness-110 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transform-none"
           >
             {t('Start')}

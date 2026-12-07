@@ -1,0 +1,6 @@
+ts	id	event	commit	hash	note	result
+2026-12-07T04:46:30Z	institute-revision	add	26f60283e	cb13ed446f3d2a9d	Retries and stale revisions cannot overwrite a committed chapter checkpoint.	unchecked
+2026-12-07T04:46:35Z	institute-revision	run	26f60283e	cb13ed446f3d2a9d	exit 0, 28.3 s	holds
+2026-12-07T04:48:25Z	institute-revision	mutate	26f60283e	dfe41e4d5ef7a143	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/institute-revision.txt	killed 1 of 1
+2026-12-07T04:52:14Z	institute-revision	run	26f60283e	8785e7e5f1ec7f23	exit 0, 6.4 s	holds
+2026-12-07T04:52:21Z	institute-revision	sync	26f60283e	8785e7e5f1ec7f23	Read final presentation prompt changes and checked stale checkpoint tests.	holds

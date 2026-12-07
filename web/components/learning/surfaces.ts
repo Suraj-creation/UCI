@@ -1,9 +1,9 @@
-import { BookOpen, BookText, ClipboardCheck, Route, type LucideIcon } from 'lucide-react'
+import { BookOpen, BookText, School, ClipboardCheck, Route, type LucideIcon } from 'lucide-react'
 import type { LearningKind } from '@/lib/learning-dashboard'
 import { BOOKS_HOME, MASTERY_HOME, PRACTICE_HOME, READING_HOME } from '@/lib/learning-routes'
 
 export interface LearningSurface {
-  kind: LearningKind | "practice"
+  kind: LearningKind | "practice" | "institute"
   href: string
   /** Product copy — every field here is a translation key, never rendered raw. */
   title: string
@@ -88,6 +88,21 @@ export const LEARNING_SURFACES: readonly LearningSurface[] = [
     accent: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
   },
 
+  {
+    kind: 'institute',
+    href: '/learning/institute',
+    title: 'Institute',
+    description: 'Study your subjects chapter by chapter.',
+    intro: 'Set up your school or college and follow a course through its core book.',
+    highlights: [
+      'Organize subjects by class or semester',
+      'Keep a core book and supporting references together',
+      'Resume each chapter with its own mastery timeline',
+    ],
+    unit: '{{count}} subjects',
+    icon: School,
+    accent: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+  },
 ] as const
 
 export const learningSurface = (kind: LearningKind): LearningSurface =>

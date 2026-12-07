@@ -1,0 +1,451 @@
+"""Institute chapter identity, scope, source revisions, and independent evidence."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+import pytest
+
+from deeptutor.api.routers import institute as api
+from deeptutor.services import institute_teaching as teaching
+from deeptutor.services.institute import InstituteStore
+
+BASE = "/api/institute"
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    app = FastAPI()
+    app.include_router(api.router, prefix=BASE)
+    root = tmp_path / "workspace"
+    monkeypatch.setattr(api, "InstituteStore", lambda: InstituteStore(root))
+
+    async def offline(action, topic, passages, packet):
+        return teaching.fallback(action, topic, passages)
+
+    monkeypatch.setattr(teaching, "generate", offline)
+    return TestClient(app)
+
+
+def setup(client, name="River", kind="school"):
+    r = client.post(
+        BASE, json={"name": name, "kind": kind, "cohort": "Year one", "subjects": ["Physics"]}
+    )
+    assert r.status_code == 200, r.text
+    inst = next(i for i in r.json()["institutions"] if i["name"] == name)
+    return inst["cohorts"][0]["subjects"][0]["id"]
+
+
+def source(client, sid, title, text, role="core", edition=""):
+    r = client.post(
+        f"{BASE}/subjects/{sid}/materials",
+        json={
+            "title": title,
+            "text": text,
+            "role": role,
+            "edition": edition,
+        },
+    )
+    assert r.status_code == 200, r.text
+    return r.json()["subject"]
+
+
+def chapters(client, sid):
+    base = f"{BASE}/subjects/{sid}"
+    r = client.get(base + "/outline")
+    assert r.status_code == 200, r.text
+    rows = r.json()["chapters"]
+    rows[0]["prerequisites"] = ["Direction"]
+    r = client.post(base + "/chapters", json={"chapters": rows})
+    assert r.status_code == 200, r.text
+    return r.json()["subject"]["chapters"]
+
+
+def test_setup_confirmation_switching_and_idempotent_checks(client):
+    sid = setup(client)
+    assert setup(client) == sid
+    other = setup(client, "River College", "college")
+    assert other != sid
+    source(
+        client,
+        sid,
+        "Field notes",
+        "# Motion\nDisplacement measures directed change in position.\n"
+        "# Time\nA time interval measures elapsed duration.",
+    )
+    source(client, sid, "Reference", "Displacement has direction and magnitude.", role="reference")
+    assert client.get(f"{BASE}/subjects/{other}").json()["subject"]["materials"] == []
+    first, second = chapters(client, sid)
+    assert [c["id"] for c in chapters(client, sid)] == [first["id"], second["id"]]
+    path = f"{BASE}/subjects/{sid}/chapters/"
+
+    def open_(chapter):
+        return client.post(path + chapter["id"] + "/open").json()["session"]
+
+    def act(action, rid, **fields):
+        return client.post(
+            path + first["id"] + "/actions", json={"action": action, "request_id": rid, **fields}
+        )
+
+    session = open_(first)
+    r = act("teach", "teach-one", expected_revision=0)
+    assert r.status_code == 200, r.text
+    lesson = r.json()["session"]
+    assert lesson["blocks"][0]["citations"][0]["anchor"] == "1"
+    assert lesson["blocks"][0]["citations"][0]["revision"]
+    assert "Displacement measures" in lesson["notes"][0]["text"]
+    assert lesson["completed"]
+    assert act("teach", "teach-one", expected_revision=0).json()["session"] == lesson
+    assert act("note", "bad-revision", expected_revision=0, text="Test").status_code == 409
+    assert open_(second)["id"] != session["id"]
+    assert act("practice", "stale").status_code == 409
+    assert open_(first) == lesson
+    q = act("question", "q", text="How is direction represented?").json()["session"]
+    assert q["questions"][0]["block_id"] == lesson["blocks"][0]["id"]
+    pre = first["topics"][0]["prerequisites"][0]["id"]
+    check = act("practice", "check", prerequisite_id=pre).json()["session"]["pending_check"]
+    assert "key" not in check
+    answer = act("answer", "answer", text="displacement", check_id=check["id"])
+    assert answer.status_code == 200, answer.text
+    attempt = answer.json()["session"]["evidence"]
+    assert len(attempt) == 1
+    assert attempt[0]["correct"] and attempt[0]["kind"] == "recall"
+    assert (
+        act("answer", "answer", text="displacement", check_id=check["id"]).json()["session"][
+            "evidence"
+        ]
+        == attempt
+    )
+    assert act("answer", "again", text="displacement", check_id=check["id"]).status_code == 409
+    assert (
+        act("seek", "bookmark", block_id=lesson["blocks"][0]["id"]).json()["session"]["block_index"]
+        == 0
+    )
+
+
+def test_reference_retrieval_and_edition_review(client):
+    sid = setup(client)
+    source(client, sid, "Signals", "Chapter 1 Signals\nSignals encode observations.", edition="1")
+    for n in range(10):
+        source(
+            client,
+            sid,
+            f"Volume {n}",
+            "Quasicrystals scatter light." if n == 9 else "Metals conduct.",
+            role="reference",
+        )
+    first = chapters(client, sid)[0]
+    path = f"{BASE}/subjects/{sid}/chapters/{first['id']}"
+    client.post(path + "/open")
+    r = client.post(
+        path + "/actions", json={"action": "question", "request_id": "q", "text": "Quasicrystals?"}
+    )
+    assert [c["title"] for c in r.json()["session"]["questions"][0]["citations"]] == [
+        "Signals",
+        "Volume 9",
+    ]
+    source(
+        client,
+        sid,
+        "Signals",
+        "Chapter 1 Signals\nSignals encode observations and changes.",
+        edition="2",
+    )
+    assert (
+        client.post(path + "/actions", json={"action": "teach", "request_id": "new"}).status_code
+        == 409
+    )
+    assert chapters(client, sid)[0]["id"] == first["id"]
+    assert (
+        client.post(path + "/actions", json={"action": "teach", "request_id": "retry"}).status_code
+        == 200
+    )
+
+
+def test_source_policy_and_workspace_isolation(client, tmp_path, monkeypatch):
+    sid = setup(client)
+
+    def denied(*args, **kwargs):
+        raise PermissionError("Upload disabled")
+
+    monkeypatch.setattr("deeptutor.services.institute.assert_learning_material", denied)
+    assert (
+        client.post(
+            f"{BASE}/subjects/{sid}/materials",
+            json={
+                "role": "core",
+                "title": "Book",
+                "text": "Private source",
+            },
+        ).status_code
+        == 403
+    )
+    monkeypatch.setattr(
+        api, "InstituteStore", lambda: InstituteStore(tmp_path / "another-workspace")
+    )
+    assert client.get(f"{BASE}/subjects/{sid}").status_code == 404
+    assert client.get(BASE).json()["institutions"] == []
+
+
+def test_added_topic_reopens_completed_chapter(client):
+    sid = setup(client)
+    source(client, sid, "Motion", "# Motion\nSpeed is a scalar. Velocity has direction.")
+    first = chapters(client, sid)[0]
+    path = f"{BASE}/subjects/{sid}/chapters/{first['id']}"
+    client.post(path + "/open")
+    assert client.post(path + "/actions", json={"action": "teach", "request_id": "1"}).json()[
+        "session"
+    ]["completed"]
+    resp = client.post(
+        f"{BASE}/subjects/{sid}/chapters",
+        json={
+            "chapters": [
+                {
+                    "id": first["id"],
+                    "title": "Motion",
+                    "topics": ["Motion", "Velocity"],
+                    "anchor": "1",
+                }
+            ]
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    resumed = client.post(path + "/open").json()["session"]
+    assert not resumed["completed"] and len(resumed["blocks"]) == 1
+    lesson = client.post(path + "/actions", json={"action": "teach", "request_id": "2"}).json()
+    assert lesson["session"]["completed"] and len(lesson["session"]["blocks"]) == 2
+    assert (
+        lesson["session"]["blocks"][-1]["topic_id"]
+        == lesson["subject"]["chapters"][0]["topics"][1]["id"]
+    )
+
+
+def test_pending_reader_reference_enters_active_lesson_after_ingestion(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from deeptutor.services import institute_sources
+
+    sid = setup(client)
+    source(client, sid, "Core", "# Atoms\nAtoms contain a nucleus.")
+    first = chapters(client, sid)[0]
+    path = f"{BASE}/subjects/{sid}/chapters/{first['id']}"
+    client.post(path + "/open")
+    state = ["processing", 0]
+    monkeypatch.setattr(institute_sources, "reader_state", lambda mid: tuple(state))
+    reader = SimpleNamespace(
+        outline=lambda mid: [], iter_units=lambda mid: [(1, "Isotopes differ in neutron count.")]
+    )
+    monkeypatch.setattr(institute_sources, "ReadingStore", lambda: reader)
+    mat = client.post(
+        f"{BASE}/subjects/{sid}/materials",
+        json={"material_id": "rm_123456789abc", "role": "reference", "title": "Chemistry"},
+    )
+    assert mat.status_code == 200, mat.text
+    assert mat.json()["subject"]["materials"][-1]["status"] == "processing"
+    state[:] = ["ready", 1]
+    r = client.post(
+        path + "/actions",
+        json={"action": "question", "request_id": "isotopes", "text": "How do isotopes differ?"},
+    )
+    assert r.status_code == 200, r.text
+    citations = r.json()["session"]["questions"][-1]["citations"]
+    assert citations[-1]["title"] == "Chemistry" and citations[-1]["revision"] == 1
+
+
+def test_pending_check_cannot_credit_replaced_core(client):
+    sid = setup(client)
+    source(client, sid, "Edition one", "# Induction\nA flux change induces voltage.")
+    first = chapters(client, sid)[0]
+    path = f"{BASE}/subjects/{sid}/chapters/{first['id']}"
+    client.post(path + "/open")
+    check = client.post(path + "/actions", json={"action": "practice", "request_id": "old"}).json()[
+        "session"
+    ]["pending_check"]
+    source(client, sid, "Edition two", "# Induction\nA changing flux induces a voltage.")
+    failed = client.post(
+        path + "/actions",
+        json={
+            "action": "answer",
+            "request_id": "grade",
+            "text": "voltage",
+            "check_id": check["id"],
+        },
+    )
+    assert failed.status_code == 409
+    skipped = client.post(
+        path + "/actions", json={"action": "skip", "request_id": "skip", "check_id": check["id"]}
+    )
+    assert skipped.status_code == 200, skipped.text
+    assert skipped.json()["session"]["evidence"] == []
+
+
+def test_explicit_source_prerequisites_and_per_topic_overrides(client):
+    sid = setup(client)
+    source(client, sid, "Logic", "# Proof\nPrerequisites: Sets, Logic\nProve each statement.")
+    outline = client.get(f"{BASE}/subjects/{sid}/outline").json()["chapters"]
+    assert outline[0]["prerequisites"] == ["Sets", "Logic"]
+    outline[0].update(
+        topics=["Contradiction", "Induction"],
+        topic_prerequisites={"Induction": ["Natural numbers"]},
+    )
+    r = client.post(f"{BASE}/subjects/{sid}/chapters", json={"chapters": outline})
+    a, b = r.json()["subject"]["chapters"][0]["topics"]
+    assert [s["title"] for s in a["prerequisites"]] == ["Sets", "Logic"]
+    assert [s["title"] for s in b["prerequisites"]] == ["Natural numbers"]
+
+
+def test_removing_pending_prerequisite_releases_checkpoint(client):
+    sid = setup(client)
+    source(client, sid, "Motion", "# Motion\nDisplacement measures directed change.")
+    first = chapters(client, sid)[0]
+    path = f"{BASE}/subjects/{sid}/chapters/{first['id']}"
+    client.post(path + "/open")
+    pre = first["topics"][0]["prerequisites"][0]["id"]
+    check = client.post(
+        path + "/actions",
+        json={"action": "practice", "request_id": "practice", "prerequisite_id": pre},
+    )
+    assert check.json()["session"]["pending_check"]["prerequisite_id"] == pre
+    outline = [
+        {
+            "id": first["id"],
+            "title": "Motion",
+            "topics": ["Motion"],
+            "topic_prerequisites": {"Motion": []},
+        }
+    ]
+    assert (
+        client.post(f"{BASE}/subjects/{sid}/chapters", json={"chapters": outline}).status_code
+        == 200
+    )
+    resumed = client.post(path + "/open").json()["session"]
+    assert resumed["pending_check"] is None and resumed["evidence"] == []
+    assert (
+        client.post(path + "/actions", json={"action": "teach", "request_id": "resume"}).status_code
+        == 200
+    )
+
+
+def test_deleted_reader_withholds_only_its_dependent_history(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from deeptutor.services import institute_sources
+
+    sid = setup(client)
+    source(client, sid, "Core", "# Waves\nWaves transport energy.")
+    rows = [{"title": "Waves", "topics": ["Dispersion", "Amplitude"], "anchor": "1"}]
+    chapter = client.post(f"{BASE}/subjects/{sid}/chapters", json={"chapters": rows}).json()[
+        "subject"
+    ]["chapters"][0]
+    path = f"{BASE}/subjects/{sid}/chapters/{chapter['id']}"
+    client.post(path + "/open")
+    state = ["ready", 1]
+    monkeypatch.setattr(institute_sources, "reader_state", lambda mid: tuple(state))
+    reader = SimpleNamespace(
+        outline=lambda mid: [],
+        iter_units=lambda mid: [(1, "Dispersion reveals a private rainbow signature.")],
+    )
+    monkeypatch.setattr(institute_sources, "ReadingStore", lambda: reader)
+    assert (
+        client.post(
+            f"{BASE}/subjects/{sid}/materials",
+            json={"title": "Lab notes", "role": "reference", "material_id": "rm_123456789abc"},
+        ).status_code
+        == 200
+    )
+    a = client.post(path + "/actions", json={"action": "teach", "request_id": "A"}).json()[
+        "session"
+    ]
+    assert len(a["blocks"][0]["citations"]) == 2
+    q = client.post(
+        path + "/actions",
+        json={"action": "question", "request_id": "q", "text": "Explain dispersion"},
+    ).json()["session"]
+    assert q["questions"]
+    b = client.post(path + "/actions", json={"action": "teach", "request_id": "B"}).json()[
+        "session"
+    ]
+    assert len(b["blocks"][1]["citations"]) == 1
+    state[:] = ["unavailable", 0]
+    result = client.post(path + "/open")
+    assert result.status_code == 200, result.text
+    assert "private rainbow" not in result.text
+    session = result.json()["session"]
+    assert (
+        session["blocks"][0]["unavailable"] and session["blocks"][0]["id"] == a["blocks"][0]["id"]
+    )
+    assert session["blocks"][1] == b["blocks"][1] and session["block_index"] == 1
+    assert not session["questions"] and len(session["notes"]) == 1
+    assert session["notes"][0]["text"] != session["blocks"][1]["text"]
+    c = client.post(path + "/actions", json={"action": "practice", "request_id": "fresh"})
+    assert c.status_code == 200, c.text
+    assert all(
+        cite["title"] == "Core" for cite in c.json()["session"]["pending_check"]["citations"]
+    )
+
+
+def test_reference_and_syllabus_alignment_are_bounded_review_candidates(client):
+    sid = setup(client)
+    source(client, sid, "Core", "# Motion\nDisplacement has direction.\n# Time\nClock intervals.")
+    chapters(client, sid)
+    source(
+        client,
+        sid,
+        "Lab",
+        "# Motion\nDisplacement lab.\n# Unrelated extension\nCloud ice.",
+        role="reference",
+    )
+    source(
+        client,
+        sid,
+        "Programme",
+        "# Learning outcomes\nMeasure time using two clocks.",
+        role="syllabus",
+    )
+    result = client.get(f"{BASE}/subjects/{sid}/coverage")
+    assert result.status_code == 200, result.text
+    lab, syllabus = result.json()["rows"]
+    assert result.json()["method"] == "lexical_candidates"
+    assert lab["matched_chapters"] == ["Motion"] and lab["unmapped_sections"] == [
+        "Unrelated extension"
+    ]
+    assert lab["section_count"] == lab["reviewed_sections"] == 2
+    assert lab["matches"][0]["basis"] == "heading"
+    assert syllabus["matched_chapters"] == ["Time"] and syllabus["matches"][0]["basis"] == "excerpt"
+
+
+def test_outline_token_identifies_core_even_with_identical_text(client):
+    sid = setup(client)
+    text = "# Current\nA current transports electric charge."
+    source(client, sid, "Physics", text, edition="1")
+    previous = client.get(f"{BASE}/subjects/{sid}/outline").json()
+    source(client, sid, "Physics", text, edition="2")
+    new = client.get(f"{BASE}/subjects/{sid}/outline").json()
+    assert previous["source_revision"] != new["source_revision"]
+    assert client.post(f"{BASE}/subjects/{sid}/chapters", json=previous).status_code == 409
+    assert client.post(f"{BASE}/subjects/{sid}/chapters", json=new).status_code == 200
+
+
+def test_late_reference_passage_survives_bounded_outline_preview(client):
+    """Coverage preview is bounded; retrieval still reaches the final indexed section."""
+    sid = setup(client)
+    source(client, sid, "Core", "# Optics\nQuartz can separate two polarizations of light.")
+    result = client.post(f"{BASE}/subjects/{sid}/chapters", json={"chapters": [
+        {"title": "Optics", "anchor": "1", "topics": ["Birefringence"]}
+    ]})
+    assert result.status_code == 200
+    cid = result.json()["subject"]["chapters"][0]["id"]
+    for book in range(10):
+        sections = [f"# Section {page}\nA general reading passage about instruments and quantities." for page in range(1, 901)]
+        if book == 9:
+            sections[-1] = "# Crystal optics\nBirefringence separates polarizations in quartz."
+        source(client, sid, f"Reference {book + 1}", "\n".join(sections), role="reference")
+    report = client.get(f"{BASE}/subjects/{sid}/coverage").json()
+    assert len(report["rows"]) == 10
+    assert all(row["section_count"] == 900 and row["reviewed_sections"] == report["section_limit"] for row in report["rows"])
+    path = f"{BASE}/subjects/{sid}/chapters/{cid}"
+    assert client.post(path + "/open").status_code == 200
+    taught = client.post(path + "/actions", json={"action":"teach","request_id":"late-reference"})
+    assert taught.status_code == 200, taught.text
+    cites = taught.json()["session"]["blocks"][0]["citations"]
+    assert any(cite["title"] == "Reference 10" and cite["anchor"] == "900" for cite in cites)
