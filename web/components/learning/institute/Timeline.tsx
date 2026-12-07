@@ -102,7 +102,24 @@ export function Timeline({
               open={hover || pinned ? true : undefined}
             >
               <summary>{topic.title} · details and evidence</summary>
-              <p>Core section · {chapter.anchor || chapter.title}</p>
+              <p>
+                {topic.source_start
+                  ? 'Source pages ' +
+                    topic.source_start +
+                    (topic.source_end && topic.source_end !== topic.source_start
+                      ? '–' + topic.source_end
+                      : '')
+                  : 'Core section · ' + (chapter.anchor || chapter.title)}
+              </p>
+              {Boolean(topic.concepts?.length) && (
+                <ul aria-label="Concepts in this section">
+                  {topic.concepts?.map(c => (
+                    <li key={c.title + c.locator}>
+                      {c.title} · p. {c.locator}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {evidence
                 .filter(e => e.topic_id === topic.id)
                 .map(e => (

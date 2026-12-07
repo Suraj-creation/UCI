@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Mic, Pause, Play } from 'lucide-react'
+import { ArrowRight, ListChecks, Mic, Pause, Play } from 'lucide-react'
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 import { apiFetch, apiUrl } from '@/lib/api'
 import { scopedUrl } from '@/lib/workspace-scope'
@@ -13,6 +13,9 @@ import {
   type SessionResponse,
   type Subject,
 } from './model'
+import { ChapterNotes } from './ChapterNotes'
+import InlineMarkdown from '@/components/common/InlineMarkdown'
+import { LessonText } from './LessonText'
 import { Timeline } from './Timeline'
 import styles from './institute.module.css'
 
@@ -44,7 +47,10 @@ export function ChapterSession({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [continuous, setContinuous] = useState(false)
+  const [focus, setFocus] = useState('apply')
+  const [expandedQuestion, setExpandedQuestion] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
+  const [choiceAnswer, setChoiceAnswer] = useState({ checkId: '', value: '' })
   const [reload, setReload] = useState(0)
   const owner = useRef<AbortController | null>(null)
   const locked = useRef(false)
@@ -101,6 +107,7 @@ export function ChapterSession({
         )
         if (ctrl.signal.aborted) return false
         setSession(data.session)
+        if (action === 'question') setExpandedQuestion(data.session.questions.at(-1)?.id ?? null)
         updateSubject(data.subject)
         retry.current = null
         return true
@@ -146,7 +153,7 @@ export function ChapterSession({
       src = URL.createObjectURL(blob)
       const player = new Audio(src)
       audio.current = player
-      player.onended = next
+      player.onended = session.mode === 'interactive' ? stop : next
       player.onerror = () => {
         if (!ctrl.signal.aborted) {
           setError('Audio playback failed.')
@@ -181,6 +188,20 @@ export function ChapterSession({
       </div>
     )
   const waiting = Boolean(session.pending_check)
+  const check = session.pending_check
+  const choiceOnly = Boolean(check?.choices?.length)
+  const answer = choiceOnly ? (choiceAnswer.checkId === check?.id ? choiceAnswer.value : '') : draft
+  const oldExcerpt = Boolean(
+    block &&
+    !block.lesson_version &&
+    block.text.includes(
+      'Explain the central idea in your own words, then compare it with the passage.'
+    )
+  )
+  const offerRendition = Boolean(
+    block && !block.unavailable && (oldExcerpt || block.mode !== session.mode)
+  )
+  const blockTitle = chapter.topics.find(t => t.id === block?.topic_id)?.title ?? chapter.title
   const topic = chapter.topics.find(t => t.id === block?.topic_id)
   const prerequisite = topic?.prerequisites.find(p => p.id === block?.prerequisite_id)
   return (
@@ -196,7 +217,14 @@ export function ChapterSession({
         }}
         practise={(topic, id) => {
           stop()
-          void act('practice', { topic_id: topic.id, prerequisite_id: id })
+          const taught = [...session.blocks]
+            .reverse()
+            .find(b => b.topic_id === topic.id && b.prerequisite_id === id && !b.unavailable)
+          if (!taught) {
+            setError('Explain this prerequisite before checking it.')
+            return
+          }
+          void act('practice', { block_id: taught.id, topic_id: topic.id, prerequisite_id: id })
         }}
         correct={(topic, id) => {
           stop()
@@ -207,6 +235,12 @@ export function ChapterSession({
           })
         }}
       />
+      <a
+        className={styles.outlineLink}
+        href={scopedUrl('/learning/institute?subject=' + subject.id + '&section=Chapters')}
+      >
+        Review chapter outline
+      </a>
       <div className={styles.modes} aria-label="Chapter mode">
         {modes.map(([id, name]) => (
           <button
@@ -239,15 +273,40 @@ export function ChapterSession({
             )}
           </div>
           <h2>{prerequisite?.title ?? topic?.title ?? chapter.title}</h2>
-          <div className={styles.prose}>
-            {block?.text || 'Begin the chapter to study the first topic using your core book.'}
-          </div>
+          {oldExcerpt ? (
+            <p className={styles.meta}>
+              This saved block contains a source excerpt. Generate a lesson for the selected mode.
+            </p>
+          ) : block ? (
+            <LessonText text={block.text} title={prerequisite?.title ?? blockTitle} />
+          ) : (
+            <p>
+              Begin with the first idea in this chapter. Your tutor will explain it and work through
+              an example.
+            </p>
+          )}
+          {offerRendition && !waiting && (
+            <button
+              className={styles.secondary}
+              disabled={busy}
+              onClick={() => {
+                stop()
+                void act('teach', {
+                  topic_id: block?.topic_id,
+                  prerequisite_id: block?.prerequisite_id ?? undefined,
+                  block_id: block?.id,
+                })
+              }}
+            >
+              Teach this topic in {modes.find(([id]) => id === session.mode)?.[1]}
+            </button>
+          )}
           {block?.citations.map((c, i) => (
             <details key={i} className={styles.cite}>
               <summary>
                 {c.title} · {c.anchor}
               </summary>
-              <blockquote>{c.quote}</blockquote>
+              <blockquote>{c.supporting_quote || c.quote}</blockquote>
             </details>
           ))}
           {session.blocks.length > 1 && (
@@ -269,14 +328,15 @@ export function ChapterSession({
               </select>
             </label>
           )}
-          <div className={styles.row}>
+          <div className={styles.lessonActions} aria-label="Lesson controls">
             {!waiting && !session.completed && (
               <button
                 disabled={busy || continuous}
                 className={styles.primary}
                 onClick={() => void act('teach')}
               >
-                {!block ? 'Begin chapter' : 'Next teaching block'}
+                {!block ? 'Begin chapter' : 'Next topic'}
+                <ArrowRight size={16} />
               </button>
             )}
             {!waiting &&
@@ -296,39 +356,63 @@ export function ChapterSession({
                   onClick={() => setContinuous(true)}
                 >
                   <Play size={15} />
-                  {session.completed ? 'Read last block aloud' : 'Continue automatically'}
+                  {session.mode === 'interactive'
+                    ? 'Listen and respond'
+                    : session.completed
+                      ? 'Read aloud'
+                      : session.mode === 'quiet'
+                        ? 'Listen continuously'
+                        : 'Auto-advance'}
                 </button>
               ))}
             {!waiting && (
-              <button
-                className={styles.secondary}
-                disabled={busy || !block}
-                onClick={() => {
-                  stop()
-                  void act('practice', {
-                    topic_id: block?.topic_id,
-                    prerequisite_id: block?.prerequisite_id ?? undefined,
-                  })
-                }}
-              >
-                Practice
-              </button>
+              <div className={styles.practiceActions}>
+                <label>
+                  Practice focus
+                  <select disabled={busy} value={focus} onChange={e => setFocus(e.target.value)}>
+                    <option value="apply">Apply the idea</option>
+                    <option value="diagnose">Find the mistake</option>
+                    <option value="compare">Compare cases</option>
+                    <option value="explain">Explain why</option>
+                  </select>
+                </label>
+                <button
+                  className={styles.secondary}
+                  disabled={busy || !block}
+                  onClick={() => {
+                    stop()
+                    void act('practice', {
+                      text: focus,
+                      block_id: block?.id,
+                      topic_id: block?.topic_id,
+                      prerequisite_id: block?.prerequisite_id ?? undefined,
+                    })
+                  }}
+                >
+                  <ListChecks size={16} />
+                  Practice
+                </button>
+              </div>
             )}
           </div>
           {waiting && (
             <div className={styles.check}>
               <h3>Practice check</h3>
-              <p>{session.pending_check?.prompt}</p>
+              <LessonText text={session.pending_check?.prompt ?? ''} />
               <div className={styles.stack}>
                 {session.pending_check?.choices?.map(choice => (
                   <label key={choice} className={styles.choice}>
                     <input
                       type="radio"
                       name="institute-answer"
-                      checked={draft === choice}
-                      onChange={() => setDraft(choice)}
+                      checked={answer === choice}
+                      onChange={() =>
+                        check && setChoiceAnswer({ checkId: check.id, value: choice })
+                      }
                     />
-                    {choice}
+                    <span>
+                      <InlineMarkdown content={choice} />
+                    </span>
                   </label>
                 ))}
               </div>
@@ -347,30 +431,34 @@ export function ChapterSession({
               stop()
               if (
                 await act(waiting ? 'answer' : 'question', {
-                  text: draft,
+                  text: answer,
                   block_id: block?.id,
                   check_id: session.pending_check?.id,
                 })
-              )
-                setDraft('')
+              ) {
+                if (!choiceOnly) setDraft('')
+                setChoiceAnswer({ checkId: '', value: '' })
+              }
             }}
           >
-            <label>
-              {waiting ? 'Your answer' : 'Ask about this chapter'}
-              <textarea
-                rows={2}
-                required
-                value={draft}
-                maxLength={4000}
-                onFocus={stop}
-                onChange={e => setDraft(e.target.value)}
-              />
-            </label>
+            {!choiceOnly && (
+              <label>
+                {waiting ? 'Your answer' : 'Ask about this chapter'}
+                <textarea
+                  rows={2}
+                  required
+                  value={draft}
+                  maxLength={4000}
+                  onFocus={stop}
+                  onChange={e => setDraft(e.target.value)}
+                />
+              </label>
+            )}
             <div className={styles.row}>
-              <button disabled={busy || !draft.trim()} className={styles.primary}>
+              <button disabled={busy || !answer.trim()} className={styles.primary}>
                 {waiting ? 'Check answer' : 'Ask question'}
               </button>
-              {session.mode === 'interactive' && (
+              {!choiceOnly && session.mode === 'interactive' && (
                 <button
                   type="button"
                   disabled={busy || recorder.state === 'transcribing'}
@@ -384,19 +472,37 @@ export function ChapterSession({
                   {recorder.state === 'recording' ? 'Finish recording' : 'Record question'}
                 </button>
               )}
-              <button
-                type="button"
-                className={styles.secondary}
-                disabled={busy || !draft.trim() || !block}
-                onClick={async () => {
-                  stop()
-                  if (await act('note', { text: draft, block_id: block?.id })) setDraft('')
-                }}
-              >
-                Save as note
-              </button>
+              {!choiceOnly && (
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  disabled={busy || !draft.trim() || !block}
+                  onClick={async () => {
+                    stop()
+                    if (await act('note', { text: draft, block_id: block?.id })) setDraft('')
+                  }}
+                >
+                  Save as note
+                </button>
+              )}
             </div>
           </form>
+          {session.questions
+            .filter(q => q.block_id === block?.id || (!q.block_id && !block))
+            .map(q => (
+              <details
+                className={styles.clarification}
+                key={q.id}
+                open={expandedQuestion === q.id}
+                onToggle={event => {
+                  if (event.currentTarget.open) setExpandedQuestion(q.id)
+                  else setExpandedQuestion(current => (current === q.id ? null : current))
+                }}
+              >
+                <summary>{q.text}</summary>
+                <LessonText text={q.answer} />
+              </details>
+            ))}
           {busy && <p role="status">Saving chapter progress…</p>}
           {(error || recorder.error) && (
             <p role="alert">
@@ -414,74 +520,54 @@ export function ChapterSession({
           )}
         </section>
         <aside className={styles.panel}>
-          <div className={styles.heading}>
-            <h3>Chapter notes</h3>
-            {session.notes.length > 0 && (
-              <button
-                className={styles.secondary}
-                onClick={() => {
-                  const content = [
-                    '# ' + chapter.title,
-                    ...session.notes.map(note => {
-                      const source =
-                        session.blocks.find(b => b.id === note.block_id)?.citations ?? []
-                      return (
-                        note.text +
-                        '\n\n' +
-                        source.map(cite => cite.title + ' · ' + cite.anchor).join(', ')
-                      )
-                    }),
-                  ].join('\n\n')
-                  const url = URL.createObjectURL(
-                    new Blob([content], { type: 'text/markdown;charset=utf-8' })
-                  )
-                  const link = document.createElement('a')
-                  link.href = url
-                  link.download = 'chapter-notes.md'
-                  link.click()
-                  setTimeout(() => URL.revokeObjectURL(url), 1000)
-                }}
-              >
-                Export notes
-              </button>
-            )}
-          </div>
-          {session.notes.length ? (
-            session.notes.map(n => (
-              <p key={n.id} className={styles.prose}>
-                {n.text}
-              </p>
-            ))
-          ) : (
-            <p className={styles.meta}>Your notes appear here as you study.</p>
-          )}
+          <ChapterNotes
+            path={path}
+            chapter={chapter}
+            session={session}
+            goToBlock={id => {
+              stop()
+              void act('seek', { block_id: id })
+            }}
+          />
           <h3>Practice evidence</h3>
           {session.evidence
             .filter(e => typeof e.correct === 'boolean')
             .map(e => (
-              <p key={e.id}>
-                <strong>{e.correct ? 'Correct' : 'Needs review'}</strong> · {e.reason}
-              </p>
+              <div key={e.id}>
+                <details>
+                  <summary>{e.correct ? 'Correct' : 'Needs review'} · Show explanation</summary>
+                  <LessonText text={e.reason || e.text} />
+                </details>
+                {e.practice_entry_id && (
+                  <a
+                    className={styles.practiceLink}
+                    href={scopedUrl('/learning/practice?question=' + e.practice_entry_id)}
+                  >
+                    Open in Practice
+                  </a>
+                )}
+              </div>
             ))}
-          {session.questions.length > 0 && <h3>Questions</h3>}
-          {session.questions.map(q => (
-            <details key={q.id}>
-              <summary>{q.text}</summary>
-              <p className={styles.prose}>{q.answer}</p>
-              {q.block_id && (
-                <button
-                  className={styles.secondary}
-                  disabled={busy}
-                  onClick={() => {
-                    stop()
-                    void act('seek', { block_id: q.block_id })
-                  }}
-                >
-                  Return to teaching block
-                </button>
-              )}
+          {session.questions.some(q => q.block_id && q.block_id !== block?.id) && (
+            <details>
+              <summary>Earlier questions</summary>
+              {session.questions
+                .filter(q => q.block_id && q.block_id !== block?.id)
+                .map(q => (
+                  <button
+                    key={q.id}
+                    className={styles.secondary}
+                    disabled={busy}
+                    onClick={async () => {
+                      stop()
+                      if (await act('seek', { block_id: q.block_id })) setExpandedQuestion(q.id)
+                    }}
+                  >
+                    {q.text}
+                  </button>
+                ))}
             </details>
-          ))}
+          )}
         </aside>
       </div>
     </div>

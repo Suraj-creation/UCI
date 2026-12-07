@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import re
 from typing import Annotated, Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from deeptutor.reading import ReadingError
 from deeptutor.services.institute import InstituteStore
+from deeptutor.services.institute_export import (
+    MEDIA_TYPES,
+    ExportFormat,
+    chapter_document,
+    render_chapter,
+)
 from deeptutor.services.institute_sources import InstituteError
 from deeptutor.services.institute_teaching import chapter_action
 
@@ -156,3 +164,31 @@ def open_chapter(sid: str, cid: str):
 async def act(sid: str, cid: str, payload: Action):
     with institute_errors():
         return await chapter_action(InstituteStore(), sid, cid, payload.model_dump())
+
+
+@router.get(
+    "/subjects/{sid}/chapters/{cid}/export/{format}",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {
+                media: {"schema": {"type": "string", "format": "binary"}}
+                for media in MEDIA_TYPES.values()
+            }
+        }
+    },
+)
+def export_chapter(sid: str, cid: str, format: ExportFormat):
+    with institute_errors():
+        document = chapter_document(InstituteStore(), sid, cid)
+        filename = (
+            (re.sub(r"[^\w.-]+", "-", document.title).strip(".-") or "chapter") + "." + format
+        )
+        return Response(
+            content=render_chapter(document, format),
+            media_type=MEDIA_TYPES[format],
+            headers={
+                "Content-Disposition": f"attachment; filename=\"chapter.{format}\"; filename*=UTF-8''{quote(filename, safe='')}",
+                "Cache-Control": "private, no-store",
+            },
+        )

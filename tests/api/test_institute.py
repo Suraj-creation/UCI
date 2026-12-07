@@ -17,13 +17,44 @@ BASE = "/api/institute"
 def client(tmp_path, monkeypatch):
     app = FastAPI()
     app.include_router(api.router, prefix=BASE)
-    root = tmp_path / "workspace"
+    from types import SimpleNamespace
+
+    from deeptutor.services import session as sessions
+    from deeptutor.services.practice import institute as practice_bridge
+    from deeptutor.services.session.sqlite_store import SQLiteSessionStore
+
+    workspace = tmp_path / "workspace"
+    root = workspace / "institute"
+    bank = SQLiteSessionStore(tmp_path / "chat_history.db")
+    monkeypatch.setattr(sessions, "get_sqlite_session_store", lambda: bank)
+    monkeypatch.setattr(
+        practice_bridge,
+        "get_path_service",
+        lambda: SimpleNamespace(
+            get_workspace_dir=lambda: workspace, get_chat_history_db=lambda: bank.db_path
+        ),
+    )
     monkeypatch.setattr(api, "InstituteStore", lambda: InstituteStore(root))
 
-    async def offline(action, topic, passages, packet):
-        return teaching.fallback(action, topic, passages)
+    async def generate(action, topic, passages, packet):
+        if action == "practice":
+            assert packet["lesson"]
+            return {
+                "prompt": "Which quantity changes when the endpoint moves?",
+                "choices": ["displacement", "mass", "temperature", "duration"],
+                "key": "displacement",
+                "solution": "The endpoint sets the change in position.",
+                "kind": "application",
+                "accuracy_review": "model_checked_v1",
+            }
+        if action == "question":
+            return {"text": "Consider how the stated relationship applies in this example."}
+        return {
+            "text": "Use the relationship between the two quantities to compare a pair of cases.",
+            "note": passages[0]["quote"].splitlines()[-1][:150],
+        }
 
-    monkeypatch.setattr(teaching, "generate", offline)
+    monkeypatch.setattr(teaching, "generate", generate)
     return TestClient(app)
 
 
@@ -103,13 +134,19 @@ def test_setup_confirmation_switching_and_idempotent_checks(client):
     q = act("question", "q", text="How is direction represented?").json()["session"]
     assert q["questions"][0]["block_id"] == lesson["blocks"][0]["id"]
     pre = first["topics"][0]["prerequisites"][0]["id"]
+    assert (
+        act(
+            "teach", "teach-direction", topic_id=first["topics"][0]["id"], prerequisite_id=pre
+        ).status_code
+        == 200
+    )
     check = act("practice", "check", prerequisite_id=pre).json()["session"]["pending_check"]
     assert "key" not in check
     answer = act("answer", "answer", text="displacement", check_id=check["id"])
     assert answer.status_code == 200, answer.text
     attempt = answer.json()["session"]["evidence"]
     assert len(attempt) == 1
-    assert attempt[0]["correct"] and attempt[0]["kind"] == "recall"
+    assert attempt[0]["correct"] and attempt[0]["kind"] == "application"
     assert (
         act("answer", "answer", text="displacement", check_id=check["id"]).json()["session"][
             "evidence"
@@ -258,6 +295,12 @@ def test_pending_check_cannot_credit_replaced_core(client):
     first = chapters(client, sid)[0]
     path = f"{BASE}/subjects/{sid}/chapters/{first['id']}"
     client.post(path + "/open")
+    assert (
+        client.post(
+            path + "/actions", json={"action": "teach", "request_id": "teach-first"}
+        ).status_code
+        == 200
+    )
     check = client.post(path + "/actions", json={"action": "practice", "request_id": "old"}).json()[
         "session"
     ]["pending_check"]
@@ -301,6 +344,13 @@ def test_removing_pending_prerequisite_releases_checkpoint(client):
     path = f"{BASE}/subjects/{sid}/chapters/{first['id']}"
     client.post(path + "/open")
     pre = first["topics"][0]["prerequisites"][0]["id"]
+    assert (
+        client.post(
+            path + "/actions",
+            json={"action": "teach", "request_id": "teach-pre", "prerequisite_id": pre},
+        ).status_code
+        == 200
+    )
     check = client.post(
         path + "/actions",
         json={"action": "practice", "request_id": "practice", "prerequisite_id": pre},
@@ -430,22 +480,106 @@ def test_late_reference_passage_survives_bounded_outline_preview(client):
     """Coverage preview is bounded; retrieval still reaches the final indexed section."""
     sid = setup(client)
     source(client, sid, "Core", "# Optics\nQuartz can separate two polarizations of light.")
-    result = client.post(f"{BASE}/subjects/{sid}/chapters", json={"chapters": [
-        {"title": "Optics", "anchor": "1", "topics": ["Birefringence"]}
-    ]})
+    result = client.post(
+        f"{BASE}/subjects/{sid}/chapters",
+        json={"chapters": [{"title": "Optics", "anchor": "1", "topics": ["Birefringence"]}]},
+    )
     assert result.status_code == 200
     cid = result.json()["subject"]["chapters"][0]["id"]
     for book in range(10):
-        sections = [f"# Section {page}\nA general reading passage about instruments and quantities." for page in range(1, 901)]
+        sections = [
+            f"# Section {page}\nA general reading passage about instruments and quantities."
+            for page in range(1, 901)
+        ]
         if book == 9:
             sections[-1] = "# Crystal optics\nBirefringence separates polarizations in quartz."
         source(client, sid, f"Reference {book + 1}", "\n".join(sections), role="reference")
     report = client.get(f"{BASE}/subjects/{sid}/coverage").json()
     assert len(report["rows"]) == 10
-    assert all(row["section_count"] == 900 and row["reviewed_sections"] == report["section_limit"] for row in report["rows"])
+    assert all(
+        row["section_count"] == 900 and row["reviewed_sections"] == report["section_limit"]
+        for row in report["rows"]
+    )
     path = f"{BASE}/subjects/{sid}/chapters/{cid}"
     assert client.post(path + "/open").status_code == 200
-    taught = client.post(path + "/actions", json={"action":"teach","request_id":"late-reference"})
+    taught = client.post(
+        path + "/actions", json={"action": "teach", "request_id": "late-reference"}
+    )
     assert taught.status_code == 200, taught.text
     cites = taught.json()["session"]["blocks"][0]["citations"]
     assert any(cite["title"] == "Reference 10" and cite["anchor"] == "900" for cite in cites)
+
+
+def test_practice_scopes_to_block_and_bank_rechecks_its_sources(client, monkeypatch):
+    import asyncio
+
+    from deeptutor.services.practice.storage import PracticeStore
+    from deeptutor.services.session import get_sqlite_session_store
+
+    sid = setup(client)
+    source(client, sid, "Motion", "# Motion\nDisplacement measures directed change.")
+    first = chapters(client, sid)[0]
+    path = f"{BASE}/subjects/{sid}/chapters/{first['id']}"
+    client.post(path + "/open")
+
+    def act(action, rid, **fields):
+        return client.post(path + "/actions", json={"action": action, "request_id": rid, **fields})
+
+    assert act("practice", "early").status_code == 409
+    block = act("teach", "teach").json()["session"]["blocks"][0]
+    pre = first["topics"][0]["prerequisites"][0]["id"]
+    assert act("practice", "wrong-target", prerequisite_id=pre).status_code == 409
+    check = act("practice", "practice", block_id=block["id"]).json()["session"]["pending_check"]
+    assert "solution" not in check and "key" not in check
+    assert (
+        act("answer", "unlisted", text="my free-text question", check_id=check["id"]).status_code
+        == 422
+    )
+    result = act("answer", "answered", text="mass", check_id=check["id"]).json()["session"]
+    evidence = result["evidence"][0]
+    assert evidence["block_id"] == block["id"] and evidence["correct"] is False
+    bank = get_sqlite_session_store()
+    entry_id = evidence["practice_entry_id"]
+    entry = asyncio.run(bank.get_notebook_entry(entry_id))
+    assert entry["explanation"] in evidence["reason"]
+    assert entry["section_id"] == block["id"] and entry["options"]["A"] == "displacement"
+    practice = PracticeStore(bank.db_path)
+    assert practice.overview("UTC")["mistakes"] == 1
+    assert act("answer", "answered", text="mass", check_id=check["id"]).json()["session"] == result
+    assert practice.overview("UTC")["total"] == 1
+
+    monkeypatch.setattr(
+        "deeptutor.services.practice.institute.allowed_reading_extensions", lambda: set()
+    )
+    assert not practice.is_visible(entry_id)
+    assert asyncio.run(bank.get_notebook_entry(entry_id)) is None
+    assert practice.overview("UTC")["total"] == 0
+
+
+def test_clarification_uses_only_selected_block_dialogue(client, monkeypatch):
+    sid = setup(client)
+    source(client, sid, "Motion", "# Motion\nSpeed and displacement are different.")
+    ch = chapters(client, sid)[0]
+    path = f"{BASE}/subjects/{sid}/chapters/{ch['id']}"
+    client.post(path + "/open")
+
+    def act(action, rid, **fields):
+        return client.post(
+            path + "/actions", json={"action": action, "request_id": rid, **fields}
+        ).json()["session"]
+
+    main = act("teach", "learn")["blocks"][0]
+    act("question", "first", text="How do I compare them?")
+    pre = ch["topics"][0]["prerequisites"][0]["id"]
+    act("teach", "other", topic_id=main["topic_id"], prerequisite_id=pre)
+    act("question", "other-question", text="Discuss a different example")
+    captured = {}
+
+    async def generate(action, target, citations, packet):
+        captured.update(packet)
+        return {"text": "The earlier comparison used the same two positions."}
+
+    monkeypatch.setattr(teaching, "generate", generate)
+    act("question", "followup", text="Why did you say that?", block_id=main["id"])
+    assert captured["lesson"] == main["text"]
+    assert [turn["question"] for turn in captured["dialogue"]] == ["How do I compare them?"]

@@ -4,3 +4,9 @@ ts	id	event	commit	hash	note	result
 2026-12-07T04:48:25Z	institute-revision	mutate	26f60283e	dfe41e4d5ef7a143	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/institute-revision.txt	killed 1 of 1
 2026-12-07T04:52:14Z	institute-revision	run	26f60283e	8785e7e5f1ec7f23	exit 0, 6.4 s	holds
 2026-12-07T04:52:21Z	institute-revision	sync	26f60283e	8785e7e5f1ec7f23	Read final presentation prompt changes and checked stale checkpoint tests.	holds
+2026-12-07T07:47:17Z	institute-revision	run	f9e5c4eca	29c9732e4870cb6e	exit 0, 12.3 s	holds
+2026-12-07T07:47:32Z	institute-revision	sync	f9e5c4eca	29c9732e4870cb6e	Verified the original chapter revision and request receipt still fence the revised teaching and Practice commits.	holds
+2026-12-07T08:17:12Z	institute-revision	run	f9e5c4eca	d3620648e5c491df	exit 0, 9.9 s	holds
+2026-12-07T08:17:22Z	institute-revision	sync	f9e5c4eca	d3620648e5c491df	Reviewed chapter retry, source-revocation and revision checks after the math and selected-choice grading changes.	holds
+2026-12-07T08:18:57Z	institute-revision	run	f9e5c4eca	0743f09bb0bea10f	exit 0, 17.1 s	holds
+2026-12-07T08:19:15Z	institute-revision	sync	f9e5c4eca	0743f09bb0bea10f	Final independent math reviewer corrections and selected-choice path retain saved-session revision safety.	holds

@@ -23,6 +23,8 @@ def clear_unavailable_topics(subject, missing):
         for topic in chapter["topics"]:
             if missing_core:
                 topic["title"] = "Unavailable topic"
+                for field in ("source_start", "source_end", "concepts"):
+                    topic.pop(field, None)
             if missing_core or missing.intersection(topic.get("covered_source_ids", missing)):
                 topic["covered"] = False
             for target in [topic, *topic["prerequisites"]]:

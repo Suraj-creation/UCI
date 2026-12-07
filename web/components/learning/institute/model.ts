@@ -3,7 +3,12 @@ import { scopedUrl } from '@/lib/workspace-scope'
 
 export type Mode = 'chat' | 'steps' | 'quiet' | 'interactive'
 export type Prerequisite = { id: string; title: string; status: string }
-export type Topic = Prerequisite & { prerequisites: Prerequisite[] }
+export type Topic = Prerequisite & {
+  prerequisites: Prerequisite[]
+  concepts?: { title: string; locator: number; evidence: string }[]
+  source_start?: number
+  source_end?: number
+}
 export type Chapter = { id: string; title: string; anchor: string; topics: Topic[] }
 export type Material = {
   id: string
@@ -42,11 +47,20 @@ export type Session = {
   block_index: number
   completed: boolean
   blocks: {
+    lesson_version?: number
+    mode?: Mode
+    unavailable?: boolean
     id: string
     topic_id: string
     prerequisite_id?: string | null
     text: string
-    citations: { title: string; anchor: string; source_id: string; quote: string }[]
+    citations: {
+      title: string
+      anchor: string
+      source_id: string
+      quote: string
+      supporting_quote?: string
+    }[]
   }[]
   notes: { id: string; text: string; block_id: string }[]
   questions: { id: string; text: string; answer: string; block_id: string }[]
@@ -56,6 +70,7 @@ export type Session = {
     kind: string
     reason?: string
     text: string
+    practice_entry_id?: number
     correct?: boolean
     topic_id: string
   }[]

@@ -21,6 +21,8 @@ from deeptutor.services.institute_sources import (
     index_source,
     outline_for,
     prerequisite_hints,
+    refresh_outline,
+    set_topic_locations,
     source_status,
 )
 from deeptutor.services.path_service import get_path_service
@@ -42,7 +44,10 @@ def by_id(rows, key):
 
 
 def public_material(source):
-    return {**{k: v for k, v in source.items() if k != "outline"}, "status": source_status(source)}
+    return {
+        **{k: v for k, v in source.items() if k != "outline"},
+        "status": source_status(source),
+    }
 
 
 def public_subject(subject):
@@ -60,7 +65,9 @@ def public_subject(subject):
 def public_session(session):
     result = {k: v for k, v in session.items() if k != "receipts"}
     if result["pending_check"]:
-        result["pending_check"] = {k: v for k, v in result["pending_check"].items() if k != "key"}
+        result["pending_check"] = {
+            k: v for k, v in result["pending_check"].items() if k not in {"key", "solution"}
+        }
     return result
 
 
@@ -119,7 +126,8 @@ class InstituteStore:
             values = (data["name"], data["kind"])
             db.execute("INSERT OR IGNORE INTO institutions VALUES(?,?,?)", (ident(), *values))
             iid = db.execute(
-                "SELECT id FROM institutions WHERE name=? COLLATE NOCASE AND kind=?", values
+                "SELECT id FROM institutions WHERE name=? COLLATE NOCASE AND kind=?",
+                values,
             ).fetchone()[0]
             fields = (iid, data["cohort"], data["curriculum"], data["programme"])
             db.execute("INSERT OR IGNORE INTO cohorts VALUES(?,?,?,?,?,0)", (ident(), *fields))
@@ -164,7 +172,8 @@ class InstituteStore:
         )
         return json.loads(
             db.execute(
-                "SELECT payload FROM subjects WHERE cohort=? AND name=? COLLATE NOCASE", (cid, name)
+                "SELECT payload FROM subjects WHERE cohort=? AND name=? COLLATE NOCASE",
+                (cid, name),
             ).fetchone()[0]
         )
 
@@ -185,7 +194,10 @@ class InstituteStore:
 
     @staticmethod
     def save_subject(db, subject):
-        db.execute("UPDATE subjects SET payload=? WHERE id=?", (json.dumps(subject), subject["id"]))
+        db.execute(
+            "UPDATE subjects SET payload=? WHERE id=?",
+            (json.dumps(subject), subject["id"]),
+        )
 
     def get(self, sid):
         with self.connect() as db:
@@ -265,9 +277,38 @@ class InstituteStore:
             self.ready_sources(db, subject)
             if source_status(core) != "ready":
                 raise InstituteError("The core book needs readable text or edition review.", 409)
+            if refresh_outline(db, core):
+                index = subject["materials"].index(core)
+                db.execute(
+                    "UPDATE subjects SET payload=json_set(payload, ?, json(?)) WHERE id=?",
+                    (f"$.materials[{index}].outline", json.dumps(core["outline"]), sid),
+                )
             rows = outline_for(core)
             prerequisite_hints(db, rows, core, subject["materials"])
-            return {"chapters": rows, "source_revision": f"{core['id']}:{core['revision']}"}
+            for row in rows:
+                old = named(subject["chapters"], row["title"])
+                if not old or (old.get("core_id"), old.get("source_revision")) != (
+                    core["id"],
+                    core["revision"],
+                ):
+                    continue
+                row["id"] = old["id"]
+                for label in row["topics"]:
+                    prior = named(old["topics"], label)
+                    if prior and prior["prerequisites"]:
+                        mapping = row["topic_prerequisites"]
+                        mapping[label] = list(
+                            dict.fromkeys(
+                                [
+                                    *(p["title"] for p in prior["prerequisites"]),
+                                    *mapping.get(label, row["prerequisites"]),
+                                ]
+                            )
+                        )[:50]
+            return {
+                "chapters": rows,
+                "source_revision": f"{core['id']}:{core['revision']}",
+            }
 
     def chapters(self, sid, rows, source_revision=None):
         with self.connect(write=True) as db:
@@ -312,11 +353,29 @@ class InstituteStore:
                                 {"id": ident(), "title": pre, "status": "untested"}
                             )
                     topics.append(topic)
-                # Committed blocks reference stable topic IDs. Keep earlier targets reachable.
+                saved = db.execute(
+                    "SELECT payload FROM sessions WHERE chapter=? AND subject=?",
+                    (chapter["id"], sid),
+                ).fetchone()
+                session = json.loads(saved[0]) if saved else {}
+                referenced = {
+                    item.get("topic_id")
+                    for field in ("blocks", "notes", "questions", "evidence")
+                    for item in session.get(field, [])
+                }
+                if session.get("pending_check"):
+                    referenced.add(session["pending_check"]["topic_id"])
                 for prior in chapter["topics"]:
-                    if prior not in topics and prior["status"] != "upcoming":
+                    if prior not in topics and (
+                        prior["status"] != "upcoming"
+                        or prior["id"] in referenced
+                        or any(p["status"] != "untested" for p in prior["prerequisites"])
+                    ):
                         topics.append(prior)
-                edition_changed = old and (old.get("core_id"), old.get("source_revision")) != (
+                edition_changed = old and (
+                    old.get("core_id"),
+                    old.get("source_revision"),
+                ) != (
                     core.get("id"),
                     core.get("revision"),
                 )
@@ -332,18 +391,14 @@ class InstituteStore:
                     core_id=core.get("id"),
                     source_revision=core.get("revision"),
                 )
-                saved = db.execute(
-                    "SELECT payload FROM sessions WHERE chapter=? AND subject=?",
-                    (chapter["id"], sid),
-                ).fetchone()
                 if saved:
-                    session = json.loads(saved[0])
                     completed = all(t.get("covered", False) for t in topics)
                     check = session["pending_check"]
                     invalid_check = False
                     if check:
                         objective = next(
-                            (topic for topic in topics if topic["id"] == check["topic_id"]), None
+                            (topic for topic in topics if topic["id"] == check["topic_id"]),
+                            None,
                         )
                         invalid_check = objective is None or (
                             check.get("prerequisite_id") is not None
@@ -360,6 +415,7 @@ class InstituteStore:
                         self.save_session(db, sid, session)
                 ordered.append(chapter)
             ordered.extend(c for c in subject["chapters"] if c not in ordered)
+            set_topic_locations(db, core, ordered)
             subject["chapters"] = ordered
             self.save_subject(db, subject)
             return {"subject": public_subject(subject)}

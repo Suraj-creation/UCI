@@ -58,6 +58,21 @@ it('practices the prerequisite of the resumed teaching block', async () => {
   vi.mocked(instituteRequest).mockResolvedValue(result)
   render(<ChapterSession subject={subject} chapter={chapter} updateSubject={vi.fn()} />)
   await screen.findByRole('heading', { name: 'Slope' })
+  fireEvent.change(screen.getByLabelText('Ask about this chapter'), {
+    target: { value: 'Why is this a ratio?' },
+  })
+  vi.mocked(instituteRequest).mockResolvedValueOnce({
+    ...result,
+    session: {
+      ...result.session,
+      revision: 4,
+      pending_check: {
+        id: 'check-1',
+        prompt: 'Which ratio is slope?',
+        choices: ['Rise over run', 'Run over rise'],
+      },
+    },
+  })
   fireEvent.click(screen.getByRole('button', { name: 'Practice', exact: true }))
   await waitFor(() =>
     expect(instituteRequest).toHaveBeenCalledWith(
@@ -71,4 +86,19 @@ it('practices the prerequisite of the resumed teaching block', async () => {
       expect.anything()
     )
   )
+  const submit = await screen.findByRole('button', { name: 'Check answer' })
+  expect((submit as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.queryByRole('textbox')).toBeNull()
+  fireEvent.click(screen.getAllByRole('radio')[0])
+  fireEvent.click(submit)
+  await waitFor(() =>
+    expect(instituteRequest).toHaveBeenCalledWith(
+      '/subjects/physics/chapters/motion/actions',
+      expect.objectContaining({ action: 'answer', text: 'Rise over run', check_id: 'check-1' }),
+      expect.anything()
+    )
+  )
+  expect(
+    ((await screen.findByLabelText('Ask about this chapter')) as HTMLTextAreaElement).value
+  ).toBe('Why is this a ratio?')
 })
