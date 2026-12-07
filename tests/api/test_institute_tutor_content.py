@@ -503,3 +503,58 @@ def test_exact_matching_recognizes_typeset_fractions_and_known_duplicates():
 
     assert polynomial_matches("1/6", [r"$\frac{1}{6}$", "$6$", "$0$", "$1/3$"]) == [0]
     assert polynomial_matches("3x²", ["$x²+x²+x²$", "$3*x^2$", r"$\sin x$", "$9$"]) == [0, 1]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("mode", "reply", "fragment"),
+    [
+        ("chat", {"text": "The secant slope describes an average change."}, "average change"),
+        (
+            "steps",
+            {
+                "steps": [
+                    "Choose two points.",
+                    "Find the change in the output.",
+                    "Divide by the input change.",
+                ]
+            },
+            "3. Divide",
+        ),
+        (
+            "quiet",
+            {
+                "narration": [
+                    "Picture two points on a rising curve.",
+                    "Divide the vertical change by the horizontal change.",
+                ]
+            },
+            "curve.\n\nDivide",
+        ),
+        (
+            "interactive",
+            {
+                "setup": "Compare the two points first.",
+                "example": "A rise of six over a run of two gives three.",
+                "question": "What if the run doubles?",
+            },
+            "### Your turn",
+        ),
+    ],
+)
+async def test_followups_use_the_learning_mode(monkeypatch, mode, reply, fragment):
+    async def complete(**kwargs):
+        return json.dumps({**reply, "support_id": "S1"})
+
+    monkeypatch.setattr("deeptutor.services.llm.complete", complete)
+    result = await _draft_only(
+        "question",
+        {"title": "Slope"},
+        [
+            {
+                "quote": "The secant line connects two points on the curve whose coordinates are known."
+            }
+        ],
+        {"mode": mode, "question": "How do I find the slope?"},
+    )
+    assert fragment in result["text"]

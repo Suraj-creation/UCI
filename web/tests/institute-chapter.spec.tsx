@@ -9,7 +9,7 @@ vi.mock('@/components/learning/institute/model', async importOriginal => ({
   instituteRequest: vi.fn(),
 }))
 
-it('practices the prerequisite of the resumed teaching block', async () => {
+it('keeps the chapter composer available while answering session practice', async () => {
   const chapter = {
     id: 'motion',
     title: 'Motion',
@@ -37,7 +37,7 @@ it('practices the prerequisite of the resumed teaching block', async () => {
       id: 'saved',
       chapter_id: chapter.id,
       revision: 3,
-      mode: 'steps',
+      mode: 'chat',
       completed: false,
       block_index: 0,
       blocks: [
@@ -46,7 +46,10 @@ it('practices the prerequisite of the resumed teaching block', async () => {
           topic_id: 'velocity',
           prerequisite_id: 'slope',
           text: 'Slope is rise divided by run.',
-          citations: [],
+          lesson_version: 2,
+          citations: [
+            { title: 'Motion', anchor: '1', source_id: 'core', quote: 'Rise divided by run.' },
+          ],
         },
       ],
       pending_check: null,
@@ -79,8 +82,7 @@ it('practices the prerequisite of the resumed teaching block', async () => {
       '/subjects/physics/chapters/motion/actions',
       expect.objectContaining({
         action: 'practice',
-        topic_id: 'velocity',
-        prerequisite_id: 'slope',
+        text: 'session',
         expected_revision: 3,
       }),
       expect.anything()
@@ -88,8 +90,10 @@ it('practices the prerequisite of the resumed teaching block', async () => {
   )
   const submit = await screen.findByRole('button', { name: 'Check answer' })
   expect((submit as HTMLButtonElement).disabled).toBe(true)
-  expect(screen.queryByRole('textbox')).toBeNull()
-  fireEvent.click(screen.getAllByRole('radio')[0])
+  expect((screen.getByLabelText('Ask about this chapter') as HTMLTextAreaElement).value).toBe(
+    'Why is this a ratio?'
+  )
+  fireEvent.click(screen.getByRole('group', { name: 'Your answer' }).querySelector('input')!)
   fireEvent.click(submit)
   await waitFor(() =>
     expect(instituteRequest).toHaveBeenCalledWith(
@@ -101,4 +105,47 @@ it('practices the prerequisite of the resumed teaching block', async () => {
   expect(
     ((await screen.findByLabelText('Ask about this chapter')) as HTMLTextAreaElement).value
   ).toBe('Why is this a ratio?')
+  const composer = screen.getByRole('form', { name: 'Chapter composer' })
+  expect(composer.contains(screen.getByRole('radio', { name: 'Quiet' }))).toBe(true)
+  vi.mocked(instituteRequest).mockResolvedValueOnce({
+    ...result,
+    session: { ...result.session, mode: 'steps', revision: 5 },
+  })
+  fireEvent.click(screen.getByRole('radio', { name: 'Step by step' }))
+  await waitFor(() =>
+    expect((screen.getByRole('radio', { name: 'Step by step' }) as HTMLInputElement).checked).toBe(
+      true
+    )
+  )
+  vi.mocked(instituteRequest).mockResolvedValueOnce({
+    ...result,
+    session: {
+      ...result.session,
+      mode: 'steps',
+      revision: 6,
+      questions: [
+        {
+          id: 'q1',
+          mode: 'chat',
+          block_id: 'b1',
+          text: 'What is slope?',
+          answer: 'The change in rise over run.',
+        },
+        {
+          id: 'q2',
+          mode: 'steps',
+          block_id: 'b1',
+          text: 'Why is this a ratio?',
+          answer: '1. Find the rise.\n\n2. Find the run.\n\n3. Divide.',
+        },
+      ],
+    },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Send question' }))
+  expect(await screen.findByText('The change in rise over run.')).toBeTruthy()
+  expect(await screen.findByText('Find the rise.')).toBeTruthy()
+  expect(screen.queryByText('Find the run.')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Continue', exact: true }))
+  expect(await screen.findByText('Find the run.')).toBeTruthy()
+  expect(screen.queryByText('Divide.')).toBeNull()
 })

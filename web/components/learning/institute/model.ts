@@ -63,12 +63,13 @@ export type Session = {
     }[]
   }[]
   notes: { id: string; text: string; block_id: string }[]
-  questions: { id: string; text: string; answer: string; block_id: string }[]
-  pending_check: { id: string; prompt: string; choices?: string[] } | null
+  questions: { id: string; text: string; answer: string; block_id: string | null; mode?: Mode }[]
+  pending_check: { id: string; prompt: string; choices?: string[]; topic_id?: string } | null
   evidence: {
     id: string
     kind: string
     reason?: string
+    prompt?: string
     text: string
     practice_entry_id?: number
     correct?: boolean

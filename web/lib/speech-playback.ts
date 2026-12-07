@@ -9,7 +9,7 @@ export type SpeechCallbacks = {
   onStarted?(): void; onEnded?(coverage: "whole" | "partial"): void;
   onError?(reason?: "autoplay_blocked" | "media_error"): void; onStopped?(): void;
 };
-export type SpeechLease = { readonly signal: AbortSignal; play(blob: Blob): Promise<void>; stop(): void; pause(): void };
+export type SpeechLease = { readonly signal: AbortSignal; play(blob: Blob): Promise<void>; stop(): void; pause(): void; resume(): Promise<void> };
 export function createSpeechPlayback(options: {
   createAudio?(url: string): SpeechAudio;
   createObjectURL?(blob: Blob): string; revokeObjectURL?(url: string): void;
@@ -54,6 +54,17 @@ export function createSpeechPlayback(options: {
         signal: controller.signal,
         stop: owned.stop,
         pause() { if (active()) audio?.pause(); },
+        async resume() {
+          if (!active() || !audio) return;
+          const playing = audio;
+          try {
+            await playing.play();
+            if (!active()) { playing.pause(); return; }
+            callbacks.onStarted?.();
+          } catch (error) {
+            finish("error", false, error instanceof DOMException && error.name === "NotAllowedError" ? "autoplay_blocked" : "media_error");
+          }
+        },
         async play(blob) {
           if (!active()) return;
           if (audio) { finish("error"); return; }

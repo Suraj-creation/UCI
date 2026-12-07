@@ -583,3 +583,52 @@ def test_clarification_uses_only_selected_block_dialogue(client, monkeypatch):
     act("question", "followup", text="Why did you say that?", block_id=main["id"])
     assert captured["lesson"] == main["text"]
     assert [turn["question"] for turn in captured["dialogue"]] == ["How do I compare them?"]
+
+
+def test_chapter_practice_and_dialogue_follow_the_session(client, monkeypatch):
+    sid = setup(client)
+    source(client, sid, "Motion", "# Motion\nSpeed and displacement are different.")
+    ch = chapters(client, sid)[0]
+    path = f"{BASE}/subjects/{sid}/chapters/{ch['id']}"
+    client.post(path + "/open")
+
+    def act(action, rid, **fields):
+        response = client.post(
+            path + "/actions", json={"action": action, "request_id": rid, **fields}
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["session"]
+
+    main = act("teach", "main")["blocks"][0]
+    act("question", "q1", text="How are speed and displacement related?")
+    pre = ch["topics"][0]["prerequisites"][0]["id"]
+    follow = act("teach", "prerequisite", topic_id=main["topic_id"], prerequisite_id=pre)["blocks"][
+        -1
+    ]
+
+    original = teaching.generate
+    captured = {}
+
+    async def spy(action, target, citations, packet):
+        captured.clear()
+        captured.update(packet)
+        return await original(action, target, citations, packet)
+
+    monkeypatch.setattr(teaching, "generate", spy)
+    act("mode", "mode", mode="interactive")
+    q = act("question", "q2", text="Can we try another example of that?")
+    assert q["questions"][-1]["mode"] == "interactive"
+    assert captured["mode"] == "interactive"
+    assert [row["question"] for row in captured["dialogue"]] == [
+        "How are speed and displacement related?"
+    ]
+
+    check = act("practice", "first-practice", text="session")["pending_check"]
+    assert check["block_id"] == main["id"]
+    assert captured["lesson"] == main["text"]
+    assert "dialogue" not in captured
+    act("answer", "graded", text="displacement", check_id=check["id"])
+    check = act("practice", "next-practice", text="session")["pending_check"]
+    assert check["block_id"] == follow["id"]
+    assert captured["lesson"] == follow["text"]
+    assert captured["focus"] != "apply"

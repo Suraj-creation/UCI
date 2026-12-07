@@ -1,9 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, ListChecks, Mic, Pause, Play } from 'lucide-react'
-import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
-import { apiFetch, apiUrl } from '@/lib/api'
+import { ArrowRight, ListChecks } from 'lucide-react'
+import dynamic from 'next/dynamic'
 import { scopedUrl } from '@/lib/workspace-scope'
 import {
   instituteRequest,
@@ -14,17 +13,18 @@ import {
   type Subject,
 } from './model'
 import { ChapterNotes } from './ChapterNotes'
-import InlineMarkdown from '@/components/common/InlineMarkdown'
+import { ChapterCheck } from './ChapterCheck'
+import { ChapterComposer, chapterModeNames } from './ChapterComposer'
 import { LessonText } from './LessonText'
+import { PacedLesson } from './PacedLesson'
 import { Timeline } from './Timeline'
+import { useChapterAudio } from './useChapterAudio'
 import styles from './institute.module.css'
 
-const modes: [Mode, string][] = [
-  ['chat', 'Chat'],
-  ['steps', 'Step by step'],
-  ['quiet', 'Quiet'],
-  ['interactive', 'Interactive'],
-]
+const PracticeSession = dynamic(() =>
+  import('@/components/learning/practice/PracticeSession').then(module => module.PracticeSession)
+)
+
 type ActionArgs = {
   text?: string
   topic_id?: string
@@ -46,22 +46,17 @@ export function ChapterSession({
   const [session, setSession] = useState<Session | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [continuous, setContinuous] = useState(false)
-  const [focus, setFocus] = useState('apply')
-  const [expandedQuestion, setExpandedQuestion] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
-  const [choiceAnswer, setChoiceAnswer] = useState({ checkId: '', value: '' })
   const [reload, setReload] = useState(0)
+  const [latestReply, setLatestReply] = useState<string | null>(null)
+  const [pendingQuestion, setPendingQuestion] = useState('')
+  const [graded, setGraded] = useState<string | null>(null)
+  const [reviewing, setReviewing] = useState(false)
+  const [narration, setNarration] = useState<{ id: string; text: string } | null>(null)
   const owner = useRef<AbortController | null>(null)
   const locked = useRef(false)
   const retry = useRef<{ signature: string; id: string } | null>(null)
-  const audio = useRef<HTMLAudioElement | null>(null)
-  const recorder = useVoiceRecorder(setDraft, { enabled: session?.mode === 'interactive' })
+  const latestTurn = useRef<HTMLElement | null>(null)
   const block = session?.blocks[session.block_index] ?? session?.blocks.at(-1)
-  const stop = useCallback(() => {
-    setContinuous(false)
-    audio.current?.pause()
-  }, [])
   useEffect(() => {
     const ctrl = new AbortController()
     owner.current = ctrl
@@ -76,22 +71,15 @@ export function ChapterSession({
       .catch(e => {
         if (!ctrl.signal.aborted) setError(e.message)
       })
-    const hidden = () => {
-      if (document.hidden) stop()
-    }
-    document.addEventListener('visibilitychange', hidden)
-    return () => {
-      ctrl.abort()
-      audio.current?.pause()
-      document.removeEventListener('visibilitychange', hidden)
-    }
-  }, [path, reload, stop, updateSubject])
+    return () => ctrl.abort()
+  }, [path, reload, updateSubject])
   const act = useCallback(
     async (action: string, args: ActionArgs = {}) => {
       const ctrl = owner.current
       if (!ctrl || ctrl.signal.aborted || !session || locked.current) return false
       locked.current = true
       setBusy(true)
+      if (action === 'question') setPendingQuestion(args.text ?? '')
       setError('')
       const signature = JSON.stringify([session.revision, action, args])
       const command =
@@ -107,79 +95,52 @@ export function ChapterSession({
         )
         if (ctrl.signal.aborted) return false
         setSession(data.session)
-        if (action === 'question') setExpandedQuestion(data.session.questions.at(-1)?.id ?? null)
+        const reply = action === 'question' ? data.session.questions.at(-1) : null
+        if (reply) setLatestReply(reply.id)
+        if (action === 'answer') setGraded(data.session.evidence.at(-1)?.id ?? null)
+        if (data.session.mode === 'quiet' || data.session.mode === 'interactive') {
+          const newlyTaught =
+            action === 'teach' && data.session.blocks.length > session.blocks.length
+              ? data.session.blocks.at(-1)
+              : null
+          if (reply) setNarration({ id: reply.id, text: reply.answer })
+          else if (newlyTaught) setNarration({ id: newlyTaught.id, text: newlyTaught.text })
+        }
         updateSubject(data.subject)
         retry.current = null
         return true
       } catch (e) {
         if (!ctrl.signal.aborted) {
           setError((e as Error).message)
-          stop()
         }
         return false
       } finally {
         locked.current = false
-        if (!ctrl.signal.aborted) setBusy(false)
+        if (!ctrl.signal.aborted) {
+          setBusy(false)
+          if (action === 'question') setPendingQuestion('')
+        }
       }
     },
-    [session, path, stop, updateSubject]
+    [session, path, updateSubject]
   )
+  const ask = useCallback(
+    (text: string) => act('question', { text: text.trim().slice(0, 4000) }),
+    [act]
+  )
+  const speech = useChapterAudio(ask, busy)
+  const { play, stop, disarm } = speech
+  const stopSpeech = () => {
+    setNarration(null)
+    stop()
+    disarm()
+  }
   useEffect(() => {
-    if (!continuous || busy || !session || session.pending_check) return
-    const ctrl = new AbortController()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let src = ''
-    const next = () => {
-      if (ctrl.signal.aborted || document.hidden) return
-      if (session.completed) {
-        stop()
-        return
-      }
-      void act('teach')
-    }
-    const narrate = async () => {
-      const res = await apiFetch(apiUrl(scopedUrl('/api/voice/tts')), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: block?.text }),
-        signal: ctrl.signal,
-      })
-      if (!res.ok)
-        throw new Error(
-          'Speech is unavailable. Configure a speech provider in Settings, or use Step by step.'
-        )
-      const blob = await res.blob()
-      if (ctrl.signal.aborted) return
-      src = URL.createObjectURL(blob)
-      const player = new Audio(src)
-      audio.current = player
-      player.onended = session.mode === 'interactive' ? stop : next
-      player.onerror = () => {
-        if (!ctrl.signal.aborted) {
-          setError('Audio playback failed.')
-          stop()
-        }
-      }
-      await player.play()
-    }
-    if (block && (session.mode === 'quiet' || session.mode === 'interactive')) {
-      void narrate().catch(e => {
-        if (!ctrl.signal.aborted) {
-          setError(e.message)
-          stop()
-        }
-      })
-    } else {
-      timer = setTimeout(next, block ? Math.min(60000, Math.max(6000, block.text.length * 65)) : 0)
-    }
-    return () => {
-      ctrl.abort()
-      clearTimeout(timer)
-      audio.current?.pause()
-      audio.current = null
-      if (src) URL.revokeObjectURL(src)
-    }
-  }, [continuous, busy, session, block, act, stop])
+    if (narration) void play(narration.text)
+  }, [narration, play])
+  useEffect(() => {
+    if (latestReply) latestTurn.current?.scrollIntoView?.({ block: 'start' })
+  }, [latestReply])
   if (!session)
     return (
       <div role="status">
@@ -187,10 +148,8 @@ export function ChapterSession({
         {error && <button onClick={() => setReload(v => v + 1)}>Retry</button>}
       </div>
     )
-  const waiting = Boolean(session.pending_check)
   const check = session.pending_check
-  const choiceOnly = Boolean(check?.choices?.length)
-  const answer = choiceOnly ? (choiceAnswer.checkId === check?.id ? choiceAnswer.value : '') : draft
+  const waiting = Boolean(check)
   const oldExcerpt = Boolean(
     block &&
     !block.lesson_version &&
@@ -204,6 +163,14 @@ export function ChapterSession({
   const blockTitle = chapter.topics.find(t => t.id === block?.topic_id)?.title ?? chapter.title
   const topic = chapter.topics.find(t => t.id === block?.topic_id)
   const prerequisite = topic?.prerequisites.find(p => p.id === block?.prerequisite_id)
+  const canPractise = session.blocks.some(
+    b => b.lesson_version === 2 && b.citations.length && !b.unavailable
+  )
+  const lastQuestion = session.questions.at(-1)
+  const evidence = session.evidence.find(e => e.id === graded)
+  const reviewIds = [
+    ...new Set(session.evidence.flatMap(e => (e.practice_entry_id ? [e.practice_entry_id] : []))),
+  ]
   return (
     <div className={styles.stack}>
       <Timeline
@@ -212,11 +179,11 @@ export function ChapterSession({
         activeTopic={block?.topic_id}
         busy={busy}
         teach={(topic, id) => {
-          stop()
+          stopSpeech()
           void act('teach', { topic_id: topic.id, prerequisite_id: id })
         }}
         practise={(topic, id) => {
-          stop()
+          stopSpeech()
           const taught = [...session.blocks]
             .reverse()
             .find(b => b.topic_id === topic.id && b.prerequisite_id === id && !b.unavailable)
@@ -224,10 +191,12 @@ export function ChapterSession({
             setError('Explain this prerequisite before checking it.')
             return
           }
+          setGraded(null)
+          setReviewing(false)
           void act('practice', { block_id: taught.id, topic_id: topic.id, prerequisite_id: id })
         }}
         correct={(topic, id) => {
-          stop()
+          stopSpeech()
           void act('correct', {
             topic_id: topic.id,
             prerequisite_id: id,
@@ -241,21 +210,6 @@ export function ChapterSession({
       >
         Review chapter outline
       </a>
-      <div className={styles.modes} aria-label="Chapter mode">
-        {modes.map(([id, name]) => (
-          <button
-            key={id}
-            disabled={busy}
-            aria-pressed={session.mode === id}
-            onClick={() => {
-              stop()
-              void act('mode', { mode: id })
-            }}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
       <div className={styles.studyGrid}>
         <section className={styles.panel}>
           <div className={styles.heading}>
@@ -277,6 +231,12 @@ export function ChapterSession({
             <p className={styles.meta}>
               This saved block contains a source excerpt. Generate a lesson for the selected mode.
             </p>
+          ) : block?.mode === 'steps' ? (
+            <PacedLesson
+              key={block.id}
+              text={block.text}
+              title={prerequisite?.title ?? blockTitle}
+            />
           ) : block ? (
             <LessonText text={block.text} title={prerequisite?.title ?? blockTitle} />
           ) : (
@@ -290,7 +250,7 @@ export function ChapterSession({
               className={styles.secondary}
               disabled={busy}
               onClick={() => {
-                stop()
+                stopSpeech()
                 void act('teach', {
                   topic_id: block?.topic_id,
                   prerequisite_id: block?.prerequisite_id ?? undefined,
@@ -298,7 +258,7 @@ export function ChapterSession({
                 })
               }}
             >
-              Teach this topic in {modes.find(([id]) => id === session.mode)?.[1]}
+              Teach this topic in {chapterModeNames[session.mode]}
             </button>
           )}
           {block?.citations.map((c, i) => (
@@ -316,7 +276,7 @@ export function ChapterSession({
                 disabled={busy}
                 value={block?.id}
                 onChange={e => {
-                  stop()
+                  stopSpeech()
                   void act('seek', { block_id: e.target.value })
                 }}
               >
@@ -331,193 +291,128 @@ export function ChapterSession({
           <div className={styles.lessonActions} aria-label="Lesson controls">
             {!waiting && !session.completed && (
               <button
-                disabled={busy || continuous}
                 className={styles.primary}
-                onClick={() => void act('teach')}
-              >
-                {!block ? 'Begin chapter' : 'Next topic'}
-                <ArrowRight size={16} />
-              </button>
-            )}
-            {!waiting &&
-              (!session.completed ||
-                continuous ||
-                session.mode === 'quiet' ||
-                session.mode === 'interactive') &&
-              (continuous ? (
-                <button className={styles.secondary} onClick={stop}>
-                  <Pause size={15} />
-                  Pause
-                </button>
-              ) : (
-                <button
-                  className={styles.secondary}
-                  disabled={busy}
-                  onClick={() => setContinuous(true)}
-                >
-                  <Play size={15} />
-                  {session.mode === 'interactive'
-                    ? 'Listen and respond'
-                    : session.completed
-                      ? 'Read aloud'
-                      : session.mode === 'quiet'
-                        ? 'Listen continuously'
-                        : 'Auto-advance'}
-                </button>
-              ))}
-            {!waiting && (
-              <div className={styles.practiceActions}>
-                <label>
-                  Practice focus
-                  <select disabled={busy} value={focus} onChange={e => setFocus(e.target.value)}>
-                    <option value="apply">Apply the idea</option>
-                    <option value="diagnose">Find the mistake</option>
-                    <option value="compare">Compare cases</option>
-                    <option value="explain">Explain why</option>
-                  </select>
-                </label>
-                <button
-                  className={styles.secondary}
-                  disabled={busy || !block}
-                  onClick={() => {
-                    stop()
-                    void act('practice', {
-                      text: focus,
-                      block_id: block?.id,
-                      topic_id: block?.topic_id,
-                      prerequisite_id: block?.prerequisite_id ?? undefined,
-                    })
-                  }}
-                >
-                  <ListChecks size={16} />
-                  Practice
-                </button>
-              </div>
-            )}
-          </div>
-          {waiting && (
-            <div className={styles.check}>
-              <h3>Practice check</h3>
-              <LessonText text={session.pending_check?.prompt ?? ''} />
-              <div className={styles.stack}>
-                {session.pending_check?.choices?.map(choice => (
-                  <label key={choice} className={styles.choice}>
-                    <input
-                      type="radio"
-                      name="institute-answer"
-                      checked={answer === choice}
-                      onChange={() =>
-                        check && setChoiceAnswer({ checkId: check.id, value: choice })
-                      }
-                    />
-                    <span>
-                      <InlineMarkdown content={choice} />
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <button
                 disabled={busy}
-                className={styles.secondary}
-                onClick={() => void act('skip', { check_id: session.pending_check?.id })}
+                onClick={() => {
+                  stopSpeech()
+                  void act('teach')
+                }}
               >
-                Skip this check
+                {!block ? 'Begin chapter' : 'Next topic'} <ArrowRight size={16} />
               </button>
-            </div>
-          )}
-          <form
-            onSubmit={async e => {
-              e.preventDefault()
-              stop()
-              if (
-                await act(waiting ? 'answer' : 'question', {
-                  text: answer,
-                  block_id: block?.id,
-                  check_id: session.pending_check?.id,
-                })
-              ) {
-                if (!choiceOnly) setDraft('')
-                setChoiceAnswer({ checkId: '', value: '' })
-              }
-            }}
-          >
-            {!choiceOnly && (
-              <label>
-                {waiting ? 'Your answer' : 'Ask about this chapter'}
-                <textarea
-                  rows={2}
-                  required
-                  value={draft}
-                  maxLength={4000}
-                  onFocus={stop}
-                  onChange={e => setDraft(e.target.value)}
-                />
-              </label>
             )}
-            <div className={styles.row}>
-              <button disabled={busy || !answer.trim()} className={styles.primary}>
-                {waiting ? 'Check answer' : 'Ask question'}
-              </button>
-              {!choiceOnly && session.mode === 'interactive' && (
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={busy || waiting || !canPractise}
+              onClick={() => {
+                stopSpeech()
+                setGraded(null)
+                setReviewing(false)
+                void act('practice', { text: 'session' })
+              }}
+            >
+              <ListChecks size={16} /> {evidence ? 'Next practice question' : 'Practice'}
+            </button>
+          </div>
+          {check && (
+            <ChapterCheck
+              key={check.id}
+              check={check}
+              busy={busy}
+              topic={chapter.topics.find(topic => topic.id === check.topic_id)?.title}
+              onSkip={() => void act('skip', { check_id: check.id })}
+              onAnswer={text => void act('answer', { text, check_id: check.id })}
+            />
+          )}
+          {evidence && !check && (
+            <section className={styles.check} aria-label="Practice feedback">
+              <h3>{evidence.correct ? 'Correct' : 'Needs review'}</h3>
+              {evidence.prompt && <LessonText text={evidence.prompt} />}
+              <LessonText text={evidence.reason ?? evidence.text} />
+            </section>
+          )}
+          {reviewing && (
+            <PracticeSession
+              ids={reviewIds}
+              backLabel="Back to chapter"
+              onClose={() => setReviewing(false)}
+            />
+          )}
+          {(session.questions.length > 0 || pendingQuestion) && (
+            <section className={styles.conversation} aria-label="Chapter conversation">
+              <h3>Chapter conversation</h3>
+              {session.questions.map(q => (
+                <article
+                  key={q.id}
+                  ref={q.id === latestReply ? latestTurn : undefined}
+                  className={styles.turn}
+                >
+                  <div className={styles.learnerMessage}>
+                    <span className={styles.meta}>You</span>
+                    <p>{q.text}</p>
+                  </div>
+                  <div className={styles.tutorMessage}>
+                    <span className={styles.meta}>
+                      Tutor{q.mode && q.mode !== 'chat' ? ' · ' + chapterModeNames[q.mode] : ''}
+                    </span>
+                    {q.mode === 'steps' && q.id === lastQuestion?.id ? (
+                      <PacedLesson text={q.answer} />
+                    ) : (
+                      <LessonText text={q.answer} />
+                    )}
+                  </div>
+                </article>
+              ))}
+              {pendingQuestion && (
+                <article className={styles.turn}>
+                  <div className={styles.learnerMessage}>
+                    <span className={styles.meta}>You</span>
+                    <p>{pendingQuestion}</p>
+                  </div>
+                  <p className={styles.meta} role="status">
+                    Preparing your reply…
+                  </p>
+                </article>
+              )}
+            </section>
+          )}
+          {busy && !pendingQuestion && <p role="status">Working on your chapter…</p>}
+          {error && (
+            <p role="alert">
+              {error}
+              {/reopen|changed/i.test(error) && (
                 <button
                   type="button"
-                  disabled={busy || recorder.state === 'transcribing'}
                   className={styles.secondary}
                   onClick={() => {
-                    stop()
-                    recorder.toggle()
+                    stopSpeech()
+                    setReload(v => v + 1)
                   }}
                 >
-                  <Mic size={15} />
-                  {recorder.state === 'recording' ? 'Finish recording' : 'Record question'}
+                  Reload chapter
                 </button>
               )}
-              {!choiceOnly && (
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  disabled={busy || !draft.trim() || !block}
-                  onClick={async () => {
-                    stop()
-                    if (await act('note', { text: draft, block_id: block?.id })) setDraft('')
-                  }}
-                >
-                  Save as note
-                </button>
-              )}
-            </div>
-          </form>
-          {session.questions
-            .filter(q => q.block_id === block?.id || (!q.block_id && !block))
-            .map(q => (
-              <details
-                className={styles.clarification}
-                key={q.id}
-                open={expandedQuestion === q.id}
-                onToggle={event => {
-                  if (event.currentTarget.open) setExpandedQuestion(q.id)
-                  else setExpandedQuestion(current => (current === q.id ? null : current))
-                }}
-              >
-                <summary>{q.text}</summary>
-                <LessonText text={q.answer} />
-              </details>
-            ))}
-          {busy && <p role="status">Saving chapter progress…</p>}
-          {(error || recorder.error) && (
-            <p role="alert">
-              {error || recorder.error}{' '}
-              <button
-                className={styles.secondary}
-                onClick={() => {
-                  stop()
-                  setReload(v => v + 1)
-                }}
-              >
-                Reload chapter
-              </button>
             </p>
           )}
+          <ChapterComposer
+            mode={session.mode}
+            busy={busy}
+            speech={speech}
+            playback={
+              narration?.text ??
+              (lastQuestion?.mode === session.mode && lastQuestion.block_id === (block?.id ?? null)
+                ? lastQuestion.answer
+                : (block?.text ?? ''))
+            }
+            onQuestion={ask}
+            onNote={block ? text => act('note', { text, block_id: block.id }) : undefined}
+            onMode={mode => {
+              stopSpeech()
+              speech.clearTranscript()
+              void act('mode', { mode })
+            }}
+          />
         </section>
         <aside className={styles.panel}>
           <ChapterNotes
@@ -525,11 +420,25 @@ export function ChapterSession({
             chapter={chapter}
             session={session}
             goToBlock={id => {
-              stop()
+              stopSpeech()
               void act('seek', { block_id: id })
             }}
           />
           <h3>Practice evidence</h3>
+          {reviewIds.length > 0 && (
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={busy || Boolean(check)}
+              onClick={() => {
+                stopSpeech()
+                setReviewing(true)
+                setGraded(null)
+              }}
+            >
+              Review chapter questions
+            </button>
+          )}
           {session.evidence
             .filter(e => typeof e.correct === 'boolean')
             .map(e => (
@@ -548,26 +457,6 @@ export function ChapterSession({
                 )}
               </div>
             ))}
-          {session.questions.some(q => q.block_id && q.block_id !== block?.id) && (
-            <details>
-              <summary>Earlier questions</summary>
-              {session.questions
-                .filter(q => q.block_id && q.block_id !== block?.id)
-                .map(q => (
-                  <button
-                    key={q.id}
-                    className={styles.secondary}
-                    disabled={busy}
-                    onClick={async () => {
-                      stop()
-                      if (await act('seek', { block_id: q.block_id })) setExpandedQuestion(q.id)
-                    }}
-                  >
-                    {q.text}
-                  </button>
-                ))}
-            </details>
-          )}
         </aside>
       </div>
     </div>

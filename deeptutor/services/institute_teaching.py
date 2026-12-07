@@ -51,6 +51,14 @@ _PRESENTATION = {
 }
 
 
+_DIALOGUE_PRESENTATION = {
+    "chat": 'Return {"text":"a direct, thorough explanation", "support_id":"..."} in readable Markdown. Use a worked example when it helps.',
+    "steps": 'Return {"steps":["...", "...", "..."], "support_id":"..."}. Make each of three to six steps self-contained. Show the reasoning one step at a time.',
+    "quiet": 'Return {"narration":["...", "..."], "support_id":"..."}. Answer in two to five short paragraphs written to be listened to. Speak equations in words.',
+    "interactive": 'Return {"setup":"direct response to the learner", "example":"a small worked example", "question":"one concrete follow-up?", "support_id":"..."}. Answer first, then pause for the learner.',
+}
+
+
 def _text(value):
     return value.strip() if isinstance(value, str) else ""
 
@@ -205,10 +213,11 @@ async def _draft(action, topic, passages, packet):
         payload = {**packet, "excerpts": excerpts}
         if action == "question":
             task = (
-                'Return {"text":"direct answer with a concrete explanation", "support_id":"ID of the supporting source span"}. '
-                "Resolve references like 'that step' using the selected lesson and the prior dialogue. "
-                "Answer the latest question without repeating the lesson. Explain uncertainty explicitly. "
-                "If a learner asks for a new example, construct one using the same principle."
+                "Resolve references like 'that step' using the selected lesson and earlier chapter dialogue. "
+                "Answer the latest question without repeating the lesson. Follow the learner as deeply as "
+                "the evidence supports. If it cannot settle the question, say what is missing. "
+                "If a learner asks for a new example, construct one using the same principle. "
+                + _DIALOGUE_PRESENTATION[packet["mode"]]
             )
         else:
             task = (
@@ -328,7 +337,7 @@ def _validate(action, packet, excerpts, spans, result):
     else:
         text = (
             _prose(result.get("text"))
-            if action == "question"
+            if action == "question" and packet["mode"] == "chat"
             else _lesson_text(packet["mode"], result)
         )
         note = _prose(result.get("note")) if action == "teach" else ""
@@ -521,7 +530,7 @@ async def _review(action, topic, packet, excerpts, spans, raw_draft):
             "without optional rewrites. If valid return verdict='accept'. If fixable, return verdict='revise' "
             "and draft containing the FULL corrected answer in the original language and format. "
             + (
-                "Use text and support_id."
+                _DIALOGUE_PRESENTATION[packet["mode"]]
                 if action == "question"
                 else _PRESENTATION[packet["mode"]] + " Also include note and a valid support_id."
             )
@@ -682,6 +691,42 @@ def _require_current(subject, citations):
             )
 
 
+def _chapter_practice_block(session):
+    graded = {}
+    recent = tuple(session.get("last_practice_target", ()))
+    for evidence in session["evidence"]:
+        if not evidence.get("check_id"):
+            continue
+        key = evidence["topic_id"], evidence.get("prerequisite_id")
+        graded.setdefault(key, []).append(evidence)
+    candidates = {}
+    for block in session["blocks"]:
+        if (
+            block.get("lesson_version") == 2
+            and not block.get("unavailable")
+            and block.get("citations")
+        ):
+            key = block["topic_id"], block.get("prerequisite_id")
+            candidates[key] = block
+    if not candidates:
+        raise InstituteError("Teach a topic before starting chapter practice.", 409)
+
+    def priority(key):
+        attempts = graded.get(key, [])
+        return (
+            key == recent,
+            bool(attempts),
+            bool(attempts and attempts[-1]["correct"]),
+            len(attempts),
+        )
+
+    key = min(candidates, key=priority)
+    focus = tuple(_PRACTICE_FOCUS)[
+        (list(candidates).index(key) + len(graded.get(key, []))) % len(_PRACTICE_FOCUS)
+    ]
+    return candidates[key], focus
+
+
 async def chapter_action(store: InstituteStore, sid, cid, data):
     action = data["action"]
     if action in {"teach", "question", "practice", "answer", "mode"}:
@@ -692,6 +737,15 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
             return store.result(subject, session)
         revision = session["revision"]
         block = _selected_block(session, data)
+        chapter_practice = (
+            action == "practice"
+            and data.get("text") == "session"
+            and not (data.get("block_id") or data.get("topic_id") or data.get("prerequisite_id"))
+        )
+        if chapter_practice:
+            if session["pending_check"]:
+                return store.result(subject, session)
+            block, chapter_focus = _chapter_practice_block(session)
         mode = data.get("mode") or session["mode"]
         grounded = action in {"teach", "question", "practice"}
         if action == "mode" and not data.get("mode"):
@@ -755,7 +809,7 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                 )
             packet = {"mode": mode, "topic": target["title"]}
             if action == "practice":
-                focus = data.get("text") or "apply"
+                focus = chapter_focus if chapter_practice else data.get("text") or "apply"
                 if focus not in _PRACTICE_FOCUS:
                     raise InstituteError(
                         "Choose a practice focus: apply, diagnose, compare, or explain.", 422
@@ -798,16 +852,20 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                     packet["question"] = data["text"]
                     packet["lesson"] = block.get("text", "")
                     history = [
-                        q for q in session["questions"] if q.get("block_id") == block.get("id")
-                    ][-6:]
+                        q
+                        for q in session["questions"]
+                        if not data.get("block_id") or q.get("block_id") == block.get("id")
+                    ][-8:]
                     packet["dialogue"] = [
                         {"question": q["text"], "answer": q["answer"]} for q in history
                     ]
-                    dependencies = [*citations, *block.get("citations", [])]
-                    for q in history:
-                        dependencies.extend(q["citations"])
-                    citations = list({c["passage_id"]: c for c in dependencies}.values())
-                    _require_current(subject, citations)
+                    citations = list(
+                        {
+                            c["passage_id"]: c for c in [*citations, *block.get("citations", [])]
+                        }.values()
+                    )
+                    dialogue_citations = [c for q in history for c in q["citations"]]
+                    _require_current(subject, [*citations, *dialogue_citations])
                 elif (
                     action == "teach" and data.get("block_id") and block.get("lesson_version") == 2
                 ):
@@ -817,6 +875,7 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                     citations = list(
                         {c["passage_id"]: c for c in [*citations, *block["citations"]]}.values()
                     )
+    selected_block_id = block.get("id")
     if grounded:
         prepared = await generate(action, target, citations, packet)
         if support := prepared.get("support"):
@@ -826,6 +885,10 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                 "supporting_quote": support["quote"],
                 "supporting_offset": citations[idx]["offset"] + support["start"],
             }
+        if action == "question":
+            citations = list(
+                {c["passage_id"]: c for c in [*dialogue_citations, *citations]}.values()
+            )
     with store.connect(write=True) as db:
         current, current_chapter, live, _, receipt = _snapshot(store, db, sid, cid, data)
         if receipt:
@@ -842,7 +905,11 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
         _require_current(current, citations)
         topic = by_id(current_chapter["topics"], topic["id"])
         target = by_id(topic["prerequisites"], pre_id) if pre_id else topic
-        block = _selected_block(live, data)
+        block = (
+            by_id(live["blocks"], selected_block_id)
+            if chapter_practice
+            else _selected_block(live, data)
+        )
         marker = {"id": ident(), "topic_id": topic["id"], "block_id": block.get("id")}
         if action == "teach":
             block = {
@@ -877,6 +944,8 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
                     topic["status"] = "covered"
             live["completed"] = all(t.get("covered") for t in current_chapter["topics"])
         elif action == "practice":
+            if chapter_practice:
+                live["last_practice_target"] = [topic["id"], pre_id]
             live["pending_check"] = {
                 **marker,
                 **prepared,
@@ -985,7 +1054,13 @@ async def chapter_action(store: InstituteStore, sid, cid, data):
             )
         elif action == "question":
             live["questions"].append(
-                {**marker, "text": data["text"], "answer": prepared["text"], "citations": citations}
+                {
+                    **marker,
+                    "text": data["text"],
+                    "answer": prepared["text"],
+                    "mode": mode,
+                    "citations": citations,
+                }
             )
         elif action == "correct":
             evidence = {
