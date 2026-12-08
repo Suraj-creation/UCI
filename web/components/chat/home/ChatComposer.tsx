@@ -1437,6 +1437,7 @@ export default memo(function ChatComposer({
     });
   }
 
+  const emptyInputMinHeight = showLearningModes ? 40 : 64;
 
   return (
     <div
@@ -1533,7 +1534,7 @@ export default memo(function ChatComposer({
             languagePickerBelow={!hasMessages}
             placeholder={inputPlaceholder}
             placeholderCompletion={inputPlaceholderCompletion}
-            minHeight={hasMessages ? 28 : 64}
+            minHeight={hasMessages ? 28 : emptyInputMinHeight}
           />
 
           {attachmentError && (

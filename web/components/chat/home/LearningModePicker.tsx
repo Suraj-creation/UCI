@@ -22,9 +22,9 @@ export function LearningModePicker({ value, onChange, available, disabled }: {
     : value === "interactive" ? t("Listen, then enable your microphone to ask questions aloud.")
     : value === "lesson" ? t("Learn in short sections and continue when you are ready.")
     : t("Choose a learning mode, then send your topic.");
-  return <fieldset className="min-w-0 border-0 px-3 pt-3 pb-1" aria-describedby={`${id}-hint`}>
+  return <fieldset className="min-w-0 border-0 px-3 pt-1.5" aria-describedby={`${id}-hint`}>
     <legend className="sr-only">{t("Learning mode")}</legend>
-    <div className="mx-auto flex w-fit items-center gap-1 rounded-xl border border-[var(--border)]/50 bg-[var(--muted)]/30 p-1">
+    <div className="mx-auto flex w-fit items-center gap-1 rounded-xl border border-[var(--border)]/50 bg-[var(--muted)]/30 p-0.5">
       {choices.map(([mode, label, Icon, description]) => <Tooltip key={mode} label={label} description={description} side="top">
         <label
           className={`relative inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-within:ring-2 focus-within:ring-[var(--primary)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--card)] ${value === mode
