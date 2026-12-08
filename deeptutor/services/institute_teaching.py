@@ -328,9 +328,13 @@ async def _model_json(action, instructions, payload, *, temperature):
     from deeptutor.services.llm import complete
     from deeptutor.services.model_selection.tasks import TaskKind, task_llm_scope
 
-    kind = TaskKind.READING_QUIZ if action == "practice" else TaskKind.READING_GUIDANCE
     try:
-        with task_llm_scope(kind):
+        scope = (
+            task_llm_scope(TaskKind.READING_QUIZ)
+            if action == "practice"
+            else task_llm_scope(TaskKind.READING_GUIDANCE)
+        )
+        with scope:
             raw = await asyncio.wait_for(
                 complete(
                     system_prompt=instructions,
