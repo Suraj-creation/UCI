@@ -28,7 +28,7 @@ it('routes hands-free questions only while listening and silences capture during
   vi.mocked(apiFetch).mockImplementation(async url =>
     String(url).includes('/stt')
       ? Response.json({ text: 'How does that rule work again?' })
-      : new Response(new Blob(['test audio'], { type: 'audio/wav' }))
+      : new Response('test audio', { headers: { 'Content-Type': 'audio/wav' } })
   )
   const claim = vi.spyOn(speechPlayback, 'claim').mockImplementation((_owner, _kind, callbacks) => {
     const controller = new AbortController()
@@ -54,6 +54,7 @@ it('routes hands-free questions only while listening and silences capture during
     await act(() => result.current.arm())
     expect(capture?.onOnset()).toBe(true)
     await act(() => result.current.play('A spoken chapter explanation.'))
+    expect(result.current.error).toBe('')
     expect(result.current.audio).toBe('playing')
     expect(capture?.onOnset()).toBe(false)
     act(() => result.current.pause())
