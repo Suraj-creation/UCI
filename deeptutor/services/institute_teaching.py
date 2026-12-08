@@ -70,7 +70,8 @@ _DIALOGUE_PRESENTATION = {
 _PART_TASK = {
     "foundation": (
         "Start from first principles. Explain one precise foundational idea, why it matters, "
-        "and any indispensable prerequisite in everyday terms."
+        "and any indispensable prerequisite in everyday terms. Use a tiny concrete illustration "
+        "if helpful. Save general formulas, worked procedures, comparisons and exceptions for later parts."
     ),
     "concept": (
         "Teach the single mapped sub-concept in part.concept. Explain what makes this "
@@ -673,6 +674,12 @@ async def _review(action, topic, packet, excerpts, spans, raw_draft):
                 dialogue=packet.get("dialogue", []),
             )
             review_task += " Keep any correction within this one brief part of the objective."
+            if packet["part"]["phase"] == "foundation":
+                review_task += (
+                    " A foundation may include one short illustration. If it works through a later "
+                    "case or gives its general recipe, revise by keeping the underlying idea and "
+                    "only the shortest illustration needed to understand it."
+                )
         if issue:
             review_task += (
                 " The draft has a confirmed error described by required_correction. "

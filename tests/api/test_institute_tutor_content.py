@@ -614,6 +614,10 @@ async def test_guided_chat_accepts_one_explanation_and_rejects_oversized_parts(m
     passages = [{"quote": "Speed compares the distance traveled with the time taken."}]
 
     async def complete(**kwargs):
+        assert (
+            "Save general formulas, worked procedures, comparisons and exceptions for later parts."
+            in kwargs["system_prompt"]
+        )
         return json.dumps(
             {
                 "text": responses.pop(0),
