@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Building2 } from 'lucide-react'
 import { instituteRequest, type InstituteIndex, type Institution } from './model'
 import { recoveryPrincipal } from '@/lib/recovery-principal'
 import { activeWorkspaceId } from '@/lib/workspace-scope'
+import { browserStorage } from '@/shared/storage'
 import styles from './institute.module.css'
 
 export function Setup({
@@ -35,7 +36,7 @@ export function Setup({
   const [loaded, setLoaded] = useState(false)
   useEffect(() => {
     try {
-      const raw = draftKey && sessionStorage.getItem(draftKey)
+      const raw = draftKey && browserStorage.readRaw('session', draftKey)
       if (raw) {
         const v = JSON.parse(raw)
         if (['school', 'college', 'other'].includes(v.kind)) setKind(v.kind)
@@ -57,13 +58,13 @@ export function Setup({
     setLoaded(true)
   }, [draftKey])
   useEffect(() => {
-    if (loaded && draftKey)
-      try {
-        sessionStorage.setItem(
-          draftKey,
-          JSON.stringify({ kind, name, cohort, curriculum, custom, programme, subjects, step })
-        )
-      } catch {}
+    if (loaded && draftKey) {
+      browserStorage.writeRaw(
+        'session',
+        draftKey,
+        JSON.stringify({ kind, name, cohort, curriculum, custom, programme, subjects, step })
+      )
+    }
   }, [loaded, draftKey, kind, name, cohort, curriculum, custom, programme, subjects, step])
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -99,10 +100,7 @@ export function Setup({
         programme: kind === 'college' ? programme : '',
         subjects: names,
       })
-      if (draftKey)
-        try {
-          sessionStorage.removeItem(draftKey)
-        } catch {}
+      if (draftKey) browserStorage.removeRaw('session', draftKey)
       saved(result)
     } catch (e) {
       setError((e as Error).message)
