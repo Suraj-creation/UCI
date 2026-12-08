@@ -6647,5 +6647,12 @@
   "{{count}} passages found while you were reading_one": "{{count}} passage found while you were reading. Show goes to it; Back returns here.",
   "{{count}} passages found while you were reading_other": "{{count}} passages found while you were reading. Show goes to the latest; Back returns here.",
   "Ask about this comparison": "Ask about this comparison",
-  "Inferred headings": "Inferred headings"
+  "Inferred headings": "Inferred headings",
+  "Ask Little AVEN about this part": "Ask Little AVEN about this part",
+  "Close Little AVEN": "Close Little AVEN",
+  "Little AVEN composer": "Little AVEN composer",
+  "Little AVEN conversation": "Little AVEN conversation",
+  "Little AVEN could not answer. Try again.": "Little AVEN could not answer. Try again.",
+  "Little AVEN is answering…": "Little AVEN is answering…",
+  "Whole part": "Whole part"
 }

@@ -1,0 +1,17 @@
+# made by 100x verify mutate
+# command: python -m pytest -q tests/api/test_institute.py
+# defect: deeptutor/services/institute_teaching.py:148 edit: Accept a stale chapter revision
+# exit: 1
+# digest: 314a96798cfa0236
+FAIL  institute-revision. a planted defect made the check fail at deeptutor/services/institute_teaching.py:148: edit: Accept a stale chapter revision (exit 1)
+F..........                                                              [100%]
+================================== FAILURES ===================================
+___________ test_setup_confirmation_switching_and_idempotent_checks ___________
+tests\api\test_institute.py:99: in test_setup_confirmation_switching_and_idempotent_checks
+    assert act("note", "bad-revision", expected_revision=0, text="Test").status_code == 409
+E   AssertionError: assert 200 == 409
+E    +  where 200 = <Response [200 OK]>.status_code
+E    +    where <Response [200 OK]> = <function test_setup_confirmation_switching_and_idempotent_checks.<locals>.act at 0x000002209915FD80>('note', 'bad-revision', expected_revision=0, text='Test')
+=========================== short test summary info ===========================
+FAILED tests/api/test_institute.py::test_setup_confirmation_switching_and_idempotent_checks
+1 failed, 10 passed in 3.81s

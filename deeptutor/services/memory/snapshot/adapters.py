@@ -525,12 +525,20 @@ def read_quiz_entities() -> list[Entity]:
         try:
             with closing(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)) as conn:
                 conn.row_factory = sqlite3.Row
+                columns = {
+                    row["name"] for row in conn.execute("PRAGMA table_info(notebook_entries)")
+                }
+                # Source-linked checks stay behind the live Institute access check.
+                exclude_institute = (
+                    "WHERE origin_ref NOT LIKE 'institute:%' " if "origin_ref" in columns else ""
+                )
                 rows = conn.execute(
                     "SELECT id, session_id, turn_id, question_id, question, "
                     "question_type, options_json, correct_answer, explanation, "
                     "difficulty, user_answer, is_correct, bookmarked, "
                     "created_at FROM notebook_entries "
-                    "ORDER BY created_at DESC"
+                    + exclude_institute
+                    + "ORDER BY created_at DESC"
                 ).fetchall()
                 for r in rows:
                     qid = r["question_id"] or f"row_{r['id']}"

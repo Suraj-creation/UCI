@@ -6983,5 +6983,12 @@
   "{{count}} passages found while you were reading_one": "{{count}} passage trouvé pendant votre lecture. « Afficher » y mène ; « Retour » vous ramène ici.",
   "{{count}} passages found while you were reading_many": "{{count}} passages trouvés pendant votre lecture. « Afficher » mène au plus récent ; « Retour » vous ramène ici.",
   "{{count}} passages found while you were reading_other": "{{count}} passages trouvés pendant votre lecture. « Afficher » mène au plus récent ; « Retour » vous ramène ici.",
-  "Inferred headings": "Titres déduits du texte"
+  "Inferred headings": "Titres déduits du texte",
+  "Ask Little AVEN about this part": "Poser une question à Little AVEN sur cette partie",
+  "Close Little AVEN": "Fermer Little AVEN",
+  "Little AVEN composer": "Zone de saisie de Little AVEN",
+  "Little AVEN conversation": "Conversation avec Little AVEN",
+  "Little AVEN could not answer. Try again.": "Little AVEN n’a pas pu répondre. Réessayez.",
+  "Little AVEN is answering…": "Little AVEN répond…",
+  "Whole part": "Partie entière"
 }

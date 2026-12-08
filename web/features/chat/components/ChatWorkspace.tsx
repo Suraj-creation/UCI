@@ -3186,7 +3186,7 @@ function AccountChatWorkspace() {
                   </div>
                 </div>
               ) : !hasMessages ? (
-                <div className="flex w-full flex-1 min-h-[104px] items-end justify-center px-6 pb-5 pt-6 animate-fade-in sm:pb-14">
+                <div className="flex w-full flex-1 min-h-[104px] items-end justify-center px-6 pb-4 pt-6 animate-fade-in sm:pb-8">
                   <div className="w-full max-w-[960px] flex items-center justify-center gap-4">
                     <img
                       src="/logo_black.png"
@@ -3401,6 +3401,13 @@ function AccountChatWorkspace() {
                     canPrepareReview={reviewScope?.canPrepare === true} />
                 </div>
               )}
+              {!hasMessages && !state.sessionUnavailable ? (
+                <StarterSuggestions
+                  workspaceId={state.workspaceId || ""}
+                  onPick={(prompt) => void handleSend(prompt)}
+                  disabled={state.isStreaming}
+                />
+              ) : null}
               <ChatComposer
                 composerRef={composerRef}
                 capMenuRef={capMenuRef}
@@ -3555,19 +3562,6 @@ function AccountChatWorkspace() {
                       : null}
                 </>}
               />
-              {/* Starter chips sit between the composer and the spacer, so they
-                ride up with the composer on the empty screen and disappear the
-                moment the conversation has a first message. Clicking one sends
-                it through the normal send path: this page is already a draft
-                session when it has no messages, so that both creates the
-                session and starts it on the topic. */}
-              {!hasMessages && !state.sessionUnavailable ? (
-                <StarterSuggestions
-                  workspaceId={state.workspaceId || ""}
-                  onPick={(prompt) => void handleSend(prompt)}
-                  disabled={state.isStreaming}
-                />
-              ) : null}
               <div
                 aria-hidden="true"
                 className="shrink-0"

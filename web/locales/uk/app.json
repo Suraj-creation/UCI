@@ -6665,5 +6665,12 @@
   "{{count}} passages found while you were reading_few": "Під час читання знайдено {{count}} уривки. «Показати» переходить до останнього, «Назад» повертає сюди.",
   "{{count}} passages found while you were reading_many": "Під час читання знайдено {{count}} уривків. «Показати» переходить до останнього, «Назад» повертає сюди.",
   "{{count}} passages found while you were reading_other": "Під час читання знайдено {{count}} уривка. «Показати» переходить до останнього, «Назад» повертає сюди.",
-  "Inferred headings": "Заголовки, визначені за текстом"
+  "Inferred headings": "Заголовки, визначені за текстом",
+  "Ask Little AVEN about this part": "Запитати Little AVEN про цю частину",
+  "Close Little AVEN": "Закрити Little AVEN",
+  "Little AVEN composer": "Поле введення Little AVEN",
+  "Little AVEN conversation": "Розмова з Little AVEN",
+  "Little AVEN could not answer. Try again.": "Little AVEN не зміг відповісти. Спробуйте ще раз.",
+  "Little AVEN is answering…": "Little AVEN відповідає…",
+  "Whole part": "Уся частина"
 }

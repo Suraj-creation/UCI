@@ -29,6 +29,7 @@ from deeptutor.core.assessment import (
     QUESTION_ORIGIN_TYPES,
 )
 from deeptutor.services.path_service import get_path_service
+from deeptutor.services.practice.institute import register_institute_visibility
 from deeptutor.services.session.protocol import (
     SUBMISSION_ASSISTANT_FIELD,
     SUBMISSION_PREVIOUS_TURN_FIELD,
@@ -131,6 +132,7 @@ _GRADED_RESULT_SQL_UNALIASED = (
 _NOT_RECYCLED_ENTRY_SQL = (
     "NOT EXISTS (SELECT 1 FROM sessions s"
     " WHERE s.id = {entries}.session_id AND s.deleted_at IS NOT NULL)"
+    " AND ({entries}.origin_ref NOT LIKE 'institute:%' OR institute_visible({entries}.origin_ref))"
 )
 ACTIVE_TURN_STATUSES = frozenset({"queued", "running", "waiting_input"})
 TERMINAL_TURN_STATUSES = frozenset({"completed", "failed", "cancelled"})
@@ -1139,6 +1141,7 @@ class SQLiteSessionStore:
         # commits on clean exit and rolls back on exception, so call sites do
         # NOT need an explicit conn.commit() (any remaining ones are no-ops).
         conn = sqlite3.connect(self.db_path, timeout=30.0)
+        register_institute_visibility(conn, self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA busy_timeout = 30000")
@@ -4674,7 +4677,9 @@ class SQLiteSessionStore:
         """
         try:
             with self._connect() as conn:
-                row = conn.execute("SELECT 1 FROM notebook_entries LIMIT 1").fetchone()
+                row = conn.execute(
+                    "SELECT 1 FROM notebook_entries WHERE origin_ref NOT LIKE 'institute:%' OR institute_visible(origin_ref) LIMIT 1"
+                ).fetchone()
             return row is not None
         except Exception:
             return False
@@ -4737,7 +4742,7 @@ class SQLiteSessionStore:
                     n.*, COALESCE(s.title, '') AS session_title
                 FROM notebook_entries n
                 LEFT JOIN sessions s ON s.id = n.session_id
-                WHERE n.id = ?
+                WHERE n.id = ? AND (n.origin_ref NOT LIKE 'institute:%' OR institute_visible(n.origin_ref))
                 """,
                 (entry_id,),
             ).fetchone()
@@ -4804,7 +4809,7 @@ class SQLiteSessionStore:
                 WHERE n.origin_type = ?
                   AND n.origin_ref = ?
                   AND n.turn_id = ?
-                  AND n.question_id = ?
+                  AND n.question_id = ? AND (n.origin_ref NOT LIKE 'institute:%' OR institute_visible(n.origin_ref))
                 """,
                 (origin_type, origin_ref, turn_id if turn_id is not None else "", question_id),
             ).fetchone()

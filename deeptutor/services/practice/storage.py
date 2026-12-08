@@ -9,6 +9,7 @@ import sqlite3
 import time
 import uuid
 
+from .institute import register_institute_visibility
 from .scheduler import DAY, Rating, day_bounds, schedule
 
 # Legacy correct or manually mastered questions start with a three-day interval.
@@ -123,6 +124,7 @@ class PracticeStore:
     @contextmanager
     def connect(self):
         conn = sqlite3.connect(self.db_path, timeout=30)
+        register_institute_visibility(conn, self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         try:
@@ -136,7 +138,10 @@ class PracticeStore:
         # Independent imports/document questions have no chat to delete. They
         # stay visible in the global bank, while an explicit course/session
         # scope continues to select conversation-backed entries only.
-        sql = "(n.session_id IS NULL OR s.deleted_at IS NULL)"
+        sql = (
+            "(n.session_id IS NULL OR s.deleted_at IS NULL) "
+            "AND (n.origin_ref NOT LIKE 'institute:%' OR institute_visible(n.origin_ref))"
+        )
         params: list = []
         if session_ids is not None:
             sql += " AND n.session_id IN (" + (",".join("?" for _ in session_ids) or "NULL") + ")"
@@ -251,6 +256,7 @@ class PracticeStore:
             sqlite3.connect(f"{self.db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
         ) as conn:
             conn.row_factory = sqlite3.Row
+            register_institute_visibility(conn, self.db_path)
             rows = conn.execute(
                 f"""
                 SELECT n.id,
@@ -272,6 +278,7 @@ class PracticeStore:
                 LEFT JOIN sessions s ON s.id = n.session_id
                 WHERE r.is_mistake = 1 AND n.resolved = 0 AND n.result != 'voided'
                   AND (n.session_id IS NULL OR s.deleted_at IS NULL)
+                  AND (n.origin_ref NOT LIKE 'institute:%' OR institute_visible(n.origin_ref))
                   AND (:entry_id IS NULL OR n.id = :entry_id)
                   AND {_DUE_AT_SQL} <= :now
                 ORDER BY effective_due_at, n.id
@@ -293,6 +300,7 @@ class PracticeStore:
             sqlite3.connect(f"{self.db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
         ) as conn:
             conn.row_factory = sqlite3.Row
+            register_institute_visibility(conn, self.db_path)
             conn.execute("BEGIN")
             receipt = None
             if linkage is not None:
@@ -331,7 +339,7 @@ class PracticeStore:
                         (n.origin_type = 'conversation' AND s.id IS NULL)) AS withdrawn,
                        json_extract(s.preferences_json, '$.workspace_id') AS session_workspace
                 FROM notebook_entries n LEFT JOIN sessions s ON s.id = n.session_id
-                WHERE n.id = ?
+                WHERE n.id = ? AND (n.origin_ref NOT LIKE 'institute:%' OR institute_visible(n.origin_ref))
                 """,
                 (entry_id,),
             ).fetchone()
@@ -350,6 +358,7 @@ class PracticeStore:
     @staticmethod
     def _connect_readonly(path: Path) -> sqlite3.Connection:
         conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
+        register_institute_visibility(conn, path)
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -370,7 +379,7 @@ class PracticeStore:
                        COALESCE(r.version, 0) AS version, r.last_review_at
                 FROM notebook_entries n LEFT JOIN sessions s ON s.id = n.session_id
                 LEFT JOIN practice_review_state r ON r.entry_id = n.id
-                WHERE n.id = ?
+                WHERE n.id = ? AND (n.origin_ref NOT LIKE 'institute:%' OR institute_visible(n.origin_ref))
                 """,
                 (entry_id,),
             ).fetchone()
@@ -449,7 +458,8 @@ class PracticeStore:
             return (
                 conn.execute(
                     """SELECT 1 FROM notebook_entries n LEFT JOIN sessions s ON s.id=n.session_id
-                WHERE n.id=? AND (n.session_id IS NULL OR s.deleted_at IS NULL)""",
+                WHERE n.id=? AND (n.session_id IS NULL OR s.deleted_at IS NULL)
+                AND (n.origin_ref NOT LIKE 'institute:%' OR institute_visible(n.origin_ref))""",
                     (entry_id,),
                 ).fetchone()
                 is not None
@@ -487,7 +497,8 @@ class PracticeStore:
                 return json.loads(previous["outcome_json"])
             entry = conn.execute(
                 """SELECT n.* FROM notebook_entries n LEFT JOIN sessions s ON s.id=n.session_id
-                WHERE n.id=? AND (n.session_id IS NULL OR s.deleted_at IS NULL)""",
+                WHERE n.id=? AND (n.session_id IS NULL OR s.deleted_at IS NULL)
+                AND (n.origin_ref NOT LIKE 'institute:%' OR institute_visible(n.origin_ref))""",
                 (entry_id,),
             ).fetchone()
             if not entry:

@@ -44,7 +44,7 @@ type View =
   | { kind: "idle"; note?: "no-material" | "error" };
 
 /**
- * The three things worth exploring next, under the home composer.
+ * The three things worth exploring next, above the home composer.
  *
  * Each line shows its ``label`` — a specific thing worth understanding, drawn
  * from what this learner has actually been working on — and sends its
@@ -184,7 +184,7 @@ export default function StarterSuggestions({
     // max-w-[768px] + px-6 mirrors ChatComposer's own empty-state container, so
     // the lines start exactly at the composer's left edge rather than floating
     // near it.
-    <div className="group/starters mx-auto w-full max-w-[768px] px-6 pb-6 animate-fade-in">
+    <div className="group/starters mx-auto w-full max-w-[768px] shrink-0 px-6 pb-3 animate-fade-in">
       {view.kind === "ready" && (
         <ul className="flex flex-col items-start">
           {view.items.map((item) => (

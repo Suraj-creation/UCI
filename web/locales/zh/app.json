@@ -6647,5 +6647,12 @@
   "{{count}} passages found while you were reading_one": "阅读时找到 {{count}} 处段落。“显示”跳转到该处,“上一步”回到这里。",
   "{{count}} passages found while you were reading_other": "阅读时找到 {{count}} 处段落。“显示”跳转到最新一处,“上一步”回到这里。",
   "Ask about this comparison": "就此对比提问",
-  "Inferred headings": "从正文推断的章节标题"
+  "Inferred headings": "从正文推断的章节标题",
+  "Ask Little AVEN about this part": "向 Little AVEN 询问这一小节",
+  "Close Little AVEN": "关闭 Little AVEN",
+  "Little AVEN composer": "Little AVEN 输入框",
+  "Little AVEN conversation": "与 Little AVEN 的对话",
+  "Little AVEN could not answer. Try again.": "Little AVEN 无法回答。请重试。",
+  "Little AVEN is answering…": "Little AVEN 正在回答…",
+  "Whole part": "整个小节"
 }
