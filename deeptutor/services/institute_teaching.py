@@ -653,8 +653,14 @@ async def _review(action, topic, packet, excerpts, spans, raw_draft):
                 payload.update(
                     selection=packet["selection"],
                     selection_source=packet.get("selection_source", ""),
+                    requested_tutoring_action=packet["learning_action"],
+                    tutoring_criteria=_question_task(packet).strip(),
                 )
-                review_task += " " + _question_task(packet)
+                review_task += (
+                    " Check whether the proposed answer satisfies tutoring_criteria for the selection "
+                    "or whole lesson. Those criteria describe the tutor's work. Return only a review verdict at the top level. "
+                    "If a revision is needed, include the corrected lesson reply inside the draft field."
+                )
             review_task += (
                 " Resolve references in the learner's latest question using their lesson and dialogue. "
                 "Judge the new answer. Check any mathematical claim independently against the evidence "

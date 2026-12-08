@@ -627,3 +627,42 @@ async def test_guided_chat_accepts_one_explanation_and_rejects_oversized_parts(m
     assert result["text"] == explanation
     with pytest.raises(InstituteError, match="response lacked readable prose"):
         await _draft_only("continue", {"title": "Speed"}, passages, packet)
+
+
+@pytest.mark.asyncio
+async def test_little_aven_accuracy_review_audits_the_requested_action(monkeypatch):
+    draft = {
+        "steps": [
+            "Start from the original function.",
+            "Differentiate the function to find its slope.",
+            "Differentiate the new expression to find how the slope changes.",
+        ],
+        "support_id": "S1",
+    }
+    calls = []
+
+    async def model_json(action, instructions, payload, *, temperature):
+        calls.append((instructions, payload))
+        return draft if "draft" not in payload else {"verdict": "accept"}
+
+    monkeypatch.setattr(tutor, "_model_json", model_json)
+    result = await tutor.generate(
+        "question",
+        {"title": "Derivatives"},
+        [{"quote": "The derivative is the rate of change of the function."}],
+        {
+            "mode": "steps",
+            "question": "Explain this",
+            "learning_action": "explain",
+            "selection": "Differentiate the function",
+            "lesson": "Differentiate the function to find its slope.",
+            "dialogue": [],
+        },
+    )
+    assert result["accuracy_review"] == "model_checked_v1"
+    author_instructions, _ = calls[0]
+    review_instructions, review_payload = calls[1]
+    assert "Explain the selected passage" in author_instructions
+    assert "Explain the selected passage" not in review_instructions
+    assert review_payload["requested_tutoring_action"] == "explain"
+    assert "Return only a review verdict at the top level" in review_instructions
