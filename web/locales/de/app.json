@@ -6647,5 +6647,12 @@
   "Found: {{unit}} {{page}} · Show ({{count}})": "Gefunden: {{unit}} {{page}} · Anzeigen ({{count}})",
   "{{count}} passages found while you were reading_one": "{{count}} Stelle beim Lesen gefunden. „Anzeigen“ springt dorthin, „Zurück“ bringt dich hierher zurück.",
   "{{count}} passages found while you were reading_other": "{{count}} Stellen beim Lesen gefunden. „Anzeigen“ springt zur neuesten, „Zurück“ bringt dich hierher zurück.",
-  "Inferred headings": "Aus dem Text abgeleitete Überschriften"
+  "Inferred headings": "Aus dem Text abgeleitete Überschriften",
+  "Ask Little AVEN about this part": "Little AVEN zu diesem Abschnitt fragen",
+  "Close Little AVEN": "Little AVEN schließen",
+  "Little AVEN composer": "Eingabefeld für Little AVEN",
+  "Little AVEN conversation": "Unterhaltung mit Little AVEN",
+  "Little AVEN could not answer. Try again.": "Little AVEN konnte nicht antworten. Versuche es erneut.",
+  "Little AVEN is answering…": "Little AVEN antwortet…",
+  "Whole part": "Ganzer Abschnitt"
 }

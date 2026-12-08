@@ -6665,5 +6665,12 @@
   "{{count}} passages found while you were reading_few": "Podczas czytania znaleziono {{count}} fragmenty. „Pokaż” przenosi do najnowszego, „Cofnij” wraca tutaj.",
   "{{count}} passages found while you were reading_many": "Podczas czytania znaleziono {{count}} fragmentów. „Pokaż” przenosi do najnowszego, „Cofnij” wraca tutaj.",
   "{{count}} passages found while you were reading_other": "Podczas czytania znaleziono {{count}} fragmentu. „Pokaż” przenosi do najnowszego, „Cofnij” wraca tutaj.",
-  "Inferred headings": "Nagłówki wywnioskowane z tekstu"
+  "Inferred headings": "Nagłówki wywnioskowane z tekstu",
+  "Ask Little AVEN about this part": "Zapytaj Little AVEN o tę część",
+  "Close Little AVEN": "Zamknij Little AVEN",
+  "Little AVEN composer": "Pole wiadomości Little AVEN",
+  "Little AVEN conversation": "Rozmowa z Little AVEN",
+  "Little AVEN could not answer. Try again.": "Little AVEN nie mógł odpowiedzieć. Spróbuj ponownie.",
+  "Little AVEN is answering…": "Little AVEN odpowiada…",
+  "Whole part": "Cała część"
 }
