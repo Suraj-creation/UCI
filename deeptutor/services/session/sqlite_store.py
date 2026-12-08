@@ -4677,7 +4677,9 @@ class SQLiteSessionStore:
         """
         try:
             with self._connect() as conn:
-                row = conn.execute("SELECT 1 FROM notebook_entries WHERE origin_ref NOT LIKE 'institute:%' OR institute_visible(origin_ref) LIMIT 1").fetchone()
+                row = conn.execute(
+                    "SELECT 1 FROM notebook_entries WHERE origin_ref NOT LIKE 'institute:%' OR institute_visible(origin_ref) LIMIT 1"
+                ).fetchone()
             return row is not None
         except Exception:
             return False

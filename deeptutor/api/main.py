@@ -602,8 +602,8 @@ from deeptutor.api.routers import (
     dashboard,
     file_preview,
     imports,
-    knowledge,
     institute,
+    knowledge,
     learning_journal,
     learning_offers,
     marginnote4,
@@ -757,7 +757,9 @@ app.include_router(
     dependencies=_auth,
 )
 app.include_router(sessions.router, prefix="/api/sessions", tags=["sessions"], dependencies=_auth)
-app.include_router(institute.router, prefix="/api/institute", tags=["institute"], dependencies=_auth)
+app.include_router(
+    institute.router, prefix="/api/institute", tags=["institute"], dependencies=_auth
+)
 app.include_router(courses.router, prefix="/api/courses", tags=["courses"], dependencies=_auth)
 app.include_router(
     question_notebook.router,

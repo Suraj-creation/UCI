@@ -75,7 +75,7 @@ it('keeps the chapter composer available while answering session practice', asyn
       },
     },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Practice', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Practice' }))
   await waitFor(() =>
     expect(instituteRequest).toHaveBeenCalledWith(
       '/subjects/physics/chapters/motion/actions',
@@ -151,7 +151,7 @@ it('keeps the chapter composer available while answering session practice', asyn
   expect(await screen.findByText('The change in rise over run.')).toBeTruthy()
   expect(await screen.findByText('Find the rise.')).toBeTruthy()
   expect(screen.queryByText('Find the run.')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Next step', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Next step' }))
   expect(await screen.findByText('Find the run.')).toBeTruthy()
   expect(screen.queryByText('Divide.')).toBeNull()
 })
@@ -237,7 +237,7 @@ it('keeps saved topics navigable, reveals notes on demand, and continues below t
   expect(hint?.textContent).toBe('Engineering Mathematics.pdf')
   expect(hint?.classList.contains('sr-only')).toBe(true)
   expect(screen.queryByRole('dialog', { name: 'Chapter notes' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
   expect(await screen.findByRole('dialog', { name: 'Chapter notes' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Export chapter' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Close chapter notes' }))
@@ -252,7 +252,7 @@ it('keeps saved topics navigable, reveals notes on demand, and continues below t
   expect(screen.getByText('Topic 2 of 2')).toBeTruthy()
 
   const composer = screen.getByRole('form', { name: 'Chapter composer' })
-  const next = screen.getByRole('button', { name: 'Continue', exact: true })
+  const next = screen.getByRole('button', { name: 'Continue' })
   expect(composer.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   vi.mocked(instituteRequest).mockResolvedValueOnce({
     ...result,
@@ -291,7 +291,7 @@ it('keeps saved topics navigable, reveals notes on demand, and continues below t
   })
   fireEvent.click(screen.getByRole('button', { name: 'Previous saved section' }))
   expect(await screen.findByRole('heading', { name: 'Power rule', level: 2 })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Continue', exact: true })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
   expect(screen.queryByRole('form', { name: 'Chapter composer' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Next saved section' })).toBeTruthy()
 })
