@@ -2,17 +2,13 @@
   <img src="docs/readme/little-aven.webp" alt="Little Aven in an ivory paper cape holding an open book with a cobalt bookmark" width="220">
 </p>
 
-<h1 align="center">Universal Cognitive Infrastructure · Aven</h1>
+<h1 align="center">The Inevitable</h1>
 
-<p align="center"><strong>Help learners move from a source they can inspect to understanding they can practice.</strong></p>
+**Aven** is the current learning platform built on **The Inevitable**, the core platform. Use Aven to study source material, ask questions, and practice what you learn.
 
-Aven is the learning workspace in this UCI repository. It connects a browser interface to a runtime shared by CLI, WebSocket, and Python entry points. One-shot tools can support a turn, while multi-stage capabilities own workflows such as document-grounded reading, guided practice, and deep research.
+## Hands-on Aven walkthrough
 
-The project is under active development. The screenshots show the light-theme interface from a previous local build.
-
-## Hands-on UCI walkthrough
-
-Watch a two-minute Aven demo from a typed recursion question and a Little Aven follow-up to Quiet playback and a Deep Research report with citations. Deep Research starts at **0:54**.
+The two-minute demo starts with a typed question about recursion and a follow-up in Little Aven. It then shows Quiet playback and a Deep Research report with citations. Deep Research starts at **0:54**.
 
 [![Watch the two-minute hands-on walkthrough](docs/readme/uci-hands-on.jpg)](docs/readme/uci-hands-on.mp4?raw=true)
 
@@ -38,11 +34,11 @@ Music by Sascha Ende, “Happy Beats / Business Moves, Vol. 1”. [CC BY 4.0](ht
 
 ## Inside a turn
 
-The [architecture guide](AGENTS.md) follows a turn from the entry point through durable state and the capability registry. The [reading extensions](docs-for-user/READING_EXTENSIONS.md) and [practice guide](docs-for-user/PRACTICE.md) trace learner-facing workflows.
+The Inevitable provides the runtime that Aven's web app, CLI, and Python SDK share. One-shot tools help within a turn. Multi-stage capabilities handle workflows such as document-grounded reading, guided practice, and deep research.
+
+[Architecture guide](AGENTS.md) · [Reading extensions](docs-for-user/READING_EXTENSIONS.md) · [Practice guide](docs-for-user/PRACTICE.md)
 
 ## ✨ Key Features
-
-AVEN is an agent-native learning workspace that connects tutoring, problem solving, quiz generation, research, visualization, and mastery practice in one extensible system.
 
 - **One runtime for every mode** — Chat, Ask Questions, Quiz, Research, Visualize, Solve, Course Study, Mastery Path, Immersive Reading, and Audio Overview share one capability runtime and session context while keeping purpose-built loops and pipelines.
 - **Task Board** — Track study tasks in To do, In progress, and Done, with notes, drag-and-drop or keyboard-accessible move buttons, and an archive you can restore from. Cards stay in the current workspace and follow the existing appearance and language settings; no model configuration is required.
@@ -57,12 +53,12 @@ AVEN is an agent-native learning workspace that connects tutoring, problem solvi
 
 ## 🚀 Get Started
 
-### Let Your Agent Set Up AVEN
+### Let Your Agent Set Up Aven
 
 Copy this prompt into your terminal-capable AI agent (such as Codex or Claude Code):
 
 ```text
-Help me install and configure AVEN locally from https://github.com/Suraj-creation/UCI.
+Help me install and configure Aven locally from https://github.com/Suraj-creation/UCI.
 Clone the repository, or reuse my existing checkout, and read SKILL.md and
 docs-for-user/AGENT_SETUP.md first. Follow that guide to prepare the environment,
 configure my model provider, verify the setup, and start the Web app.
@@ -73,9 +69,9 @@ with the access URL and the results of your checks.
 
 The [Agent Setup guide](docs-for-user/AGENT_SETUP.md) covers the full flow, including non-interactive CLI configuration. To install it yourself, choose one of the paths below.
 
-AVEN ships four installation paths. They all share one runtime-home layout: private settings live in `data/user/settings/` under the directory you launch from (or under `DEEPTUTOR_HOME` / `deeptutor start --home` if you set one explicitly). For the full app, the recommended flow is **pick a runtime-home directory → install → `deeptutor init` → `deeptutor start`**.
+Aven ships four installation paths. They all share one runtime-home layout: private settings live in `data/user/settings/` under the directory you launch from (or under `DEEPTUTOR_HOME` / `deeptutor start --home` if you set one explicitly). For the full app, the recommended flow is **pick a runtime-home directory → install → `deeptutor init` → `deeptutor start`**.
 
-For the Coworker and Personal Agent implementation on a branch, build the checkout with `python scripts/docker_compose.py -f docker-compose.yml up -d --build`. The PyPI package follows upstream DeepTutor. The GHCR commands below require a published UCI image.
+For the Coworker and Personal Agent implementation on a branch, build the checkout with `python scripts/docker_compose.py -f docker-compose.yml up -d --build`. The `deeptutor` package on PyPI follows the upstream project. The GHCR commands below require a published image from this repository.
 
 ### One-Command Docker Trial
 
@@ -92,7 +88,7 @@ Open [http://127.0.0.1:3782](http://127.0.0.1:3782), configure model providers i
 
 ### Content Workspace
 
-The **Content Workspace** is separate from AVEN's private runtime home. It
+The **Content Workspace** is separate from Aven's private runtime home. It
 is the folder agents may read, with generated files under
 `outputs/<capability>/<session>/<turn>/`. Custom workspaces isolate conversations,
 learning materials, progress, and caches in a private `.deeptutor/data/` tree
@@ -129,9 +125,9 @@ enforces this boundary when available; local restricted-subprocess fallback is
 shown as **best effort** in Workspace settings.
 
 <details>
-<summary><b>Option 1 — Install From PyPI</b> · full local Web app + CLI, no clone required</summary>
+<summary><b>Option 1 — Install From PyPI</b> · upstream web app and CLI</summary>
 
-Full local Web app + CLI, no clone required. Needs **Python 3.11–3.14** and a **Node.js 20+** runtime on PATH (the packaged Next.js standalone server is spawned by `deeptutor start`).
+The upstream `deeptutor` package includes a web app and CLI. For this repository's version of Aven, use the source install in Option 2. The PyPI package requires **Python 3.11–3.14** and a **Node.js 20+** runtime on PATH (the packaged Next.js standalone server is spawned by `deeptutor start`).
 
 ```bash
 mkdir -p my-deeptutor && cd my-deeptutor
@@ -144,7 +140,7 @@ deeptutor start    # starts backend + frontend; keep the terminal open
 
 After `deeptutor start`, open the frontend URL printed in the terminal — by default [http://127.0.0.1:3782](http://127.0.0.1:3782). Press `Ctrl+C` in that terminal to stop both backend and frontend. Skipping `deeptutor init` is fine for a quick trial; the app boots with default ports and empty model settings, configure them later in **Settings → Providers** and **Language models**.
 
-**Browser microphone transcription:** OpenAI-compatible STT adapters forward browser audio to the provider without local conversion. The native DashScope and Volcengine STT adapters convert browser WebM/Opus to 16 kHz WAV and require an `ffmpeg` executable on AVEN's `PATH`. A canonical 16 kHz mono PCM WAV bypasses this conversion. For Windows PyPI installations using either native adapter, install FFmpeg, add its `bin` directory to the service's `PATH`, then restart AVEN. Conversion failures appear below the chat input.
+**Browser microphone transcription:** OpenAI-compatible STT adapters forward browser audio to the provider without local conversion. The native DashScope and Volcengine STT adapters convert browser WebM/Opus to 16 kHz WAV and require an `ffmpeg` executable on Aven's `PATH`. A canonical 16 kHz mono PCM WAV bypasses this conversion. For Windows PyPI installations using either native adapter, install FFmpeg, add its `bin` directory to the service's `PATH`, then restart Aven. Conversion failures appear below the chat input.
 
 </details>
 
@@ -233,7 +229,7 @@ docker run --rm --name deeptutor \
 ```
 
 To choose a host content folder at container startup, mount it at the stable
-container path and lock AVEN to that path:
+container path and lock Aven to that path:
 
 ```bash
 mkdir -p "$PWD/deeptutor-workspace/outputs"
@@ -275,12 +271,12 @@ uses to reach the backend (it's read server-side, never sent to the browser).
 
 `next_public_api_base_external` (and its alias `public_api_base`) are accepted as
 lower-precedence fallbacks. CORS uses frontend **origins**, not API URLs. With
-auth disabled, AVEN permits normal HTTP/HTTPS browser origins by default.
+auth disabled, Aven permits normal HTTP/HTTPS browser origins by default.
 With auth enabled, add exact frontend origins:
 
 ```json
 {
-  "cors_origins": ["https://deeptutor.example.com"]
+  "cors_origins": ["https://aven.example.com"]
 }
 ```
 
@@ -359,7 +355,7 @@ The local `deeptutor-cli` install ships no Web assets or server dependencies. Ke
 The built-in office skills — **docx / pdf / pptx / xlsx** — work by having the
 model write a short Python script (`python-docx`, `reportlab`, `openpyxl`, …),
 run it through the single `exec` tool, and present the saved workspace file.
-Those tools mount whenever a sandbox backend is active. AVEN selects the
+Those tools mount whenever a sandbox backend is active. Aven selects the
 strongest configured backend in this order:
 
 - **Runner sidecar:** `DEEPTUTOR_SANDBOX_RUNNER_URL` routes execution to the
@@ -427,14 +423,14 @@ cover tool calling, image input, JSON output, and reasoning controls.
 <details>
 <summary><b>Uninstall and cleanup</b></summary>
 
-AVEN separates its installed code, private runtime home, and optional
+Aven separates its installed code, private runtime home, and optional
 Content Workspace. By default, the runtime home is the directory where you run
 `deeptutor init` / `deeptutor start`; `--home PATH` or `DEEPTUTOR_HOME`
 overrides it. Private application state is the `data` directory inside that
 home, so the startup banner line beginning with `Workspace:` identifies that
 runtime location. If **Settings → Workspace** points to another folder, back up
 or remove that content folder separately; it is intentionally not erased by
-uninstalling AVEN.
+uninstalling Aven.
 
 1. Stop the app. Press `Ctrl+C` in the terminal running `deeptutor start`, or
    run `deeptutor stop [--home PATH]` for a launcher started with `--detach`;
@@ -445,7 +441,7 @@ uninstalling AVEN.
    caches, generated artifacts, and the packaged frontend runtime cache.
 
    First copy the exact `Workspace:` path from the startup banner and verify
-   that its `data` child is the intended AVEN data directory. Back it up
+   that its `data` child is the intended Aven data directory. Back it up
    if anything may be needed later, then move that exact directory to your
    operating system's Trash/Recycle Bin. Do not run a recursive deletion
    command against a relative path or an unresolved environment variable.
@@ -457,7 +453,7 @@ uninstalling AVEN.
    python -m pip uninstall deeptutor-cli
    ```
 
-   If the virtual environment was created only for AVEN, remove it through
+   If the virtual environment was created only for Aven, remove it through
    your environment manager. For a source install, deactivate the environment,
    leave the source directory, and run `git status --short` inside that exact
    checkout. Only move the checkout to Trash/Recycle Bin after confirming it
@@ -475,23 +471,17 @@ uninstalling AVEN.
 
 </details>
 
-## 📖 Explore AVEN
+## 📖 Explore Aven
 
 Start with the main surfaces you will use day to day: Chat, Partners, My Agents, Co-Writer, Book, Knowledge Center, Learning Space, Memory, and Settings. The tour then covers Multi-User deployments for shared, isolated workspaces.
 
 If an answer loses an earlier constraint, cites weak evidence, or disagrees with selected material, collect the diagnostics in [`REASONING_SAFETY_CHECKLIST.md`](./docs-for-user/REASONING_SAFETY_CHECKLIST.md) before opening an issue.
 
-<div align="center">
-<img src="assets/figs/web-1.6.5/OVERVIEW.png" alt="AVEN home — the Chat workspace with every surface in the sidebar" width="900">
-</div>
-
-> **Screenshot status:** The overview is current for v1.6.5. The surface screenshots below remain v1.4.6 references while a versioned refresh is in progress. Use them to understand workflows, not as exact navigation.
-
 <details>
 <summary><b>🏗️ System architecture</b></summary>
 
 <div align="center">
-<img src="assets/figs/system/system%20architecture.png" alt="AVEN system architecture" width="900">
+<img src="assets/figs/system/system%20architecture.png" alt="The Inevitable runtime architecture" width="900">
 </div>
 
 </details>
@@ -501,14 +491,10 @@ If an answer loses an earlier constraint, cites weak evidence, or disagrees with
 
 Chat is the default capability and where most work begins. A single thread can talk normally, call tools, ground itself in selected knowledge bases, read attachments, generate images, consult subagents, write notebook records, and continue with the same context across turns.
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/home/00-overview.png" alt="AVEN chat workspace" width="900">
-</div>
-
 The loop is deliberately simple: the model thinks in rounds, calls tools when useful, observes the results, and finishes with a tool-free message. `ask_user` is special — instead of guessing, the agent can pause the turn, ask a structured clarifying question, and resume once you answer.
 
 <div align="center">
-<img src="assets/figs/system/chat-agent-loop.png" alt="AVEN chat agent loop" width="900">
+<img src="assets/figs/system/chat-agent-loop.png" alt="Aven chat agent loop" width="900">
 </div>
 
 User-toggleable tools are `brainstorm`, `web_search`, `paper_search`, `zotero_search`, `reason`, and `geogebra_analysis` — plus `imagegen` and `videogen` once you configure the matching generation model. Contextual tools such as `rag`, `kb_files`, `knowledge_frontier`, `read_source`, `read_memory`, `write_memory`, `read_skill`, `load_tools`, `exec`, `web_fetch`, `ask_user`, `list_notebook`, `write_note`, `question_bank`, `github`, `consult_subagent`, `workspace_list`, `workspace_read`, `workspace_search`, `workspace_present`, and `workspace_export` mount automatically when the turn has the right context.
@@ -522,21 +508,13 @@ Home keeps **Chat**, **Ask Questions**, **Quiz**, and **Visualize** one click aw
 <details>
 <summary><b>🤝 Partner — Persistent Companions on the Same Brain</b></summary>
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/partners/00-partners%20overview.png" alt="AVEN partners workspace" width="900">
-</div>
-
 Partners are persistent companions with their own soul, model policy, library, memory, and channels. They are not a separate bot engine: every inbound web or IM message becomes a normal `ChatOrchestrator` turn inside a partner-scoped workspace. A partner is "a chat that has a personality and a phone number."
 
 <div align="center">
-<img src="assets/figs/system/partners-architecture.png" alt="AVEN partners architecture" width="900">
+<img src="assets/figs/system/partners-architecture.png" alt="Aven partners architecture" width="900">
 </div>
 
 Each partner has a `SOUL.md`, model selection, channels, tool policy, and assigned library. Its library either copies knowledge bases, skills, and notebooks into `data/partners/<id>/workspace/`, or stays linked to an existing workspace's files and resources; soul, conversations, and Partner memory remain separate. Authenticated non-admin users keep private partner sessions and relationship memory while the partner reads their personal memory read-only; admin, group, and unbound traffic use the shared partner scope.
-
-<div align="center">
-<img src="assets/figs/web-1.4.6+/partners/02-IM%20config%20for%20each%20partner.png" alt="Per-partner IM channel configuration" width="900">
-</div>
 
 The channel layer is schema-driven and can connect to IM platforms such as Feishu, Telegram, Slack, Discord, DingTalk, QQ/NapCat, WeCom, WhatsApp, Zulip, Mattermost, Matrix, Mochat, and Microsoft Teams depending on installed extras and configured credentials. A partner can also be connected as a subagent and consulted from a normal chat turn — see **My Agents** below.
 
@@ -547,13 +525,9 @@ For faster setup, the Partner channel page can create a Feishu/Lark app or WeCom
 <details>
 <summary><b>🧑‍🚀 My Agents — Consult & Import Other Agents</b></summary>
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/myagents/00-overview.png" alt="AVEN My Agents workspace" width="900">
-</div>
+My Agents turns other agents into context for Aven, and does two distinct things. **Connect a live agent** — Claude Code, Codex, Grok CLI, Antigravity, Kimi, opencode, MiMo Code, Hermes Agent, OpenClaw, or DeepSeek Harness on your machine, a remote Hermes gateway, or one of your Partners — and consult it from inside a chat turn: Aven actually *runs* the other agent and streams its work into the Activity panel via the `consult_subagent` tool. Select it and its round limit with the Agent chip, or filter the same connected-agent list with `@`; the choice stays attached to the session.
 
-My Agents turns other agents into context for AVEN, and does two distinct things. **Connect a live agent** — Claude Code, Codex, Grok CLI, Antigravity, Kimi, opencode, MiMo Code, Hermes Agent, OpenClaw, or DeepSeek Harness on your machine, a remote Hermes gateway, or one of your Partners — and consult it from inside a chat turn: AVEN actually *runs* the other agent and streams its work into the Activity panel via the `consult_subagent` tool. Select it and its round limit with the Agent chip, or filter the same connected-agent list with `@`; the choice stays attached to the session.
-
-**Connect Grok CLI.** Install xAI's Grok CLI on the machine running the AVEN
+**Connect Grok CLI.** Install xAI's Grok CLI on the machine running the Aven
 backend, run `grok login` there, and verify that `grok --help` lists
 `--output-format streaming-json`. Then open **My Agents → Connect**, select
 **Grok CLI**, and choose a working directory. Detection checks the executable's
@@ -570,7 +544,7 @@ permission policy, not a filesystem sandbox. Broader modes can be selected
 explicitly in settings; advanced CLI flags remain available through
 `backends.grok.extra_args` in the subagent settings API.
 
-Grok uses its own authentication and session storage; AVEN does not copy
+Grok uses its own authentication and session storage; Aven does not copy
 its credentials. Follow-up consults resume the connection's session in the same
 working directory. Text and tool activity stream live; private thought payloads
 are omitted. Cross-session Grok memory is disabled by default. This connector
@@ -578,47 +552,23 @@ supports text questions and CLI tools, not image forwarding or importing past
 Grok conversations. In Docker, install and authenticate Grok inside the backend
 container; a CLI installed only on the browser's computer is not reachable.
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/home/08-subagent%20demo%20with%20claude%20code.png" alt="Consulting a Claude Code subagent live" width="900">
-</div>
-
-**Import past conversations** — bring in your existing ChatGPT, Claude Code, and Codex history as searchable, resumable conversations. Select `conversations.json` from an official ChatGPT data export for a safe, idempotent snapshot import, choose Claude history by project / working directory, or choose Codex history by calendar date. Folder-based agents remain refreshable so their selected scope can pull in new conversations. Reference one from a Chat turn via `+` → My Agents, and AVEN reads it as a third-party transcript — it stays *their* conversation, not AVEN's own voice.
+**Import past conversations** — bring in your existing ChatGPT, Claude Code, and Codex history as searchable, resumable conversations. Select `conversations.json` from an official ChatGPT data export for a safe, idempotent snapshot import, choose Claude history by project / working directory, or choose Codex history by calendar date. Folder-based agents remain refreshable so their selected scope can pull in new conversations. Reference one from a Chat turn via `+` → My Agents, and Aven reads it as a third-party transcript — it stays *their* conversation, not Aven's own voice.
 
 </details>
 
 <details>
 <summary><b>✍️ Co-Writer — Selection-Aware Markdown Drafting</b></summary>
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/co-writer/00-overview.png" alt="AVEN Co-Writer workspace" width="900">
-</div>
-
 Co-Writer is a split-view Markdown workspace for reports, tutorials, notes, and long-form learning artifacts. Documents autosave and render a live preview (KaTeX math, diagram fences), and can be saved back into notebooks when a draft becomes reusable context. Import a `.docx` to start a new draft, and export the current editor as Markdown or Word.
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/co-writer/01-edit%20panel.png" alt="Co-Writer editor with live preview" width="900">
-</div>
-
-Its defining idea is **surgical editing**: select a span and ask AVEN to rewrite, expand, or shorten it. Choose the edit model; it can use a knowledge base or web evidence and keeps a trace of its tool calls. If the draft has not changed while it works, the result replaces the selected text directly and remains reversible with **Undo**.
+Its defining idea is **surgical editing**: select a span and ask Aven to rewrite, expand, or shorten it. Choose the edit model; it can use a knowledge base or web evidence and keeps a trace of its tool calls. If the draft has not changed while it works, the result replaces the selected text directly and remains reversible with **Undo**.
 
 </details>
 
 <details>
 <summary><b>📖 Book — Living Books from Your Materials</b></summary>
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/book/00-book_overview.png" alt="AVEN book library" width="900">
-</div>
-
 Book turns selected sources into an interactive **living book** — not a static PDF, but a reading environment built from typed blocks. A book can start from knowledge bases, notebooks, question banks, or chat history; the creation flow proposes a chapter outline before content is generated, so you review the shape instead of accepting a blind one-shot output.
-
-<p align="center">
-<img src="assets/figs/web-1.4.6+/book/01-book-demo-quiz%20card.png" alt="Book quiz block" width="31%">
-&nbsp;
-<img src="assets/figs/web-1.4.6+/book/02-book-demo-manim%20video.png" alt="Book Manim animation block" width="31%">
-&nbsp;
-<img src="assets/figs/web-1.4.6+/book/03-book-demo%20interactive%20module.png" alt="Book interactive widget block" width="31%">
-</p>
 
 Each chapter compiles into editable typed blocks — text, callouts, quizzes, flash cards, timelines, code, figures, interactive HTML, animations, concept graphs, deep dives, and user notes — with its own Page Chat. Insert, move, regenerate, rewrite, or switch a block type; selected passages enter a reviewable learning-capture inbox. Progress, bookmarks, quiz attempts, captures, and Page Chat stay private per reader even when an admin book is shared read-only or for collaborative editing; shared deletion stays admin-only. Any book exports to Markdown, long compiles pause and resume, and `deeptutor book health` / `refresh-fingerprints` flag source drift.
 
@@ -627,15 +577,7 @@ Each chapter compiles into editable typed blocks — text, callouts, quizzes, fl
 <details>
 <summary><b>📚 Knowledge Center — Multi-Engine RAG Libraries</b></summary>
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/knowledge/00-overview.png" alt="AVEN Knowledge Center" width="900">
-</div>
-
 Knowledge bases are the document collections behind RAG — they ground Chat turns, Co-Writer edits, Book generation, and Partner conversations. What's distinctive is a **choice of retrieval engines**: **LlamaIndex** (the default, hybrid vector + BM25 with optional cross-encoder reranking and exact-flat or HNSW FAISS indexes), **PageIndex** (reasoning retrieval with page-level citations, hosted or self-hosted OSS), **GraphRAG** and **LightRAG** (knowledge-graph retrieval), **LightRAG Server** (retrieval offloaded to an external LightRAG instance you connect over HTTP), **WeKnora** (retrieval from a knowledge base in your self-hosted deployment, without a local index or document copy), **Tencent IMA** (a library you curate in IMA — searched, browsed, and written back to over its OpenAPI), **MarginNote 4** (your MN4 study data — documents, excerpts, mind-map cards and the links between them — pushed in by the app's Add-on and navigated with dedicated tools), **Kiwix** (a searchable ZIM archive served over HTTP without local indexing), or a linked **Obsidian** vault the tutor reads and writes in place. Each KB is bound to one engine.
-
-<div align="center">
-<img src="assets/figs/web-1.4.6+/knowledge/01-create%20knowledge%20base.png" alt="Create a knowledge base" width="900">
-</div>
 
 Migrating an existing Obsidian, Hermes, or Markdown library? See [Knowledge migration guide](./docs-for-user/KNOWLEDGE_MIGRATION.md) for connected-vault and indexed-copy paths.
 
@@ -656,15 +598,7 @@ Native LightRAG queries and incremental indexing require the embedding configura
 <details>
 <summary><b>🌐 Learning Space — Skills, Personas, and Reusable Context</b></summary>
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/learning-space/00-overview.png" alt="AVEN Learning Space hub" width="900">
-</div>
-
 Learning Space is the library, organization, and personalization layer. **Conversations & Materials** holds Chat History, notebooks with movable records and Markdown export, and a question bank with answers and explanations. Start **Practice** from a question-bank selection or Personalized Learning for review sessions, mistake tracking, and scheduled repetition. **Personalization** holds personas, skills (`SKILL.md` playbooks), one-click **MCP Services**, and **CLI Apps** from the [CLI-Anything](https://github.com/HKUDS/CLI-Anything) catalog, each with an on-demand usage guide. The separate **My Courses** workspace groups subject conversations and tutor threads; each asset is offered only in the workflows that support it.
-
-<div align="center">
-<img src="assets/figs/web-1.4.6+/learning-space/07-%20download%20skills%20from%20eduhub.png" alt="Import skills from EduHub" width="900">
-</div>
 
 You don't have to write every skill yourself — **Import from EduHub** browses the community catalog and downloads a skill straight into your library through a security gate (see [Ecosystem](#-ecosystem--eduhub--the-skills-community)).
 
@@ -673,15 +607,7 @@ You don't have to write every skill yourself — **Import from EduHub** browses 
 <details>
 <summary><b>🧠 Memory — Inspectable Personalization</b></summary>
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/memory/00-overview.png" alt="AVEN memory overview" width="900">
-</div>
-
 Memory is a file-backed, three-layer system you can read, curate, and audit — deliberately *not* a hidden vector store. **L1** is the workspace mirror plus an append-only event trace (`trace/<surface>/<date>.jsonl`); **L2** is per-surface curated facts (`L2/<surface>.md`) with references to L1 entities; **L3** is cross-surface synthesis (`L3/<profile|recent|scope|preferences>.md`) that records its contributing L2 surfaces.
-
-<div align="center">
-<img src="assets/figs/web-1.4.6+/memory/01-3%20layer%20memory%20graph.png" alt="AVEN memory graph" width="900">
-</div>
 
 The Memory Graph shows the whole pyramid — L3 synthesis at the centre, L2 in the middle ring, L1 traces on the outside — with exact L2 → L1 evidence edges and L3 → contributing-surface links. Memory is tracked across `chat`, `notebook`, `quiz`, `kb`, `book`, partner, and `cowriter` surfaces; the consolidator's Update / Audit / Dedup budgets are tuned in **Settings → Memory**.
 
@@ -689,10 +615,6 @@ The Memory Graph shows the whole pyramid — L3 synthesis at the centre, L2 in t
 
 <details>
 <summary><b>⚙️ Settings — One Control Plane</b></summary>
-
-<div align="center">
-<img src="assets/figs/web-1.4.6+/settings/00-setting%20overview.png" alt="AVEN settings hub" width="900">
-</div>
 
 Settings is the operational control plane, opening on **General** for interface and model output language. Its searchable navigator links to independent pages: **Personal** covers Workspaces, Data migration, Appearance, and Usage statistics; **Learning & conversation** covers starting points, attachments, Video Learning, learner and guardian controls, Learning progress, and Memory; **Models & services** covers Providers, Language models, Task models, Embedding, Search, Voice, and Multimodal generation; **Features & integrations** covers tools, capability parameters, Partners & agents, and Knowledge & documents. **System** holds Network, Runtime status, and About; **Archived chats** lets you search, restore, or permanently delete archived conversations. Runtime status contains backend health, resident memory, and the **Readiness** matrix grading capability blockers, warnings, and suggestions. Workspaces keeps topic files and learning state separate, with verified migration and export under Data migration. A **provider** holds a vendor's address and credential for reuse by its service models; the model pages choose saved providers and configure model names and capabilities. **Task models** pin a small, fast model for background work — naming conversations and writing starting points — and resolve to the active default when empty. Voice groups speech synthesis and transcription; Multimodal generation groups image and video models. Partners & agents configures local harnesses and a remote Hermes gateway.
 
@@ -703,15 +625,11 @@ Settings is the operational control plane, opening on **General** for interface 
 
 **Video Learning** under Settings → Learning & conversation configures YouTube captions and Invidious access for Reading. To use Invidious, set its administrator-managed backend API origin (for example `http://127.0.0.1:3000`) and browser-accessible public origin, test the connection, select Invidious, and save. **Browse Invidious** in Reading's add-material dialog searches videos and accesses connected subscriptions and playlists. YouTube playback uses the official privacy-enhanced player; missing captions remain visible and limit the tutor's evidence without blocking native playback. Install `.[video-learning]` for the default YouTube caption loader. Existing Watching links migrate into Reading with conversation history, compatible transcripts, notes, and progress preserved; new timestamp notes are Reading annotations. Bilibili uses its own playback and caption path.
 
-<div align="center">
-<img src="assets/figs/web-1.4.6+/settings/01-appearance%20settings.png" alt="AVEN appearance settings and themes" width="900">
-</div>
-
 Most sections use a draft-and-apply flow, so you can test a provider before committing it. You can also just ask in Chat: the assistant reads the current configuration, applies a change, and says whether it needs a restart or a re-index — probing a new model before it commits, so it cannot switch itself onto something unreachable. API keys never pass through the model, which opens the matching form for you instead. Four themes ship in the box — Default, Cream, Dark, and Glass. Project-root `.env` files are intentionally ignored; runtime configuration lives under `data/user/settings/*.json` unless `DEEPTUTOR_HOME` or `deeptutor start --home` points the app elsewhere.
 
-**OpenAI Codex OAuth (experimental).** Adding **OpenAI Codex** under Settings → Providers opens a browser sign-in that runs against your own ChatGPT plan, so no `OPENAI_API_KEY` is needed. Tokens live only in `data/system/user-secrets/<owner>/private/openai-codex/` — in the multi-container Compose deployment, outside every tree the exec sandbox can reach — and AVEN never reads or modifies your `~/.codex` CLI login. The model list comes from that account's live catalog; signing in publishes the profile but only becomes the active model when no LLM is configured yet. Because a token authorizes one person's plan, the profile is not shareable through user grants — each account signs in for itself, ordinary users included: their sign-in card sits under Providers, and the resulting models, catalog, and sign-out stay private to that account.
+**OpenAI Codex OAuth (experimental).** Adding **OpenAI Codex** under Settings → Providers opens a browser sign-in that runs against your own ChatGPT plan, so no `OPENAI_API_KEY` is needed. Tokens live only in `data/system/user-secrets/<owner>/private/openai-codex/` — in the multi-container Compose deployment, outside every tree the exec sandbox can reach — and Aven never reads or modifies your `~/.codex` CLI login. The model list comes from that account's live catalog; signing in publishes the profile but only becomes the active model when no LLM is configured yet. Because a token authorizes one person's plan, the profile is not shareable through user grants — each account signs in for itself, ordinary users included: their sign-in card sits under Providers, and the resulting models, catalog, and sign-out stay private to that account.
 
-On sign-in and **Refresh models**, AVEN reads the latest stable `@openai/codex` version from the official npm registry and uses it as the catalog request's `client_version`. This is metadata-only: it does not install, download, or upgrade the Codex CLI, and the npm request carries no OAuth credentials. Discovery has a three-second deadline and a 64 KiB response limit. If it fails, AVEN uses the last successful version for that account, or its built-in fallback when none is cached. Only a successfully parsed live catalog saves a new version; validators are never reused across versions or credential generations. A version rejection or incompatible catalog structure permits one retry with the previous version; authentication, rate-limit, and TLS failures are not retried as version problems. A failed manual refresh reports an error rather than presenting an old cached catalog as refreshed.
+On sign-in and **Refresh models**, Aven reads the latest stable `@openai/codex` version from the official npm registry and uses it as the catalog request's `client_version`. This is metadata-only: it does not install, download, or upgrade the Codex CLI, and the npm request carries no OAuth credentials. Discovery has a three-second deadline and a 64 KiB response limit. If it fails, Aven uses the last successful version for that account, or its built-in fallback when none is cached. Only a successfully parsed live catalog saves a new version; validators are never reused across versions or credential generations. A version rejection or incompatible catalog structure permits one retry with the previous version; authentication, rate-limit, and TLS failures are not retried as version problems. A failed manual refresh reports an error rather than presenting an old cached catalog as refreshed.
 
 Successful version history survives same-account token renewal and catalog authentication errors, without making invalidated model data or ETags usable again. Signing out clears that account's local cache, including the version history. Ordinary status reads and inference do not query npm. New catalog entries do not replace a model you already selected or restart learning sessions; appearing in the catalog does not establish full inference-protocol compatibility. There is no background version updater or user version setting.
 
@@ -723,7 +641,7 @@ For a remote deployment, the browser's `localhost` and the server's `localhost` 
 ssh -N -L 1455:127.0.0.1:3782 <ssh-user>@<server-host>
 ```
 
-If AVEN reports fallback callback port `1457`, use:
+If Aven reports fallback callback port `1457`, use:
 
 ```bash
 ssh -N -L 1457:127.0.0.1:3782 <ssh-user>@<server-host>
@@ -740,7 +658,7 @@ Remote-topology detection has a localhost boundary. If Web itself is reached thr
 <details>
 <summary><b>👥 Multi-User — Shared Deployments</b> · optional auth, isolated per-user workspaces</summary>
 
-Authentication is **off by default** — AVEN runs single-user. Turn it on and one `data/` tree hosts an admin workspace, isolated per-user workspaces, and partner workspaces side by side:
+Authentication is **off by default** — Aven runs single-user. Turn it on and one `data/` tree hosts an admin workspace, isolated per-user workspaces, and partner workspaces side by side:
 
 ```text
 data/
@@ -761,9 +679,9 @@ For split private/public origins, set `auth.private_login_hosts` (or `AUTH_PRIVA
 
 </details>
 
-## ⌨️ AVEN CLI — Agent-Native Interface
+## ⌨️ Aven CLI — Agent-Native Interface
 
-One `deeptutor` binary, two ways in: an interactive **REPL** for people who live in the terminal, and structured **JSON** for other agents that drive AVEN as a tool. Same capabilities, tools, and knowledge bases either way.
+One `deeptutor` binary, two ways in: an interactive **REPL** for people who live in the terminal, and structured **JSON** for other agents that drive Aven as a tool. Same capabilities, tools, and knowledge bases either way.
 
 <details>
 <summary><b>Drive it yourself</b></summary>
@@ -786,7 +704,7 @@ Core workspace management is here too — knowledge bases (`kb`), sessions (`ses
 <details>
 <summary><b>Let an agent drive it</b></summary>
 
-AVEN is built to be *operated by another agent*. Add `--format json` to any `run` and each turn streams **NDJSON — one event per line** (`content`, `tool_call`, `tool_result`, `done`, …), every line tagged with its `session_id`. Runs are headless-safe: an `ask_user` pause with no TTY auto-resolves with an empty reply instead of hanging.
+Aven is built to be *operated by another agent*. Add `--format json` to any `run` and each turn streams **NDJSON — one event per line** (`content`, `tool_call`, `tool_result`, `done`, …), every line tagged with its `session_id`. Runs are headless-safe: an `ask_user` pause with no TTY auto-resolves with an empty reply instead of hanging.
 
 ```bash
 # One shot, machine-readable
@@ -829,7 +747,7 @@ The repo ships a root [`SKILL.md`](SKILL.md) — a compact handover doc for the 
 | `deeptutor config apply FILE [--check] [--home PATH]` | Apply setup JSON without prompts, or validate it without writing settings |
 | `deeptutor provider login <provider>` | Provider auth (`openai-codex` OAuth login; `github-copilot` GitHub device login; `codebuddy` validates CodeBuddy SDK auth and starts login when needed) |
 
-GitHub Copilot credentials belong to the signed-in AVEN owner and live only at
+GitHub Copilot credentials belong to the signed-in Aven owner and live only at
 `<runtime-home>/data/system/user-secrets/<owner-id>/private/github-copilot/credentials.v1.json`,
 outside sandbox workspaces. CLI/admin partners use the administrator's credentials;
 other users sign in separately, and Copilot profiles cannot be shared through model grants.
@@ -881,8 +799,4 @@ source of truth for billing and cache hits.
 
 ## Author
 
-UCI and Aven are led by [Suraj Kumar](https://github.com/Suraj-creation). The codebase includes DeepTutor foundations. See the [license](LICENSE) and [contribution guide](CONTRIBUTING.md) for upstream and contributor attribution.
-
-## License
-
-See the [repository license](LICENSE).
+Suraj Kumar leads The Inevitable and Aven. Aven builds on the upstream `deeptutor` project. [Suraj Kumar on GitHub](https://github.com/Suraj-creation)
