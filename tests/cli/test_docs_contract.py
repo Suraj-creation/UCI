@@ -13,6 +13,7 @@ PUBLIC_DOCS = (
     ROOT / "deeptutor_cli" / "README.md",
     ROOT / "SKILL.md",
     ROOT / "docs-for-user" / "AGENT_SETUP.md",
+    ROOT / "docs-for-user" / "AVEN_REFERENCE.md",
 )
 
 
