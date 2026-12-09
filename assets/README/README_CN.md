@@ -30,7 +30,7 @@
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org/)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](../../LICENSE)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](../../docs/policies/LICENSE)
 [![GitHub release](https://img.shields.io/github/v/release/HKUDS/DeepTutor?style=flat-square&color=brightgreen)](https://github.com/HKUDS/DeepTutor/releases)
 [![arXiv](https://img.shields.io/badge/arXiv-2604.26962-b31b1b?style=flat-square&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2604.26962)
 
@@ -44,7 +44,7 @@
 
 ---
 
-> 🤝 **欢迎各种形式的贡献！** 在 [`Roadmap`](https://github.com/HKUDS/DeepTutor/issues/498) 为议题投票或提出新建议，详见 [贡献指南](../../CONTRIBUTING.md)，了解分支策略、编码规范及参与方式。
+> 🤝 **欢迎各种形式的贡献！** 在 [`Roadmap`](https://github.com/HKUDS/DeepTutor/issues/498) 为议题投票或提出新建议，详见 [贡献指南](../../docs/policies/CONTRIBUTING.md)，了解分支策略、编码规范及参与方式。
 
 ### 📰 新闻动态
 
@@ -892,7 +892,7 @@ AVEN 也站在众多优秀开源项目的肩膀上，它们给予了我们工具
 
 ### 🗺️ 路线图与贡献
 
-我们希望 AVEN 持续迭代与进步 — 并最终成为我们回馈开源社区的礼物。我们的[**路线图**](https://github.com/HKUDS/DeepTutor/issues/498)持续更新；欢迎在那里为议题投票或提出新想法。如果你想贡献，请查看[**贡献指南**](../../CONTRIBUTING.md)，了解分支策略、编码规范及参与方式。
+我们希望 AVEN 持续迭代与进步 — 并最终成为我们回馈开源社区的礼物。我们的[**路线图**](https://github.com/HKUDS/DeepTutor/issues/498)持续更新；欢迎在那里为议题投票或提出新想法。如果你想贡献，请查看[**贡献指南**](../../docs/policies/CONTRIBUTING.md)，了解分支策略、编码规范及参与方式。
 
 <div align="center">
 
@@ -916,7 +916,7 @@ AVEN 也站在众多优秀开源项目的肩膀上，它们给予了我们工具
 
 <div align="center">
 
-基于 [Apache License 2.0](../../LICENSE) 许可证。
+基于 [Apache License 2.0](../../docs/policies/LICENSE) 许可证。
 
 <p>
   <img src="https://visitor-badge.laobi.icu/badge?page_id=HKUDS.DeepTutor&style=for-the-badge&color=00d4ff" alt="访问量">

@@ -316,6 +316,7 @@ all = [
 
 [tool.setuptools]
 include-package-data = true
+license-files = ["docs/policies/LICENSE"]
 
 [tool.setuptools.dynamic]
 version = {attr = "deeptutor.__version__.__version__"}
